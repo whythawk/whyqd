@@ -42,7 +42,7 @@ class DateParser(BaseReadingParser):
         FieldType.YEAR: [PatternParser.FULL_YEAR],
     }
     # A period names no day, and a year no month, so its date is first read at the period's start
-    DEFAULTS: ClassVar[dict[str, str]] = {"M": "1", "d": "1"}
+    DEFAULTS: ClassVar[dict[str, str]] = {PatternParser.MONTH: "1", PatternParser.DAY: "1"}
     QUARTER_MONTHS: ClassVar[int] = 3
     HALF_DAY: ClassVar[int] = 12
     NO_HOUR: ClassVar[str] = "99"
@@ -66,11 +66,16 @@ class DateParser(BaseReadingParser):
     }
     YEAR_WIDTH: ClassVar[int] = 4
     FIELD_WIDTH: ClassVar[int] = 2
-    ISO_WIDTHS: ClassVar[dict[str, int]] = {"y": YEAR_WIDTH, "S": 1}
+    ISO_WIDTHS: ClassVar[dict[str, int]] = {PatternParser.ANY_YEAR: YEAR_WIDTH, PatternParser.FRACTION: 1}
     CENTURY: ClassVar[int] = 100
     TIME_UNIT: ClassVar[str] = "us"
     # Each unit a duration's ISO 8601 form holds, in the order it is written
-    MICROSECONDS: ClassVar[dict[str, int]] = {"d": 86_400_000_000, "H": 3_600_000_000, "m": 60_000_000, "s": 1_000_000}
+    MICROSECONDS: ClassVar[dict[str, int]] = {
+        PatternParser.DAY: 86_400_000_000,
+        PatternParser.HOUR: 3_600_000_000,
+        PatternParser.MINUTE: 60_000_000,
+        PatternParser.SECOND: 1_000_000,
+    }
     # A temporal reading's own columns: two patterns reading a cell differently, a cell naming a real date or time,
     # and a cell with no offset beside those with one
     TWICE: ClassVar[str] = "twice"
@@ -99,14 +104,15 @@ class DateParser(BaseReadingParser):
             beside = [written[i][0] for i in (index - 1, index + 1) if 0 <= i < len(written)]
             if text in self.pattern.MONTH_NAMES:
                 captured = p.names(list(self.month_names(rules)))
-            elif text[0] == "E":
+            elif text[0] == self.pattern.WEEKDAY:
                 captured = p.names(self.weekday_names(rules))
-            elif text == "a":
+            elif text == self.pattern.PERIOD:
                 captured = p.names(list(self.day_period_names(rules)))
-            elif (quantities and not fields) or text == "S":
+            elif (quantities and not fields) or text == self.pattern.FRACTION:
                 captured = p.DIGIT_RUN
             elif any(beside):
-                captured = p.digits(self.YEAR_WIDTH if text[0] == "y" and len(text) != 2 else len(text))
+                short = text == self.pattern.SHORT_YEAR
+                captured = p.digits(self.YEAR_WIDTH if text[0] == self.pattern.ANY_YEAR and not short else len(text))
             else:
                 captured = p.digits(*self.pattern.WIDTHS[text])
             regex.append(p.captured(captured))
@@ -165,10 +171,13 @@ class DateParser(BaseReadingParser):
             if field == self.pattern.SHORT_YEAR:
                 column = (rules.yearStart + ((column.cast(pl.Int64) - rules.yearStart) % self.CENTURY)).cast(pl.String)
             parts[field[0]] = column
-        if "Q" in parts:
-            parts["M"] = (parts["Q"].cast(pl.Int64) * self.QUARTER_MONTHS - (self.QUARTER_MONTHS - 1)).cast(pl.String)
-        if "h" in parts:
-            parts["H"] = self.twenty_four_hour(hours=parts["h"], periods=parts["a"], rules=rules)
+        grammar = self.pattern
+        if grammar.QUARTER in parts:
+            months = parts[grammar.QUARTER].cast(pl.Int64) * self.QUARTER_MONTHS - (self.QUARTER_MONTHS - 1)
+            parts[grammar.MONTH] = months.cast(pl.String)
+        if grammar.HOUR_12 in parts:
+            hours = parts[grammar.HOUR_12]
+            parts[grammar.HOUR] = self.twenty_four_hour(hours=hours, periods=parts[grammar.PERIOD], rules=rules)
         written, letters, form = self.ISO[dtype]
         frame = pl.DataFrame(
             {
@@ -319,11 +328,15 @@ class DateParser(BaseReadingParser):
     def iso_date(self, *, year: pl.Series, month: pl.Series, day: pl.Series) -> pl.Series:
         """A date from its year, month, and day as text, null where no such day exists."""
         written, _, form = self.ISO[FieldType.DATE]
-        frame = pl.DataFrame({"y": year, "M": month, "d": day})
+        grammar = self.pattern
+        frame = pl.DataFrame({grammar.ANY_YEAR: year, grammar.MONTH: month, grammar.DAY: day})
         width = self.FIELD_WIDTH
-        joined = frame.select(
-            pl.format(written, pl.col("y"), pl.col("M").str.zfill(width), pl.col("d").str.zfill(width)).alias(self.CELL)
-        )[self.CELL]
+        columns = [
+            pl.col(grammar.ANY_YEAR),
+            pl.col(grammar.MONTH).str.zfill(width),
+            pl.col(grammar.DAY).str.zfill(width),
+        ]
+        joined = frame.select(pl.format(written, *columns).alias(self.CELL))[self.CELL]
         return joined.str.to_date(form, strict=False)
 
     def serial_date(self, serial: str, system: SerialDate) -> datetime | None:
@@ -390,7 +403,7 @@ class DateParser(BaseReadingParser):
         unchanged = pl.repeat(False, value.len(), eager=True)
         minutes = {cell: self.offset_minutes(cell) for cell in offsets.drop_nulls().unique().to_list()}
         shift = pl.Series(self.CELL, [minutes.get(o, 0) for o in offsets.to_list()], dtype=pl.Int64)
-        utc = value.dt.replace_time_zone(self.UTC) - shift.cast(pl.Duration(self.TIME_UNIT)) * self.MICROSECONDS["m"]
+        utc = value.dt.replace_time_zone(self.UTC) - shift.cast(pl.Duration(self.TIME_UNIT)) * self.MICROSECONDS[self.pattern.MINUTE]
         from_offset = utc.dt.convert_time_zone(target).alias(self.CELL)
         if zone is None:
             nothing = pl.repeat(None, value.len(), eager=True, dtype=from_offset.dtype).alias(self.CELL)
