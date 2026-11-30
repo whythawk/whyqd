@@ -100,6 +100,8 @@ class ExcelParser(Reader):
     CHUNK_BYTES: ClassVar[int] = 1 << 16
     # A column's letters count in base 26, `A` as 1 and `Z` as 26, with no zero
     LETTERS: ClassVar[str] = string.ascii_uppercase
+    # Given to expat as ElementTree writes it (`{namespace}tag`), so `local` reads a name from either parser
+    NAMESPACE_END: ClassVar[str] = "}"
 
     def __init__(self) -> None:
         self.cell = CellParser()
@@ -309,7 +311,7 @@ class ExcelParser(Reader):
             if stored is not None and self.local(name) == "v":
                 cells[-1][3], stored = "".join(stored), None
 
-        parser = expat.ParserCreate(namespace_separator="}")
+        parser = expat.ParserCreate(namespace_separator=self.NAMESPACE_END)
         parser.StartElementHandler = start
         if values:
             parser.buffer_text = True
@@ -354,7 +356,7 @@ class ExcelParser(Reader):
 
     def local(self, tag: str) -> str:
         """An XML name without its namespace, so a workbook in either of ECMA-376's namespaces reads."""
-        return tag.rsplit("}", 1)[-1]
+        return tag.rsplit(self.NAMESPACE_END, 1)[-1]
 
     def errors(self, *, source: Path, sheet: str, start: tuple[int, int] | None) -> dict[tuple[int, int], str]:
         """Each error cell's code, by its row and column from A1."""

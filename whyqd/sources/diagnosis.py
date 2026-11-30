@@ -261,7 +261,7 @@ class DiagnosisParser:
             findings.append(
                 self.fact(
                     code="blank-rows",
-                    message=f"{place}{'s' if len(blank) > 1 else ''} {self.listed(blank)} {self.are(blank)} blank.",
+                    message=f"{place}{'s' if len(blank) > 1 else ''} {FindingModel.listed(blank)} {self.are(blank)} blank.",
                     rows=blank[: settings.REPORT_PLACES],
                 )
             )
@@ -270,7 +270,7 @@ class DiagnosisParser:
             findings.append(
                 self.fact(
                     code="blank-columns",
-                    message=f"Column{'s' if len(empty) > 1 else ''} {self.listed(empty)} {self.are(empty)} blank, "
+                    message=f"Column{'s' if len(empty) > 1 else ''} {FindingModel.listed(empty)} {self.are(empty)} blank, "
                     "counted from 0.",
                     columns=empty[: settings.REPORT_PLACES],
                 )
@@ -286,7 +286,7 @@ class DiagnosisParser:
             findings.append(
                 self.fact(
                     code="merged-range",
-                    message=f"Cells {self.listed(merged)} are merged; the first of each holds its value, and the "
+                    message=f"Cells {FindingModel.listed(merged)} are merged; the first of each holds its value, and the "
                     "rest read as empty.",
                     cells=merged[: settings.REPORT_PLACES],
                 )
@@ -295,7 +295,7 @@ class DiagnosisParser:
             findings.append(
                 self.fact(
                     code="error-cells",
-                    message=f"Cell{'s' if len(errors) > 1 else ''} {self.listed(errors)} {self.are(errors)} error "
+                    message=f"Cell{'s' if len(errors) > 1 else ''} {FindingModel.listed(errors)} {self.are(errors)} error "
                     "cells, each read as its code.",
                     cells=errors[: settings.REPORT_PLACES],
                 )
@@ -337,16 +337,6 @@ class DiagnosisParser:
     def fact(self, *, code: str, message: str, **where) -> FindingModel:
         """A fact, with where in the file it is: its `rows`, `columns`, or `cells`."""
         return FindingModel(code=code, kind=FindingKind.FACT, message=message, **where)
-
-    def listed(self, items: list) -> str:
-        """Items in words, up to the number a report names: `2 and 3`; `1, 2, and 3`; `1, 2, and 98 more`."""
-        limit = settings.REPORT_PLACES
-        shown = [str(i) for i in items[:limit]]
-        if len(items) > limit:
-            return f"{', '.join(shown)}, and {len(items) - limit} more"
-        if len(shown) < 3:
-            return " and ".join(shown)
-        return f"{', '.join(shown[:-1])}, and {shown[-1]}"
 
     def are(self, items: list) -> str:
         """The verb for so many items: `is` for one, `are` for more."""

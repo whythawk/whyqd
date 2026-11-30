@@ -80,7 +80,7 @@ class DefinitionParser:
           FileNotFoundError: If there is no file at `source`.
           ValueError: If the file is not JSON.
         """
-        with open(source, "r", encoding="utf-8") as f:
+        with open(source, "r", encoding=settings.FILE_ENCODING) as f:
             try:
                 return json.load(f)
             except json.decoder.JSONDecodeError as e:
@@ -101,5 +101,5 @@ class DefinitionParser:
         Returns:
           `True` once written.
         """
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding=settings.FILE_ENCODING)
         return True

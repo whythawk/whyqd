@@ -8,7 +8,7 @@ from whyqd.models import ActionScriptModel
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
 from whyqd.parsers.morph import MorphParser
-from whyqd.parsers.script import ScriptParser
+from whyqd.parsers.script import SchemaPairParser, ScriptParser
 from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategoryAction
 
 if TYPE_CHECKING:
@@ -231,7 +231,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           schema_destination: The destination [SchemaDefinition](schema.md).
         """
         if not schema_source or not schema_destination:
-            raise ValueError("Schema for both source and destination has not been provided.")
+            raise ValueError(SchemaPairParser.SCHEMAS_MISSING)
         self.schema_source = schema_source
         self.schema_destination = schema_destination
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}

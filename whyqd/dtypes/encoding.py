@@ -12,10 +12,10 @@ class EncodingStep(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            "bom": "The file opens with a byte-order mark naming its encoding, which overrides any declaration.",
-            "declared": "Declared by the wrangler.",
-            "utf-8": "The file decodes as strict UTF-8.",
-            "windows-1252": "Read as windows-1252, which decodes any byte and loses none, since no other step settled it.",
+            BOM: "The file opens with a byte-order mark naming its encoding, which overrides any declaration.",
+            DECLARED: "Declared by the wrangler.",
+            UTF8: "The file decodes as strict UTF-8.",
+            WINDOWS_1252: "Read as windows-1252, which decodes any byte and loses none, since no other step settled it.",
         }
     )
 

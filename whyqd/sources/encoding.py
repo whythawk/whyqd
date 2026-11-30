@@ -28,6 +28,8 @@ class EncodingParser:
         chr(b) if b in (0x81, 0x8D, 0x8F, 0x90, 0x9D) else bytes([b]).decode("cp1252") for b in range(256)
     )
     REPLACED_CODE: ClassVar[str] = "encoding-replaced"
+    # What a message calls a file whose name it is not given
+    UNNAMED: ClassVar[str] = "The file"
 
     def name(self, *, label: str) -> str:
         """The standard's name, in lower case, for an encoding's label.
@@ -42,7 +44,7 @@ class EncodingParser:
         """
         label = label.strip().lower()
         for name, encoding in settings.ENCODINGS.items():
-            if label in encoding["labels"]:
+            if label in encoding.labels:
                 return name
         raise ValueError(
             f"The dialect's `encoding` `{label}` is not one whyqd decodes. Declare one of "
@@ -50,7 +52,7 @@ class EncodingParser:
         )
 
     def decode(
-        self, *, data: bytes, declared: str | None = None, source: str = "The file"
+        self, *, data: bytes, declared: str | None = None, source: str = UNNAMED
     ) -> tuple[str, str, EncodingStep]:
         """A file's text, the encoding that decoded it, and the step that settled it.
 
@@ -93,7 +95,7 @@ class EncodingParser:
             raise ImportError(
                 "Proposing an encoding needs the extra: pip install whyqd[diagnose] [whyqd:diagnose-extra]"
             ) from e
-        names = {codecs.lookup(settings.ENCODINGS[n]["codec"]).name: n for n in settings.ENCODING_SHORTLIST}
+        names = {codecs.lookup(settings.ENCODINGS[n].codec).name: n for n in settings.ENCODING_SHORTLIST}
         best = charset_normalizer.from_bytes(data, cp_isolation=list(names)).best()
         if best is None:
             return None
@@ -102,11 +104,11 @@ class EncodingParser:
             f"{best.chaos:.1%} of its text looks wrong. Check the accented letters and symbols in the preview."
         )
 
-    def read(self, *, data: bytes, name: str, source: str = "The file") -> str:
+    def read(self, *, data: bytes, name: str, source: str = UNNAMED) -> str:
         """The bytes decoded as the named encoding, each byte it cannot decode read as U+FFFD, with one warning."""
-        if name == "windows-1252":
+        if name == settings.ENCODING_FALLBACK:
             return codecs.charmap_decode(data, "strict", self.WINDOWS_1252)[0]
-        codec = settings.ENCODINGS[name]["codec"]
+        codec = settings.ENCODINGS[name].codec
         text, replaced, start, view = [], [], 0, memoryview(data)
         while True:
             try:
