@@ -533,7 +533,7 @@ class DataSourceParser:
             path=str(source),
             mime=self.get_mimetype(mimetype=mimetype),
             columns=columns,
-            preserve=[c.name for c in columns if c.dtype == "string"],
+            preserve=[c.name for c in columns if c.dtype == FieldType.STRING],
             checksums=[self.definition_formats.checksum(value=self.v1.table(df=df), content=ChecksumContent.TABLE_1X)],
             index=df.shape[0],
             attributes=DataSourceAttributeModel({}),
