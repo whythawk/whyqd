@@ -23,21 +23,21 @@ class FieldType(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            "string": "Any text-based string.",
-            "number": "Any number-based value, including integers and floats.",
-            "integer": "Any integer-based value.",
-            "boolean": "A boolean [true, false] value. Can set category constraints to fix term used.",
-            "array": "Any valid array-based data.",
-            "time": "A time of day, in ISO 8601 format, hh:mm:ss.",
-            "duration": "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are refused, having no fixed length.",
-            "usdate": "A 1.x type, read as a `date` whose patterns put the month first, with any separator.",
-            "date": "Any date without a time, written as ISO 8601, YYYY-MM-DD; a declared pattern reads other forms.",
-            "datetime": "Any date with a time, written as ISO 8601. A cell's own offset is read; `rules.zone` names "
+            STRING: "Any text-based string.",
+            NUMBER: "Any number-based value, including integers and floats.",
+            INTEGER: "Any integer-based value.",
+            BOOLEAN: "A boolean [true, false] value. Can set category constraints to fix term used.",
+            ARRAY: "Any valid array-based data.",
+            TIME: "A time of day, in ISO 8601 format, hh:mm:ss.",
+            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are refused, having no fixed length.",
+            USDATE: "A 1.x type, read as a `date` whose patterns put the month first, with any separator.",
+            DATE: "Any date without a time, written as ISO 8601, YYYY-MM-DD; a declared pattern reads other forms.",
+            DATETIME: "Any date with a time, written as ISO 8601. A cell's own offset is read; `rules.zone` names "
             "the zone of a clock with none; with neither, the time has no zone.",
-            "month": "Any month, as month end frequency, formatted as YYYY-MM",
-            "quarter": "Any quarter, as quarter end frequency, formatted as YYYY-MM.",
-            "year": "Any year, as year end frequency, formatted as YYYY.",
-            "any": "Any valid JSON data.",
+            MONTH: "Any month, as month end frequency, formatted as YYYY-MM",
+            QUARTER: "Any quarter, as quarter end frequency, formatted as YYYY-MM.",
+            YEAR: "Any year, as year end frequency, formatted as YYYY.",
+            ANY: "Any valid JSON data.",
         }
     )
 
