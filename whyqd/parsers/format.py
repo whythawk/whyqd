@@ -186,7 +186,7 @@ class FormatParser:
                     f"`{key}` on `{where}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}"
                 )
         if isinstance(value.get("updated"), str):
-            value["updated"] = value["updated"].removesuffix("Z")
+            value["updated"] = value["updated"].removesuffix(settings.UTC_DESIGNATOR)
         for field in value.get("fields") or []:
             self.downgrade_field(field)
         for key in self.SCHEMAS:

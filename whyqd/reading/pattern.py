@@ -2,6 +2,7 @@
 from typing import ClassVar
 
 from whyqd.config.patterns import PythonPatterns
+from whyqd.config.settings import settings
 from whyqd.dtypes import FieldFamilies, FieldType
 
 
@@ -37,6 +38,13 @@ class PatternParser:
     EXCEL_HOUR: ClassVar[str] = "hH"
     EXCEL_SECOND: ClassVar[str] = "sS"
     EXCEL_PERIOD: ClassVar[str] = "aA"
+    # How long each time field's unit is: the units a duration's ISO 8601 form holds, in the order it is written
+    MICROSECONDS: ClassVar[dict[str, int]] = {
+        DAY: 86_400_000_000,
+        HOUR: 3_600_000_000,
+        MINUTE: 60_000_000,
+        SECOND: 1_000_000,
+    }
     YEAR_FIELDS: ClassVar[frozenset[str]] = frozenset({ANY_YEAR, SHORT_YEAR, FULL_YEAR})
     MONTH_NAMES: ClassVar[frozenset[str]] = frozenset({"MMM", "MMMM"})
     MONTH_FIELDS: ClassVar[frozenset[str]] = frozenset({MONTH, "MM"}) | MONTH_NAMES
@@ -131,7 +139,7 @@ class PatternParser:
         written = []
         for index, (is_field, part) in enumerate(parts):
             if not is_field:
-                dropped = part == "Z" and dtype == FieldType.DATETIME.value
+                dropped = part == settings.UTC_DESIGNATOR and dtype == FieldType.DATETIME.value
                 written.append("" if dropped else f"'{part}'" if any(c.isalpha() for c in part) else part)
                 continue
             before = next((f for is_f, f in reversed(parts[:index]) if is_f), "")
