@@ -7,6 +7,7 @@ import polars as pl
 from whyqd.dtypes import CellType
 from whyqd.models import PolicyModel, RulesModel
 from whyqd.reading.dates import DateParser
+from whyqd.reading.pattern import PatternParser
 from whyqd.reading.reader import BaseReadingParser
 
 
@@ -14,7 +15,7 @@ class DurationParser(BaseReadingParser):
     """Read a `duration` field's cells as ISO 8601, or by a declared pattern's quantities, sharing a date's pattern
     grammar."""
 
-    BOUNDS: ClassVar[dict[str, int]] = {"H": 24, "m": 60, "s": 60}
+    BOUNDS: ClassVar[dict[str, int]] = {PatternParser.HOUR: 24, PatternParser.MINUTE: 60, PatternParser.SECOND: 60}
 
     def __init__(self) -> None:
         super().__init__()
@@ -67,8 +68,9 @@ class DurationParser(BaseReadingParser):
         within = pl.repeat(True, text.len(), eager=True).alias(self.CELL)
         for index, field in enumerate(fields):
             column = found[str(index + 1)].alias(self.CELL)
-            if field == "S":
-                total = total + ("0." + column).cast(pl.Float64).fill_null(0.0) * float(self.dates.MICROSECONDS["s"])
+            if field == PatternParser.FRACTION:
+                seconds = self.dates.MICROSECONDS[PatternParser.SECOND]
+                total = total + ("0." + column).cast(pl.Float64).fill_null(0.0) * float(seconds)
                 continue
             amount = column.cast(pl.Float64).fill_null(0.0)
             total = total + amount * float(self.dates.MICROSECONDS[field[0]])
