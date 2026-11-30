@@ -53,11 +53,10 @@ class DurationParser(BaseReadingParser):
         """Whether each cell is an ISO 8601 duration, holding at least one unit, and its microseconds."""
         found = text.str.extract_groups(self.patterns.DURATION).struct.unnest()
         units = PatternParser.MICROSECONDS
-        groups = {letter: str(index + 2) for index, letter in enumerate(units)}
-        amounts = {letter: found[group].cast(pl.Float64).fill_null(0.0) for letter, group in groups.items()}
-        any_part = found.select(pl.any_horizontal(pl.col(group).is_not_null() for group in groups.values()))
+        amounts = {letter: found[letter].cast(pl.Float64).fill_null(0.0) for letter in units}
+        any_part = found.select(pl.any_horizontal(pl.col(letter).is_not_null() for letter in units))
         total = sum(amounts[letter] * float(units[letter]) for letter in units)
-        negative = found["1"].is_not_null()
+        negative = found["sign"].is_not_null()
         signed = (total * -1.0).zip_with(negative, total).round().cast(pl.Int64).alias(self.CELL)
         return any_part.to_series().alias(self.CELL), signed
 

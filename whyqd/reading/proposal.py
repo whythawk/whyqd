@@ -128,13 +128,13 @@ class ProposalParser:
         text = text.filter(is_text.fill_null(True))
         parts = text.str.extract_groups(p.DATE_PARTS).struct.unnest()
         patterns = []
-        for first, separator, second, last in (
+        for first, separator, again, last in (
             parts.drop_nulls()
-            .select(pl.col("1").str.len_chars(), "2", pl.col("4"), pl.col("5").str.len_chars())
+            .select(pl.col("first").str.len_chars(), "separator", "again", pl.col("last").str.len_chars())
             .unique(maintain_order=True)
             .iter_rows()
         ):
-            if separator != second:
+            if separator != again:
                 continue
             if first == len(self.pattern.FULL_YEAR):
                 patterns += [(pattern.format(separator), ()) for pattern in self.YEAR_FIRST]
@@ -152,8 +152,8 @@ class ProposalParser:
         if text.str.contains(p.DATE_RUN).any():
             patterns.append((self.RUN, ()))
         spaced = text.str.replace_all(p.COMMA, " ", literal=True)
-        day_name = spaced.str.extract_groups(p.DAY_NAME).struct.unnest()["2"]
-        name_day = spaced.str.extract_groups(p.NAME_DAY).struct.unnest()["1"]
+        day_name = spaced.str.extract_groups(p.DAY_NAME).struct.unnest()["name"]
+        name_day = spaced.str.extract_groups(p.NAME_DAY).struct.unnest()["name"]
         shapes = [
             *(self.DAY_NAMES if day_name.is_not_null().any() else ()),
             *(self.NAME_DAYS if name_day.is_not_null().any() else ()),
