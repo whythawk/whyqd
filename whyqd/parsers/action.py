@@ -93,7 +93,7 @@ class ActionParser(SchemaPairParser):
                     # replace the txt with hx
                     parsed_stack = parsed_stack.replace(f"{self.parser.OPEN}{txt}{self.parser.CLOSE}", hx)
                 i_prsed = []
-                for s in self.parser.get_split_terms(script=parsed_stack, by=",", maxsplit=-1):
+                for s in self.parser.get_split_terms(script=parsed_stack, by=self.parser.TERMS, maxsplit=-1):
                     splt = self.parser.get_split_terms(script=s, by=self.parser.SOURCE)
                     if len(splt) == 1:
                         i_prsed.extend(self.parser.get_listed_literal(text=s))
@@ -156,6 +156,7 @@ class ActionParser(SchemaPairParser):
 
         all_fields = [field for s in self.schemas for field in s.get.fields]
         script = self.parser.get_hexed_script(script=script, fields=all_fields)
+        terms = self.parser.TERMS
         modifier_names = set()
         for action in default_actions:
             if action.name in script:
@@ -164,9 +165,9 @@ class ActionParser(SchemaPairParser):
                     # TODO: this isn't right ... modifiers may share a name but have different functions/descriptions
                     action_modifiers = {m.name for m in action.modifiers}
                 for m in action_modifiers.difference(modifier_names):
-                    script = script.replace(m, f",{m},")
+                    script = script.replace(m, f"{terms}{m}{terms}")
                 modifier_names.update(action_modifiers)
-        return ",".join([s.strip() for s in script.split(",") if s.strip()])
+        return terms.join([s.strip() for s in script.split(terms) if s.strip()])
 
     def recover_fields_from_hexed_script(
         self, *, parsed: list | dict, action: BaseSchemaAction

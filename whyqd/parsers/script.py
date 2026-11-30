@@ -30,6 +30,8 @@ class ScriptParser:
     PARAMETER: ClassVar[str] = "::"
     OPEN: ClassVar[str] = "["
     CLOSE: ClassVar[str] = "]"
+    TERMS: ClassVar[str] = ","
+    QUOTE: ClassVar[str] = "'"
 
     def get_action_model(self, *, action: str) -> SchemaActionModel | MorphActionModel | CategoryActionModel | None:
         """An action's settings, by its name in any case, or `None` where no action has it."""
@@ -113,13 +115,13 @@ class ScriptParser:
             pass
         except SyntaxError:
             # `literal_eval` strips special characters, leading to syntax errors
-            if text.startswith("'") and text.endswith("'"):
+            if text.startswith(self.QUOTE) and text.endswith(self.QUOTE):
                 literal = text[1:-1]
         return literal
 
     def get_listed_literal(self, *, text: str) -> list:
         """Each comma-separated part of `text` as `get_literal` reads it."""
-        return [self.get_literal(text=t) for t in text.split(",")]
+        return [self.get_literal(text=t) for t in text.split(self.TERMS)]
 
     def get_hexed_script(self, *, script: str, fields: list[CategoryModel | FieldModel]) -> str:
         """The script with each quoted name of `fields` as its hex, so a name holding the grammar's own characters
@@ -133,6 +135,8 @@ class ScriptParser:
 
 class SchemaPairParser:
     """What every action script's parser shares: the source and destination schemas its terms are found in."""
+
+    SCHEMAS_MISSING: ClassVar[str] = "Schema for both source and destination has not been provided."
 
     def __init__(self) -> None:
         self.parser = ScriptParser()
@@ -157,6 +161,6 @@ class SchemaPairParser:
           ValueError: If either is missing.
         """
         if not schema_source or not schema_destination:
-            raise ValueError("Schema for both source and destination has not been provided.")
+            raise ValueError(self.SCHEMAS_MISSING)
         self.schema_source = schema_source
         self.schema_destination = schema_destination
