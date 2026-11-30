@@ -129,4 +129,4 @@ class MorphParser(SchemaPairParser):
             return [term]
         if len(terms) != 1:
             raise ValueError(f"Morph actions must not be nested. ({term}).")
-        return self.parser.get_split_terms(script=terms[0][1], by=",", maxsplit=-1)
+        return self.parser.get_split_terms(script=terms[0][1], by=self.parser.TERMS, maxsplit=-1)
