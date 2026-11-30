@@ -5,6 +5,8 @@ import unicodedata
 from pathlib import Path
 from typing import ClassVar
 
+from whyqd.config.settings import settings
+
 
 class NameTables:
     """The month, weekday, and day-period names whyqd reads, per language, fixed in `names.json`, an extract of Unicode's
@@ -18,7 +20,7 @@ class NameTables:
     def languages(cls) -> dict:
         """Every language's names, by tag, read from `names.json` once."""
         if cls.held is None:
-            cls.held = json.loads(cls.SOURCE.read_text(encoding="utf-8"))["languages"]
+            cls.held = json.loads(cls.SOURCE.read_text(encoding=settings.FILE_ENCODING))["languages"]
         return cls.held
 
     @classmethod
