@@ -105,7 +105,8 @@ class ProposalParser:
             return self.fact(
                 field=field,
                 code="policy-language",
-                says=f"`{policy.format}` reads every cell by the month names of {self.listed(speakers)}, and no cell "
+                says=f"`{policy.format}` reads every cell by the month names of "
+                f"{FindingModel.listed([f'`{tag}`' for tag in speakers], limit=None)}, and no cell "
                 "says which language the publisher wrote",
             )
         if self.troubled(read) >= troubled:
@@ -250,11 +251,6 @@ class ProposalParser:
         """What makes one of several alike readings the one to propose: fewer warnings, then less declared."""
         declared = policy.model_dump(exclude_none=True)
         return self.warned(readings), len(declared.get("rules", {})) + ("format" in declared)
-
-    def listed(self, tags: list[str]) -> str:
-        """Language tags in words: `` `da` and `en` ``; `` `bs`, `da`, and `en` ``."""
-        quoted = [f"`{tag}`" for tag in tags]
-        return " and ".join(quoted) if len(quoted) < 3 else f"{', '.join(quoted[:-1])}, and {quoted[-1]}"
 
     def described(self, policy: PolicyModel) -> str:
         """A policy in a few words: its format, then its rules."""

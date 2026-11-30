@@ -78,6 +78,7 @@ class DateParser(BaseReadingParser):
     NO_ZONE: ClassVar[str] = "no_zone"
     # The day periods read in every language, with whether each is the afternoon
     DAY_PERIODS: ClassVar[dict[str, bool]] = {"am": False, "a.m.": False, "pm": True, "p.m.": True}
+    meanings: ClassVar[dict[str, set[int]] | None] = None
 
     def __init__(self) -> None:
         super().__init__()
@@ -122,11 +123,23 @@ class DateParser(BaseReadingParser):
         """Every spelling a field reads for a month, with the month's number."""
         table = NameTables.language(rules.language) if rules.language else None
         names = {}
-        for index, entries in enumerate(table["months"] if table else []):
+        for index, entries in enumerate(table[NameTables.MONTHS] if table else []):
             names |= {RulesModel.name_key(entry): f"{index + 1:02d}" for entry in entries}
         for index, entry in enumerate(rules.monthNames):
             names |= {RulesModel.name_key(name): f"{index + 1:02d}" for name in RulesModel.spellings(entry)}
         return names
+
+    @classmethod
+    def month_meanings(cls) -> dict[str, set[int]]:
+        """Every month name in every language whyqd holds, keyed as `RulesModel.name_key` keys a declared one, with each
+        month it means: `listopad` is October in Croatian and November in Czech."""
+        if cls.meanings is None:
+            cls.meanings = {}
+            for entry in NameTables.languages().values():
+                for month, names in enumerate(entry[NameTables.MONTHS], 1):
+                    for name in names:
+                        cls.meanings.setdefault(RulesModel.name_key(name), set()).add(month)
+        return cls.meanings
 
     def weekday_names(self, rules: RulesModel) -> list[str]:
         """Every spelling of a weekday in the field's language, keyed as a cell's is; a weekday is read past."""
@@ -291,7 +304,7 @@ class DateParser(BaseReadingParser):
         year = day_name["year"].zip_with(first, name_day["year"])
         declared = rules.language or rules.monthNames
         meanings = (
-            {key: {int(month)} for key, month in self.month_names(rules).items()} if declared else NameTables.months()
+            {key: {int(month)} for key, month in self.month_names(rules).items()} if declared else self.month_meanings()
         )
         present = name.drop_nulls().unique().to_list()
         months = {key: len(meanings.get(RulesModel.name_key(key), ())) for key in present}
