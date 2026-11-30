@@ -27,9 +27,9 @@ class DateParser(BaseReadingParser):
 
     # A type's canonical patterns, which also read a stored cell's rendering, as `CellType.describe` states it
     CANONICAL: ClassVar[dict[str, list[str]]] = {
-        "date": ["yyyy-MM-dd"],
-        "time": ["HH:mm:ss", "HH:mm:ss.S", "HH:mm"],
-        "datetime": [
+        FieldType.DATE: ["yyyy-MM-dd"],
+        FieldType.TIME: ["HH:mm:ss", "HH:mm:ss.S", "HH:mm"],
+        FieldType.DATETIME: [
             "yyyy-MM-dd'T'HH:mm:ss",
             "yyyy-MM-dd'T'HH:mm:ss.S",
             "yyyy-MM-dd'T'HH:mm",
@@ -37,9 +37,9 @@ class DateParser(BaseReadingParser):
             "yyyy-MM-dd HH:mm:ss.S",
             "yyyy-MM-dd HH:mm",
         ],
-        "month": ["yyyy-MM"],
-        "quarter": ["yyyy-MM"],
-        "year": [PatternParser.FULL_YEAR],
+        FieldType.MONTH: ["yyyy-MM"],
+        FieldType.QUARTER: ["yyyy-MM"],
+        FieldType.YEAR: [PatternParser.FULL_YEAR],
     }
     # A period names no day, and a year no month, so its date is first read at the period's start
     DEFAULTS: ClassVar[dict[str, str]] = {"M": "1", "d": "1"}
@@ -60,9 +60,9 @@ class DateParser(BaseReadingParser):
     # Each type's text for Polars to check, once the declared rules have read a cell: never Polars' own `%y` or `%b`,
     # which take a fixed century and the machine's month names
     ISO: ClassVar[dict[str, tuple[str, str, str]]] = {
-        "date": ("{}-{}-{}", "yMd", "%Y-%m-%d"),
-        "time": ("{}:{}:{}.{}", "HmsS", "%H:%M:%S%.f"),
-        "datetime": ("{}-{}-{} {}:{}:{}.{}", "yMdHmsS", "%Y-%m-%d %H:%M:%S%.f"),
+        FieldType.DATE: ("{}-{}-{}", "yMd", "%Y-%m-%d"),
+        FieldType.TIME: ("{}:{}:{}.{}", "HmsS", "%H:%M:%S%.f"),
+        FieldType.DATETIME: ("{}-{}-{} {}:{}:{}.{}", "yMdHmsS", "%Y-%m-%d %H:%M:%S%.f"),
     }
     YEAR_WIDTH: ClassVar[int] = 4
     FIELD_WIDTH: ClassVar[int] = 2
@@ -318,7 +318,7 @@ class DateParser(BaseReadingParser):
 
     def iso_date(self, *, year: pl.Series, month: pl.Series, day: pl.Series) -> pl.Series:
         """A date from its year, month, and day as text, null where no such day exists."""
-        written, _, form = self.ISO[FieldType.DATE.value]
+        written, _, form = self.ISO[FieldType.DATE]
         frame = pl.DataFrame({"y": year, "M": month, "d": day})
         width = self.FIELD_WIDTH
         joined = frame.select(
