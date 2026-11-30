@@ -283,7 +283,10 @@ class PolicyModel(BaseModel):
         fields = [{text for is_field, text in grammar.parts(pattern) if is_field} for pattern in patterns]
         for pattern, held in zip(patterns, fields, strict=True):
             needed = grammar.NEEDED.get(dtype, frozenset())
-            letters = {field[0].replace("h", "H").replace("Q", "M") for field in held}
+            letters = {
+                field[0].replace(grammar.HOUR_12, grammar.HOUR).replace(grammar.QUARTER, grammar.MONTH)
+                for field in held
+            }
             if (
                 held - grammar.READABLE[dtype]
                 or not needed <= letters
@@ -300,7 +303,7 @@ class PolicyModel(BaseModel):
                 f"Field `{name}` needs `rules.yearStart` with a `yy` pattern, and only then: `yy` does not say which "
                 "century. Declare both, or neither. [whyqd:policy-year-start]"
             )
-        if every & grammar.NAME_FIELDS and not rules.language and not (rules.monthNames and "E" not in str(every)):
+        if every & grammar.NAME_FIELDS and not rules.language and not (rules.monthNames and grammar.WEEKDAY not in str(every)):
             raise ValueError(
                 f"Field `{name}` has names in its pattern, so it needs `rules.language`, such as `de`, to say which "
                 "names they are. [whyqd:policy-names]"

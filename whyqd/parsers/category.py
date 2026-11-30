@@ -39,7 +39,7 @@ class CategoryParser(SchemaPairParser):
             holds none.
         """
         if not self.schema_source or not self.schema_destination:
-            raise ValueError("Schema for both source and destination has not been provided.")
+            raise ValueError(self.SCHEMAS_MISSING)
         script = self.hexed_by_part(script=script)
         parsed = action.parse(script=script)
         destination, category, source, assigned, unassigned = None, None, None, None, None
@@ -222,5 +222,5 @@ class CategoryParser(SchemaPairParser):
             raise ValueError(f"Category assignment actions must not be nested. ({text}).")
         return [
             self.parser.get_literal(text=t)
-            for t in self.parser.get_split_terms(script=terms[0][1], by=",", maxsplit=-1)
+            for t in self.parser.get_split_terms(script=terms[0][1], by=self.parser.TERMS, maxsplit=-1)
         ]

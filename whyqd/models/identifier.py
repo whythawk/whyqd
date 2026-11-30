@@ -30,14 +30,16 @@ class IdentifierParser:
     kept as written, so a 1.x definition keeps its UUIDv4s.
     """
 
-    _VERSION: ClassVar[int] = 7 << 76
-    _VARIANT: ClassVar[int] = 0b10 << 62
+    _VERSION_AT: ClassVar[int] = 76
+    _VARIANT_AT: ClassVar[int] = 62
+    _VERSION: ClassVar[int] = 7 << _VERSION_AT
+    _VARIANT: ClassVar[int] = 0b10 << _VARIANT_AT
 
     def new(self) -> UUID:
         """A new UUIDv7."""
         value = (time.time_ns() // 1_000_000 & (1 << 48) - 1) << 80 | int.from_bytes(os.urandom(10))
-        value = value & ~(0xF << 76) | self._VERSION
-        value = value & ~(0b11 << 62) | self._VARIANT
+        value = value & ~(0xF << self._VERSION_AT) | self._VERSION
+        value = value & ~(0b11 << self._VARIANT_AT) | self._VARIANT
         return UUID(int=value)
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
+from whyqd.config.settings import settings
 from whyqd.dtypes import FindingKind, MimeType, Place, SettingSource
 from whyqd.models.policy import PolicyModel
 
@@ -44,6 +45,17 @@ class FindingModel(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.message} [whyqd:{self.code}]"
+
+    @staticmethod
+    def listed(items: list, limit: int | None = settings.REPORT_PLACES) -> str:
+        """Items in words for a message, up to `limit`, by default the number of places a report names: `2 and 3`;
+        `1, 2, and 3`; `1, 2, and 98 more`. With no limit, every item."""
+        shown = [str(i) for i in items[:limit]]
+        if limit is not None and len(items) > limit:
+            return f"{', '.join(shown)}, and {len(items) - limit} more"
+        if len(shown) < 3:
+            return " and ".join(shown)
+        return f"{', '.join(shown[:-1])}, and {shown[-1]}"
 
 
 class ProposalModel(BaseModel):

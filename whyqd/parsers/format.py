@@ -80,7 +80,7 @@ class FormatParser:
             raise ValueError(
                 f"`{kind}` is not a kind of definition. Name one of {', '.join(self.KINDS)}. [whyqd:definition-kind]"
             )
-        return json.loads((self.JSON_SCHEMAS / version / f"{kind}.json").read_text(encoding="utf-8"))
+        return json.loads((self.JSON_SCHEMAS / version / f"{kind}.json").read_text(encoding=settings.FILE_ENCODING))
 
     def generate_json_schema(self, *, kind: str) -> dict:
         """The current format's JSON Schema for `kind`, generated from the models, in Pydantic's validation mode."""
@@ -100,7 +100,7 @@ class FormatParser:
         directory.mkdir(parents=True, exist_ok=True)
         for kind in self.KINDS:
             written = json.dumps(self.generate_json_schema(kind=kind), indent=2, ensure_ascii=False)
-            (directory / f"{kind}.json").write_text(f"{written}\n", encoding="utf-8")
+            (directory / f"{kind}.json").write_text(f"{written}\n", encoding=settings.FILE_ENCODING)
 
     def check(self, *, version: str) -> None:
         if version not in settings.FORMAT_VERSIONS:
@@ -186,7 +186,7 @@ class FormatParser:
                     f"`{key}` on `{where}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}"
                 )
         if isinstance(value.get("updated"), str):
-            value["updated"] = value["updated"].removesuffix("Z")
+            value["updated"] = value["updated"].removesuffix(settings.UTC_DESIGNATOR)
         for field in value.get("fields") or []:
             self.downgrade_field(field)
         for key in self.SCHEMAS:

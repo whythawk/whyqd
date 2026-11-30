@@ -6,7 +6,7 @@ from pydantic import AfterValidator
 
 
 class UtcParser:
-    """Times whyqd records about itself: aware, in UTC, written with `Z`.
+    """Times whyqd records about itself: aware, in UTC, written with `Z` (`Settings.UTC_DESIGNATOR`).
 
     A naive time is read as UTC, since 1.x wrote its times naive in UTC; a time in another zone is converted.
 

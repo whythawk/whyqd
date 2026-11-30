@@ -50,13 +50,17 @@ class PolarsPatterns:
     # A date's shapes that read undeclared: day and month as numbers in either order, each separator captured, since
     # Rust's `regex` has no backreference to require the same one twice; digits run together as `yyyyMMdd`; and a
     # day, a month's name, and a year, either of the first two first, once commas are spaces
-    DATE_ORDER: ClassVar[str] = r"^([0-9]{1,2})([/.-])([0-9]{1,2})([/.-])([0-9]{4})$"
-    DATE_RUN: ClassVar[str] = r"^([0-9]{4})([0-9]{2})([0-9]{2})$"
-    DAY_NAME: ClassVar[str] = r"^([0-9]+)\s+(\S+)\s+([0-9]{4})$"
-    NAME_DAY: ClassVar[str] = r"^(\S+)\s+([0-9]+)\s+([0-9]{4})$"
+    DATE_ORDER: ClassVar[str] = (
+        r"^(?P<first>[0-9]{1,2})(?P<separator>[/.-])(?P<second>[0-9]{1,2})(?P<again>[/.-])(?P<year>[0-9]{4})$"
+    )
+    DATE_RUN: ClassVar[str] = r"^(?P<year>[0-9]{4})(?P<month>[0-9]{2})(?P<day>[0-9]{2})$"
+    DAY_NAME: ClassVar[str] = r"^(?P<day>[0-9]+)\s+(?P<name>\S+)\s+(?P<year>[0-9]{4})$"
+    NAME_DAY: ClassVar[str] = r"^(?P<name>\S+)\s+(?P<day>[0-9]+)\s+(?P<year>[0-9]{4})$"
     # A date of three numbers, each part and separator captured, whatever their order or the year's length, for the
     # declarations a proposal tries
-    DATE_PARTS: ClassVar[str] = r"^([0-9]+)([/.-])([0-9]+)([/.-])([0-9]+)$"
+    DATE_PARTS: ClassVar[str] = (
+        r"^(?P<first>[0-9]+)(?P<separator>[/.-])(?P<second>[0-9]+)(?P<again>[/.-])(?P<last>[0-9]+)$"
+    )
     # A character between two digits, the decimal or group mark a proposal may declare; and two digits grouped before
     # the last three, Indian grouping's shape
     MARK_BETWEEN: ClassVar[str] = r"[0-9][^0-9][0-9]"
@@ -67,15 +71,20 @@ class PolarsPatterns:
         r"|oct(ober)?|nov(ember)?|dec(ember)?)\b\.?[0-9\s/.,-]*$"
     )
 
-    # An ISO 8601 duration of days, hours, minutes, and seconds, each captured, with no years or months
-    DURATION: ClassVar[str] = r"^(-)?P(?:([0-9]+)D)?(?:T(?:([0-9]+)H)?(?:([0-9]+)M)?(?:([0-9]+(?:\.[0-9]+)?)S)?)?$"
+    # An ISO 8601 duration of days, hours, minutes, and seconds, each captured under its date pattern's letter, with no
+    # years or months
+    DURATION: ClassVar[str] = (
+        r"^(?P<sign>-)?P(?:(?P<d>[0-9]+)D)?"
+        r"(?:T(?:(?P<H>[0-9]+)H)?(?:(?P<m>[0-9]+)M)?(?:(?P<s>[0-9]+(?:\.[0-9]+)?)S)?)?$"
+    )
 
     # A time left on a date's cell, which reads with it; and an offset on a datetime's cell, split from what it follows
     TIME_TAIL: ClassVar[str] = r"(?:[ T][0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?)?"
     TIME_AT_END: ClassVar[str] = r"[ T]([0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?)$"
     NOT_ZERO: ClassVar[str] = "[1-9]"
     OFFSET: ClassVar[str] = (
-        r"^(.*[0-9]:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?[^0-9 ]+)?)\s*(Z|[+-][0-9]{2}(?::?[0-9]{2})?)$"
+        r"^(?P<clock>.*[0-9]:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?[^0-9 ]+)?)\s*"
+        r"(?P<offset>Z|[+-][0-9]{2}(?::?[0-9]{2})?)$"
     )
     SERIAL: ClassVar[str] = r"^[0-9]{1,7}(?:\.[0-9]+)?$"
     # Seconds since 1970, of any length
@@ -146,7 +155,7 @@ class PolarsPatterns:
         """A whole number in its marks, ungrouped or in groups of any of `shapes`, each the last group's size and the
         size of those before it."""
         point = re.escape(decimal)
-        whole = "[0-9]+"
+        whole = PolarsPatterns.DIGIT_RUN
         if group:
             mark = re.escape(group)
             whole += "".join(

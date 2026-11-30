@@ -1,7 +1,14 @@
 # SPDX-License-Identifier: BSD-3-Clause
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Encoding(NamedTuple):
+    """An encoding a dialect may declare: the Python codec that decodes it, and the labels that name it."""
+
+    codec: str
+    labels: tuple[str, ...]
 
 
 class Settings(BaseSettings):
@@ -12,6 +19,8 @@ class Settings(BaseSettings):
     FORMAT_VERSIONS: ClassVar[tuple[str, ...]] = ("1.x", "2.0")
     FORMAT_CURRENT: ClassVar[str] = "2.0"
     CHECKSUM_ALGORITHM: ClassVar[str] = "BLAKE2b-512"
+    # ISO 8601's mark of a time in UTC, which whyqd's saved times carry and a cell's may
+    UTC_DESIGNATOR: ClassVar[str] = "Z"
     # What a report shows, so the same file gives the same report anywhere: its places named in a finding, and its
     # preview's rows from the top and the end, the length of a cell, and the length of a line
     REPORT_PLACES: ClassVar[int] = 100
@@ -28,19 +37,19 @@ class Settings(BaseSettings):
     ENCODING_SHORTLIST: ClassVar[tuple[str, ...]] = (ENCODING_DEFAULT, ENCODING_FALLBACK, "macintosh")
     # The encodings a dialect may declare, by the WHATWG Encoding Standard's name in lower case, each with its labels
     # (https://encoding.spec.whatwg.org/#names-and-labels) and the Python codec that decodes it as the standard does
-    ENCODINGS: ClassVar[dict[str, dict]] = {
-        "utf-8": {
-            "codec": "utf-8",
-            "labels": ("unicode-1-1-utf-8", "unicode11utf8", "unicode20utf8", "utf-8", "utf8", "x-unicode20utf8"),
-        },
-        "utf-16le": {
-            "codec": "utf-16-le",
-            "labels": ("csunicode", "iso-10646-ucs-2", "ucs-2", "unicode", "unicodefeff", "utf-16", "utf-16le"),
-        },
-        "utf-16be": {"codec": "utf-16-be", "labels": ("unicodefffe", "utf-16be")},
-        "windows-1252": {
-            "codec": "cp1252",
-            "labels": (
+    ENCODINGS: ClassVar[dict[str, Encoding]] = {
+        "utf-8": Encoding(
+            codec="utf-8",
+            labels=("unicode-1-1-utf-8", "unicode11utf8", "unicode20utf8", "utf-8", "utf8", "x-unicode20utf8"),
+        ),
+        "utf-16le": Encoding(
+            codec="utf-16-le",
+            labels=("csunicode", "iso-10646-ucs-2", "ucs-2", "unicode", "unicodefeff", "utf-16", "utf-16le"),
+        ),
+        "utf-16be": Encoding(codec="utf-16-be", labels=("unicodefffe", "utf-16be")),
+        "windows-1252": Encoding(
+            codec="cp1252",
+            labels=(
                 "ansi_x3.4-1968",
                 "ascii",
                 "cp1252",
@@ -59,10 +68,12 @@ class Settings(BaseSettings):
                 "windows-1252",
                 "x-cp1252",
             ),
-        },
-        "macintosh": {"codec": "mac_roman", "labels": ("csmacintosh", "mac", "macintosh", "x-mac-roman")},
+        ),
+        "macintosh": Encoding(codec="mac_roman", labels=("csmacintosh", "mac", "macintosh", "x-mac-roman")),
     }
-    model_config = SettingsConfigDict(case_sensitive=True, env_file=".env", env_file_encoding="utf-8")
+    # whyqd's own files: its definitions, their JSON Schemas, its names, its version, and this file's `.env`
+    FILE_ENCODING: ClassVar[str] = "utf-8"
+    model_config = SettingsConfigDict(case_sensitive=True, env_file=".env", env_file_encoding=FILE_ENCODING)
 
 
 settings = Settings()

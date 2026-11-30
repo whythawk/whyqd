@@ -6,6 +6,7 @@ from typing import ClassVar, NamedTuple
 import polars as pl
 
 from whyqd.config.names import NameTables
+from whyqd.config.settings import settings
 from whyqd.dtypes import CellType, FieldFamilies, FieldType, ReadingWarning, RefusalReason, SerialDate
 from whyqd.models import PolicyModel, RulesModel
 from whyqd.reading.pattern import PatternParser
@@ -27,9 +28,9 @@ class DateParser(BaseReadingParser):
 
     # A type's canonical patterns, which also read a stored cell's rendering, as `CellType.describe` states it
     CANONICAL: ClassVar[dict[str, list[str]]] = {
-        "date": ["yyyy-MM-dd"],
-        "time": ["HH:mm:ss", "HH:mm:ss.S", "HH:mm"],
-        "datetime": [
+        FieldType.DATE: ["yyyy-MM-dd"],
+        FieldType.TIME: ["HH:mm:ss", "HH:mm:ss.S", "HH:mm"],
+        FieldType.DATETIME: [
             "yyyy-MM-dd'T'HH:mm:ss",
             "yyyy-MM-dd'T'HH:mm:ss.S",
             "yyyy-MM-dd'T'HH:mm",
@@ -37,12 +38,12 @@ class DateParser(BaseReadingParser):
             "yyyy-MM-dd HH:mm:ss.S",
             "yyyy-MM-dd HH:mm",
         ],
-        "month": ["yyyy-MM"],
-        "quarter": ["yyyy-MM"],
-        "year": [PatternParser.FULL_YEAR],
+        FieldType.MONTH: ["yyyy-MM"],
+        FieldType.QUARTER: ["yyyy-MM"],
+        FieldType.YEAR: [PatternParser.FULL_YEAR],
     }
     # A period names no day, and a year no month, so its date is first read at the period's start
-    DEFAULTS: ClassVar[dict[str, str]] = {"M": "1", "d": "1"}
+    DEFAULTS: ClassVar[dict[str, str]] = {PatternParser.MONTH: "1", PatternParser.DAY: "1"}
     QUARTER_MONTHS: ClassVar[int] = 3
     HALF_DAY: ClassVar[int] = 12
     NO_HOUR: ClassVar[str] = "99"
@@ -60,17 +61,16 @@ class DateParser(BaseReadingParser):
     # Each type's text for Polars to check, once the declared rules have read a cell: never Polars' own `%y` or `%b`,
     # which take a fixed century and the machine's month names
     ISO: ClassVar[dict[str, tuple[str, str, str]]] = {
-        "date": ("{}-{}-{}", "yMd", "%Y-%m-%d"),
-        "time": ("{}:{}:{}.{}", "HmsS", "%H:%M:%S%.f"),
-        "datetime": ("{}-{}-{} {}:{}:{}.{}", "yMdHmsS", "%Y-%m-%d %H:%M:%S%.f"),
+        FieldType.DATE: ("{}-{}-{}", "yMd", "%Y-%m-%d"),
+        FieldType.TIME: ("{}:{}:{}.{}", "HmsS", "%H:%M:%S%.f"),
+        FieldType.DATETIME: ("{}-{}-{} {}:{}:{}.{}", "yMdHmsS", "%Y-%m-%d %H:%M:%S%.f"),
     }
     YEAR_WIDTH: ClassVar[int] = 4
     FIELD_WIDTH: ClassVar[int] = 2
-    ISO_WIDTHS: ClassVar[dict[str, int]] = {"y": YEAR_WIDTH, "S": 1}
+    ISO_WIDTHS: ClassVar[dict[str, int]] = {PatternParser.ANY_YEAR: YEAR_WIDTH, PatternParser.FRACTION: 1}
     CENTURY: ClassVar[int] = 100
     TIME_UNIT: ClassVar[str] = "us"
-    # Each unit a duration's ISO 8601 form holds, in the order it is written
-    MICROSECONDS: ClassVar[dict[str, int]] = {"d": 86_400_000_000, "H": 3_600_000_000, "m": 60_000_000, "s": 1_000_000}
+    MINUTES_AN_HOUR: ClassVar[int] = 60
     # A temporal reading's own columns: two patterns reading a cell differently, a cell naming a real date or time,
     # and a cell with no offset beside those with one
     TWICE: ClassVar[str] = "twice"
@@ -78,6 +78,7 @@ class DateParser(BaseReadingParser):
     NO_ZONE: ClassVar[str] = "no_zone"
     # The day periods read in every language, with whether each is the afternoon
     DAY_PERIODS: ClassVar[dict[str, bool]] = {"am": False, "a.m.": False, "pm": True, "p.m.": True}
+    meanings: ClassVar[dict[str, set[int]] | None] = None
 
     def __init__(self) -> None:
         super().__init__()
@@ -99,14 +100,15 @@ class DateParser(BaseReadingParser):
             beside = [written[i][0] for i in (index - 1, index + 1) if 0 <= i < len(written)]
             if text in self.pattern.MONTH_NAMES:
                 captured = p.names(list(self.month_names(rules)))
-            elif text[0] == "E":
+            elif text[0] == self.pattern.WEEKDAY:
                 captured = p.names(self.weekday_names(rules))
-            elif text == "a":
+            elif text == self.pattern.PERIOD:
                 captured = p.names(list(self.day_period_names(rules)))
-            elif (quantities and not fields) or text == "S":
+            elif (quantities and not fields) or text == self.pattern.FRACTION:
                 captured = p.DIGIT_RUN
             elif any(beside):
-                captured = p.digits(self.YEAR_WIDTH if text[0] == "y" and len(text) != 2 else len(text))
+                short = text == self.pattern.SHORT_YEAR
+                captured = p.digits(self.YEAR_WIDTH if text[0] == self.pattern.ANY_YEAR and not short else len(text))
             else:
                 captured = p.digits(*self.pattern.WIDTHS[text])
             regex.append(p.captured(captured))
@@ -121,11 +123,23 @@ class DateParser(BaseReadingParser):
         """Every spelling a field reads for a month, with the month's number."""
         table = NameTables.language(rules.language) if rules.language else None
         names = {}
-        for index, entries in enumerate(table["months"] if table else []):
+        for index, entries in enumerate(table[NameTables.MONTHS] if table else []):
             names |= {RulesModel.name_key(entry): f"{index + 1:02d}" for entry in entries}
         for index, entry in enumerate(rules.monthNames):
             names |= {RulesModel.name_key(name): f"{index + 1:02d}" for name in RulesModel.spellings(entry)}
         return names
+
+    @classmethod
+    def month_meanings(cls) -> dict[str, set[int]]:
+        """Every month name in every language whyqd holds, keyed as `RulesModel.name_key` keys a declared one, with each
+        month it means: `listopad` is October in Croatian and November in Czech."""
+        if cls.meanings is None:
+            cls.meanings = {}
+            for entry in NameTables.languages().values():
+                for month, names in enumerate(entry[NameTables.MONTHS], 1):
+                    for name in names:
+                        cls.meanings.setdefault(RulesModel.name_key(name), set()).add(month)
+        return cls.meanings
 
     def weekday_names(self, rules: RulesModel) -> list[str]:
         """Every spelling of a weekday in the field's language, keyed as a cell's is; a weekday is read past."""
@@ -165,10 +179,13 @@ class DateParser(BaseReadingParser):
             if field == self.pattern.SHORT_YEAR:
                 column = (rules.yearStart + ((column.cast(pl.Int64) - rules.yearStart) % self.CENTURY)).cast(pl.String)
             parts[field[0]] = column
-        if "Q" in parts:
-            parts["M"] = (parts["Q"].cast(pl.Int64) * self.QUARTER_MONTHS - (self.QUARTER_MONTHS - 1)).cast(pl.String)
-        if "h" in parts:
-            parts["H"] = self.twenty_four_hour(hours=parts["h"], periods=parts["a"], rules=rules)
+        grammar = self.pattern
+        if grammar.QUARTER in parts:
+            months = parts[grammar.QUARTER].cast(pl.Int64) * self.QUARTER_MONTHS - (self.QUARTER_MONTHS - 1)
+            parts[grammar.MONTH] = months.cast(pl.String)
+        if grammar.HOUR_12 in parts:
+            hours = parts[grammar.HOUR_12]
+            parts[grammar.HOUR] = self.twenty_four_hour(hours=hours, periods=parts[grammar.PERIOD], rules=rules)
         written, letters, form = self.ISO[dtype]
         frame = pl.DataFrame(
             {
@@ -271,23 +288,23 @@ class DateParser(BaseReadingParser):
         p = self.patterns
         fits, twice, value = read
         order = text.str.extract_groups(p.DATE_ORDER).struct.unnest()
-        same = (order["2"] == order["4"]).fill_null(False)
-        day_first = self.iso_date(year=order["5"], month=order["3"], day=order["1"])
-        month_first = self.iso_date(year=order["5"], month=order["1"], day=order["3"])
+        same = (order["separator"] == order["again"]).fill_null(False)
+        day_first = self.iso_date(year=order["year"], month=order["second"], day=order["first"])
+        month_first = self.iso_date(year=order["year"], month=order["first"], day=order["second"])
         two_days = (day_first != month_first).fill_null(False)
         ordered = day_first.fill_null(month_first)
         run = text.str.extract_groups(p.DATE_RUN).struct.unnest()
-        joined = self.iso_date(year=run["1"], month=run["2"], day=run["3"])
+        joined = self.iso_date(year=run["year"], month=run["month"], day=run["day"])
         spaced = text.str.replace_all(p.COMMA, " ", literal=True)
         day_name = spaced.str.extract_groups(p.DAY_NAME).struct.unnest()
         name_day = spaced.str.extract_groups(p.NAME_DAY).struct.unnest()
-        first = day_name["1"].is_not_null()
-        name = self.name_keys(day_name["2"].zip_with(first, name_day["1"]))
-        day = day_name["1"].zip_with(first, name_day["2"])
-        year = day_name["3"].zip_with(first, name_day["3"])
+        first = day_name["day"].is_not_null()
+        name = self.name_keys(day_name["name"].zip_with(first, name_day["name"]))
+        day = day_name["day"].zip_with(first, name_day["day"])
+        year = day_name["year"].zip_with(first, name_day["year"])
         declared = rules.language or rules.monthNames
         meanings = (
-            {key: {int(month)} for key, month in self.month_names(rules).items()} if declared else NameTables.months()
+            {key: {int(month)} for key, month in self.month_names(rules).items()} if declared else self.month_meanings()
         )
         present = name.drop_nulls().unique().to_list()
         months = {key: len(meanings.get(RulesModel.name_key(key), ())) for key in present}
@@ -299,8 +316,8 @@ class DateParser(BaseReadingParser):
             year=year, month=name.replace_strict(month, default=None, return_dtype=pl.String), day=day
         )
         shapes = (
-            (order["1"].is_not_null() & same, two_days, ordered, ReadingWarning.DATE_ORDER),
-            (run["1"].is_not_null(), None, joined, ReadingWarning.DATE_ORDER),
+            (order["first"].is_not_null() & same, two_days, ordered, ReadingWarning.DATE_ORDER),
+            (run["year"].is_not_null(), None, joined, ReadingWarning.DATE_ORDER),
             (count > 0, count > 1, dated, ReadingWarning.MONTH_NAME),
         )
         nothing = pl.repeat(False, text.len(), eager=True)
@@ -318,12 +335,16 @@ class DateParser(BaseReadingParser):
 
     def iso_date(self, *, year: pl.Series, month: pl.Series, day: pl.Series) -> pl.Series:
         """A date from its year, month, and day as text, null where no such day exists."""
-        written, _, form = self.ISO[FieldType.DATE.value]
-        frame = pl.DataFrame({"y": year, "M": month, "d": day})
+        written, _, form = self.ISO[FieldType.DATE]
+        grammar = self.pattern
+        frame = pl.DataFrame({grammar.ANY_YEAR: year, grammar.MONTH: month, grammar.DAY: day})
         width = self.FIELD_WIDTH
-        joined = frame.select(
-            pl.format(written, pl.col("y"), pl.col("M").str.zfill(width), pl.col("d").str.zfill(width)).alias(self.CELL)
-        )[self.CELL]
+        columns = [
+            pl.col(grammar.ANY_YEAR),
+            pl.col(grammar.MONTH).str.zfill(width),
+            pl.col(grammar.DAY).str.zfill(width),
+        ]
+        joined = frame.select(pl.format(written, *columns).alias(self.CELL))[self.CELL]
         return joined.str.to_date(form, strict=False)
 
     def serial_date(self, serial: str, system: SerialDate) -> datetime | None:
@@ -369,8 +390,8 @@ class DateParser(BaseReadingParser):
         """Each datetime cell's text without its offset, and the offsets, where any cell states one or a zone is
         declared, so the column is read in a zone."""
         found = text.str.extract_groups(self.patterns.OFFSET).struct.unnest()
-        stated = found["2"].alias(self.CELL)
-        text = found["1"].alias(self.CELL).zip_with(stated.is_not_null(), text)
+        stated = found["offset"].alias(self.CELL)
+        text = found["clock"].alias(self.CELL).zip_with(stated.is_not_null(), text)
         return text, stated if stated.is_not_null().any() or zone else None
 
     def stored_read(
@@ -390,7 +411,8 @@ class DateParser(BaseReadingParser):
         unchanged = pl.repeat(False, value.len(), eager=True)
         minutes = {cell: self.offset_minutes(cell) for cell in offsets.drop_nulls().unique().to_list()}
         shift = pl.Series(self.CELL, [minutes.get(o, 0) for o in offsets.to_list()], dtype=pl.Int64)
-        utc = value.dt.replace_time_zone(self.UTC) - shift.cast(pl.Duration(self.TIME_UNIT)) * self.MICROSECONDS["m"]
+        minute = self.pattern.MICROSECONDS[self.pattern.MINUTE]
+        utc = value.dt.replace_time_zone(self.UTC) - shift.cast(pl.Duration(self.TIME_UNIT)) * minute
         from_offset = utc.dt.convert_time_zone(target).alias(self.CELL)
         if zone is None:
             nothing = pl.repeat(None, value.len(), eager=True, dtype=from_offset.dtype).alias(self.CELL)
@@ -402,10 +424,10 @@ class DateParser(BaseReadingParser):
 
     def offset_minutes(self, offset: str) -> int:
         """A cell's offset from UTC, in minutes: `Z`, `+01`, `+0100`, or `-05:30`."""
-        if offset == "Z":
+        if offset == settings.UTC_DESIGNATOR:
             return 0
         digits = offset[1:].replace(":", "")
-        minutes = int(digits[:2]) * 60 + int(digits[2:] or 0)
+        minutes = int(digits[:2]) * self.MINUTES_AN_HOUR + int(digits[2:] or 0)
         return -minutes if offset[0] == "-" else minutes
 
     def temporal_frame(
