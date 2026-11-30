@@ -275,20 +275,20 @@ class DateParser(BaseReadingParser):
         p = self.patterns
         fits, twice, value = read
         order = text.str.extract_groups(p.DATE_ORDER).struct.unnest()
-        same = (order["2"] == order["4"]).fill_null(False)
-        day_first = self.iso_date(year=order["5"], month=order["3"], day=order["1"])
-        month_first = self.iso_date(year=order["5"], month=order["1"], day=order["3"])
+        same = (order["separator"] == order["again"]).fill_null(False)
+        day_first = self.iso_date(year=order["year"], month=order["second"], day=order["first"])
+        month_first = self.iso_date(year=order["year"], month=order["first"], day=order["second"])
         two_days = (day_first != month_first).fill_null(False)
         ordered = day_first.fill_null(month_first)
         run = text.str.extract_groups(p.DATE_RUN).struct.unnest()
-        joined = self.iso_date(year=run["1"], month=run["2"], day=run["3"])
+        joined = self.iso_date(year=run["year"], month=run["month"], day=run["day"])
         spaced = text.str.replace_all(p.COMMA, " ", literal=True)
         day_name = spaced.str.extract_groups(p.DAY_NAME).struct.unnest()
         name_day = spaced.str.extract_groups(p.NAME_DAY).struct.unnest()
-        first = day_name["1"].is_not_null()
-        name = self.name_keys(day_name["2"].zip_with(first, name_day["1"]))
-        day = day_name["1"].zip_with(first, name_day["2"])
-        year = day_name["3"].zip_with(first, name_day["3"])
+        first = day_name["day"].is_not_null()
+        name = self.name_keys(day_name["name"].zip_with(first, name_day["name"]))
+        day = day_name["day"].zip_with(first, name_day["day"])
+        year = day_name["year"].zip_with(first, name_day["year"])
         declared = rules.language or rules.monthNames
         meanings = (
             {key: {int(month)} for key, month in self.month_names(rules).items()} if declared else NameTables.months()
@@ -303,8 +303,8 @@ class DateParser(BaseReadingParser):
             year=year, month=name.replace_strict(month, default=None, return_dtype=pl.String), day=day
         )
         shapes = (
-            (order["1"].is_not_null() & same, two_days, ordered, ReadingWarning.DATE_ORDER),
-            (run["1"].is_not_null(), None, joined, ReadingWarning.DATE_ORDER),
+            (order["first"].is_not_null() & same, two_days, ordered, ReadingWarning.DATE_ORDER),
+            (run["year"].is_not_null(), None, joined, ReadingWarning.DATE_ORDER),
             (count > 0, count > 1, dated, ReadingWarning.MONTH_NAME),
         )
         nothing = pl.repeat(False, text.len(), eager=True)
@@ -377,8 +377,8 @@ class DateParser(BaseReadingParser):
         """Each datetime cell's text without its offset, and the offsets, where any cell states one or a zone is
         declared, so the column is read in a zone."""
         found = text.str.extract_groups(self.patterns.OFFSET).struct.unnest()
-        stated = found["2"].alias(self.CELL)
-        text = found["1"].alias(self.CELL).zip_with(stated.is_not_null(), text)
+        stated = found["offset"].alias(self.CELL)
+        text = found["clock"].alias(self.CELL).zip_with(stated.is_not_null(), text)
         return text, stated if stated.is_not_null().any() or zone else None
 
     def stored_read(
