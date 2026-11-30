@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     FORMAT_VERSIONS: ClassVar[tuple[str, ...]] = ("1.x", "2.0")
     FORMAT_CURRENT: ClassVar[str] = "2.0"
     CHECKSUM_ALGORITHM: ClassVar[str] = "BLAKE2b-512"
+    # ISO 8601's mark of a time in UTC, which whyqd's saved times carry and a cell's may
+    UTC_DESIGNATOR: ClassVar[str] = "Z"
     # What a report shows, so the same file gives the same report anywhere: its places named in a finding, and its
     # preview's rows from the top and the end, the length of a cell, and the length of a line
     REPORT_PLACES: ClassVar[int] = 100

@@ -6,6 +6,7 @@ from typing import ClassVar, NamedTuple
 import polars as pl
 
 from whyqd.config.names import NameTables
+from whyqd.config.settings import settings
 from whyqd.dtypes import CellType, FieldFamilies, FieldType, ReadingWarning, RefusalReason, SerialDate
 from whyqd.models import PolicyModel, RulesModel
 from whyqd.reading.pattern import PatternParser
@@ -69,13 +70,7 @@ class DateParser(BaseReadingParser):
     ISO_WIDTHS: ClassVar[dict[str, int]] = {PatternParser.ANY_YEAR: YEAR_WIDTH, PatternParser.FRACTION: 1}
     CENTURY: ClassVar[int] = 100
     TIME_UNIT: ClassVar[str] = "us"
-    # Each unit a duration's ISO 8601 form holds, in the order it is written
-    MICROSECONDS: ClassVar[dict[str, int]] = {
-        PatternParser.DAY: 86_400_000_000,
-        PatternParser.HOUR: 3_600_000_000,
-        PatternParser.MINUTE: 60_000_000,
-        PatternParser.SECOND: 1_000_000,
-    }
+    MINUTES_AN_HOUR: ClassVar[int] = 60
     # A temporal reading's own columns: two patterns reading a cell differently, a cell naming a real date or time,
     # and a cell with no offset beside those with one
     TWICE: ClassVar[str] = "twice"
@@ -403,7 +398,8 @@ class DateParser(BaseReadingParser):
         unchanged = pl.repeat(False, value.len(), eager=True)
         minutes = {cell: self.offset_minutes(cell) for cell in offsets.drop_nulls().unique().to_list()}
         shift = pl.Series(self.CELL, [minutes.get(o, 0) for o in offsets.to_list()], dtype=pl.Int64)
-        utc = value.dt.replace_time_zone(self.UTC) - shift.cast(pl.Duration(self.TIME_UNIT)) * self.MICROSECONDS[self.pattern.MINUTE]
+        minute = self.pattern.MICROSECONDS[self.pattern.MINUTE]
+        utc = value.dt.replace_time_zone(self.UTC) - shift.cast(pl.Duration(self.TIME_UNIT)) * minute
         from_offset = utc.dt.convert_time_zone(target).alias(self.CELL)
         if zone is None:
             nothing = pl.repeat(None, value.len(), eager=True, dtype=from_offset.dtype).alias(self.CELL)
@@ -415,10 +411,10 @@ class DateParser(BaseReadingParser):
 
     def offset_minutes(self, offset: str) -> int:
         """A cell's offset from UTC, in minutes: `Z`, `+01`, `+0100`, or `-05:30`."""
-        if offset == "Z":
+        if offset == settings.UTC_DESIGNATOR:
             return 0
         digits = offset[1:].replace(":", "")
-        minutes = int(digits[:2]) * 60 + int(digits[2:] or 0)
+        minutes = int(digits[:2]) * self.MINUTES_AN_HOUR + int(digits[2:] or 0)
         return -minutes if offset[0] == "-" else minutes
 
     def temporal_frame(

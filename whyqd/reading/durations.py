@@ -15,7 +15,11 @@ class DurationParser(BaseReadingParser):
     """Read a `duration` field's cells as ISO 8601, or by a declared pattern's quantities, sharing a date's pattern
     grammar."""
 
-    BOUNDS: ClassVar[dict[str, int]] = {PatternParser.HOUR: 24, PatternParser.MINUTE: 60, PatternParser.SECOND: 60}
+    BOUNDS: ClassVar[dict[str, int]] = {
+        PatternParser.HOUR: 24,
+        PatternParser.MINUTE: DateParser.MINUTES_AN_HOUR,
+        PatternParser.SECOND: 60,
+    }
 
     def __init__(self) -> None:
         super().__init__()
@@ -48,7 +52,7 @@ class DurationParser(BaseReadingParser):
     def iso_durations(self, text: pl.Series) -> tuple[pl.Series, pl.Series]:
         """Whether each cell is an ISO 8601 duration, holding at least one unit, and its microseconds."""
         found = text.str.extract_groups(self.patterns.DURATION).struct.unnest()
-        units = self.dates.MICROSECONDS
+        units = PatternParser.MICROSECONDS
         groups = {letter: str(index + 2) for index, letter in enumerate(units)}
         amounts = {letter: found[group].cast(pl.Float64).fill_null(0.0) for letter, group in groups.items()}
         any_part = found.select(pl.any_horizontal(pl.col(group).is_not_null() for group in groups.values()))
@@ -69,11 +73,11 @@ class DurationParser(BaseReadingParser):
         for index, field in enumerate(fields):
             column = found[str(index + 1)].alias(self.CELL)
             if field == PatternParser.FRACTION:
-                seconds = self.dates.MICROSECONDS[PatternParser.SECOND]
+                seconds = PatternParser.MICROSECONDS[PatternParser.SECOND]
                 total = total + ("0." + column).cast(pl.Float64).fill_null(0.0) * float(seconds)
                 continue
             amount = column.cast(pl.Float64).fill_null(0.0)
-            total = total + amount * float(self.dates.MICROSECONDS[field[0]])
+            total = total + amount * float(PatternParser.MICROSECONDS[field[0]])
             if index and field[0] in self.BOUNDS:
                 within = within & (amount < self.BOUNDS[field[0]])
         return found["1"].is_not_null().alias(self.CELL), within, total.round().cast(pl.Int64).alias(self.CELL)

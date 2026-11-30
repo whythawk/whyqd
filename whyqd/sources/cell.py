@@ -2,6 +2,7 @@
 from datetime import date, datetime, time, timedelta
 
 from whyqd.dtypes import CellType
+from whyqd.reading.pattern import PatternParser
 
 
 class CellParser:
@@ -72,9 +73,10 @@ class CellParser:
         """
         sign, seconds = ("-", -value) if value < timedelta(0) else ("", value)
         microseconds = seconds // timedelta(microseconds=1)
-        hours, rest = divmod(microseconds, 3_600_000_000)
-        minutes, rest = divmod(rest, 60_000_000)
-        whole, fraction = divmod(rest, 1_000_000)
+        units = PatternParser.MICROSECONDS
+        hours, rest = divmod(microseconds, units[PatternParser.HOUR])
+        minutes, rest = divmod(rest, units[PatternParser.MINUTE])
+        whole, fraction = divmod(rest, units[PatternParser.SECOND])
         second = f"{whole}.{fraction:06d}".rstrip("0") if fraction else str(whole)
         parts = f"{f'{hours}H' if hours else ''}{f'{minutes}M' if minutes else ''}{f'{second}S' if rest else ''}"
         return f"{sign}PT{parts or '0S'}"
