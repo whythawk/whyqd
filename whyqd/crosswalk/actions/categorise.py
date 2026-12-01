@@ -24,6 +24,8 @@ class Action(BaseCategoryAction):
         ```
     """
 
+    cites_correspondence = True
+
     def __init__(self) -> None:
         super().__init__()
         self.name = "CATEGORISE"

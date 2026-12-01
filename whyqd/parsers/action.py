@@ -49,7 +49,7 @@ class ActionParser(SchemaPairParser):
         if len(root) > 1:
             source = self.parser.SOURCE.join(root[1:])
         # Process initial response
-        if action.settings.name == "NEW":
+        if action.takes_value:
             # Special case where value is assigned as default to 'destination' field
             value = self.parser.get_literal(text=root[1])
             if len(value) > 1:

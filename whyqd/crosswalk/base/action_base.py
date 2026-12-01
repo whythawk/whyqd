@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import List, Union, TYPE_CHECKING
 
+from whyqd.crosswalk.base.action import BaseAction
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -10,7 +11,7 @@ if TYPE_CHECKING:
     from whyqd.reading.frame import FrameParser
 
 
-class BaseSchemaAction:
+class BaseSchemaAction(BaseAction):
     """Actions inherit from this base class which describes the core functions and methodology for an Action.
 
     Actions should redefine `name`, `title`, `description`, `modifiers` and `structure`, as well as produce a
