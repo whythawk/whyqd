@@ -37,7 +37,6 @@ class TestKnownFaults:
         df = action.transform(df=df, step=step)
         assert [v == "yes" for v in df["flag"]] == [c["outcome"] == "present" for c in cases]
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="kept columns are ordered by a set")
     def test_pivot_longer_keeps_columns_in_source_order(self):
         kept = [f"k{i}" for i in range(8)]
         df = pd.DataFrame({**{k: ["x"] for k in kept}, "a": ["1"], "b": ["2"]})
