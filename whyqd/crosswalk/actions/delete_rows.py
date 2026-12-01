@@ -6,6 +6,7 @@ from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import MorphStepModel
 
 
 class Action(BaseMorphAction):
@@ -31,14 +32,5 @@ class Action(BaseMorphAction):
         self.description = "Delete rows provided in a list. They don't have to be contiguous."
         self.structure = ["rows"]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        rows: list[int] = None,
-        destination: None = None,
-        source: None = None,
-        source_param: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
-        return df.drop(df.index.intersection(rows))
+    def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
+        return df.drop(df.index.intersection(step.rows))

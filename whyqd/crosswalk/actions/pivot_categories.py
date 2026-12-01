@@ -3,10 +3,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseCategoryAction
+from whyqd.models import CategoryTermsModel
 
 if TYPE_CHECKING:
     import pandas as pd
-    from whyqd.models import FieldModel
+    from whyqd.models import CategoryStepModel
 
 
 class Action(BaseCategoryAction):
@@ -61,43 +62,31 @@ class Action(BaseCategoryAction):
         self.title = "Pivot categories"
         self.description = "Convert row-level categories into field categorisations."
 
-    def parse(self, *, script: str) -> dict[str, str]:
-        parsed = {}
-        # Get unique assignment terms
+    def parse(self, *, script: str) -> CategoryTermsModel:
+        """The script's terms as written, its source term the header rows.
+
+        Raises:
+          ValueError: If a part is missing, or a row is not an integer.
+        """
         root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) != 2:
             raise ValueError(f"Category action script has no source terms ({script}).")
-        # Extract source terms
         source_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
-        parsed["source"] = source_terms[0]
         if len(source_terms) != 2:
             raise ValueError(f"Category pivot action script has no source category row term ({script}).")
-        source_terms = self.parser.get_literal(text=source_terms[1])
-        if not all([isinstance(x, int) for x in source_terms]):
+        rows = self.parser.get_literal(text=source_terms[1])
+        if not all([isinstance(x, int) for x in rows]):
             raise ValueError(f"Category pivot row terms are not integers ({script}).")
-        parsed["source_category"] = source_terms
         root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
-        # Extract destination terms
         if len(root) != 2:
             raise ValueError(f"Category action script has no destination terms ({script}).")
-        parsed["destination"] = root[1]
-        parsed["category"] = None
-        # And the action term
-        parsed["action"] = root[0]
-        return parsed
+        return CategoryTermsModel(action=root[0], destination=root[1], source=source_terms[0], source_category=rows)
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: FieldModel,
-        category: None = None,
-        assigned: list[int] | None = None,
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: CategoryStepModel) -> pd.DataFrame:
         import numpy as np
         import pandas as pd
 
+        destination, source, assigned = step.destination, step.source, step.rows
         df[destination.name] = None
         for i, idx in enumerate(assigned):
             to_idx = df.index[-1] + 1

@@ -5,7 +5,14 @@ import pandas as pd
 import pytest
 
 import whyqd as qd
-from whyqd.models import ActionScriptModel, FieldModel, PolicyModel, ReasonModel, ReferenceModel
+from whyqd.models import (
+    ActionScriptModel,
+    FieldModel,
+    PolicyModel,
+    ReasonModel,
+    ReferenceModel,
+    SchemaStepModel,
+)
 from whyqd.parsers.definition import DefinitionParser
 
 SOURCE_DIRECTORY = Path(__file__).resolve().parent / "data"
@@ -198,11 +205,11 @@ class TestUpdate:
 class TestNestedScripts:
     @pytest.mark.xfail(strict=True, raises=NameError, reason="a nested script is not yet parsed")
     def test_a_nested_script_parses(self):
-        parsed = numbers().actions.parse(script=NESTED)
-        (nested,) = [term for term in parsed["source"] if isinstance(term, dict)]
-        assert [term.name for term in parsed["source"] if isinstance(term, FieldModel)] == ["a"]
-        assert nested["action"].name == "CALCULATE"
-        assert [term.name for term in nested["source"] if isinstance(term, FieldModel)] == ["b", "c"]
+        step = numbers().actions.parse(script=NESTED)
+        (nested,) = [term for term in step.source if isinstance(term, SchemaStepModel)]
+        assert [term.name for term in step.source if isinstance(term, FieldModel)] == ["a"]
+        assert nested.action.name == "CALCULATE"
+        assert [term.name for term in nested.source if isinstance(term, FieldModel)] == ["b", "c"]
 
     @pytest.mark.xfail(strict=True, raises=NameError, reason="a nested script is not yet parsed, so not run")
     def test_a_nested_script_runs(self):

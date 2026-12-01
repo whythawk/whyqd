@@ -7,6 +7,7 @@ from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -39,15 +40,10 @@ class Action(BaseSchemaAction):
         self.description = "Use sparse data from a list of fields to populate a new field. Order is important, each successive field in the list have priority over the ones before it (e.g. for columns A, B & C, values in C will have precedence over values in B and A)."
         self.structure = [FieldModel]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel],
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
         import numpy as np
 
+        destination, source = step.destination, step.source
         if destination.name not in df.columns:
             df[destination.name] = None
         for field in source:

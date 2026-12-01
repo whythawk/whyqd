@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from collections.abc import Iterator
-from typing import List, Union, Optional, TYPE_CHECKING
+from typing import List, Union, TYPE_CHECKING
 
 
 if TYPE_CHECKING:
     import pandas as pd
-    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, ColumnModel
+    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, SchemaStepModel
     from whyqd.reading.frame import FrameParser
 
 
@@ -152,31 +152,14 @@ class BaseSchemaAction:
                     )
         return True
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: Optional[Union[FieldModel, ColumnModel]] = None,
-        source: Optional[List[Union[ColumnModel, ModifierModel]]] = None,
-    ) -> pd.DataFrame:
-        """
-        Perform a transformation. This function must be overridden by child Actions and describe a unique
-        new method.
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
+        """The table with the action run on it. Each action overrides this with what it does.
 
-        .. warning:: Assumes that is a valid call. Will raise exceptions from inside Pandas if not.
+        Parameters:
+          df: The table.
+          step: The action's script as parsed, already checked against its structure.
 
-        Parameters
-        ----------
-        df: DataFrame
-            Working data to be transformed
-        destination: FieldModel or ColumnModel, default None
-            Destination column for the result of the Action. If required.
-        source: list of ColumnModel and / or ModifierModel
-            List of source columns and modifiers for the action. If required.
-
-        Returns
-        -------
-        Dataframe
-            Containing the implementation of the Action
+        Returns:
+          The table, the step's destination written.
         """
         return df

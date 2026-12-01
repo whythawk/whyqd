@@ -7,7 +7,7 @@ import pandas as pd
 
 import whyqd as qd
 from whyqd.crosswalk.actions.pivot_longer import Action as PivotLonger
-from whyqd.models import FieldModel
+from whyqd.models import FieldModel, SchemaStepModel
 
 SOURCE_DIRECTORY = Path(__file__).resolve(strict=True).parent / "data"
 # CTHULHU
@@ -157,7 +157,9 @@ class TestAction:
         df = pd.DataFrame({"id": ["x", "y"], "b": ["b1", "b2"], "a": ["a1", "a2"]})
         destination = [FieldModel(name="name", type="string"), FieldModel(name="value", type="string")]
         source = [FieldModel(name="a", type="string"), FieldModel(name="b", type="string")]
-        df = PivotLonger().transform(df=df, destination=destination, source=source)
+        action = PivotLonger()
+        step = SchemaStepModel(action=action.settings, destination=destination, source=source)
+        df = action.transform(df=df, step=step)
         assert df[["id", "name", "value"]].values.tolist() == [
             ["x", "b", "b1"],
             ["y", "b", "b2"],

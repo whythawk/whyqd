@@ -7,6 +7,7 @@ from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -48,15 +49,10 @@ class Action(BaseSchemaAction):
             ModifierModel(**{"name": "-", "title": "Subtract"}),
         ]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel | ModifierModel],
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
         import numpy as np
 
+        destination, source = step.destination, step.source
         term_set = len(self.structure)
         add_fields = [field.name for modifier, field in self.chunks(lst=source, n=term_set) if modifier.name == "+"]
         sub_fields = [field.name for modifier, field in self.chunks(lst=source, n=term_set) if modifier.name == "-"]

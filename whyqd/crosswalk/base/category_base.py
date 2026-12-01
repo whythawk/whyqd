@@ -6,7 +6,7 @@ from whyqd.parsers.script import ScriptParser
 
 if TYPE_CHECKING:
     import pandas as pd
-    from whyqd.models import CategoryActionModel, CategoryModel, FieldModel
+    from whyqd.models import CategoryActionModel, CategoryStepModel, CategoryTermsModel
     from whyqd.reading.frame import FrameParser
 
 
@@ -65,101 +65,52 @@ class BaseCategoryAction:
         }
         return CategoryActionModel(**action_settings)
 
-    def parse(self, *, script: str) -> dict[str, str]:
-        """Base parser for the CategoryAction script. Produces required terms and validates against this
-        CategoryAction's structure requirements.
+    def parse(self, *, script: str) -> CategoryTermsModel:
+        """A script of the form `"ACTION > 'destination'::term < 'source'::[term, ...]"` split into its terms as
+        written, each found in its schema later.
 
-        Script is of the form::
+        Parameters:
+          script: An action script.
 
-            "ACTION > 'destination_column'::term < 'source_column'::[term]"
-
-        Which is inherited as::
-
-            {
-                "action": ACTION,
-                "destination": 'destination_column',
-                "category": term,
-                "source": 'source_column',
-                "source_category": [term]
-            }
-
-        Parameters
-        ----------
-        script: str
-            An action script.
-
-        Raises
-        ------
-        ValueError for any parsing errors.
-
-        Returns
-        -------
-        dict
-            Parsed dictionary of validated split strings for further processing.
+        Raises:
+          ValueError: If the source, the destination, or the destination's term is missing.
         """
-        parsed = {}
-        # Get unique assignment terms
+        from whyqd.models import CategoryTermsModel
+
         root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) != 2:
             raise ValueError(f"Category action script has no source terms ({script}).")
-        # Extract source terms
         source_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
-        parsed["source"] = source_terms[0]
-        if len(source_terms) == 2:
-            parsed["source_category"] = source_terms[1]
         root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
-        # Extract destination terms
         if len(root) != 2:
             raise ValueError(f"Category action script has no destination terms ({script}).")
         destination_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
         if len(destination_terms) != 2:
             raise ValueError(f"Category action script has no destination category term ({script}).")
-        parsed["destination"] = destination_terms[0]
-        parsed["category"] = destination_terms[1]
-        # And the action term
-        parsed["action"] = root[0]
-        return parsed
+        return CategoryTermsModel(
+            action=root[0],
+            destination=destination_terms[0],
+            category=destination_terms[1],
+            source=source_terms[0],
+            source_category=source_terms[1] if len(source_terms) == 2 else None,
+        )
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: FieldModel,
-        category: CategoryModel = None,
-        assigned: list[CategoryModel] | list[int] | None = None,
-    ) -> pd.DataFrame:
-        """
-        Produce categories from terms or headers. There are three categorisation options:
+    def transform(self, *, df: pd.DataFrame, step: CategoryStepModel) -> pd.DataFrame:
+        """The table with the destination's term set wherever the source holds an assigned term, or, where the one
+        assigned term is a boolean, wherever the source holds a value or not; a destination of type `array` gains the
+        term in each row's list. The destination field must hold the categories, so it must be a schema field.
 
-            1. Term-data are categories derived from values in the data,
-            2. Header-data are terms derived from the header name and boolean True for any value,
-            3. "Boolean"-data, the category itself is True/False. Default in a boolean is True.
+        Parameters:
+          df: The table.
+          step: The action's script as parsed.
 
-        .. note:: Categorisation is a special case, requiring both method fields, and method categories, which it can do
-        only if the `destination` is a schema field, which has the required term definitions.
-
-        Parameters
-        ----------
-        df: DataFrame
-            Working data to be transformed
-        destination: FieldModel
-            Destination FieldModel for the result of the Action.
-        source: list of ColumnModel and / or ModifierModel
-            List of source columns and modifiers for the action.
-        assigned: list of dict or list of int
-            Each dict has values for: Assignment ACTION, destination schema field, schema category, source data column,
-            and a list of source data column category terms assigned to that schema category.
-            Can also assign specific row values to a category for pivots.
-
-        Returns
-        -------
-        Dataframe
-            Containing the implementation of the Action
+        Returns:
+          The table, the destination written.
         """
         import numpy as np
         import pandas as pd
 
+        destination, source, category, assigned = step.destination, step.source, step.category, step.assigned
         # Defaults
         default = None
         if destination.constraints and destination.constraints.default:

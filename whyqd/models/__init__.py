@@ -18,6 +18,7 @@ from .action_morph import MorphActionModel
 from .action_category import CategoryActionModel
 from .constraints import ConstraintsModel
 from .fields import FieldModel
+from .step import CategoryStepModel, CategoryTermsModel, MorphStepModel, SchemaStepModel
 from .datasource import DataSourceModel, DataSourceAttributeModel
 from .schema import SchemaModel
 from .crosswalk import CrosswalkModel

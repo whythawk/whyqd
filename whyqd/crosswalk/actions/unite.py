@@ -3,10 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
-from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import MorphStepModel
 
 
 class Action(BaseMorphAction):
@@ -39,18 +39,8 @@ class Action(BaseMorphAction):
         self.description = "Unite values in different fields to create a new concatenated value. Each value will be converted to a string (e.g. A: 'Word 1' B: 'Word 2' => 'Word 1 Word 2')."
         self.structure = ["fields"]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel | list[FieldModel],
-        source: list[FieldModel],
-        source_param: str | None = None,
-        rows: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
-        if isinstance(destination, list):
-            destination = destination[0]
+    def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
+        destination, source, source_param = step.destination[0], step.source, step.source_param
         if source_param is None:
             source_param = ", "
         fields = [field.name for field in source]
