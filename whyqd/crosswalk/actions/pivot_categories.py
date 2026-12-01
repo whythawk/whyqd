@@ -92,8 +92,13 @@ class Action(BaseCategoryAction):
             to_idx = df.index[-1] + 1
             if i + 1 < len(assigned):
                 to_idx = assigned[i + 1]
-            category_column = {k: v for k, v in df.loc[idx].items() if pd.notnull(v) and k == source.name}
+            header = df.loc[idx, source.name]
+            if pd.isna(header):
+                raise ValueError(
+                    f"`PIVOT_CATEGORIES` names row {idx} as a header, but its `{source.name}` cell is empty. Name a "
+                    "row that holds a category. [whyqd:pivot-header-null]"
+                )
             # https://stackoverflow.com/a/46307319
             idx_list = np.arange(idx + 1, to_idx)
-            df.loc[df.index.intersection(idx_list), destination.name] = category_column[source.name]
+            df.loc[df.index.intersection(idx_list), destination.name] = header
         return df.drop(assigned, errors="ignore")
