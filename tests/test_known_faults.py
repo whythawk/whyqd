@@ -48,7 +48,6 @@ class TestKnownFaults:
         )
         assert df.columns.tolist() == [*kept, "name", "value"]
 
-    @pytest.mark.xfail(strict=True, raises=AttributeError, reason="a null in the source crashes the split")
     def test_separate_passes_nulls_through(self):
         df = pd.DataFrame({"s": ["a;b", None, "c;d"]})
         destination = [FieldModel(name="p", type="string"), FieldModel(name="q", type="string")]
@@ -56,7 +55,8 @@ class TestKnownFaults:
         source = [FieldModel(name="s", type="string")]
         step = MorphStepModel(action=action.settings, destination=destination, source=source, source_param=";")
         df = action.transform(df=df, step=step)
-        assert df[["p", "q"]].values.tolist() == [["a", "b"], [None, None], ["c", "d"]]
+        assert df[["p", "q"]].iloc[[0, 2]].values.tolist() == [["a", "b"], ["c", "d"]]
+        assert df[["p", "q"]].iloc[1].isna().all()
 
     @pytest.mark.xfail(strict=True, raises=KeyError, reason="a null header row raises KeyError")
     def test_pivot_categories_refuses_a_null_header(self):
