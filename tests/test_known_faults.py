@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""Faults whyqd is known to have, each pinned as a strict expected failure.
+"""Faults whyqd has had, each test stating the behaviour it should have.
 
-Each test states the behaviour whyqd should have and fails today, for the reason given in `raises`. The change that
-fixes a fault makes its test pass, which a strict mark reports as a failure until the mark is removed; a test failing
-for any other reason is reported too.
+A fault not yet fixed is pinned as a strict expected failure, for the reason given in `raises`. The change that fixes it
+makes its test pass, which a strict mark reports as a failure until the mark is removed; a test failing for any other
+reason is reported too.
 """
 
 import json
@@ -13,16 +13,32 @@ import pandas as pd
 import pytest
 
 from whyqd.crosswalk.actions.categorise import Action as Categorise
+from whyqd.crosswalk.actions.deblank import Action as Deblank
+from whyqd.crosswalk.actions.dedupe import Action as Dedupe
 from whyqd.crosswalk.actions.pivot_categories import Action as PivotCategories
 from whyqd.crosswalk.actions.pivot_longer import Action as PivotLonger
 from whyqd.crosswalk.actions.separate import Action as Separate
 from whyqd.models import CategoryModel, CategoryStepModel, FieldModel, MorphStepModel, SchemaStepModel
+from whyqd.sources.row_key import RowKeyParser
 
 DATA = Path(__file__).resolve().parent / "data"
 TYPING = json.loads((DATA / "synthetic-typing" / "typing-key.json").read_text(encoding="utf-8"))
 
 
 class TestKnownFaults:
+    def test_dedupe_ignores_the_row_key(self):
+        df = pd.DataFrame({RowKeyParser.ROW: [0, 1, 2, 3], "a": ["x", "y", "x", "z"], "b": ["1", "2", "1", "3"]})
+        action = Dedupe()
+        df = action.transform(df=df, step=MorphStepModel(action=action.settings))
+        assert df[RowKeyParser.ROW].tolist() == [0, 1, 3]
+
+    def test_deblank_ignores_the_row_key(self):
+        df = pd.DataFrame({RowKeyParser.ROW: [0, 1, 2], "a": ["x", None, "z"], "b": ["1", None, None], "c": [None] * 3})
+        action = Deblank()
+        df = action.transform(df=df, step=MorphStepModel(action=action.settings))
+        assert df[RowKeyParser.ROW].tolist() == [0, 2]
+        assert df.columns.tolist() == [RowKeyParser.ROW, "a", "b"]
+
     def test_categorise_ignores_blank_cells(self):
         cases = TYPING["categorise"]["groups"]["string"]["cases"]
         df = pd.DataFrame({"code": [c["text"] for c in cases]})

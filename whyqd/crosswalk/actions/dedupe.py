@@ -10,7 +10,8 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Remove all duplicated rows from a DataFrame.
+    """Remove all duplicated rows from a DataFrame, keeping the first of each. A row is judged on its values alone, never
+    the row key, which makes every row unique.
 
     !!! tip "Script template"
         ```python
@@ -25,5 +26,8 @@ class Action(BaseMorphAction):
         self.structure = []
 
     def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
-        # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.drop_duplicates.html
-        return df.drop_duplicates()
+        from whyqd.sources.row_key import RowKeyParser
+
+        row_key = RowKeyParser()
+        values = [c for c in df.columns if not row_key.is_part(c)]
+        return df.drop_duplicates(subset=values) if values else df

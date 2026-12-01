@@ -10,7 +10,8 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Remove all blank columns and rows from a DataFrame.
+    """Remove all blank columns and rows from a DataFrame. A row is judged on its values alone, never the row key, which
+    is never blank.
 
     !!! tip "Script template"
         ```python
@@ -25,8 +26,9 @@ class Action(BaseMorphAction):
         self.structure = []
 
     def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
-        # https://stackoverflow.com/a/51794989
-        # First remove all columns (axis=1) with no values
+        from whyqd.sources.row_key import RowKeyParser
+
+        row_key = RowKeyParser()
         df = df.dropna(how="all", axis=1)
-        # Remove all rows (axis=0) with no values
-        return df.dropna(how="all", axis=0)
+        values = [c for c in df.columns if not row_key.is_part(c)]
+        return df.dropna(how="all", axis=0, subset=values) if values else df
