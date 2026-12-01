@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -56,6 +58,22 @@ class TestCrosswalk:
         c["schemaSource"].pop("version", None)
         c["schemaDestination"].pop("version", None)
         assert c == CROSSWALK
+
+    def test_new_leaves_the_destination_field_as_declared(self):
+        written = json.loads(SCHEMA_DESTINATION.get_json())
+        for field in written["fields"]:
+            if field["name"] == "la_code":
+                field["constraints"] = {"required": True, "minLength": 9}
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(
+            crosswalk={"name": "c"},
+            schema_source=SCHEMA_SOURCE,
+            schema_destination=qd.SchemaDefinition(source=written),
+        )
+        crosswalk.actions.add(term=SCHEMA_SCRIPTS[0])
+        held = crosswalk.schema_destination.fields.get(name="la_code").constraints
+        assert (held.required, held.minLength, held.default) == (True, 9, None)
+        assert crosswalk.actions.parse(script=SCHEMA_SCRIPTS[0]).value == "E06000044"
 
     def test_exclude_uuid_keeps_a_current_format(self):
         schema = {"formatVersion": "2.0", "name": "s", "fields": [{"name": "t", "type": "time"}]}

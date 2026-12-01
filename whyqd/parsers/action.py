@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from whyqd.parsers.script import SchemaPairParser
 
-from whyqd.models import ConstraintsModel, FieldModel, SchemaStepModel
+from whyqd.models import FieldModel, SchemaStepModel
 from whyqd.crosswalk.base import BaseSchemaAction
 
 if TYPE_CHECKING:
@@ -23,8 +23,8 @@ class ActionParser(SchemaPairParser):
         """A script's action, destination field, and source terms, checked against the action's structure.
 
         Returns:
-          The step: its destination one field or a list, its source modifiers and fields in order; for `NEW`, no
-          source, and its `value`, also set as the destination's default.
+          The step: its destination one field or a list, its source modifiers and fields in order; for an action
+          taking a value, no source, and its `value`.
 
         Raises:
           ValueError: If a term names no field or modifier, or the source does not fit the action's structure.
@@ -50,11 +50,9 @@ class ActionParser(SchemaPairParser):
             source = self.parser.SOURCE.join(root[1:])
         # Process initial response
         if action.takes_value:
-            # Special case where value is assigned as default to 'destination' field
             value = self.parser.get_literal(text=root[1])
             if len(value) > 1:
                 raise ValueError(f"'New' actions must only contain a single value term. ({root[1:]})")
-            destination.constraints = ConstraintsModel(**{"default": {"name": value[0]}})
             return SchemaStepModel(action=action.settings, destination=destination, value=value[0])
         if not source:
             if action.settings.structure:

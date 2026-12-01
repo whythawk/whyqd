@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from whyqd.models.action_category import CategoryActionModel
 from whyqd.models.action_morph import MorphActionModel
@@ -31,7 +31,7 @@ class SchemaStepModel(BaseModel):
     source: Optional[list[Union[ModifierModel, FieldModel, SchemaStepModel]]] = Field(
         None, description="The modifiers and fields it reads, in the order written."
     )
-    value: Optional[Union[str, int, float, bool]] = Field(
+    value: Optional[Union[StrictBool, str]] = Field(
         None, description="The value an action writes into every row, where it takes one."
     )
 
