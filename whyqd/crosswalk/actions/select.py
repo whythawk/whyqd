@@ -6,7 +6,7 @@ from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
     from whyqd.models import SchemaStepModel
 
 
@@ -34,6 +34,7 @@ class Action(BaseSchemaAction):
     """
 
     maps_directly = True
+    native = True
 
     def __init__(self) -> None:
         super().__init__()
@@ -42,12 +43,12 @@ class Action(BaseSchemaAction):
         self.description = "Use sparse data from a list of fields to populate a new field. Order is important, each successive field in the list have priority over the ones before it (e.g. for columns A, B & C, values in C will have precedence over values in B and A)."
         self.structure = [FieldModel]
 
-    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
-        import numpy as np
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+        import polars as pl
 
-        destination, source = step.destination, step.source
-        if destination.name not in df.columns:
-            df[destination.name] = None
-        for field in source:
-            df[destination.name] = np.where(df[field.name].notnull(), df[field.name], df[destination.name])
-        return df
+        destination = step.destination.name
+        # The last source holding a value wins, then the earlier ones, then what the destination already held
+        ranked = [pl.col(field.name) for field in reversed(step.source)]
+        if destination in df.columns:
+            ranked.append(pl.col(destination))
+        return df.with_columns(pl.coalesce(ranked).alias(destination))

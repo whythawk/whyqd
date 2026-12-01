@@ -80,14 +80,21 @@ class FrameParser:
         )
 
     def to_actions(self, *, df: pl.DataFrame, fields: dict[str, str | None]) -> pd.DataFrame:
-        """The Polars frame as the actions take it: each field read as a type in its pandas form, each kept as text as
-        text with nulls, every other column as it converts."""
-        frame = df.to_pandas()
-        for name, dtype in fields.items():
-            frame[name] = (
-                self.strings(df[name], frame.index) if dtype is None else self.pandas(df[name], dtype, frame.index)
-            )
-        return frame
+        """The Polars frame as the actions take it: each field read as a type in its pandas form; text as text with
+        nulls; a list or a column of mixed types as Python objects; every other column as it converts."""
+        index = pd.RangeIndex(df.height)
+        columns = {}
+        for name in df.columns:
+            column = df[name]
+            if fields.get(name) is not None:
+                columns[name] = self.pandas(column, fields[name], index)
+            elif column.dtype == pl.String:
+                columns[name] = self.strings(column, index)
+            elif isinstance(column.dtype, (pl.List, pl.Object)):
+                columns[name] = pd.Series(column.to_list(), index=index, dtype=object)
+            else:
+                columns[name] = column.to_pandas().set_axis(index)
+        return pd.DataFrame(columns, index=index)
 
     def from_actions(self, *, df: pd.DataFrame) -> pl.DataFrame:
         """What the actions built, as Polars: a column Polars cannot hold as one type, such as a list mixing text and

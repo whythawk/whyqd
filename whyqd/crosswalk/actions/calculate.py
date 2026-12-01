@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.dtypes import FieldType
 from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
     from whyqd.models import SchemaStepModel
 
 
@@ -37,6 +37,9 @@ class Action(BaseSchemaAction):
     """
 
     reads_as = FieldType.NUMBER
+    native = True
+    ADD: ClassVar[str] = "+"
+    SUBTRACT: ClassVar[str] = "-"
 
     def __init__(self) -> None:
         super().__init__()
@@ -48,26 +51,34 @@ class Action(BaseSchemaAction):
     @property
     def modifiers(self) -> list[ModifierModel]:
         return [
-            ModifierModel(**{"name": "+", "title": "Add"}),
-            ModifierModel(**{"name": "-", "title": "Subtract"}),
+            ModifierModel(**{"name": self.ADD, "title": "Add"}),
+            ModifierModel(**{"name": self.SUBTRACT, "title": "Subtract"}),
         ]
 
-    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
-        import numpy as np
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+        """The sum of the added sources less the sum of the subtracted, each read as a number, an empty term counting
+        as nothing; empty where every term is."""
+        import polars as pl
 
-        destination, source = step.destination, step.source
-        term_set = len(self.structure)
-        add_fields = [field.name for modifier, field in self.chunks(lst=source, n=term_set) if modifier.name == "+"]
-        sub_fields = [field.name for modifier, field in self.chunks(lst=source, n=term_set) if modifier.name == "-"]
-        policies = {field.name: field.policy for modifier, field in self.chunks(lst=source, n=term_set)}
-        for field in add_fields + sub_fields:
-            df[field] = self.frame.values(column=df[field], dtype="number", policy=policies.get(field))
-        # Need to maintain NaNs ... default is to treat NaNs as zeros, so even a sum of two NaNs is zero
-        # If we don't know, we don't know ... but ... if a sum is mixed, then ignore the NaNs
-        _add = df[add_fields].sum(min_count=1, axis=1).array
-        _sub = df[sub_fields].sum(min_count=1, axis=1).array
-        # Need to use 'logical_and' since comparing NaNs is a disaster
-        df[destination.name] = np.where(
-            np.logical_and(np.isnan(_add), np.isnan(_sub)), np.nan, np.nan_to_num(_add) - np.nan_to_num(_sub)
+        pairs = self.chunks(lst=step.source, n=len(self.structure))
+        terms = [(modifier.name, self.number(df[field.name], field)) for modifier, field in pairs]
+        present = pl.any_horizontal([values.is_not_null() for _, values in terms])
+        added = [values.fill_null(0.0) for sign, values in terms if sign == self.ADD]
+        taken = [values.fill_null(0.0) for sign, values in terms if sign == self.SUBTRACT]
+        total = pl.sum_horizontal([pl.lit(0.0), *added]) - pl.sum_horizontal([pl.lit(0.0), *taken])
+        return df.with_columns(pl.when(present).then(total).otherwise(None).alias(step.destination.name))
+
+    def number(self, values: pl.Series, field: FieldModel) -> pl.Series:
+        """A source as numbers: as it is where it holds them, else its text read by the field's declaration, a cell
+        that cannot be read left empty, since the transform has already recorded its refusal."""
+        import polars as pl
+
+        from whyqd.reading.reading import ReadingParser
+
+        if values.dtype.is_numeric():
+            return values.cast(pl.Float64)
+        reading = ReadingParser()
+        cells = values.cast(pl.String).alias(reading.CELL)
+        return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE].cast(
+            pl.Float64
         )
-        return df

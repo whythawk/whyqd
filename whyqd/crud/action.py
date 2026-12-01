@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
@@ -13,6 +13,7 @@ from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategory
 
 if TYPE_CHECKING:
     import pandas as pd
+    import polars as pl
     from whyqd.core import SchemaDefinition
     from whyqd.models import FieldModel
 
@@ -47,6 +48,9 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
       schema_source: A [SchemaDefinition](schema.md) for access to source schema definitions and operations.
       schema_destination: A [SchemaDefinition](schema.md) for access to destination schema definitions.
     """
+
+    # A destination column's name during a run, so a source field of the same name stays as read
+    DESTINATION: ClassVar[str] = "__destination__"
 
     def __init__(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None
@@ -169,39 +173,77 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             ]
         return [f for f in self.schema_destination.get.fields if f.uuid in self.uncrossed]
 
-    def transform(self, *, df: pd.DataFrame, script: str | ActionScriptModel) -> pd.DataFrame:
-        """Return a transformed dataframe according to a single script.
+    def transform(
+        self, *, df: pl.DataFrame | pd.DataFrame, script: str | ActionScriptModel
+    ) -> pl.DataFrame | pd.DataFrame:
+        """The table with one step run on it, each destination column under `DESTINATION` until the run ends.
 
         Parameters:
-          df: A pandas dataframe.
+          df: The table, as Polars for an action that takes it, else as pandas.
           script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
 
         Returns:
-          Transformed dataframe.
+          The table.
         """
         if isinstance(script, ActionScriptModel):
             script = script.script
         action = self.get_action(script=script)
         step = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
-        return action.transform(df=df, step=step)
+        return action.transform(df=df, step=self.namespaced(step=step))
+
+    def namespaced(self, *, step: SchemaStepModel | MorphStepModel | CategoryStepModel):
+        """The step with each field of the destination schema, alone, under `DESTINATION`, so it names a column of its
+        own: one the step writes, or one an earlier step wrote."""
+        source = {field.uuid for field in self.schema_source.fields.get_all()}
+        destination = {field.uuid for field in self.schema_destination.fields.get_all()} - source
+
+        def named(term):
+            if isinstance(term, list):
+                return [named(t) for t in term]
+            if getattr(term, "uuid", None) in destination and not isinstance(term, SchemaStepModel):
+                return self.destined(term)
+            return term
+
+        written = step.destination
+        if written is not None:
+            written = (
+                [self.destined(field) for field in written] if isinstance(written, list) else self.destined(written)
+            )
+        return step.model_copy(update={"destination": written, "source": named(step.source)})
+
+    def destined(self, field: FieldModel) -> FieldModel:
+        """A field a step writes, under `DESTINATION`."""
+        return field.model_copy(update={"name": f"{self.DESTINATION}{field.name}"})
 
     def rows(self) -> list[int]:
         """Every row a step names, a morph's or a pivot's header rows, in script order."""
         steps = [self.parse(script=script) for script in self.get_all()]
         return [r for step in steps if isinstance(step, (MorphStepModel, CategoryStepModel)) for r in step.rows or []]
 
-    def transform_all(self, *, df: pd.DataFrame) -> pd.DataFrame:
-        """Return a transformed dataframe after processing all scripts.
+    def transform_all(self, *, df: pl.DataFrame, fields: dict[str, str | None]) -> pl.DataFrame:
+        """The table with every step run on it in order, each destination column under `DESTINATION`. An action not
+        yet taking Polars gets the table as pandas, converted only where it follows one that does.
 
         Parameters:
-          df: A pandas dataframe.
+          df: The table.
+          fields: Each source field's type, or `None` for text, as the table holds them.
 
         Returns:
-          Transformed dataframe.
+          The table.
         """
+        import polars as pl
+
+        from whyqd.reading.frame import FrameParser
+
+        frame = FrameParser()
         for script in self.get_all():
+            native = self.get_action(script=script.script if isinstance(script, ActionScriptModel) else script).native
+            if native and not isinstance(df, pl.DataFrame):
+                df = frame.from_actions(df=df)
+            elif not native and isinstance(df, pl.DataFrame):
+                df = frame.to_actions(df=df, fields=fields)
             df = self.transform(df=df, script=script)
-        return df
+        return df if isinstance(df, pl.DataFrame) else frame.from_actions(df=df)
 
     def set_schema(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None

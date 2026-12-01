@@ -224,10 +224,11 @@ class TransformDefinition(BaseDefinition):
           ConformanceError: If the table cannot conform.
           ValueError: If a required destination field is never built.
         """
-        from whyqd.reading.conformance import ConformanceParser
-        from whyqd.reading.frame import FrameParser
+        import polars as pl
 
-        conformance, frame = ConformanceParser(), FrameParser()
+        from whyqd.reading.conformance import ConformanceParser
+
+        conformance = ConformanceParser()
         origin, destination = self.crosswalk.schema_source, self.crosswalk.schema_destination
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
@@ -235,10 +236,12 @@ class TransformDefinition(BaseDefinition):
         df = conformance.source(
             table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
         )
-        df = self.crosswalk.crud.transform_all(df=frame.to_actions(df=df, fields=conformance.fields))
-        df = frame.from_actions(df=df)
+        df = self.crosswalk.crud.transform_all(df=df, fields=conformance.fields)
         conformance.settle_source(df=df, read_fields=read_fields)
         row_key = [c for c in df.columns if conformance.row_key.is_part(c)]
+        prefix = self.crosswalk.crud.DESTINATION
+        built = {c.removeprefix(prefix): c for c in df.columns if c.startswith(prefix)}
+        df = df.select([*row_key, *[pl.col(column).alias(name) for name, column in built.items()]])
         names = [f.name for f in destination_fields if f.name in df.columns]
         required = {f.name for f in destination.fields.get_required()} - set(df.columns)
         if required:
