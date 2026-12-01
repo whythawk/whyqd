@@ -1,28 +1,26 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-import ast
 import math
-from decimal import Decimal
 from typing import ClassVar
 
 import pandas as pd
 import polars as pl
+from pyarrow import ArrowException
 
-from whyqd.dtypes import CellType, FieldType
+from whyqd.dtypes import FieldType
 from whyqd.models import PolicyModel
 from whyqd.reading.reading import ReadingParser
-from whyqd.sources.cell import CellParser
 
 
 class FrameParser:
-    """What crosses between the actions' pandas frames and the reader's Polars columns, until the actions are written in
-    Polars: a pandas column as cells to read, a reading as a pandas column, and whether a column already holds a type.
+    """What crosses between the actions' pandas frames and Polars, until the actions are written in Polars: the frame
+    into the actions and back, a conformed table as the pandas callers have it, and a pandas column read as a type.
 
     Examples:
       ```python
       frame = FrameParser()
+      df = frame.from_actions(df=actions(frame.to_actions(df=df, fields=fields)))
       frame.values(column=df["amount"], dtype="number", policy=policy)
-      frame.is_typed_as(df["date"], "date")
       ```
     """
 
@@ -36,7 +34,6 @@ class FrameParser:
 
     def __init__(self) -> None:
         self.reading = ReadingParser()
-        self.cell = CellParser()
 
     def cells(self, column: pd.Series) -> pl.Series:
         """A pandas column's values as text cells, null where missing."""
@@ -82,56 +79,47 @@ class FrameParser:
             .where(cells.is_not_null().to_numpy(), None)
         )
 
-    def as_cells(self, column: pd.Series) -> tuple[pl.Series, pl.Series]:
-        """A built column as a reader takes it: each value's text and cell type, rendered as a stored cell would be, so
-        a value has one text whichever path it takes. Text, an empty one included, stays as written; an exact decimal
-        and an infinity, which no cell stores, keep their own text."""
-        texts, tags = [], []
-        for value in column.astype(object).tolist():
-            if value is None or value is pd.NA or value is pd.NaT or (isinstance(value, float) and math.isnan(value)):
-                tag, text = CellType.STRING, None
-            elif isinstance(value, str):
-                tag, text = CellType.STRING, value
-            elif isinstance(value, Decimal) or (isinstance(value, float) and math.isinf(value)):
-                tag, text = CellType.NUMBER, str(value)
-            else:
-                tag, text = self.cell.render(value=value)
-            texts.append(text)
-            tags.append(tag.value)
-        return pl.Series(self.reading.CELL, texts, dtype=pl.String), pl.Series(self.reading.CELL, tags, dtype=pl.String)
-
-    def as_list(self, value) -> list | None:
-        """An array's value, from a list or the literal a saved file holds, each item as text."""
-        if isinstance(value, str):
-            value = ast.literal_eval(value)
-        if value is None or not len(value):
-            return None
-        return [None if pd.isna(item) else self.as_item(item) for item in value]
-
-    def as_item(self, item) -> str:
-        """An array's item as text: a date read at the source as its date alone, as a date cell renders."""
-        if isinstance(item, pd.Timestamp) and item == item.normalize():
-            return item.date().isoformat()
-        return str(item).strip()
-
-    def is_typed_as(self, column: pd.Series, dtype: str) -> bool:
-        """Whether a built column already holds its destination type, so it is passed on as it is."""
-        kind = str(column.dtype).lower()
-        if dtype == FieldType.NUMBER.value:
-            return kind in ("float64", "float32")
-        if dtype == FieldType.BOOLEAN.value:
-            return kind == "boolean"
-        if dtype == FieldType.DATE.value:
-            values = column.dropna()
-            return "datetime64" in kind and "," not in kind and (values == values.dt.normalize()).all()
-        if dtype == FieldType.DATETIME.value:
-            return "datetime64" in kind
-        if dtype == FieldType.TIME.value:
-            return (
-                kind == "object"
-                and column.dropna().map(lambda v: type(v).__name__ == "time").all()
-                and column.notna().any()
+    def to_actions(self, *, df: pl.DataFrame, fields: dict[str, str | None]) -> pd.DataFrame:
+        """The Polars frame as the actions take it: each field read as a type in its pandas form, each kept as text as
+        text with nulls, every other column as it converts."""
+        frame = df.to_pandas()
+        for name, dtype in fields.items():
+            frame[name] = (
+                self.strings(df[name], frame.index) if dtype is None else self.pandas(df[name], dtype, frame.index)
             )
-        if dtype == FieldType.DURATION.value:
-            return "timedelta" in kind
-        return False
+        return frame
+
+    def from_actions(self, *, df: pd.DataFrame) -> pl.DataFrame:
+        """What the actions built, as Polars: a column Polars cannot hold as one type, such as a list mixing text and
+        numbers, kept as Python objects, its nulls as `None`, so it reads as it did."""
+        columns = []
+        for name in df.columns:
+            try:
+                columns.append(pl.from_pandas(df[name]).alias(str(name)))
+            except (pl.exceptions.PolarsError, ValueError, TypeError, ArrowException):
+                columns.append(
+                    pl.Series(str(name), [self.plain(value) for value in df[name].tolist()], dtype=pl.Object)
+                )
+        return pl.DataFrame(columns)
+
+    def plain(self, value):
+        """A value with pandas' nulls as `None`, inside a list too."""
+        if isinstance(value, list):
+            return [self.plain(item) for item in value]
+        if value is pd.NA or value is pd.NaT or (isinstance(value, float) and math.isnan(value)):
+            return None
+        return value
+
+    def to_output(self, *, df: pl.DataFrame, fields: dict[str, str]) -> pd.DataFrame:
+        """A conformed table as pandas, each field in the form its type has always had there, an array's items as
+        lists."""
+        index = pd.RangeIndex(df.height)
+        columns = {
+            name: (
+                pd.Series(df[name].to_list(), index=index, dtype=object)
+                if isinstance(df[name].dtype, (pl.List, pl.Object))
+                else self.pandas(df[name], dtype, index)
+            )
+            for name, dtype in fields.items()
+        }
+        return pd.DataFrame(columns, index=index)

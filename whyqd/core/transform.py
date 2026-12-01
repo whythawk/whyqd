@@ -2,7 +2,7 @@
 from __future__ import annotations
 import warnings
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.dtypes import ChecksumContent, FieldType, FindingKind, MimeType
 from whyqd.models import (
@@ -19,6 +19,10 @@ from whyqd.models.utc import UtcParser
 from whyqd.core import CrosswalkDefinition
 from whyqd.core.base import BaseDefinition
 from whyqd.config.settings import settings
+
+if TYPE_CHECKING:
+    import pandas as pd
+    import polars as pl
 
 
 class ConformanceError(ValueError):
@@ -138,7 +142,7 @@ class TransformDefinition(BaseDefinition):
         self.crosswalk.validate()
         self.bound(source=self.model.dataSource)
         self.data = None
-        self.data = self.conform(source=self.model.dataSource, strict=strict)
+        self.data = self.as_pandas(self.conform(source=self.model.dataSource, strict=strict))
         self.model.ended = self.utc.now()
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
@@ -212,7 +216,7 @@ class TransformDefinition(BaseDefinition):
                 found[field.name] = field.dtype
         return found
 
-    def conform(self, *, source: DataSourceModel, strict: bool = False):
+    def conform(self, *, source: DataSourceModel, strict: bool = False) -> pl.DataFrame:
         """The table the crosswalk builds from `source`, conforming to the destination schema, or a halt that leaves its
         reasons in `report`. Under `strict`, every warning is a fault.
 
@@ -221,8 +225,9 @@ class TransformDefinition(BaseDefinition):
           ValueError: If a required destination field is never built.
         """
         from whyqd.reading.conformance import ConformanceParser
+        from whyqd.reading.frame import FrameParser
 
-        conformance = ConformanceParser()
+        conformance, frame = ConformanceParser(), FrameParser()
         origin, destination = self.crosswalk.schema_source, self.crosswalk.schema_destination
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
@@ -230,7 +235,8 @@ class TransformDefinition(BaseDefinition):
         df = conformance.source(
             table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
         )
-        df = self.crosswalk.crud.transform_all(df=df)
+        df = self.crosswalk.crud.transform_all(df=frame.to_actions(df=df, fields=conformance.fields))
+        df = frame.from_actions(df=df)
         conformance.settle_source(df=df, read_fields=read_fields)
         row_key = [c for c in df.columns if conformance.row_key.is_part(c)]
         names = [f.name for f in destination_fields if f.name in df.columns]
@@ -238,7 +244,7 @@ class TransformDefinition(BaseDefinition):
         if required:
             raise ValueError(f"Missing required destination fields in crosswalked data: {required}")
         df = conformance.destination(
-            df=df[[*row_key, *names]],
+            df=df.select([*row_key, *names]),
             fields=destination_fields,
             missing=destination.get.missingValues,
             policies=policies,
@@ -263,7 +269,14 @@ class TransformDefinition(BaseDefinition):
                 UserWarning,
                 stacklevel=2,
             )
-        return df[names]
+        return df.select(names)
+
+    def as_pandas(self, df: pl.DataFrame) -> pd.DataFrame:
+        """A conformed table as pandas, each destination field in the form its type has always had there."""
+        from whyqd.reading.frame import FrameParser
+
+        fields = {f.name: f.dtype for f in self.crosswalk.schema_destination.fields.get_all() if f.name in df.columns}
+        return FrameParser().to_output(df=df, fields=fields)
 
     def reads(self, *, conformance, destination_fields: list) -> tuple[dict, dict, set, dict]:
         """What the crosswalk's actions read: the policy each destination field's text is built under, the undeclared
@@ -380,7 +393,7 @@ class TransformDefinition(BaseDefinition):
         self.crosswalk.validate()
         self.bound(source=model)
         try:
-            crosswalk_df = self.conform(source=model)
+            crosswalk_df = self.as_pandas(self.conform(source=model))
         except ValueError as e:
             raise ValueError(f"Validation failed. {e}") from e
         crosscheck(crosswalk_df, destination_checksum)
