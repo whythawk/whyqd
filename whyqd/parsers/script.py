@@ -2,6 +2,7 @@
 from __future__ import annotations
 from collections.abc import Iterator
 from typing import ClassVar, Type, TYPE_CHECKING
+from uuid import uuid4
 import ast
 
 if TYPE_CHECKING:
@@ -123,6 +124,27 @@ class ScriptParser:
         """Each comma-separated part of `text` as `get_literal` reads it."""
         return [self.get_literal(text=t) for t in text.split(self.TERMS)]
 
+    def masked(self, *, script: str, names: list[str]) -> tuple[str, dict[str, str]]:
+        """The script with each quoted name as a placeholder holding none of the grammar's marks, so a name such as
+        `Code::Local` or `Rate [2026]` cannot break a split, and the names by placeholder for `unmasked`. A name is
+        masked as text, whichever schema holds it, so each part is resolved against its own schema once split.
+        """
+        found = {}
+        # Longest first, so a name inside another is not replaced within it
+        for name in sorted(set(names), key=len, reverse=True):
+            quoted = f"{self.QUOTE}{name}{self.QUOTE}"
+            if quoted in script:
+                token = uuid4().hex
+                script = script.replace(quoted, f"{self.QUOTE}{token}{self.QUOTE}")
+                found[token] = name
+        return script, found
+
+    def unmasked(self, *, text: str, names: dict[str, str]) -> str:
+        """`text` with each placeholder `masked` gave as the name it stands for."""
+        for token, name in names.items():
+            text = text.replace(token, name)
+        return text
+
     def get_hexed_script(self, *, script: str, fields: list[CategoryModel | FieldModel]) -> str:
         """The script with each quoted name of `fields` as its hex, so a name holding the grammar's own characters
         cannot break a split."""
@@ -147,6 +169,15 @@ class SchemaPairParser:
     def schemas(self) -> list[SchemaDefinition]:
         """The schemas set, source first."""
         return [s for s in (self.schema_source, self.schema_destination) if s]
+
+    @property
+    def names(self) -> list[str]:
+        """Every field's name in both schemas, and every category's written as text, for `ScriptParser.masked`."""
+        fields = [field for schema in self.schemas for field in schema.fields.get_all()]
+        categories = [
+            c.name for f in fields if f.constraints and f.constraints.category for c in f.constraints.category
+        ]
+        return [f.name for f in fields] + [name for name in categories if isinstance(name, str)]
 
     def set_schema(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None
