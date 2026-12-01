@@ -7,17 +7,17 @@ report holds everything found; and a constraint applied is checked. Everywhere b
 
 import json
 import warnings
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import openpyxl
-import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
 from whyqd import ConformanceError
 from whyqd.models import ActionScriptModel, FieldModel, PolicyModel
-from whyqd.reading.frame import FrameParser
+from whyqd.reading.conformance import ConformanceParser
 
 DATA = Path(__file__).resolve().parent / "data"
 PRESENCE = json.loads((DATA / "synthetic-typing" / "typing-key.json").read_text(encoding="utf-8"))["categorise"]
@@ -174,9 +174,10 @@ class TestTypes:
         assert run.data["a"].tolist() == ["1", "1.5", "100000000000000000000"]
 
     def test_a_built_value_has_one_text_whichever_path_it_takes(self):
-        cells, tags = FrameParser().as_cells(
-            pd.Series(
-                [timedelta(hours=25, minutes=30), pd.Timestamp("2024-04-01 09:30"), pd.Timestamp("2024-04-01"), ""]
+        cells, tags = ConformanceParser().as_cells(
+            pl.Series(
+                [timedelta(hours=25, minutes=30), datetime(2024, 4, 1, 9, 30), datetime(2024, 4, 1), ""],
+                dtype=pl.Object,
             )
         )
         assert cells.to_list() == ["PT25H30M", "2024-04-01T09:30:00", "2024-04-01", ""]
