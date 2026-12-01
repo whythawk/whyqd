@@ -186,9 +186,9 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return action.transform(df=df, step=step)
 
     def rows(self) -> list[int]:
-        """Every row a morph names, in script order."""
+        """Every row a step names, a morph's or a pivot's header rows, in script order."""
         steps = [self.parse(script=script) for script in self.get_all()]
-        return [r for step in steps if isinstance(step, MorphStepModel) for r in step.rows or []]
+        return [r for step in steps if isinstance(step, (MorphStepModel, CategoryStepModel)) for r in step.rows or []]
 
     def transform_all(self, *, df: pd.DataFrame) -> pd.DataFrame:
         """Return a transformed dataframe after processing all scripts.

@@ -92,6 +92,11 @@ class Action(BaseCategoryAction):
             to_idx = df.index[-1] + 1
             if i + 1 < len(assigned):
                 to_idx = assigned[i + 1]
+            if idx not in df.index:
+                raise ValueError(
+                    f"`PIVOT_CATEGORIES` names row {idx} as a header, but an earlier step removed it. Name a row the "
+                    "steps before it keep. [whyqd:pivot-header-missing]"
+                )
             header = df.loc[idx, source.name]
             if pd.isna(header):
                 raise ValueError(

@@ -21,7 +21,9 @@ def write(tmp_path: Path, name: str, count: int) -> qd.DataSourceDefinition:
     return datasource
 
 
-def crosswalk(datasource: qd.DataSourceDefinition, rows: list[int]) -> qd.CrosswalkDefinition:
+def crosswalk(
+    datasource: qd.DataSourceDefinition, rows: list[int], scripts: list[str] | None = None
+) -> qd.CrosswalkDefinition:
     source = qd.SchemaDefinition()
     source.derive_model(data=datasource.get)
     destination = qd.SchemaDefinition()
@@ -29,7 +31,7 @@ def crosswalk(datasource: qd.DataSourceDefinition, rows: list[int]) -> qd.Crossw
     destination.fields.add(term={"name": "x", "type": "string"})
     definition = qd.CrosswalkDefinition()
     definition.set(crosswalk={"name": "reused"}, schema_source=source, schema_destination=destination)
-    definition.actions.add_multi(terms=[f"DELETE_ROWS < {rows}", "RENAME > 'x' < ['a']"])
+    definition.actions.add_multi(terms=scripts or [f"DELETE_ROWS < {rows}", "RENAME > 'x' < ['a']"])
     return definition
 
 
@@ -59,3 +61,14 @@ class TestRowCounts:
     def test_a_row_in_both_files_runs_on_either(self, tmp_path):
         definition = crosswalk(write(tmp_path, "long.csv", 5), [1])
         assert run(definition, write(tmp_path, "short.csv", 3)) == ["r0", "r2"]
+
+    def test_a_pivot_header_past_the_file_read_is_refused_naming_it(self, tmp_path):
+        definition = crosswalk(write(tmp_path, "long.csv", 5), [], ["PIVOT_CATEGORIES > 'x' < 'a'::[0, 4]"])
+        with pytest.raises(ValueError, match=r"\[4\].*\[whyqd:row-past-end\]"):
+            run(definition, write(tmp_path, "short.csv", 3))
+
+    def test_a_pivot_header_an_earlier_step_removed_is_refused_naming_it(self, tmp_path):
+        scripts = ["DELETE_ROWS < [0]", "PIVOT_CATEGORIES > 'x' < 'a'::[0, 2]"]
+        datasource = write(tmp_path, "short.csv", 3)
+        with pytest.raises(ValueError, match=r"row 0\b.*\[whyqd:pivot-header-missing\]"):
+            run(crosswalk(datasource, [], scripts), datasource)
