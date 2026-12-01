@@ -45,10 +45,10 @@ class Action(BaseSchemaAction):
         import pandas as pd
 
         destination, source = step.destination, step.source
-        # Melted blocks follow the source's column order, not the order the script lists them
+        # Melted blocks and kept columns follow the source's column order, not the order the script lists them
         named = {c.name for c in source}
         columns = [c for c in df.columns if c in named]
-        id_columns = list(set(df.columns.values.tolist()).difference(set(columns)))
+        id_columns = [c for c in df.columns if c not in named]
         name_field, value_name = destination[0].name, destination[1].name
         # https://pandas.pydata.org/docs/reference/api/pandas.melt.html
         return pd.melt(df, id_vars=id_columns, value_vars=columns, var_name=name_field, value_name=value_name)
