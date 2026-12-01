@@ -58,7 +58,6 @@ class TestKnownFaults:
         assert df[["p", "q"]].iloc[[0, 2]].values.tolist() == [["a", "b"], ["c", "d"]]
         assert df[["p", "q"]].iloc[1].isna().all()
 
-    @pytest.mark.xfail(strict=True, raises=KeyError, reason="a null header row raises KeyError")
     def test_pivot_categories_refuses_a_null_header(self):
         df = pd.DataFrame({"c": ["Cat1", "t2", None, "t4"]})
         action = PivotCategories()
@@ -68,5 +67,5 @@ class TestKnownFaults:
             source=FieldModel(name="c", type="string"),
             rows=[0, 2],
         )
-        with pytest.raises(ValueError, match="2"):
+        with pytest.raises(ValueError, match=r"row 2\b.*\[whyqd:pivot-header-null\]"):
             action.transform(df=df, step=step)
