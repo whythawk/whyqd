@@ -6,7 +6,7 @@ from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.dtypes import TextOutput
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
     from whyqd.models import SchemaStepModel
 
 
@@ -31,6 +31,7 @@ class Action(BaseSchemaAction):
 
     outputs = TextOutput.ONE
     takes_value = True
+    native = True
 
     def __init__(self) -> None:
         super().__init__()
@@ -39,6 +40,7 @@ class Action(BaseSchemaAction):
         self.description = "Create a new field and assign a set value."
         self.structure = ["value"]
 
-    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
-        df[step.destination.name] = step.value
-        return df
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+        import polars as pl
+
+        return df.with_columns(pl.lit(step.value).alias(step.destination.name))
