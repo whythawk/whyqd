@@ -67,8 +67,8 @@ class TestColumnNames:
     @pytest.mark.parametrize("name, script", [p for n in NAMES for p in scripts(n)])
     def test_every_name_resolves_to_its_field(self, name, script):
         definition = crosswalk()
-        parsed = definition.actions.parse(script=script)
-        assert first_field(parsed["source"]).uuid == definition.schema_source.fields.get(name=name).uuid
+        step = definition.actions.parse(script=script)
+        assert first_field(step.source).uuid == definition.schema_source.fields.get(name=name).uuid
 
     def test_names_are_unique_and_clear_of_the_row_key(self):
         row_key = RowKeyParser()

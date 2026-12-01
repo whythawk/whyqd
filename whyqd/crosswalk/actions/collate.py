@@ -7,6 +7,7 @@ from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -75,13 +76,8 @@ class Action(BaseSchemaAction):
                 )
         return True
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel | ModifierModel],
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
+        destination, source = step.destination, step.source
         # Defaults
         # default = None
         # if destination.constraints and destination.constraints.default:

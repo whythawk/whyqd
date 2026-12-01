@@ -7,6 +7,7 @@ from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -40,9 +41,10 @@ class Action(BaseSchemaAction):
             raise ValueError(f"Action source script does not conform to required structure. ({destination})")
         return super().validate(destination=destination, source=source)
 
-    def transform(self, *, df: pd.DataFrame, destination: list[FieldModel], source: list[FieldModel]) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
         import pandas as pd
 
+        destination, source = step.destination, step.source
         # Melted blocks follow the source's column order, not the order the script lists them
         named = {c.name for c in source}
         columns = [c for c in df.columns if c in named]

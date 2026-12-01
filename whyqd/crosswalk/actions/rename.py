@@ -7,6 +7,7 @@ from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -38,13 +39,8 @@ class Action(BaseSchemaAction):
         )
         self.structure = [FieldModel]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel],
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
+        destination, source = step.destination, step.source
         # Rename, note, can only be one field if a rename ...
         # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.rename.html
         # {'from': 'too'}

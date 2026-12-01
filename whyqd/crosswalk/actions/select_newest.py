@@ -7,6 +7,7 @@ from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -39,15 +40,10 @@ class Action(BaseSchemaAction):
     def modifiers(self) -> list[ModifierModel]:
         return [ModifierModel(**{"name": "+", "title": "Links"})]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel | ModifierModel],
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
         import numpy as np
 
+        destination, source = step.destination, step.source
         base_date = None
         # Requires sets of 3 terms: field, +, date_field
         term_set = len(self.structure)

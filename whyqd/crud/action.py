@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
-from whyqd.models import ActionScriptModel
+from whyqd.models import ActionScriptModel, CategoryStepModel, MorphStepModel, SchemaStepModel
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
 from whyqd.parsers.morph import MorphParser
@@ -93,7 +93,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         else:
             parsed = self.parse(script=term)
             self.multi.append(ActionScriptModel(**{"script": term}))
-        self.reconcile_crosswalk(fields=parsed.get("destination", []))
+        self.reconcile_crosswalk(fields=parsed.destination)
 
     def update(self, *, term: ActionScriptModel | dict) -> None:
         """Replace a step, found by its `uuid`, with the one given, whole: its script, policy, reason, and
@@ -128,9 +128,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.multi[:] = [m for m in self.multi if m.uuid.hex != script.uuid.hex]
             self.recount()
 
-    def parse(self, *, script: str | ActionScriptModel) -> dict:
-        """Parse a script for any action, of any type, and return the corresponding transformation dictionary structure.
-        Can also be used as a validation step.
+    def parse(self, *, script: str | ActionScriptModel) -> SchemaStepModel | MorphStepModel | CategoryStepModel:
+        """Parse a script for any action, checking it against the action's structure and the schemas.
 
         Parameters:
           script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
@@ -139,31 +138,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           ValueError: If the script term is not valid, or if the schemas are not set.
 
         Returns:
-         ```python
-          # A dictionary of the appropriate form for the ACTION
-          {
-              "action": BaseSchemaAction,
-              "destination": FieldModel,
-              "source": list[ModifierModel | FieldModel]
-          }
+          The step, its kind the action's: a `SchemaStepModel`, `MorphStepModel`, or `CategoryStepModel`.
 
-          {
-              "action": BaseMorphAction,
-              "destination": FieldModel | list[FieldModel],
-              "source": list[FieldModel],
-              "rows": list[int],
-              "source_param": str,
-              "destination_param": str
-          }
-
-          {
-              "action": BaseCategoryAction,
-              "destination": FieldModel,
-              "category": CategoryModel,
-              "source": list[FieldModel],
-              "assigned": list[CategoryModel],
-              "unassigned": list[CategoryModel],
-          }
+        Examples:
+          ```python
+          step = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
+          step.action.name  # "RENAME"
+          [field.name for field in step.source]  # ["Name"]
           ```
         """
         if isinstance(script, ActionScriptModel):
@@ -201,12 +182,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         if isinstance(script, ActionScriptModel):
             script = script.script
         action = self.get_action(script=script)
-        action_parser = self.get_action_parser(script=script, action=action)
-        return action_parser.transform(df=df, **action_parser.parse(script=script, action=action))
+        step = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
+        return action.transform(df=df, step=step)
 
     def rows(self) -> list[int]:
-        """Every row a row-level action names, in script order."""
-        return [r for script in self.get_all() for r in self.parse(script=script).get("rows") or []]
+        """Every row a morph names, in script order."""
+        steps = [self.parse(script=script) for script in self.get_all()]
+        return [r for step in steps if isinstance(step, MorphStepModel) for r in step.rows or []]
 
     def transform_all(self, *, df: pd.DataFrame) -> pd.DataFrame:
         """Return a transformed dataframe after processing all scripts.
@@ -293,4 +275,4 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         two steps build stays mapped while either remains."""
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}
         for step in self.multi:
-            self.reconcile_crosswalk(fields=self.parse(script=step).get("destination", []))
+            self.reconcile_crosswalk(fields=self.parse(script=step).destination)

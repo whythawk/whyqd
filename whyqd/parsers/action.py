@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import Union, Optional, Type, TYPE_CHECKING
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from whyqd.parsers.script import SchemaPairParser
 
-from whyqd.models import ConstraintsModel, FieldModel
+from whyqd.models import ConstraintsModel, FieldModel, SchemaStepModel
 from whyqd.crosswalk.base import BaseSchemaAction
 
 if TYPE_CHECKING:
     from whyqd.models import SchemaActionModel, ModifierModel
-    import pandas as pd
 
 
 class ActionParser(SchemaPairParser):
@@ -20,14 +19,12 @@ class ActionParser(SchemaPairParser):
     schema. A source term may itself be a schema action's script, nested in brackets.
     """
 
-    def parse(
-        self, *, script: str, action: BaseSchemaAction
-    ) -> dict[str, BaseSchemaAction | FieldModel | list[ModifierModel | FieldModel]]:
+    def parse(self, *, script: str, action: BaseSchemaAction) -> SchemaStepModel:
         """A script's action, destination field, and source terms, checked against the action's structure.
 
         Returns:
-          `{"action": ..., "destination": ..., "source": [...]}`, the destination one field or a list, the source
-          modifiers and fields in order; for `NEW`, no source, its value set as the destination's default.
+          The step: its destination one field or a list, its source modifiers and fields in order; for `NEW`, no
+          source, and its `value`, also set as the destination's default.
 
         Raises:
           ValueError: If a term names no field or modifier, or the source does not fit the action's structure.
@@ -58,14 +55,14 @@ class ActionParser(SchemaPairParser):
             if len(value) > 1:
                 raise ValueError(f"'New' actions must only contain a single value term. ({root[1:]})")
             destination.constraints = ConstraintsModel(**{"default": {"name": value[0]}})
-            return {"action": action, "destination": destination}
+            return SchemaStepModel(action=action.settings, destination=destination, value=value[0])
         if not source:
             if action.settings.structure:
                 # The structure for this action requires a source term
                 raise ValueError(
                     f"{action.name} action requires a source term ({action.settings.structure}) but none found."
                 )
-            return {"action": action, "destination": destination}
+            return SchemaStepModel(action=action.settings, destination=destination)
         # If action does not include a structure, then no source term should be included
         if not action.settings.structure:
             # The structure for this action requires a source term
@@ -109,45 +106,7 @@ class ActionParser(SchemaPairParser):
         source = [p[1]["source"] for p in parsed]
         source = self.recover_fields_from_hexed_script(parsed=source, action=action)[0]
         action.validate(destination=destination, source=source)
-        return {"action": action, "destination": destination, "source": source}
-
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        action: Type[BaseSchemaAction],
-        destination: FieldModel,
-        source: Optional[list[Union[ModifierModel, dict]]] = None,
-        **kwargs,
-    ) -> pd.DataFrame:
-        """The table with the action run on it, each nested source term's action run first into a column of its own.
-
-        Parameters:
-          df: The table.
-          action: The action to run.
-          destination: The field the action builds.
-          source: Modifiers and fields, and nested scripts as parsed, in order.
-        """
-        if not source:
-            return action.transform(df=df, destination=destination)
-        flattened_source = []
-        for term in source:
-            if isinstance(term, dict):
-                # Nested transform
-                nested_destination = term.get("destination")
-                if not nested_destination:
-                    # Need to create a temporary column ... the action will be performed here
-                    # then this nested structure will be replaced by the output of this new column
-                    # Temporary column is based on initial root FieldModel destination to ensure
-                    # all schema parameters carried over.
-                    nested_destination = destination.copy()
-                    nested_destination.name = f"nested_{uuid4().hex}"
-                df = self.transform(df, term["action"], nested_destination, term.get("source"))
-                flattened_source.append(nested_destination)
-            else:
-                flattened_source.append(term)
-        # Action transform
-        return action.transform(df=df, destination=destination, source=flattened_source)
+        return SchemaStepModel(action=action.settings, destination=destination, source=source)
 
     def hexed_with_modifiers(self, *, script: str) -> str:
         """The script with each field name as its field's hex, as `ScriptParser.get_hexed_script` gives it, and each of

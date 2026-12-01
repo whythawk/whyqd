@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import List, TYPE_CHECKING
-
-from uuid import uuid4
+from typing import TYPE_CHECKING
 
 from whyqd.models import MorphActionModel
 
 if TYPE_CHECKING:
     import pandas as pd
-    from whyqd.models import ColumnModel
+    from whyqd.models import MorphStepModel
 
 
 class BaseMorphAction:
@@ -69,46 +67,15 @@ class BaseMorphAction:
         }
         return MorphActionModel(**morph_settings)
 
-    def transform(self, *, df: pd.DataFrame, rows: List[int], columns: List[ColumnModel]) -> pd.DataFrame:
-        """
-        Perform a transformation. This function must be overridden by child Morphs and describe a unique
-        new method.
+    def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
+        """The table with the morph run on it, which may add, remove, or reshape its columns and rows. Each morph
+        overrides this with what it does.
 
-        .. warning:: Assumes `validates` has been run.
+        Parameters:
+          df: The table.
+          step: The morph's script as parsed, already checked against its structure.
 
-        Parameters
-        ----------
-        df: DataFrame
-            Working data to be transformed
-        **kwargs:
-            Other fields which may be required in custom transforms
-
-        Returns
-        -------
-        Dataframe
-            Containing the implementation of the Morph
+        Returns:
+          The table, reshaped.
         """
         return df
-
-    def _column_renames_to_index(self, *, df: pd.DataFrame, columns: str, hex: str) -> pd.DataFrame:
-        """
-        Rename randomly-generated column labels with their predictable index equivalent.
-
-        Parameters
-        ----------
-        df: DataFrame
-        columns: List[str]
-        hex: str
-            The random string used in the generator.
-
-        Returns
-        -------
-        DataFrame
-        """
-        # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.rename.html
-        # {'from': 'too'}
-        renames = {c: c.replace(hex, f"idx_{df.columns.get_loc(c)}") for c in columns}
-        return df.rename(index=str, columns=renames)
-
-    def _generate_hex(self):
-        return str(uuid4().hex)[:4]

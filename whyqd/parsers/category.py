@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import Type, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from whyqd.parsers.script import SchemaPairParser
-from whyqd.models import CategoryModel
+from whyqd.models import CategoryModel, CategoryStepModel
 
 if TYPE_CHECKING:
-    import pandas as pd
-    from whyqd.models import FieldModel, CategoryActionModel
+    from whyqd.models import FieldModel
     from whyqd.crosswalk.base import BaseCategoryAction
 
 
@@ -22,17 +21,12 @@ class CategoryParser(SchemaPairParser):
     of the destination field; each term is found in its own schema's field, which must hold categories.
     """
 
-    def parse(
-        self,
-        *,
-        script: str,
-        action: BaseCategoryAction,
-    ) -> dict[str, CategoryActionModel | FieldModel | CategoryModel | list[CategoryModel]]:
+    def parse(self, *, script: str, action: BaseCategoryAction) -> CategoryStepModel:
         """A category script's action, fields, and terms, each found in its schema.
 
         Returns:
-          `{"action", "destination", "category", "source", "assigned", "unassigned"}`: the destination field and its
-          term, the source field, and the source terms assigned and those left.
+          The step: the destination field and its term, the source field, and the source terms assigned and those
+          left, or, for a pivot, the header rows.
 
         Raises:
           ValueError: If a field or term is not in its schema, or a source field the action needs to hold categories
@@ -41,20 +35,20 @@ class CategoryParser(SchemaPairParser):
         if not self.schema_source or not self.schema_destination:
             raise ValueError(self.SCHEMAS_MISSING)
         script = self.hexed_by_part(script=script)
-        parsed = action.parse(script=script)
-        destination, category, source, assigned, unassigned = None, None, None, None, None
+        terms = action.parse(script=script)
+        category, assigned, unassigned, rows = None, None, None, None
         # Get source and source category terms
-        source = self.parser.get_literal(text=parsed["source"])
+        source = self.parser.get_literal(text=terms.source)
         source = self.get_category_field(term=source, is_source=True)
         # Get category terms from the field if the action.structure requires it
         if action.structure and (not source.constraints or not source.constraints.category):
             raise ValueError(f"Source field ({source.name}) is invalid since it has no assigned category constraints.")
-        if parsed.get("source_category"):
+        if terms.source_category:
             if action.structure:
                 all_uniques = source.constraints.category
                 assigned = []
                 failed = []
-                assigned_uniques = self.get_assigned_uniques(text=parsed["source_category"])
+                assigned_uniques = self.get_assigned_uniques(text=terms.source_category)
                 for c in assigned_uniques:
                     category = self.get_schema_field_category(field=source, term=c, is_source=True)
                     if category:
@@ -70,12 +64,12 @@ class CategoryParser(SchemaPairParser):
                         raise ValueError(f"Assigned category not found in source field categories {set(failed)}.")
                 unassigned = [c for c in all_uniques if c.uuid.hex not in assigned_uniques]
             else:
-                assigned = parsed["source_category"]
+                rows = terms.source_category
         # Get destination column and assigned category term
-        destination = self.parser.get_literal(text=parsed["destination"])
+        destination = self.parser.get_literal(text=terms.destination)
         destination = self.schema_destination.fields.get(name=destination)
-        if parsed.get("category"):
-            parsed_category = self.parser.get_literal(text=parsed["category"])
+        if terms.category:
+            parsed_category = self.parser.get_literal(text=terms.category)
             category = self.get_schema_field_category(field=destination, term=parsed_category, is_source=False)
             if category is None:
                 terms = "`, `".join(str(c.name) for c in destination.constraints.category)
@@ -83,37 +77,15 @@ class CategoryParser(SchemaPairParser):
                     f"`{parsed_category}` is not a term of destination field `{destination.name}`, whose terms are "
                     f"`{terms}`. Name one of them. [whyqd:category-unknown]"
                 )
-        return {
-            "action": action,
-            "destination": destination,
-            "category": category,
-            "source": source,
-            "assigned": assigned,
-            "unassigned": unassigned,
-        }
-
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        action: Type[BaseCategoryAction],
-        destination: FieldModel,
-        source: FieldModel,
-        category: CategoryModel = None,
-        assigned: list[CategoryModel] | None = None,
-        **kwargs,
-    ) -> pd.DataFrame:
-        """The table with the category action run on it.
-
-        Parameters:
-          df: The table.
-          action: The category action to run.
-          destination: The field it writes.
-          source: The field it reads.
-          category: The destination's term it assigns.
-          assigned: The source's terms assigned to it.
-        """
-        return action.transform(df=df, destination=destination, source=source, category=category, assigned=assigned)
+        return CategoryStepModel(
+            action=action.settings,
+            destination=destination,
+            source=source,
+            category=category,
+            assigned=assigned,
+            unassigned=unassigned,
+            rows=rows,
+        )
 
     def get_schema_field_category(
         self, *, field: FieldModel, term: str, is_source: bool = True

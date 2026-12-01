@@ -6,7 +6,7 @@ from whyqd.crosswalk.base import BaseSchemaAction
 
 if TYPE_CHECKING:
     import pandas as pd
-    from whyqd.models import FieldModel
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -39,6 +39,6 @@ class Action(BaseSchemaAction):
         self.description = "Create a new field and assign a set value."
         self.structure = ["value"]
 
-    def transform(self, *, df: pd.DataFrame, destination: FieldModel) -> pd.DataFrame:
-        df[destination.name] = destination.constraints.default.name
+    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
+        df[step.destination.name] = step.destination.constraints.default.name
         return df

@@ -6,6 +6,7 @@ from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
     import pandas as pd
+    from whyqd.models import MorphStepModel
 
 
 class Action(BaseMorphAction):
@@ -23,15 +24,6 @@ class Action(BaseMorphAction):
         self.description = "Remove all duplicated rows from a DataFrame."
         self.structure = []
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: None = None,
-        source: None = None,
-        rows: None = None,
-        source_param: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
         # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.drop_duplicates.html
         return df.drop_duplicates()

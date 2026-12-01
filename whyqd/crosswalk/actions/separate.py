@@ -6,7 +6,7 @@ from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
     import pandas as pd
-    from whyqd.models import FieldModel
+    from whyqd.models import MorphStepModel
 
 
 class Action(BaseMorphAction):
@@ -52,18 +52,10 @@ class Action(BaseMorphAction):
         )
         self.structure = ["fields"]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: list[FieldModel],
-        source: FieldModel,
-        source_param: str | None = None,
-        rows: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
+    def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
         import numpy as np
 
+        destination, source, source_param = step.destination, step.source, step.source_param
         # separateting indefinite numbers of items
         # https://stackoverflow.com/a/50459986/295606
         # https://stackoverflow.com/a/39358924/295606
