@@ -25,6 +25,11 @@ class MorphParser(SchemaPairParser):
           ValueError: If a list is nested, a field is in neither schema, or a list the structure needs is missing.
         """
         source, destination, rows, source_param, destination_param = None, None, None, None, None
+        script, names = self.parser.masked(script=script, names=self.names)
+
+        def literal(text: str) -> str | int | float | bool | list:
+            return self.parser.get_literal(text=self.parser.unmasked(text=text, names=names))
+
         # Parse source terms
         root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) == 2:
@@ -32,7 +37,7 @@ class MorphParser(SchemaPairParser):
             optional = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
             if len(optional) == 2:
                 # Must be a string
-                source_param = self.parser.get_literal(text=optional[0])
+                source_param = literal(optional[0])
                 root[1] = optional[1]
             if "rows" in action.structure:
                 # Parsing "< [rows]"
@@ -42,7 +47,7 @@ class MorphParser(SchemaPairParser):
                 # Parsing "< [fields]"
                 # Can be either of `schema_source` or `schema_destination`
                 source = self.get_morph_struts(term=root[1])
-                source = [self.parser.get_literal(text=f) for f in source]
+                source = [literal(f) for f in source]
                 source = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in source]
         # Parse destination terms
         root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
@@ -51,11 +56,11 @@ class MorphParser(SchemaPairParser):
             optional = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
             if len(optional) == 2:
                 # Must be a string
-                destination_param = self.parser.get_literal(text=optional[0])
+                destination_param = literal(optional[0])
                 root[1] = optional[1]
             # Can be either of `schema_source` or `schema_destination`
             destination = self.get_morph_struts(term=root[1])
-            destination = [self.parser.get_literal(text=f) for f in destination]
+            destination = [literal(f) for f in destination]
             destination = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in destination]
         # Validate structure
         if (source or destination) and "fields" not in action.structure:

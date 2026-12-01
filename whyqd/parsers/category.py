@@ -149,7 +149,8 @@ class CategoryParser(SchemaPairParser):
         """The script with each part's names as hexes, as `ScriptParser.get_hexed_script` gives them: the destination
         field and its categories from the destination schema, the source field and its categories from the source."""
         d, s, p = self.parser.DESTINATION, self.parser.SOURCE, self.parser.PARAMETER
-        root_split = self.parser.get_split_terms(script=script, by=d, maxsplit=1)
+        masked, names = self.parser.masked(script=script, names=self.names)
+        root_split = self.parser.get_split_terms(script=masked, by=d, maxsplit=1)
         # ['ACTION', "DESTINATION < SOURCE"] => ["DESTINATION", "SOURCE"]
         hexing_script = self.parser.get_split_terms(script=root_split[-1], by=s, maxsplit=1)
         # ["DESTINATION", "SOURCE"] => ["DESTINATION_FIELD", "DESTINATION_CATEGORY"],
@@ -158,6 +159,8 @@ class CategoryParser(SchemaPairParser):
             raise ValueError(f'Script is not well formed: "{script}"')
         source_script = self.parser.get_split_terms(script=hexing_script[1], by=p, maxsplit=1)
         hexing_script = self.parser.get_split_terms(script=hexing_script[0], by=p, maxsplit=1)
+        source_script = [self.parser.unmasked(text=part, names=names) for part in source_script]
+        hexing_script = [self.parser.unmasked(text=part, names=names) for part in hexing_script]
 
         def field_name(term: str) -> str:
             return term.strip()[1:-1]
