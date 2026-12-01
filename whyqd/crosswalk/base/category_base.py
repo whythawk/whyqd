@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from whyqd.crosswalk.base.action import BaseAction
 from whyqd.parsers.script import ScriptParser
 
 if TYPE_CHECKING:
@@ -10,7 +11,7 @@ if TYPE_CHECKING:
     from whyqd.reading.frame import FrameParser
 
 
-class BaseCategoryAction:
+class BaseCategoryAction(BaseAction):
     """Category Actions are support utilities for CATEGORY actions. These inherit from this base class which describes
     the core functions and methodology for this support Action.
 

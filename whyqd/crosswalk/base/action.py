@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: BSD-3-Clause
+from __future__ import annotations
+from typing import ClassVar
+
+from whyqd.dtypes import FieldType, TextOutput
+
+
+class BaseAction:
+    """What any action declares about itself, so whyqd asks the action rather than keeping a list of names. Each
+    defaults to the action doing none of these; an action sets those it does.
+
+    Attributes:
+      reads_as: The type it reads each source as, whatever the source schema declares.
+      dated: Its sources come in pairs, each value with the date beside it, and only the dates are read as `reads_as`.
+      maps_directly: Its destination takes a source's value as it is, so the two fields' types must agree.
+      outputs: How many columns of text it builds, so how many policies its step may declare.
+      cites_correspondence: Its step may cite the correspondence it maps by.
+      takes_value: Its script gives a value, written into every row, in place of source fields.
+
+    Examples:
+      ```python
+      class Action(BaseSchemaAction):
+          reads_as = FieldType.NUMBER
+      ```
+    """
+
+    reads_as: ClassVar[FieldType | None] = None
+    dated: ClassVar[bool] = False
+    maps_directly: ClassVar[bool] = False
+    outputs: ClassVar[TextOutput] = TextOutput.NONE
+    cites_correspondence: ClassVar[bool] = False
+    takes_value: ClassVar[bool] = False

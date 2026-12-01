@@ -55,7 +55,6 @@ def load_dynamic(name, module_path):
     return module.Action
 
 
-actions = {
-    name.upper(): load_dynamic(name, finder.path) for finder, name, _ispkg in pkgutil.iter_modules([__action_path__])
-}
+loaded = [load_dynamic(name, finder.path) for finder, name, _ispkg in pkgutil.iter_modules([__action_path__])]
+actions = {action().name: action for action in loaded}
 default_actions = [a for a in [actn().settings for actn in actions.values()]]

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseSchemaAction
+from whyqd.dtypes import FieldType
 from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
@@ -28,6 +29,10 @@ class Action(BaseSchemaAction):
         "SELECT_NEWEST > 'occupation_state_date' < ['Current Relief Award Start Date' + 'Current Relief Award Start Date', 'Account Start date' + 'Account Start date']"
         ```
     """
+
+    reads_as = FieldType.DATE
+    dated = True
+    maps_directly = True
 
     def __init__(self) -> None:
         super().__init__()

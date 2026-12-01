@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
+from whyqd.dtypes import TextOutput
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -43,6 +44,8 @@ class Action(BaseMorphAction):
 
         You will need a different strategy if separation results in more categories than you have destination fields for.
     """
+
+    outputs = TextOutput.PER_FIELD
 
     def __init__(self):
         self.name = "SEPARATE"

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: BSD-3-Clause
+from enum import Enum
+
+
+class TextOutput(str, Enum):
+    """How many columns of text an action builds, so how many policies its step may declare to read them."""
+
+    NONE = "none"
+    ONE = "one"
+    PER_FIELD = "per-field"

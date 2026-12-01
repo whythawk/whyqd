@@ -30,6 +30,8 @@ class Action(BaseSchemaAction):
         ```
     """
 
+    maps_directly = True
+
     def __init__(self) -> None:
         super().__init__()
         self.name = "RENAME"

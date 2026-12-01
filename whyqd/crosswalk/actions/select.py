@@ -33,6 +33,8 @@ class Action(BaseSchemaAction):
         while nulls will be ignored, ensuring that `Account Start date` will be returned.
     """
 
+    maps_directly = True
+
     def __init__(self) -> None:
         super().__init__()
         self.name = "SELECT"

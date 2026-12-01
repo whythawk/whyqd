@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
+from whyqd.dtypes import TextOutput
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -31,6 +32,8 @@ class Action(BaseMorphAction):
         "UNITE > 'reference' < ', '::['Reference 1', 'Reference 2', 'Reference 3']"
         ```
     """
+
+    outputs = TextOutput.ONE
 
     def __init__(self) -> None:
         super().__init__()

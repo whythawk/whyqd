@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from whyqd.crosswalk.base.action import BaseAction
 from whyqd.models import MorphActionModel
 
 if TYPE_CHECKING:
@@ -9,7 +10,7 @@ if TYPE_CHECKING:
     from whyqd.models import MorphStepModel
 
 
-class BaseMorphAction:
+class BaseMorphAction(BaseAction):
     """Morphs differ from Actions in that they normally act to reshape entire tables rather than manipulate columns.
 
     * Morph actions are not permitted to be nested, i.e. they are stand-alone ActionScripts.

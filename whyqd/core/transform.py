@@ -51,16 +51,6 @@ class TransformDefinition(BaseDefinition):
       ```
     """
 
-    # The actions that read their sources as a type, whatever the source schema declares
-    READS_AS: ClassVar[dict[str, str]] = {
-        "CALCULATE": FieldType.NUMBER.value,
-        "SELECT_NEWEST": FieldType.DATE.value,
-        "SELECT_OLDEST": FieldType.DATE.value,
-    }
-    # The actions that take each value with the date beside it
-    DATED: ClassVar[frozenset[str]] = frozenset({"SELECT_NEWEST", "SELECT_OLDEST"})
-    # The actions whose destination takes a source's value as it is, so the two types must agree
-    MAPS_DIRECTLY: ClassVar[frozenset[str]] = frozenset({"RENAME", "SELECT", "SELECT_NEWEST", "SELECT_OLDEST"})
     UNREADY: ClassVar[str] = "Before performing data transform provide both a data source and a crosswalk."
 
     def __init__(
@@ -291,17 +281,17 @@ class TransformDefinition(BaseDefinition):
         policies, inputs, read_fields, mapped = {}, {}, set(), {}
         for script in self.crosswalk.crud.get_all():
             step = self.crosswalk.crud.parse(script=script)
-            name = step.action.name
+            action = self.crosswalk.crud.parser.get_action_class(actn=step.action)
             destinations = step.destination or []
             destinations = destinations if isinstance(destinations, list) else [destinations]
             sources = [term for term in self.flatten(step.source) if isinstance(term, FieldModel)]
             read_fields |= {field.name for field in sources}
-            dated = name in self.DATED
-            if name in self.READS_AS:
-                inputs |= {field.name: self.READS_AS[name] for field in (sources[1::2] if dated else sources)}
-            if name in self.MAPS_DIRECTLY:
+            if action.reads_as:
+                read = sources[1::2] if action.dated else sources
+                inputs |= {field.name: action.reads_as.value for field in read}
+            if action.maps_directly:
                 for target in destinations:
-                    for field in sources[::2] if dated else sources:
+                    for field in sources[::2] if action.dated else sources:
                         if target.name in by_name:
                             conformance.conflict(source=field, destination=by_name[target.name])
                             mapped[field.name] = by_name[target.name].dtype

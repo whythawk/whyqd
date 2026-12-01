@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseSchemaAction
+from whyqd.dtypes import FieldType
 from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
@@ -34,6 +35,8 @@ class Action(BaseSchemaAction):
     !!! warning
         This is still very rudimentary. Enhancements should stick to basic `reverse Polish notation` arithmetic.
     """
+
+    reads_as = FieldType.NUMBER
 
     def __init__(self) -> None:
         super().__init__()
