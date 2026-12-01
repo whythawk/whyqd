@@ -56,7 +56,7 @@ class Action(BaseMorphAction):
         self.structure = ["fields"]
 
     def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
-        import numpy as np
+        import pandas as pd
 
         destination, source, source_param = step.destination, step.source, step.source_param
         # separateting indefinite numbers of items
@@ -67,8 +67,9 @@ class Action(BaseMorphAction):
             raise ValueError("SEPARATE action did not receive an expected separate-by parameter.")
         if len(source) != 1:
             raise ValueError("SEPARATE action should have only a single source field for separating.")
-        separate_array = np.array([x.split(source_param) for x in df[source[0].name].array.ravel()], dtype=object)
-        num_columns = max(map(len, separate_array))
+        # A null holds no parts, so it passes through as a null in every destination
+        parts = [len(x.split(source_param)) for x in df[source[0].name] if not pd.isna(x)]
+        num_columns = max(parts, default=1)
         if num_columns == 1:
             return df
         if not isinstance(destination, list) or num_columns != len(destination):
