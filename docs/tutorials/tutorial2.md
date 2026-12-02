@@ -214,8 +214,8 @@ schema_scripts = [
 crosswalk.actions.add_multi(terms=schema_scripts)
 ```
 
-`DEBLANK` and `DEDUPE` are useful housekeeping actions, removing all blank rows and columns, and then removing any 
-completely duplicated rows.
+`DEBLANK` and `DEDUPE` are useful housekeeping actions, removing all blank rows, and then removing any completely
+duplicated rows.
 
 The only potentially challenging action is the pivot:
 
