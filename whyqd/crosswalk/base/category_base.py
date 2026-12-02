@@ -50,7 +50,7 @@ class BaseCategoryAction(BaseAction):
           script: An action script.
 
         Raises:
-          ValueError: If the source, the destination, or the destination's term is missing.
+          ValueError: If the source, its terms, the destination, or the destination's term is missing.
         """
         from whyqd.models import CategoryTermsModel
 
@@ -60,6 +60,11 @@ class BaseCategoryAction(BaseAction):
                 f"`{self.name}` names no source. Write one after `<`, as `'field'::['term']`. [whyqd:script-form]"
             )
         source_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
+        if len(source_terms) != 2:
+            raise ValueError(
+                f"`{self.name}` names no source terms. Write them after its source, as `'field'::['term']`, or "
+                "`'field'::[True]` for any value. [whyqd:script-form]"
+            )
         root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
         if len(root) != 2:
             raise ValueError(
