@@ -41,9 +41,18 @@ class Action(BaseSchemaAction):
         self.description = "Transform a DataFrame from wide to long format."
         self.structure = [FieldModel]
 
-    def validate(self, *, destination: list[FieldModel], source: list) -> bool:
-        if not isinstance(destination, list) and len(destination) == 2:
-            raise ValueError(f"Action source script does not conform to required structure. ({destination})")
+    def validate(self, *, destination: list[FieldModel] | FieldModel, source: list) -> bool:
+        """Whether the script fits the action: two destinations, then the structure's.
+
+        Raises:
+          ValueError: If it names any count of destinations but two, or its sources do not fit the structure.
+        """
+        count = len(destination) if isinstance(destination, list) else 1
+        if count != 2:
+            raise ValueError(
+                f"`PIVOT_LONGER` names {count} destination{'s' if count > 1 else ''}, but writes two: one for the "
+                "column names, one for their values. Name two. [whyqd:step-structure]"
+            )
         return super().validate(destination=destination, source=source)
 
     def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
