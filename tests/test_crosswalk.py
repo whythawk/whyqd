@@ -184,6 +184,19 @@ class TestMapped:
         assert [field.name for field in crosswalk.actions.validate()] == ["x"]
 
 
+class TestPivotLonger:
+    @pytest.mark.parametrize("destinations", [["n"], ["n", "v", "w"]])
+    def test_refuses_any_count_of_destinations_but_two(self, destinations):
+        source = qd.SchemaDefinition(source={"name": "source", "fields": [{"name": n, "type": "string"} for n in "ab"]})
+        destination = qd.SchemaDefinition(
+            source={"name": "destination", "fields": [{"name": n, "type": "string"} for n in "nvw"]}
+        )
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "pivot"}, schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=rf"{len(destinations)} destination.*\[whyqd:step-structure\]"):
+            crosswalk.actions.add(term=f"PIVOT_LONGER > {destinations} < ['a', 'b']")
+
+
 class TestUpdate:
     def dated(self) -> qd.CrosswalkDefinition:
         source = qd.SchemaDefinition(
