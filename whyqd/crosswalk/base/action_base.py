@@ -7,8 +7,8 @@ from whyqd.crosswalk.base.action import BaseAction
 
 if TYPE_CHECKING:
     import pandas as pd
+    import polars as pl
     from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, SchemaStepModel
-    from whyqd.reading.frame import FrameParser
 
 
 class BaseSchemaAction(BaseAction):
@@ -31,7 +31,6 @@ class BaseSchemaAction(BaseAction):
     """
 
     def __init__(self) -> None:
-        self._frame = None
         self.name = ""
         self.title = ""
         self.description = ""
@@ -39,15 +38,6 @@ class BaseSchemaAction(BaseAction):
         # can be - typically - any of `ColumnModel`, `ModifierModel`
         # additional terms will require overriding the `has_valid_structure` function
         self.structure = []
-
-    @property
-    def frame(self) -> FrameParser:
-        # The bridge loads the engine, which reading a definition must not
-        if self._frame is None:
-            from whyqd.reading.frame import FrameParser
-
-            self._frame = FrameParser()
-        return self._frame
 
     @property
     def modifiers(self) -> Union[None, List[ModifierModel]]:
@@ -152,6 +142,17 @@ class BaseSchemaAction(BaseAction):
                         f"Source structure ({chunk}) doesn't conform to ACTION structure requirements ({self.structure})."
                     )
         return True
+
+    def read(self, values: pl.Series, field: FieldModel) -> pl.Series:
+        """A source's text read as `reads_as` by its field's declaration, a cell that cannot be read left empty, since
+        the transform has already recorded its refusal."""
+        import polars as pl
+
+        from whyqd.reading.reading import ReadingParser
+
+        reading = ReadingParser()
+        cells = values.cast(pl.String).alias(reading.CELL)
+        return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE]
 
     def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
         """The table with the action run on it. Each action overrides this with what it does.

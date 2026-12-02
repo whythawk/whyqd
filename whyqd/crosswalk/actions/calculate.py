@@ -73,12 +73,6 @@ class Action(BaseSchemaAction):
         that cannot be read left empty, since the transform has already recorded its refusal."""
         import polars as pl
 
-        from whyqd.reading.reading import ReadingParser
-
         if values.dtype.is_numeric():
             return values.cast(pl.Float64)
-        reading = ReadingParser()
-        cells = values.cast(pl.String).alias(reading.CELL)
-        return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE].cast(
-            pl.Float64
-        )
+        return self.read(values, field).cast(pl.Float64)
