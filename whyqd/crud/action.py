@@ -4,6 +4,7 @@ from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
+from whyqd.dtypes import FieldType
 from whyqd.models import ActionScriptModel, CategoryStepModel, FieldModel, MorphStepModel, SchemaStepModel
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
@@ -49,6 +50,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
 
     # A destination column's name during a run, so a source field of the same name stays as read
     DESTINATION: ClassVar[str] = "__destination__"
+    NESTED: ClassVar[str] = "__nested__"
 
     def __init__(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None
@@ -185,18 +187,40 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             script = script.script
         action = self.get_action(script=script)
         step = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
-        return action.transform(df=df, step=self.namespaced(step=step))
+        df, step = self.unnested(df=df, step=self.namespaced(step=step))
+        return action.transform(df=df, step=step)
+
+    def unnested(
+        self, *, df: pl.DataFrame, step: SchemaStepModel | MorphStepModel | CategoryStepModel, place: str = ""
+    ) -> tuple[pl.DataFrame, SchemaStepModel | MorphStepModel | CategoryStepModel]:
+        """The table with each step nested in `step` run first, however deep, each into a column named by its place in
+        the tree (`__nested__3`, `__nested__3.1`); and the step, reading those columns where it nested the steps."""
+        if not isinstance(step, SchemaStepModel) or not step.source:
+            return df, step
+        source = []
+        for i, term in enumerate(step.source):
+            if isinstance(term, SchemaStepModel):
+                here = f"{place}.{i}" if place else str(i)
+                df, nested = self.unnested(df=df, step=term, place=here)
+                column = FieldModel(name=f"{self.NESTED}{here}", type=FieldType.ANY.value)
+                action = self.parser.get_action_class(actn=nested.action)()
+                df = action.transform(df=df, step=nested.model_copy(update={"destination": column}))
+                term = column
+            source.append(term)
+        return df, step.model_copy(update={"source": source})
 
     def namespaced(self, *, step: SchemaStepModel | MorphStepModel | CategoryStepModel):
         """The step with each field of the destination schema, alone, under `DESTINATION`, so it names a column of its
-        own: one the step writes, or one an earlier step wrote."""
+        own: one the step writes, or one an earlier step wrote; a nested step's terms too."""
         source = {field.uuid for field in self.schema_source.fields.get_all()}
         destination = {field.uuid for field in self.schema_destination.fields.get_all()} - source
 
         def named(term):
             if isinstance(term, list):
                 return [named(t) for t in term]
-            if getattr(term, "uuid", None) in destination and not isinstance(term, SchemaStepModel):
+            if isinstance(term, SchemaStepModel):
+                return term.model_copy(update={"source": named(term.source)})
+            if getattr(term, "uuid", None) in destination:
                 return self.destined(term)
             return term
 
@@ -262,6 +286,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         """
         if not schema_source or not schema_destination:
             raise ValueError(SchemaPairParser.SCHEMAS_MISSING)
+        for schema in (schema_source, schema_destination):
+            for field in schema.fields.get_all():
+                if prefix := next((p for p in (self.DESTINATION, self.NESTED) if field.name.startswith(p)), None):
+                    raise ValueError(
+                        f"Field `{field.name}` of `{schema.get.name}` begins with `{prefix}`, which whyqd keeps for "
+                        "columns it builds. Rename the field. [whyqd:name-reserved]"
+                    )
         self.schema_source = schema_source
         self.schema_destination = schema_destination
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}

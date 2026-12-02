@@ -114,32 +114,25 @@ class BaseSchemaAction(BaseAction):
             action_settings["modifiers"] = self.modifiers
         return SchemaActionModel(**action_settings)
 
-    def validate(self, *, destination: FieldModel, source: list) -> bool:
-        """
-        Validate that script source structure conforms to the ACTION structure.
+    def validate(self, *, destination: FieldModel | list[FieldModel] | None, source: list) -> bool:
+        """Whether a script's source terms follow the action's structure, group by group: `[ModifierModel, FieldModel]`
+        reads `[+, 'a', -, 'b']`. A nested step stands where a field does, checked at its own level.
 
-        Returns
-        -------
-        bool
+        Raises:
+          ValueError: If a term is not of the kind its place in the structure takes.
         """
-        if not isinstance(source, list):
-            raise ValueError(f"Action source script does not conform to required structure. ({source})")
+        from whyqd.models import FieldModel, SchemaStepModel
+
         for chunk in self.chunks(lst=source, n=len(self.structure)):
-            # Loops through the phrasing of the structure, and checks that each term is as expected
-            # e.g. [ModifierModel, FieldModel] for [modifier1, field1, modifier2, field2]
-            # does not check that the actual terms match, though
-            for i, term in enumerate(self.structure):
-                if isinstance(chunk[i], term):
+            for i, kind in enumerate(self.structure):
+                term = chunk[i] if i < len(chunk) else None
+                if isinstance(term, kind) or (kind is FieldModel and isinstance(term, SchemaStepModel)):
                     continue
-                elif isinstance(chunk[i], dict):
-                    # Nested source
-                    if not chunk[i].get("action") and not chunk[i].get("source"):
-                        raise ValueError(f"Nested script does not conform to required structure. ({chunk[i]})")
-                    chunk[i]["action"].validate(source=chunk[i]["source"])
-                else:
-                    raise ValueError(
-                        f"Source structure ({chunk}) doesn't conform to ACTION structure requirements ({self.structure})."
-                    )
+                found = getattr(term, "name", term)
+                raise ValueError(
+                    f"`{self.name}` finds `{found}` where its source takes another kind of term. Write the source as "
+                    "its template shows. [whyqd:step-structure]"
+                )
         return True
 
     def read(self, values: pl.Series, field: FieldModel) -> pl.Series:
