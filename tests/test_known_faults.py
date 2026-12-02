@@ -61,14 +61,14 @@ class TestKnownFaults:
 
     def test_pivot_longer_keeps_columns_in_source_order(self):
         kept = [f"k{i}" for i in range(8)]
-        df = pd.DataFrame({**{k: ["x"] for k in kept}, "a": ["1"], "b": ["2"]})
+        df = pl.DataFrame({**{k: ["x"] for k in kept}, "a": ["1"], "b": ["2"]})
         destination = [FieldModel(name="name", type="string"), FieldModel(name="value", type="string")]
         source = [FieldModel(name="a", type="string"), FieldModel(name="b", type="string")]
         action = PivotLonger()
         df = action.transform(
             df=df, step=SchemaStepModel(action=action.settings, destination=destination, source=source)
         )
-        assert df.columns.tolist() == [*kept, "name", "value"]
+        assert df.columns == [*kept, "name", "value", f"{RowKeyParser.ROW}1"]
 
     def test_separate_passes_nulls_through(self):
         df = pl.DataFrame({"s": ["a;b", None, "c;d"]})

@@ -38,6 +38,11 @@ class RowKeyParser:
         match = self._part.match(column)
         return bool(match) and match.group(1) != "0"
 
+    def next_part(self, *, columns: Iterable[str]) -> str:
+        """The part an action that turns one row into several adds: `__row__1`, or one past the last the table holds."""
+        taken = [int(self._part.match(c).group(1) or 0) for c in columns if self.is_part(c)]
+        return f"{self.ROW}{max(taken, default=0) + 1}"
+
     def deconflict(self, *, columns: Iterable[str]) -> list[str]:
         """Source column names with any named like a part of the key renamed, so the key can be added.
 
