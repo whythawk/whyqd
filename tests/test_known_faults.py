@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import pytest
 
 from whyqd.crosswalk.actions.categorise import Action as Categorise
@@ -17,6 +18,8 @@ from whyqd.crosswalk.actions.deblank import Action as Deblank
 from whyqd.crosswalk.actions.dedupe import Action as Dedupe
 from whyqd.crosswalk.actions.pivot_categories import Action as PivotCategories
 from whyqd.crosswalk.actions.pivot_longer import Action as PivotLonger
+from whyqd.crosswalk.actions.select_newest import Action as SelectNewest
+from whyqd.crosswalk.actions.select_oldest import Action as SelectOldest
 from whyqd.crosswalk.actions.separate import Action as Separate
 from whyqd.models import CategoryModel, CategoryStepModel, FieldModel, MorphStepModel, SchemaStepModel
 from whyqd.sources.row_key import RowKeyParser
@@ -85,3 +88,24 @@ class TestKnownFaults:
         )
         with pytest.raises(ValueError, match=r"row 2\b.*\[whyqd:pivot-header-null\]"):
             action.transform(df=df, step=step)
+
+    @pytest.mark.parametrize(
+        ("action", "chosen"),
+        [(SelectNewest, ["c1", "2024-03-01", "b3"]), (SelectOldest, ["2024-01-01", "b2", "c3"])],
+    )
+    def test_select_by_date_compares_dates_after_a_value_that_is_its_own_date(self, action, chosen):
+        df = pl.DataFrame(
+            {
+                "d1": ["2024-01-01", "2024-03-01", None],
+                "y": ["b1", "b2", "b3"],
+                "d2": ["2024-02-01", "2024-01-01", "2024-01-01"],
+                "x": ["c1", "c2", "c3"],
+                "d3": ["2024-03-01", "2024-02-01", "2023-01-01"],
+            }
+        )
+        action = action()
+        links = action.get_modifier(term=action.LINKS)
+        d1, y, d2, x, d3 = (FieldModel(name=name, type="string") for name in ["d1", "y", "d2", "x", "d3"])
+        source = [d1, links, d1, y, links, d2, x, links, d3]
+        step = SchemaStepModel(action=action.settings, destination=FieldModel(name="z", type="string"), source=source)
+        assert action.transform(df=df, step=step)["z"].to_list() == chosen
