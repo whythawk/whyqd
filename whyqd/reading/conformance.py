@@ -337,8 +337,7 @@ class ConformanceParser:
         if limits.unique:
             duplicated = column.is_duplicated() & ~blank
             failures[ConformanceFinding.CONSTRAINT_UNIQUE] = (duplicated & kept, "repeats a value, and must be unique")
-        # An exact decimal is held as one, and its bounds are not yet checked
-        numeric = column.dtype.is_numeric() and not isinstance(column.dtype, pl.Decimal)
+        numeric = column.dtype.is_numeric()
         if numeric and limits.minimum is not None:
             failures[ConformanceFinding.CONSTRAINT_MINIMUM] = (
                 (column < limits.minimum).fill_null(False) & kept,

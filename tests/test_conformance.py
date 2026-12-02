@@ -343,6 +343,17 @@ class TestConstraints:
         assert faults(run) == [("a", code, count)]
 
     @pytest.mark.parametrize(
+        "constraints, code", [({"minimum": 2}, "constraint-minimum"), ({"maximum": 2}, "constraint-maximum")]
+    )
+    def test_an_exact_decimals_bounds_are_checked(self, tmp_path, constraints, code):
+        rows = [["key", "a"], ["0", "1.5"], ["1", "2.0"], ["2", "2.5"]]
+        exact = {"type": "number", "policy": {"base": "decimal"}, "constraints": constraints}
+        run = build(tmp_path, rows, destination={"key": {"type": "string"}, "a": exact})
+        with pytest.raises(ValueError):
+            run.process()
+        assert faults(run) == [("a", code, 1)]
+
+    @pytest.mark.parametrize(
         "constraints, code", [({"minLength": 2}, "constraint-min-length"), ({"maxLength": 2}, "constraint-max-length")]
     )
     def test_a_string_length_is_checked(self, tmp_path, constraints, code):
