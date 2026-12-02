@@ -77,5 +77,5 @@ class Action(BaseMorphAction):
                 f"SEPARATE action needs to separate {num_columns} columns by received {len(destination)} for destination."
             )
         new_columns = [c.name for c in destination]
-        df[new_columns] = df[source[0].name].str.split(source_param, expand=True)
+        df[new_columns] = df[source[0].name].str.split(source_param, expand=True, regex=False)
         return df

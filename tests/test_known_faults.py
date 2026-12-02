@@ -77,6 +77,17 @@ class TestKnownFaults:
         assert df[["p", "q"]].iloc[[0, 2]].values.tolist() == [["a", "b"], ["c", "d"]]
         assert df[["p", "q"]].iloc[1].isna().all()
 
+    @pytest.mark.parametrize("by", ["..", "||"])
+    def test_separate_splits_by_the_separator_as_written(self, by):
+        df = pd.DataFrame({"s": [f"a{by}b", f"c{by}d", "e.f"]})
+        destination = [FieldModel(name="p", type="string"), FieldModel(name="q", type="string")]
+        action = Separate()
+        source = [FieldModel(name="s", type="string")]
+        step = MorphStepModel(action=action.settings, destination=destination, source=source, source_param=by)
+        df = action.transform(df=df, step=step)
+        assert df[["p", "q"]].iloc[:2].values.tolist() == [["a", "b"], ["c", "d"]]
+        assert df["p"].iloc[2] == "e.f" and pd.isna(df["q"].iloc[2])
+
     def test_pivot_categories_refuses_a_null_header(self):
         df = pd.DataFrame({"c": ["Cat1", "t2", None, "t4"]})
         action = PivotCategories()
