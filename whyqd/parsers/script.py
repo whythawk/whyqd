@@ -158,7 +158,10 @@ class ScriptParser:
 class SchemaPairParser:
     """What every action script's parser shares: the source and destination schemas its terms are found in."""
 
-    SCHEMAS_MISSING: ClassVar[str] = "Schema for both source and destination has not been provided."
+    SCHEMAS_MISSING: ClassVar[str] = (
+        "A step needs source and destination schemas, and has none yet. Set both before its steps. "
+        "[whyqd:crosswalk-schemas]"
+    )
 
     def __init__(self) -> None:
         self.parser = ScriptParser()

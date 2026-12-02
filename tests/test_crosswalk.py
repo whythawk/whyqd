@@ -3,12 +3,14 @@ from pathlib import Path
 
 import json
 
-import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
 from whyqd.crosswalk.actions.categorise import Action as Categorise
 from whyqd.crosswalk.actions.pivot_categories import Action as PivotCategories
+from whyqd.crud.action import CRUDAction
+from whyqd.sources.row_key import RowKeyParser
 from whyqd.models import (
     ActionScriptModel,
     FieldModel,
@@ -274,7 +276,8 @@ class TestUpdate:
 
 
 class TestNestedScripts:
-    @pytest.mark.xfail(strict=True, raises=NameError, reason="a nested script is not yet parsed")
+    FRAME = {RowKeyParser.ROW: [0], "a": ["1"], "b": ["2"], "c": ["3"]}
+
     def test_a_nested_script_parses(self):
         step = numbers().actions.parse(script=NESTED)
         (nested,) = [term for term in step.source if isinstance(term, SchemaStepModel)]
@@ -282,7 +285,42 @@ class TestNestedScripts:
         assert nested.action.name == "CALCULATE"
         assert [term.name for term in nested.source if isinstance(term, FieldModel)] == ["b", "c"]
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason="a nested script is not yet parsed, so not run")
-    def test_a_nested_script_runs(self):
-        data = pd.DataFrame({"a": ["1"], "b": ["2"], "c": ["3"]})
-        assert numbers().actions.transform(df=data, script=NESTED)["x"].tolist() == [6]
+    def test_a_nested_script_runs_beside_a_field(self):
+        df = numbers().actions.transform(df=pl.DataFrame(self.FRAME), script=NESTED)
+        assert df[f"{CRUDAction.DESTINATION}x"].to_list() == [6.0]
+        assert df[f"{CRUDAction.NESTED}3"].to_list() == [5.0]
+
+    def test_a_script_nested_two_deep_runs(self):
+        script = "CALCULATE > 'x' < [+ 'a', - [CALCULATE < [+ 'b', + [CALCULATE < [+ 'c', + 'c']]]]]"
+        df = numbers().actions.transform(df=pl.DataFrame(self.FRAME), script=script)
+        assert df[f"{CRUDAction.NESTED}3.3"].to_list() == [6.0]
+        assert df[f"{CRUDAction.DESTINATION}x"].to_list() == [1.0 - (2.0 + 6.0)]
+
+    def test_the_nested_column_never_reaches_the_output(self, tmp_path):
+        path = tmp_path / "source.csv"
+        path.write_text("a,b,c\n1,2,3\n", encoding="utf-8")
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=path, mimetype="CSV")
+        crosswalk = numbers()
+        crosswalk.actions.add(term=NESTED)
+        transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
+        transform.process()
+        assert transform.data.columns.tolist() == ["x"] and transform.data["x"].tolist() == [6.0]
+
+    @pytest.mark.parametrize(
+        "script, says",
+        [
+            ("CALCULATE > 'x' < [+ 'a', + [DEDUPE < [+ 'b']]]", "only an action building a column"),
+            ("CALCULATE > 'x' < [+ 'a', + [CALCULATE > 'x' < [+ 'b']]]", "with a destination"),
+        ],
+    )
+    def test_a_nesting_it_cannot_run_is_refused(self, script, says):
+        with pytest.raises(ValueError, match=rf"{says}.*\[whyqd:nesting-refused\]"):
+            numbers().actions.parse(script=script)
+
+    @pytest.mark.parametrize("prefix", [CRUDAction.NESTED, CRUDAction.DESTINATION])
+    def test_a_field_named_with_a_reserved_prefix_is_refused(self, prefix):
+        source = qd.SchemaDefinition(source={"name": "source", "fields": [{"name": f"{prefix}0", "type": "number"}]})
+        destination = qd.SchemaDefinition(source={"name": "destination", "fields": [{"name": "x", "type": "number"}]})
+        with pytest.raises(ValueError, match=rf"`{prefix}0`.*\[whyqd:name-reserved\]"):
+            qd.CrosswalkDefinition().set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
