@@ -27,7 +27,11 @@ class Action(BaseSchemaAction):
         ```python
         "PIVOT_LONGER > ['year', 'values'] < ['1990', '1991', '1992', '1993']"
         ```
+
+        Its source fields become rows, so a later step cannot read them; read them before the pivot.
     """
+
+    melts = True
 
     def __init__(self):
         super().__init__()

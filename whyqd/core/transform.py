@@ -12,7 +12,6 @@ from whyqd.models import (
     FieldModel,
     FindingModel,
     ReportModel,
-    SchemaStepModel,
     TransformModel,
 )
 from whyqd.models.utc import UtcParser
@@ -300,7 +299,7 @@ class TransformDefinition(BaseDefinition):
             action = self.crosswalk.crud.parser.get_action_class(actn=step.action)
             destinations = step.destination or []
             destinations = destinations if isinstance(destinations, list) else [destinations]
-            sources = [term for term in self.flatten(step.source) if isinstance(term, FieldModel)]
+            sources = [term for term in self.crosswalk.crud.flatten(step.source) if isinstance(term, FieldModel)]
             read_fields |= {field.name for field in sources}
             if action.reads_as:
                 read = sources[1::2] if action.dated else sources
@@ -322,16 +321,6 @@ class TransformDefinition(BaseDefinition):
                         held.check(name=target, dtype=by_name[target].dtype)
                 policies |= outputs
         return policies, inputs, read_fields, mapped
-
-    def flatten(self, terms) -> list:
-        """A step's source terms, however deep an action nested them."""
-        if not terms:
-            return []
-        if isinstance(terms, SchemaStepModel):
-            return self.flatten(terms.source)
-        if isinstance(terms, (list, tuple)):
-            return [found for term in terms for found in self.flatten(term)]
-        return [terms]
 
     def validate(
         self,

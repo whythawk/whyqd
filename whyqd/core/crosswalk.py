@@ -127,10 +127,11 @@ class CrosswalkDefinition(BaseDefinition):
         return self.crud
 
     def validate(self) -> bool:
-        """Validate that all required fields are returned from the crosswalk.
+        """Validate that all required fields are returned from the crosswalk, and that no step reads a field an earlier
+        step melted into rows.
 
         Raises:
-          ValueError: If required destination fields are not present in the crosswalk.
+          ValueError: If required destination fields are not present in the crosswalk, or a step reads a melted field.
 
         Returns:
           A boolean `True` if successful.
@@ -141,6 +142,14 @@ class CrosswalkDefinition(BaseDefinition):
             raise ValueError(
                 f"Crosswalk `{self.model.name}` has no step building required destination fields `{names}`. Add a step "
                 "for each. [whyqd:crosswalk-required]"
+            )
+        if melted := self.crud.melted():
+            names = FindingModel.listed([f"`{name}`" for name in melted], limit=None)
+            by = FindingModel.listed(sorted({f"`{action}`" for action in melted.values()}), limit=None)
+            them = "them" if len(melted) > 1 else "it"
+            raise ValueError(
+                f"Crosswalk `{self.model.name}` reads {names} after {by} turned {them} into rows. Move each step "
+                "reading one before it. [whyqd:field-pivoted]"
             )
         return True
 
