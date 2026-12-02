@@ -120,10 +120,6 @@ class ScriptParser:
                 literal = text[1:-1]
         return literal
 
-    def get_listed_literal(self, *, text: str) -> list:
-        """Each comma-separated part of `text` as `get_literal` reads it."""
-        return [self.get_literal(text=t) for t in text.split(self.TERMS)]
-
     def masked(self, *, script: str, names: list[str]) -> tuple[str, dict[str, str]]:
         """The script with each quoted name as a placeholder holding none of the grammar's marks, so a name such as
         `Code::Local` or `Rate [2026]` cannot break a split, and the names by placeholder for `unmasked`. A name is
