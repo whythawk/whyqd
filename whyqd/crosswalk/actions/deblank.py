@@ -21,8 +21,6 @@ class Action(BaseMorphAction):
         ```
     """
 
-    native = True
-
     def __init__(self) -> None:
         self.name = "DEBLANK"
         self.title = "De-blank"

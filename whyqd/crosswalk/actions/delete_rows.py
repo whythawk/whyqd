@@ -26,8 +26,6 @@ class Action(BaseMorphAction):
         ```
     """
 
-    native = True
-
     def __init__(self) -> None:
         self.name = "DELETE_ROWS"
         self.title = "Delete rows"

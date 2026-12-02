@@ -19,8 +19,6 @@ class Action(BaseMorphAction):
         ```
     """
 
-    native = True
-
     def __init__(self) -> None:
         self.name = "DEDUPE"
         self.title = "Deduplicate"

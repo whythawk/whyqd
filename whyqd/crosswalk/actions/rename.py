@@ -31,7 +31,6 @@ class Action(BaseSchemaAction):
     """
 
     maps_directly = True
-    native = True
 
     def __init__(self) -> None:
         super().__init__()

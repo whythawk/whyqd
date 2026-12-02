@@ -55,6 +55,12 @@ class TransformDefinition(BaseDefinition):
     """
 
     UNREADY: ClassVar[str] = "Before performing data transform provide both a data source and a crosswalk."
+    PANDAS: ClassVar[dict[str, str]] = {
+        FieldType.NUMBER.value: "Float64",
+        FieldType.INTEGER.value: "Int64",
+        FieldType.BOOLEAN.value: "boolean",
+        FieldType.STRING.value: "string",
+    }
 
     def __init__(
         self,
@@ -235,7 +241,7 @@ class TransformDefinition(BaseDefinition):
         df = conformance.source(
             table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
         )
-        df = self.crosswalk.crud.transform_all(df=df, fields=conformance.fields)
+        df = self.crosswalk.crud.transform_all(df=df)
         conformance.settle_source(df=df, read_fields=read_fields)
         row_key = [c for c in df.columns if conformance.row_key.is_part(c)]
         prefix = self.crosswalk.crud.DESTINATION
@@ -274,11 +280,25 @@ class TransformDefinition(BaseDefinition):
         return df.select(names)
 
     def as_pandas(self, df: pl.DataFrame) -> pd.DataFrame:
-        """A conformed table as pandas, each destination field in the form its type has always had there."""
-        from whyqd.reading.frame import FrameParser
+        """A conformed table as pandas, each destination field in the form its type has always had there: a number,
+        an integer, a boolean, or text as pandas' nullable type, an exact decimal and an array's items as Python
+        objects, any other type as it converts."""
+        import pandas as pd
+        import polars as pl
 
-        fields = {f.name: f.dtype for f in self.crosswalk.schema_destination.fields.get_all() if f.name in df.columns}
-        return FrameParser().to_output(df=df, fields=fields)
+        index = pd.RangeIndex(df.height)
+        columns = {}
+        for field in self.crosswalk.schema_destination.fields.get_all():
+            if field.name not in df.columns:
+                continue
+            column = df[field.name]
+            if isinstance(column.dtype, (pl.List, pl.Object)) or column.dtype == pl.Decimal:
+                columns[field.name] = pd.Series(column.to_list(), index=index, dtype=object)
+            elif nullable := self.PANDAS.get(field.dtype):
+                columns[field.name] = pd.Series(column.to_list(), index=index, dtype=nullable)
+            else:
+                columns[field.name] = pd.Series(column.to_pandas().to_numpy(), index=index)
+        return pd.DataFrame(columns, index=index)
 
     def reads(self, *, conformance, destination_fields: list) -> tuple[dict, dict, set, dict]:
         """What the crosswalk's actions read: the policy each destination field's text is built under, the undeclared

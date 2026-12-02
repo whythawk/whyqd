@@ -9,7 +9,6 @@ reason is reported too.
 import json
 from pathlib import Path
 
-import pandas as pd
 import polars as pl
 import pytest
 
@@ -47,7 +46,7 @@ class TestKnownFaults:
 
     def test_categorise_ignores_blank_cells(self):
         cases = TYPING["categorise"]["groups"]["string"]["cases"]
-        df = pd.DataFrame({"code": [c["text"] for c in cases]})
+        df = pl.DataFrame({"code": [c["text"] for c in cases]}, schema={"code": pl.String})
         action = Categorise()
         step = CategoryStepModel(
             action=action.settings,
@@ -90,7 +89,7 @@ class TestKnownFaults:
         assert df.select("p", "q").rows() == [("a", "b"), ("c", "d"), ("e.f", None)]
 
     def test_pivot_categories_refuses_a_null_header(self):
-        df = pd.DataFrame({"c": ["Cat1", "t2", None, "t4"]})
+        df = pl.DataFrame({RowKeyParser.ROW: [0, 1, 2, 3], "c": ["Cat1", "t2", None, "t4"]})
         action = PivotCategories()
         step = CategoryStepModel(
             action=action.settings,

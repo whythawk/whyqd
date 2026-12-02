@@ -234,7 +234,7 @@ class TestVerify1x:
 
 
 class TestDefinitionsOnly:
-    def test_loading_definitions_imports_no_pandas(self, tmp_path):
+    def test_loading_definitions_imports_no_dataframe_engine(self, tmp_path):
         crosswalk = load(DIRECTORY / "test_crosswalk.crosswalk")
         datasource = load(DIRECTORY / "test_portsmouth_source.data")
         transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
@@ -246,7 +246,7 @@ class TestDefinitionsOnly:
             f"qd.CrosswalkDefinition(crosswalk={str(DIRECTORY / 'test_crosswalk.crosswalk')!r})\n"
             f"qd.DataSourceDefinition(source={str(DIRECTORY / 'test_portsmouth_source.data')!r})\n"
             f"qd.TransformDefinition(transform={str(saved)!r})\n"
-            "print(sorted(m for m in ('pandas', 'numpy', 'pyarrow') if m in sys.modules))\n"
+            "print(sorted(m for m in ('pandas', 'numpy', 'pyarrow', 'polars') if m in sys.modules))\n"
         )
         result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
         assert result.stdout.strip() == "[]"

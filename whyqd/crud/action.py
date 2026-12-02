@@ -12,7 +12,6 @@ from whyqd.parsers.script import SchemaPairParser, ScriptParser
 from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategoryAction
 
 if TYPE_CHECKING:
-    import pandas as pd
     import polars as pl
     from whyqd.core import SchemaDefinition
 
@@ -172,13 +171,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             ]
         return [f for f in self.schema_destination.get.fields if f.uuid in self.uncrossed]
 
-    def transform(
-        self, *, df: pl.DataFrame | pd.DataFrame, script: str | ActionScriptModel
-    ) -> pl.DataFrame | pd.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: str | ActionScriptModel) -> pl.DataFrame:
         """The table with one step run on it, each destination column under `DESTINATION` until the run ends.
 
         Parameters:
-          df: The table, as Polars for an action that takes it, else as pandas.
+          df: The table.
           script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
 
         Returns:
@@ -241,30 +238,18 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 gone |= {name: step.action.name for name in names}
         return found
 
-    def transform_all(self, *, df: pl.DataFrame, fields: dict[str, str | None]) -> pl.DataFrame:
-        """The table with every step run on it in order, each destination column under `DESTINATION`. An action not
-        yet taking Polars gets the table as pandas, converted only where it follows one that does.
+    def transform_all(self, *, df: pl.DataFrame) -> pl.DataFrame:
+        """The table with every step run on it in order, each destination column under `DESTINATION`.
 
         Parameters:
           df: The table.
-          fields: Each source field's type, or `None` for text, as the table holds them.
 
         Returns:
           The table.
         """
-        import polars as pl
-
-        from whyqd.reading.frame import FrameParser
-
-        frame = FrameParser()
         for script in self.get_all():
-            native = self.get_action(script=script.script if isinstance(script, ActionScriptModel) else script).native
-            if native and not isinstance(df, pl.DataFrame):
-                df = frame.from_actions(df=df)
-            elif not native and isinstance(df, pl.DataFrame):
-                df = frame.to_actions(df=df, fields=fields)
             df = self.transform(df=df, script=script)
-        return df if isinstance(df, pl.DataFrame) else frame.from_actions(df=df)
+        return df
 
     def set_schema(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None
