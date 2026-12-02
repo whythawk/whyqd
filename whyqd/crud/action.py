@@ -4,7 +4,7 @@ from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
-from whyqd.models import ActionScriptModel, CategoryStepModel, MorphStepModel, SchemaStepModel
+from whyqd.models import ActionScriptModel, CategoryStepModel, FieldModel, MorphStepModel, SchemaStepModel
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
 from whyqd.parsers.morph import MorphParser
@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     import pandas as pd
     import polars as pl
     from whyqd.core import SchemaDefinition
-    from whyqd.models import FieldModel
 
 
 class CRUDAction(CRUDBase[ActionScriptModel]):
@@ -219,6 +218,28 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         """Every row a step names, a morph's or a pivot's header rows, in script order."""
         steps = [self.parse(script=script) for script in self.get_all()]
         return [r for step in steps if isinstance(step, (MorphStepModel, CategoryStepModel)) for r in step.rows or []]
+
+    def flatten(self, terms) -> list:
+        """A step's source terms, however deep an action nested them."""
+        if not terms:
+            return []
+        if isinstance(terms, SchemaStepModel):
+            return self.flatten(terms.source)
+        if isinstance(terms, (list, tuple)):
+            return [found for term in terms for found in self.flatten(term)]
+        return [terms]
+
+    def melted(self) -> dict[str, str]:
+        """Each field a step reads after an earlier step melted it into rows, with the action that melted it."""
+        gone, found = {}, {}
+        for script in self.get_all():
+            step = self.parse(script=script)
+            action = self.parser.get_action_class(actn=step.action)
+            names = [term.name for term in self.flatten(step.source) if isinstance(term, FieldModel)]
+            found |= {name: gone[name] for name in names if name in gone}
+            if action.melts:
+                gone |= {name: step.action.name for name in names}
+        return found
 
     def transform_all(self, *, df: pl.DataFrame, fields: dict[str, str | None]) -> pl.DataFrame:
         """The table with every step run on it in order, each destination column under `DESTINATION`. An action not

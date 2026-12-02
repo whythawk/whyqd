@@ -496,6 +496,31 @@ class TestActions:
         run.process()
         assert run.data["z"].tolist() == ["a|2024-01-02"]
 
+    @pytest.mark.parametrize(
+        "after",
+        ["RENAME > 'z' < ['a']", "PIVOT_LONGER > ['name_2', 'value_2'] < ['a']"],
+    )
+    def test_a_column_pivoted_into_rows_cannot_be_read_after(self, tmp_path, after):
+        fields = ["name", "value", "name_2", "value_2", "z"]
+        run = build(
+            tmp_path,
+            [["id", "a", "b"], ["1", "x", "y"]],
+            destination={name: {"type": "string"} for name in fields},
+            scripts=["PIVOT_LONGER > ['name', 'value'] < ['a', 'b']", after],
+        )
+        with pytest.raises(ValueError, match=r"`a`.*`PIVOT_LONGER`.*\[whyqd:field-pivoted\]"):
+            run.process()
+
+    def test_a_column_read_before_its_pivot_runs(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["id", "a", "b"], ["1", "x", "y"]],
+            destination={"name": {"type": "string"}, "value": {"type": "string"}, "z": {"type": "string"}},
+            scripts=["RENAME > 'z' < ['a']", "PIVOT_LONGER > ['name', 'value'] < ['a', 'b']"],
+        )
+        run.process()
+        assert run.data["z"].tolist() == ["x", "x"]
+
     def test_dedupe_compares_lists_by_value(self, tmp_path):
         run = build(
             tmp_path,
