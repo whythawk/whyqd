@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 import pandas as pd
+import polars as pl
 import pytest
 from pydantic import AnyUrl
 
@@ -128,19 +129,18 @@ class TestDataSource:
         datasource.derive_model(source=other, mimetype=CSVTYPE)
         assert datasource.get_data()["Code"].tolist() == ["1"]
 
-    def test_conforming_keeps_rows_on_any_index(self):
-        # Actions can leave a frame indexed by labels rather than 0..n; reading must keep every valueue in its row
+    def test_conforming_keeps_every_value_in_its_row(self):
+        # Actions can leave rows out of key order; reading must keep every value in its row
         schema = qd.SchemaDefinition()
         schema.set(schema={"name": "coercion"})
         schema.fields.add_multi(terms=[{"name": "amount", "type": "number"}, {"name": "reliefs", "type": "array"}])
-        df = pd.DataFrame(
-            {"__row__": [0, 1], "amount": ["80.0", "88.5"], "reliefs": [["80.0", None], ["88.5", "12.0"]]},
-            index=["7", "3"],
+        df = pl.DataFrame(
+            {"__row__": [7, 3], "amount": ["80.0", "88.5"], "reliefs": [["80.0", None], ["88.5", "12.0"]]}
         )
         df = ConformanceParser().destination(df=df, fields=schema.fields.get_all(), missing=[], policies={})
-        assert df.index.tolist() == ["7", "3"]
-        assert df["amount"].tolist() == [80.0, 88.5]
-        assert df["reliefs"].tolist() == [["80.0", None], ["88.5", "12.0"]]
+        assert df["__row__"].to_list() == [7, 3]
+        assert df["amount"].to_list() == [80.0, 88.5]
+        assert df["reliefs"].to_list() == [["80.0", None], ["88.5", "12.0"]]
 
     def test_a_frames_columns_are_typed_as_1x_typed_them(self):
         # A date column is recorded as `string`, as 1.x recorded it; typing records dates

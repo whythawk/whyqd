@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
-from whyqd.models import FieldModel
+from whyqd.dtypes import TextOutput
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
+    from whyqd.models import MorphStepModel
 
 
 class Action(BaseMorphAction):
@@ -32,6 +33,9 @@ class Action(BaseMorphAction):
         ```
     """
 
+    outputs = TextOutput.ONE
+    BY: ClassVar[str] = ", "
+
     def __init__(self) -> None:
         super().__init__()
         self.name = "UNITE"
@@ -39,23 +43,22 @@ class Action(BaseMorphAction):
         self.description = "Unite values in different fields to create a new concatenated value. Each value will be converted to a string (e.g. A: 'Word 1' B: 'Word 2' => 'Word 1 Word 2')."
         self.structure = ["fields"]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel | list[FieldModel],
-        source: list[FieldModel],
-        source_param: str | None = None,
-        rows: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
-        if isinstance(destination, list):
-            destination = destination[0]
-        if source_param is None:
-            source_param = ", "
-        fields = [field.name for field in source]
-        # https://stackoverflow.com/a/45976632
-        df[destination.name] = df[fields].apply(
-            lambda x: "" if x.isnull().all() else source_param.join(x.dropna().astype(str)).strip(), axis=1
-        )
-        return df
+    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+        """Each row's values that are not empty, joined by `by` and their ends trimmed; empty text where every source
+        is empty."""
+        import polars as pl
+
+        by = self.BY if step.source_param is None else step.source_param
+        texts = [self.text(df[field.name]) for field in step.source]
+        united = pl.select(pl.concat_str(texts, separator=by, ignore_nulls=True).str.strip_chars()).to_series()
+        return df.with_columns(united.alias(step.destination[0].name))
+
+    def text(self, values: pl.Series) -> pl.Series:
+        """A source as text: as it is where it holds text, else each value as a destination array holds it."""
+        import polars as pl
+
+        from whyqd.reading.conformance import ConformanceParser
+
+        if values.dtype == pl.String:
+            return values
+        return values.map_elements(ConformanceParser().as_item, return_dtype=pl.String)

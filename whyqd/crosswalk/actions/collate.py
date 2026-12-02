@@ -6,7 +6,8 @@ from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
@@ -75,33 +76,39 @@ class Action(BaseSchemaAction):
                 )
         return True
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel | ModifierModel],
-    ) -> pd.DataFrame:
-        # Defaults
-        # default = None
-        # if destination.constraints and destination.constraints.default:
-        #     default = destination.constraints.default.name
-        # Array collation
-        new_column = []
-        if destination.name in df.columns:
-            new_column = [df[destination.name].tolist()]
-        spacer = [None] * len(df)
-        for s in source:
-            source_column = spacer
-            if isinstance(s, FieldModel):
-                # It's not a spacer column
-                source_column = df[s.name].tolist()
-            new_column.append([[x] if not isinstance(x, list) else x for x in source_column])
-        if len(new_column) > 1:
-            # Permits reconstruction of datasets using array transformations
-            # https://stackoverflow.com/a/18411610
-            new_column = [[c for clist in x for c in clist] for x in zip(*new_column, strict=False)]
-        else:
-            new_column = [[x] if not isinstance(x, list) else x for x in new_column[0]]
-        df[destination.name] = new_column
-        return df
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+        """A list a row of each source's value in order, a spacer's as an empty item, a list source's items in place,
+        after any the destination already holds. A list holds one type, so sources of several are collated as text."""
+        import polars as pl
+
+        destination = step.destination.name
+        names = [destination] if destination in df.columns else []
+        names += [term.name if isinstance(term, FieldModel) else None for term in step.source]
+        terms = [pl.col(name) if name else pl.lit(None) for name in names]
+        kinds = {self.item_type(df.schema[name]) for name in names if name} - {pl.Null}
+        if len(kinds) > 1:
+            terms = [
+                self.as_text(term, df.schema[name] if name else pl.Null)
+                for term, name in zip(terms, names, strict=True)
+            ]
+        return df.with_columns(pl.concat_list(terms).alias(destination))
+
+    def item_type(self, dtype: pl.DataType) -> pl.DataType:
+        """The type of a column's items: a list's inner type, else its own."""
+        import polars as pl
+
+        return dtype.inner if isinstance(dtype, pl.List) else dtype
+
+    def as_text(self, term: pl.Expr, dtype: pl.DataType) -> pl.Expr:
+        """A term's values, or a list's items, as the text a destination array holds them as."""
+        import polars as pl
+
+        from whyqd.reading.conformance import ConformanceParser
+
+        array = ConformanceParser()
+        if isinstance(dtype, pl.List):
+            return term.map_elements(
+                lambda items: [None if array.is_null(i) else array.as_item(i) for i in items],
+                return_dtype=pl.List(pl.String),
+            )
+        return term.map_elements(array.as_item, return_dtype=pl.String)

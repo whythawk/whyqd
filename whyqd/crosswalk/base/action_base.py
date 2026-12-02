@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from collections.abc import Iterator
-from typing import List, Union, Optional, TYPE_CHECKING
+from typing import List, Union, TYPE_CHECKING
 
+from whyqd.crosswalk.base.action import BaseAction
 
 if TYPE_CHECKING:
-    import pandas as pd
-    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, ColumnModel
-    from whyqd.reading.frame import FrameParser
+    import polars as pl
+    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, SchemaStepModel
 
 
-class BaseSchemaAction:
+class BaseSchemaAction(BaseAction):
     """Actions inherit from this base class which describes the core functions and methodology for an Action.
 
     Actions should redefine `name`, `title`, `description`, `modifiers` and `structure`, as well as produce a
@@ -30,7 +30,6 @@ class BaseSchemaAction:
     """
 
     def __init__(self) -> None:
-        self._frame = None
         self.name = ""
         self.title = ""
         self.description = ""
@@ -38,15 +37,6 @@ class BaseSchemaAction:
         # can be - typically - any of `ColumnModel`, `ModifierModel`
         # additional terms will require overriding the `has_valid_structure` function
         self.structure = []
-
-    @property
-    def frame(self) -> FrameParser:
-        # The bridge loads the engine, which reading a definition must not
-        if self._frame is None:
-            from whyqd.reading.frame import FrameParser
-
-            self._frame = FrameParser()
-        return self._frame
 
     @property
     def modifiers(self) -> Union[None, List[ModifierModel]]:
@@ -124,59 +114,46 @@ class BaseSchemaAction:
             action_settings["modifiers"] = self.modifiers
         return SchemaActionModel(**action_settings)
 
-    def validate(self, *, destination: FieldModel, source: list) -> bool:
-        """
-        Validate that script source structure conforms to the ACTION structure.
+    def validate(self, *, destination: FieldModel | list[FieldModel] | None, source: list) -> bool:
+        """Whether a script's source terms follow the action's structure, group by group: `[ModifierModel, FieldModel]`
+        reads `[+, 'a', -, 'b']`. A nested step stands where a field does, checked at its own level.
 
-        Returns
-        -------
-        bool
+        Raises:
+          ValueError: If a term is not of the kind its place in the structure takes.
         """
-        if not isinstance(source, list):
-            raise ValueError(f"Action source script does not conform to required structure. ({source})")
+        from whyqd.models import FieldModel, SchemaStepModel
+
         for chunk in self.chunks(lst=source, n=len(self.structure)):
-            # Loops through the phrasing of the structure, and checks that each term is as expected
-            # e.g. [ModifierModel, FieldModel] for [modifier1, field1, modifier2, field2]
-            # does not check that the actual terms match, though
-            for i, term in enumerate(self.structure):
-                if isinstance(chunk[i], term):
+            for i, kind in enumerate(self.structure):
+                term = chunk[i] if i < len(chunk) else None
+                if isinstance(term, kind) or (kind is FieldModel and isinstance(term, SchemaStepModel)):
                     continue
-                elif isinstance(chunk[i], dict):
-                    # Nested source
-                    if not chunk[i].get("action") and not chunk[i].get("source"):
-                        raise ValueError(f"Nested script does not conform to required structure. ({chunk[i]})")
-                    chunk[i]["action"].validate(source=chunk[i]["source"])
-                else:
-                    raise ValueError(
-                        f"Source structure ({chunk}) doesn't conform to ACTION structure requirements ({self.structure})."
-                    )
+                found = getattr(term, "name", term)
+                raise ValueError(
+                    f"`{self.name}` finds `{found}` where its source takes another kind of term. Write the source as "
+                    "its template shows. [whyqd:step-structure]"
+                )
         return True
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: Optional[Union[FieldModel, ColumnModel]] = None,
-        source: Optional[List[Union[ColumnModel, ModifierModel]]] = None,
-    ) -> pd.DataFrame:
-        """
-        Perform a transformation. This function must be overridden by child Actions and describe a unique
-        new method.
+    def read(self, values: pl.Series, field: FieldModel) -> pl.Series:
+        """A source's text read as `reads_as` by its field's declaration, a cell that cannot be read left empty, since
+        the transform has already recorded its refusal."""
+        import polars as pl
 
-        .. warning:: Assumes that is a valid call. Will raise exceptions from inside Pandas if not.
+        from whyqd.reading.reading import ReadingParser
 
-        Parameters
-        ----------
-        df: DataFrame
-            Working data to be transformed
-        destination: FieldModel or ColumnModel, default None
-            Destination column for the result of the Action. If required.
-        source: list of ColumnModel and / or ModifierModel
-            List of source columns and modifiers for the action. If required.
+        reading = ReadingParser()
+        cells = values.cast(pl.String).alias(reading.CELL)
+        return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE]
 
-        Returns
-        -------
-        Dataframe
-            Containing the implementation of the Action
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+        """The table with the action run on it. Each action overrides this with what it does.
+
+        Parameters:
+          df: The table.
+          step: The action's script as parsed, already checked against its structure.
+
+        Returns:
+          The table, the step's destination written.
         """
         return df

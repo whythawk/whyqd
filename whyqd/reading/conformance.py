@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+import ast
+import math
 from dataclasses import dataclass
+from datetime import datetime, time
+from decimal import Decimal
 from typing import ClassVar
 
-import pandas as pd
 import polars as pl
 
 from whyqd.dtypes import (
@@ -17,8 +20,8 @@ from whyqd.dtypes import (
     ReadingKind,
 )
 from whyqd.models import FieldModel, FindingModel, PolicyModel, ReportModel
-from whyqd.reading.frame import FrameParser
 from whyqd.reading.reading import ReadingParser
+from whyqd.sources.cell import CellParser
 from whyqd.sources.row_key import RowKeyParser
 
 
@@ -83,9 +86,18 @@ class ConformanceParser:
         "correct its declaration or remove it",
     }
 
+    # The Polars types a destination field takes as they are, once an action has built them
+    TYPED: ClassVar[dict[str, tuple[type[pl.DataType], ...]]] = {
+        FieldType.NUMBER.value: (pl.Float64, pl.Float32),
+        FieldType.BOOLEAN.value: (pl.Boolean,),
+        FieldType.DATETIME.value: (pl.Datetime,),
+        FieldType.TIME.value: (pl.Time,),
+        FieldType.DURATION.value: (pl.Duration,),
+    }
+
     def __init__(self) -> None:
         self.reading = ReadingParser()
-        self.frame = FrameParser()
+        self.cell = CellParser()
         self.row_key = RowKeyParser()
         self.refused: list[Refused] = []
         self.conflicted: set[str] = set()
@@ -112,11 +124,11 @@ class ConformanceParser:
         fields: list[FieldModel],
         missing: list[str],
         inputs: dict[str, str],
-    ) -> pd.DataFrame:
-        """The table for the actions: each declared field read, the rest kept as text. `inputs` names an undeclared
-        field an action reads as a type, whose refusals are recorded and whose text is left for that action."""
-        df = table.to_pandas()
+    ) -> pl.DataFrame:
+        """The table for the actions: each declared field read, the rest kept as text. `inputs` names an undeclared field
+        an action reads as a type, whose refusals are recorded and whose text is left for that action."""
         rows = table[self.row_key.ROW]
+        columns = []
         for field in fields:
             if field.name not in table.columns:
                 continue
@@ -126,15 +138,15 @@ class ConformanceParser:
                 read = self.reading.column(cells=cells, dtype=field.dtype, policy=field.policy, types=tags)
                 self.keep(field=field.name, cells=cells, readings=read, rows=rows)
                 self.warn_currencies(field=field.name, readings=read, dtype=field.dtype, policy=field.policy)
-                df[field.name] = self.frame.pandas(read[self.reading.VALUE], field.dtype, df.index)
+                columns.append(read[self.reading.VALUE].alias(field.name))
                 continue
-            df[field.name] = self.frame.strings(cells, df.index)
+            columns.append(cells.alias(field.name))
             if tags is not None:
                 self.warn_stored(field=field.name, types=tags, rows=rows)
             if field.name in inputs:
                 read = self.reading.column(cells=cells, dtype=inputs[field.name], types=tags)
                 self.keep(field=field.name, cells=cells, readings=read, rows=rows)
-        return df
+        return table.with_columns(columns)
 
     def keep(self, *, field: str, cells: pl.Series, readings: pl.DataFrame, rows: pl.Series) -> None:
         """Hold a field's refusals until the rows that survive are known, and report what warns."""
@@ -194,10 +206,10 @@ class ConformanceParser:
                 code=code, field=field, says=f"{mask.sum()} cells", count=mask.sum(), first=rows.filter(mask).min()
             )
 
-    def settle_source(self, *, df: pd.DataFrame, read_fields: set[str]) -> None:
+    def settle_source(self, *, df: pl.DataFrame, read_fields: set[str]) -> None:
         """Turn the source's refusals into findings: a surviving row in a field the crosswalk reads is a fault, and an
         unread field only warns."""
-        surviving = pl.Series(self.row_key.ROW, pd.to_numeric(df[self.row_key.ROW]).to_numpy(), dtype=pl.UInt32)
+        surviving = df[self.row_key.ROW].cast(pl.UInt32)
         for refused in self.refused:
             kept = refused.rows.is_in(surviving).fill_null(False)
             readings = refused.readings.filter(kept)
@@ -223,26 +235,25 @@ class ConformanceParser:
         self.refused = []
 
     def destination(
-        self, *, df: pd.DataFrame, fields: list[FieldModel], missing: list[str], policies: dict[str, PolicyModel]
-    ) -> pd.DataFrame:
+        self, *, df: pl.DataFrame, fields: list[FieldModel], missing: list[str], policies: dict[str, PolicyModel]
+    ) -> pl.DataFrame:
         """Read each destination field from what the crosswalk built, and check what it declares. `policies` holds the
         reading of text an action built."""
-        rows = pl.Series(self.row_key.ROW, pd.to_numeric(df[self.row_key.ROW]).to_numpy(), dtype=pl.Int64)
+        rows = df[self.row_key.ROW].cast(pl.Int64)
         for field in fields:
             if field.name not in df.columns or field.name in self.conflicted:
                 continue
             column = df[field.name]
             if field.dtype in FieldFamilies.NOT_READ:
                 if field.dtype == FieldType.ARRAY.value:
-                    df[field.name] = pd.Series(
-                        [self.frame.as_list(value) for value in column.tolist()], index=df.index, dtype=object
-                    )
-                self.check_constraints(field=field, column=df[field.name], rows=rows)
-                continue
-            if self.frame.is_typed_as(column, field.dtype):
+                    column = pl.Series(field.name, [self.as_list(value) for value in column.to_list()])
+                    df = df.with_columns(column)
                 self.check_constraints(field=field, column=column, rows=rows)
                 continue
-            cells, tags = self.frame.as_cells(column)
+            if self.is_typed_as(column, field.dtype):
+                self.check_constraints(field=field, column=column, rows=rows)
+                continue
+            cells, tags = self.as_cells(column)
             cells = self.missing(cells, missing)
             policy = policies.get(field.name) or field.policy
             read = self.reading.column(cells=cells, dtype=field.dtype, policy=policy, types=tags)
@@ -251,56 +262,108 @@ class ConformanceParser:
             self.faults += self.reading.findings(field=field.name, cells=cells, readings=read, rows=rows)
             # A text field keeps a whitespace-only cell as written, though it counts as blank when a value is required
             value = cells if field.dtype == self.TEXT else read[self.reading.VALUE]
-            df[field.name] = self.frame.pandas(value, field.dtype, df.index)
+            df = df.with_columns(value.alias(field.name))
             refused = read[self.reading.KIND] == ReadingKind.REFUSED.value
             self.check_constraints(field=field, column=df[field.name], rows=rows, skip=refused)
         return df
 
+    def is_typed_as(self, column: pl.Series, dtype: str) -> bool:
+        """Whether a built column already holds its destination type, so it is passed on as it is: a date is a date,
+        or a time-zone-free datetime at midnight in every row."""
+        if dtype == FieldType.DATE.value:
+            if column.dtype == pl.Date:
+                return True
+            values = column.drop_nulls()
+            return (
+                isinstance(column.dtype, pl.Datetime)
+                and column.dtype.time_zone is None
+                and (values == values.dt.truncate("1d")).all()
+            )
+        typed = isinstance(column.dtype, self.TYPED.get(dtype, ()))
+        # An empty time column is read like any other column, never passed on as typed
+        return typed and not (dtype == FieldType.TIME.value and column.null_count() == column.len())
+
+    def as_cells(self, column: pl.Series) -> tuple[pl.Series, pl.Series]:
+        """A built column as a reader takes it: each value's text and cell type, rendered as a stored cell would be, so
+        a value has one text whichever path it takes. Text, an empty one included, stays as written; an exact decimal
+        and an infinity, which no cell stores, keep their own text."""
+        texts, tags = [], []
+        for value in column.to_list():
+            if value is None or (isinstance(value, float) and math.isnan(value)):
+                tag, text = CellType.STRING, None
+            elif isinstance(value, str):
+                tag, text = CellType.STRING, value
+            elif isinstance(value, Decimal) or (isinstance(value, float) and math.isinf(value)):
+                tag, text = CellType.NUMBER, str(value)
+            else:
+                tag, text = self.cell.render(value=value)
+            texts.append(text)
+            tags.append(tag.value)
+        return pl.Series(self.reading.CELL, texts, dtype=pl.String), pl.Series(self.reading.CELL, tags, dtype=pl.String)
+
+    def as_list(self, value) -> list | None:
+        """An array's value, from a list or the literal a saved file holds, each item as text."""
+        if isinstance(value, str):
+            value = ast.literal_eval(value)
+        if value is None or not len(value):
+            return None
+        return [None if self.is_null(item) else self.as_item(item) for item in value]
+
+    def is_null(self, item) -> bool:
+        """Whether an array's item holds nothing: `None`, or a float that is not a number."""
+        return item is None or (isinstance(item, float) and math.isnan(item))
+
+    def as_item(self, item) -> str:
+        """An array's item as text: a date read at the source as its date alone, as a date cell renders."""
+        if isinstance(item, datetime) and item.time() == time(0):
+            return item.date().isoformat()
+        return str(item).strip()
+
     def check_constraints(
-        self, *, field: FieldModel, column: pd.Series, rows: pl.Series, skip: pl.Series | None = None
+        self, *, field: FieldModel, column: pl.Series, rows: pl.Series, skip: pl.Series | None = None
     ) -> None:
         """Check each constraint the field applies. A refused cell has already been reported, so it is not counted
         again. An unmapped category term is not yet checked, since whyqd cannot yet say what to do with one."""
         limits = field.constraints
         if limits is None:
             return
-        kept = pd.Series(True, index=column.index) if skip is None else pd.Series(~skip.to_numpy(), index=column.index)
-        blank = column.isna()
+        kept = pl.repeat(True, column.len(), eager=True) if skip is None else ~skip
+        blank = column.is_null()
         if field.dtype == self.TEXT:
-            blank = blank | (column.astype("string").str.strip() == "").fillna(False)
+            blank = self.reading.is_blank(column.cast(pl.String))
         failures = {}
         if limits.required:
             failures[ConformanceFinding.CONSTRAINT_REQUIRED] = (blank & kept, "holds nothing, and is required")
         if limits.unique:
-            duplicated = column.duplicated(keep=False) & ~blank
+            duplicated = column.is_duplicated() & ~blank
             failures[ConformanceFinding.CONSTRAINT_UNIQUE] = (duplicated & kept, "repeats a value, and must be unique")
-        numeric = pd.api.types.is_numeric_dtype(column) and not pd.api.types.is_bool_dtype(column)
+        numeric = column.dtype.is_numeric()
         if numeric and limits.minimum is not None:
             failures[ConformanceFinding.CONSTRAINT_MINIMUM] = (
-                (column < limits.minimum).fillna(False) & kept,
+                (column < limits.minimum).fill_null(False) & kept,
                 f"is below {limits.minimum}",
             )
         if numeric and limits.maximum is not None:
             failures[ConformanceFinding.CONSTRAINT_MAXIMUM] = (
-                (column > limits.maximum).fillna(False) & kept,
+                (column > limits.maximum).fill_null(False) & kept,
                 f"is above {limits.maximum}",
             )
         if field.dtype == self.TEXT:
-            lengths = column.astype("string").str.len()
+            lengths = column.cast(pl.String).str.len_chars()
             if limits.minLength is not None:
                 failures[ConformanceFinding.CONSTRAINT_MIN_LENGTH] = (
-                    (lengths < limits.minLength).fillna(False) & kept,
+                    (lengths < limits.minLength).fill_null(False) & kept,
                     f"has under {limits.minLength} characters",
                 )
             if limits.maxLength is not None:
                 failures[ConformanceFinding.CONSTRAINT_MAX_LENGTH] = (
-                    (lengths > limits.maxLength).fillna(False) & kept,
+                    (lengths > limits.maxLength).fill_null(False) & kept,
                     f"has over {limits.maxLength} characters",
                 )
         for code, (failed, says) in failures.items():
             count = int(failed.sum())
             if count:
-                first = rows.filter(pl.Series(failed.to_numpy().astype(bool))).min()
+                first = rows.filter(failed).min()
                 self.faults.append(
                     FindingModel(
                         code=code.value,

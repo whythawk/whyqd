@@ -185,8 +185,12 @@ class TestHeader1x:
         transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=source.get)
         transform.process()
         expected = pd.read_parquet(DATA / "test_world_bank_header_output.parquet")
+        # 1.x wrote the pivot's rows a block a year, where they now follow the row key, so both are put in one order
+        expected, got = (
+            frame.sort_values(by=["country_code", "year"], kind="stable").reset_index(drop=True)
+            for frame in (expected, transform.data)
+        )
         # 1.x held a year as a pandas period, and a year now reads as the date it ends on
-        got = transform.data.reset_index(drop=True)
         assert got["year"].dt.year.tolist() == expected["year"].dt.year.tolist()
         assert (got["year"].dt.month == 12).all() and (got["year"].dt.day == 31).all()
         pd.testing.assert_frame_equal(got.drop(columns="year"), expected.drop(columns="year"))

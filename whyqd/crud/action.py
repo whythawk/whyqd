@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
-from whyqd.models import ActionScriptModel
+from whyqd.dtypes import FieldType
+from whyqd.models import ActionScriptModel, CategoryStepModel, FieldModel, MorphStepModel, SchemaStepModel
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
 from whyqd.parsers.morph import MorphParser
@@ -12,9 +13,8 @@ from whyqd.parsers.script import SchemaPairParser, ScriptParser
 from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategoryAction
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
     from whyqd.core import SchemaDefinition
-    from whyqd.models import FieldModel
 
 
 class CRUDAction(CRUDBase[ActionScriptModel]):
@@ -47,6 +47,10 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
       schema_source: A [SchemaDefinition](schema.md) for access to source schema definitions and operations.
       schema_destination: A [SchemaDefinition](schema.md) for access to destination schema definitions.
     """
+
+    # A destination column's name during a run, so a source field of the same name stays as read
+    DESTINATION: ClassVar[str] = "__destination__"
+    NESTED: ClassVar[str] = "__nested__"
 
     def __init__(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None
@@ -93,7 +97,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         else:
             parsed = self.parse(script=term)
             self.multi.append(ActionScriptModel(**{"script": term}))
-        self.reconcile_crosswalk(fields=parsed.get("destination", []))
+        self.reconcile_crosswalk(fields=parsed.destination)
 
     def update(self, *, term: ActionScriptModel | dict) -> None:
         """Replace a step, found by its `uuid`, with the one given, whole: its script, policy, reason, and
@@ -128,9 +132,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.multi[:] = [m for m in self.multi if m.uuid.hex != script.uuid.hex]
             self.recount()
 
-    def parse(self, *, script: str | ActionScriptModel) -> dict:
-        """Parse a script for any action, of any type, and return the corresponding transformation dictionary structure.
-        Can also be used as a validation step.
+    def parse(self, *, script: str | ActionScriptModel) -> SchemaStepModel | MorphStepModel | CategoryStepModel:
+        """Parse a script for any action, checking it against the action's structure and the schemas.
 
         Parameters:
           script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
@@ -139,31 +142,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           ValueError: If the script term is not valid, or if the schemas are not set.
 
         Returns:
-         ```python
-          # A dictionary of the appropriate form for the ACTION
-          {
-              "action": BaseSchemaAction,
-              "destination": FieldModel,
-              "source": list[ModifierModel | FieldModel]
-          }
+          The step, its kind the action's: a `SchemaStepModel`, `MorphStepModel`, or `CategoryStepModel`.
 
-          {
-              "action": BaseMorphAction,
-              "destination": FieldModel | list[FieldModel],
-              "source": list[FieldModel],
-              "rows": list[int],
-              "source_param": str,
-              "destination_param": str
-          }
-
-          {
-              "action": BaseCategoryAction,
-              "destination": FieldModel,
-              "category": CategoryModel,
-              "source": list[FieldModel],
-              "assigned": list[CategoryModel],
-              "unassigned": list[CategoryModel],
-          }
+        Examples:
+          ```python
+          step = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
+          step.action.name  # "RENAME"
+          [field.name for field in step.source]  # ["Name"]
           ```
         """
         if isinstance(script, ActionScriptModel):
@@ -188,34 +173,103 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             ]
         return [f for f in self.schema_destination.get.fields if f.uuid in self.uncrossed]
 
-    def transform(self, *, df: pd.DataFrame, script: str | ActionScriptModel) -> pd.DataFrame:
-        """Return a transformed dataframe according to a single script.
+    def transform(self, *, df: pl.DataFrame, script: str | ActionScriptModel) -> pl.DataFrame:
+        """The table with one step run on it, each destination column under `DESTINATION` until the run ends.
 
         Parameters:
-          df: A pandas dataframe.
+          df: The table.
           script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
 
         Returns:
-          Transformed dataframe.
+          The table.
         """
         if isinstance(script, ActionScriptModel):
             script = script.script
         action = self.get_action(script=script)
-        action_parser = self.get_action_parser(script=script, action=action)
-        return action_parser.transform(df=df, **action_parser.parse(script=script, action=action))
+        step = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
+        df, step = self.unnested(df=df, step=self.namespaced(step=step))
+        return action.transform(df=df, step=step)
+
+    def unnested(
+        self, *, df: pl.DataFrame, step: SchemaStepModel | MorphStepModel | CategoryStepModel, place: str = ""
+    ) -> tuple[pl.DataFrame, SchemaStepModel | MorphStepModel | CategoryStepModel]:
+        """The table with each step nested in `step` run first, however deep, each into a column named by its place in
+        the tree (`__nested__3`, `__nested__3.1`); and the step, reading those columns where it nested the steps."""
+        if not isinstance(step, SchemaStepModel) or not step.source:
+            return df, step
+        source = []
+        for i, term in enumerate(step.source):
+            if isinstance(term, SchemaStepModel):
+                here = f"{place}.{i}" if place else str(i)
+                df, nested = self.unnested(df=df, step=term, place=here)
+                column = FieldModel(name=f"{self.NESTED}{here}", type=FieldType.ANY.value)
+                action = self.parser.get_action_class(actn=nested.action)()
+                df = action.transform(df=df, step=nested.model_copy(update={"destination": column}))
+                term = column
+            source.append(term)
+        return df, step.model_copy(update={"source": source})
+
+    def namespaced(self, *, step: SchemaStepModel | MorphStepModel | CategoryStepModel):
+        """The step with each field of the destination schema, alone, under `DESTINATION`, so it names a column of its
+        own: one the step writes, or one an earlier step wrote; a nested step's terms too."""
+        source = {field.uuid for field in self.schema_source.fields.get_all()}
+        destination = {field.uuid for field in self.schema_destination.fields.get_all()} - source
+
+        def named(term):
+            if isinstance(term, list):
+                return [named(t) for t in term]
+            if isinstance(term, SchemaStepModel):
+                return term.model_copy(update={"source": named(term.source)})
+            if getattr(term, "uuid", None) in destination:
+                return self.destined(term)
+            return term
+
+        written = step.destination
+        if written is not None:
+            written = (
+                [self.destined(field) for field in written] if isinstance(written, list) else self.destined(written)
+            )
+        return step.model_copy(update={"destination": written, "source": named(step.source)})
+
+    def destined(self, field: FieldModel) -> FieldModel:
+        """A field a step writes, under `DESTINATION`."""
+        return field.model_copy(update={"name": f"{self.DESTINATION}{field.name}"})
 
     def rows(self) -> list[int]:
-        """Every row a row-level action names, in script order."""
-        return [r for script in self.get_all() for r in self.parse(script=script).get("rows") or []]
+        """Every row a step names, a morph's or a pivot's header rows, in script order."""
+        steps = [self.parse(script=script) for script in self.get_all()]
+        return [r for step in steps if isinstance(step, (MorphStepModel, CategoryStepModel)) for r in step.rows or []]
 
-    def transform_all(self, *, df: pd.DataFrame) -> pd.DataFrame:
-        """Return a transformed dataframe after processing all scripts.
+    def flatten(self, terms) -> list:
+        """A step's source terms, however deep an action nested them."""
+        if not terms:
+            return []
+        if isinstance(terms, SchemaStepModel):
+            return self.flatten(terms.source)
+        if isinstance(terms, (list, tuple)):
+            return [found for term in terms for found in self.flatten(term)]
+        return [terms]
+
+    def melted(self) -> dict[str, str]:
+        """Each field a step reads after an earlier step melted it into rows, with the action that melted it."""
+        gone, found = {}, {}
+        for script in self.get_all():
+            step = self.parse(script=script)
+            action = self.parser.get_action_class(actn=step.action)
+            names = [term.name for term in self.flatten(step.source) if isinstance(term, FieldModel)]
+            found |= {name: gone[name] for name in names if name in gone}
+            if action.melts:
+                gone |= {name: step.action.name for name in names}
+        return found
+
+    def transform_all(self, *, df: pl.DataFrame) -> pl.DataFrame:
+        """The table with every step run on it in order, each destination column under `DESTINATION`.
 
         Parameters:
-          df: A pandas dataframe.
+          df: The table.
 
         Returns:
-          Transformed dataframe.
+          The table.
         """
         for script in self.get_all():
             df = self.transform(df=df, script=script)
@@ -232,6 +286,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         """
         if not schema_source or not schema_destination:
             raise ValueError(SchemaPairParser.SCHEMAS_MISSING)
+        for schema in (schema_source, schema_destination):
+            for field in schema.fields.get_all():
+                if prefix := next((p for p in (self.DESTINATION, self.NESTED) if field.name.startswith(p)), None):
+                    raise ValueError(
+                        f"Field `{field.name}` of `{schema.get.name}` begins with `{prefix}`, which whyqd keeps for "
+                        "columns it builds. Rename the field. [whyqd:name-reserved]"
+                    )
         self.schema_source = schema_source
         self.schema_destination = schema_destination
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}
@@ -293,4 +354,4 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         two steps build stays mapped while either remains."""
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}
         for step in self.multi:
-            self.reconcile_crosswalk(fields=self.parse(script=step).get("destination", []))
+            self.reconcile_crosswalk(fields=self.parse(script=step).destination)

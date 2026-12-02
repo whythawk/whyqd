@@ -1,11 +1,24 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 
-import pandas as pd
+import json
+
+import polars as pl
 import pytest
 
 import whyqd as qd
-from whyqd.models import ActionScriptModel, FieldModel, PolicyModel, ReasonModel, ReferenceModel
+from whyqd.crosswalk.actions.categorise import Action as Categorise
+from whyqd.crosswalk.actions.pivot_categories import Action as PivotCategories
+from whyqd.crud.action import CRUDAction
+from whyqd.sources.row_key import RowKeyParser
+from whyqd.models import (
+    ActionScriptModel,
+    FieldModel,
+    PolicyModel,
+    ReasonModel,
+    ReferenceModel,
+    SchemaStepModel,
+)
 from whyqd.parsers.definition import DefinitionParser
 
 SOURCE_DIRECTORY = Path(__file__).resolve().parent / "data"
@@ -49,6 +62,22 @@ class TestCrosswalk:
         c["schemaSource"].pop("version", None)
         c["schemaDestination"].pop("version", None)
         assert c == CROSSWALK
+
+    def test_new_leaves_the_destination_field_as_declared(self):
+        written = json.loads(SCHEMA_DESTINATION.get_json())
+        for field in written["fields"]:
+            if field["name"] == "la_code":
+                field["constraints"] = {"required": True, "minLength": 9}
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(
+            crosswalk={"name": "c"},
+            schema_source=SCHEMA_SOURCE,
+            schema_destination=qd.SchemaDefinition(source=written),
+        )
+        crosswalk.actions.add(term=SCHEMA_SCRIPTS[0])
+        held = crosswalk.schema_destination.fields.get(name="la_code").constraints
+        assert (held.required, held.minLength, held.default) == (True, 9, None)
+        assert crosswalk.actions.parse(script=SCHEMA_SCRIPTS[0]).value == "E06000044"
 
     def test_exclude_uuid_keeps_a_current_format(self):
         schema = {"formatVersion": "2.0", "name": "s", "fields": [{"name": "t", "type": "time"}]}
@@ -97,12 +126,50 @@ def categories() -> tuple[qd.SchemaDefinition, qd.SchemaDefinition]:
     return source, destination
 
 
+class TestCategoryScriptForm:
+    @pytest.mark.parametrize(
+        "action, script, says",
+        [
+            (Categorise, "CATEGORISE 'group'::'g1' 'kind'::['t1']", "no source"),
+            (Categorise, "CATEGORISE > 'group' < 'kind'::['t1']", "no destination term"),
+            (PivotCategories, "PIVOT_CATEGORIES > 'group' < 'kind'", "no header rows"),
+            (PivotCategories, "PIVOT_CATEGORIES > 'group' < 'kind'::['t1']", "not whole numbers"),
+            (PivotCategories, "PIVOT_CATEGORIES 'group' < 'kind'::[0]", "no destination"),
+        ],
+    )
+    def test_a_missing_part_is_refused(self, action, script, says):
+        with pytest.raises(ValueError, match=rf"{says}.*\[whyqd:script-form\]"):
+            action().parse(script=script)
+
+
+class TestCategoryParser:
+    @pytest.mark.parametrize(
+        "script, says",
+        [
+            ("PIVOT_CATEGORIES > 'group' < 'kind'", r"no header rows.*\[whyqd:script-form\]"),
+            ("CATEGORISE > 'group'::'g1' < 'kind'", r"no source terms.*\[whyqd:script-form\]"),
+            ("CATEGORISE > 'group'::'g1' 'kind'::['t1']", r"`<`.*\[whyqd:script-form\]"),
+            ("CATEGORISE > 'nowhere'::'g1' < 'kind'::['t1']", r"`nowhere`.*destination.*\[whyqd:field-unknown\]"),
+            ("CATEGORISE > 'group'::'g1' < 'nowhere'::['t1']", r"`nowhere`.*source.*\[whyqd:field-unknown\]"),
+            ("CATEGORISE > 'group'::'g1' < 'plain'::['t1']", r"`plain`.*no categories.*\[whyqd:field-no-categories\]"),
+            ("CATEGORISE > 'group'::'g1' < 'kind'::['t9']", r"`t9`.*`kind`.*`t1` and `t2`.*\[whyqd:category-unknown\]"),
+        ],
+    )
+    def test_refuses_naming_the_fault(self, script, says):
+        source, destination = categories()
+        source.fields.add(term={"name": "plain", "type": "string"})
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=says):
+            crosswalk.actions.add(term=script)
+
+
 class TestUnknownCategory:
     def test_refused_when_written(self):
         source, destination = categories()
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
-        with pytest.raises(ValueError, match=r"`nowhere`.*`g1`, `g2`.*\[whyqd:category-unknown\]"):
+        with pytest.raises(ValueError, match=r"`nowhere`.*`g1` and `g2`.*\[whyqd:category-unknown\]"):
             crosswalk.actions.add(term=UNKNOWN)
 
     def test_diagnose_finds_it_and_proposes_dropping_it(self):
@@ -159,6 +226,19 @@ class TestMapped:
         assert [field.name for field in crosswalk.actions.validate()] == ["x"]
 
 
+class TestPivotLonger:
+    @pytest.mark.parametrize("destinations", [["n"], ["n", "v", "w"]])
+    def test_refuses_any_count_of_destinations_but_two(self, destinations):
+        source = qd.SchemaDefinition(source={"name": "source", "fields": [{"name": n, "type": "string"} for n in "ab"]})
+        destination = qd.SchemaDefinition(
+            source={"name": "destination", "fields": [{"name": n, "type": "string"} for n in "nvw"]}
+        )
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "pivot"}, schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=rf"{len(destinations)} destination.*\[whyqd:step-structure\]"):
+            crosswalk.actions.add(term=f"PIVOT_LONGER > {destinations} < ['a', 'b']")
+
+
 class TestUpdate:
     def dated(self) -> qd.CrosswalkDefinition:
         source = qd.SchemaDefinition(
@@ -196,15 +276,51 @@ class TestUpdate:
 
 
 class TestNestedScripts:
-    @pytest.mark.xfail(strict=True, raises=NameError, reason="a nested script is not yet parsed")
-    def test_a_nested_script_parses(self):
-        parsed = numbers().actions.parse(script=NESTED)
-        (nested,) = [term for term in parsed["source"] if isinstance(term, dict)]
-        assert [term.name for term in parsed["source"] if isinstance(term, FieldModel)] == ["a"]
-        assert nested["action"].name == "CALCULATE"
-        assert [term.name for term in nested["source"] if isinstance(term, FieldModel)] == ["b", "c"]
+    FRAME = {RowKeyParser.ROW: [0], "a": ["1"], "b": ["2"], "c": ["3"]}
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason="a nested script is not yet parsed, so not run")
-    def test_a_nested_script_runs(self):
-        data = pd.DataFrame({"a": ["1"], "b": ["2"], "c": ["3"]})
-        assert numbers().actions.transform(df=data, script=NESTED)["x"].tolist() == [6]
+    def test_a_nested_script_parses(self):
+        step = numbers().actions.parse(script=NESTED)
+        (nested,) = [term for term in step.source if isinstance(term, SchemaStepModel)]
+        assert [term.name for term in step.source if isinstance(term, FieldModel)] == ["a"]
+        assert nested.action.name == "CALCULATE"
+        assert [term.name for term in nested.source if isinstance(term, FieldModel)] == ["b", "c"]
+
+    def test_a_nested_script_runs_beside_a_field(self):
+        df = numbers().actions.transform(df=pl.DataFrame(self.FRAME), script=NESTED)
+        assert df[f"{CRUDAction.DESTINATION}x"].to_list() == [6.0]
+        assert df[f"{CRUDAction.NESTED}3"].to_list() == [5.0]
+
+    def test_a_script_nested_two_deep_runs(self):
+        script = "CALCULATE > 'x' < [+ 'a', - [CALCULATE < [+ 'b', + [CALCULATE < [+ 'c', + 'c']]]]]"
+        df = numbers().actions.transform(df=pl.DataFrame(self.FRAME), script=script)
+        assert df[f"{CRUDAction.NESTED}3.3"].to_list() == [6.0]
+        assert df[f"{CRUDAction.DESTINATION}x"].to_list() == [1.0 - (2.0 + 6.0)]
+
+    def test_the_nested_column_never_reaches_the_output(self, tmp_path):
+        path = tmp_path / "source.csv"
+        path.write_text("a,b,c\n1,2,3\n", encoding="utf-8")
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=path, mimetype="CSV")
+        crosswalk = numbers()
+        crosswalk.actions.add(term=NESTED)
+        transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
+        transform.process()
+        assert transform.data.columns.tolist() == ["x"] and transform.data["x"].tolist() == [6.0]
+
+    @pytest.mark.parametrize(
+        "script, says",
+        [
+            ("CALCULATE > 'x' < [+ 'a', + [DEDUPE < [+ 'b']]]", "only an action building a column"),
+            ("CALCULATE > 'x' < [+ 'a', + [CALCULATE > 'x' < [+ 'b']]]", "with a destination"),
+        ],
+    )
+    def test_a_nesting_it_cannot_run_is_refused(self, script, says):
+        with pytest.raises(ValueError, match=rf"{says}.*\[whyqd:nesting-refused\]"):
+            numbers().actions.parse(script=script)
+
+    @pytest.mark.parametrize("prefix", [CRUDAction.NESTED, CRUDAction.DESTINATION])
+    def test_a_field_named_with_a_reserved_prefix_is_refused(self, prefix):
+        source = qd.SchemaDefinition(source={"name": "source", "fields": [{"name": f"{prefix}0", "type": "number"}]})
+        destination = qd.SchemaDefinition(source={"name": "destination", "fields": [{"name": "x", "type": "number"}]})
+        with pytest.raises(ValueError, match=rf"`{prefix}0`.*\[whyqd:name-reserved\]"):
+            qd.CrosswalkDefinition().set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
