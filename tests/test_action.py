@@ -10,6 +10,9 @@ import whyqd as qd
 from whyqd.crosswalk.actions.pivot_longer import Action as PivotLonger
 from whyqd.crosswalk.actions.separate import Action as Separate
 from whyqd.models import FieldModel, MorphStepModel, SchemaStepModel
+from whyqd.sources.row_key import RowKeyParser
+
+ROW = RowKeyParser.ROW
 
 SOURCE_DIRECTORY = Path(__file__).resolve(strict=True).parent / "data"
 # CTHULHU
@@ -155,18 +158,18 @@ class TestAction:
         script = "PIVOT_LONGER > ['indicator_name', 'values'] < ['HDI rank', 'HDI Category', 'Human poverty index (HPI-1) - Rank;;2008', 'Human poverty index (HPI-1) - Value (%);;2008', 'Probability at birth of not surviving to age 40 (% of cohort);;2000-05', 'Adult illiteracy rate (% aged 15 and older);;1995-2005', 'Population not using an improved water source (%);;2004', 'Children under weight for age (% under age 5);;1996-2005', 'Population below income poverty line (%) - $1 a day;;1990-2005', 'Population below income poverty line (%) - $2 a day;;1990-2005', 'Population below income poverty line (%) - National poverty line;;1990-2004', 'HPI-1 rank minus income poverty rank;;2008']"
         assert _test_script_action(script, INTERIM_SCHEMA_CTHULHU, destination, INTERIM_DATA_CTHULHU)
 
-    def test_pivot_longer_follows_source_column_order(self):
-        df = pl.DataFrame({"id": ["x", "y"], "b": ["b1", "b2"], "a": ["a1", "a2"]})
+    def test_pivot_longer_orders_rows_by_the_row_key(self):
+        df = pl.DataFrame({ROW: [0, 1], "id": ["x", "y"], "b": ["b1", "b2"], "a": ["a1", "a2"]})
         destination = [FieldModel(name="name", type="string"), FieldModel(name="value", type="string")]
         source = [FieldModel(name="a", type="string"), FieldModel(name="b", type="string")]
         action = PivotLonger()
         step = SchemaStepModel(action=action.settings, destination=destination, source=source)
         df = action.transform(df=df, step=step)
-        assert df.select("id", "name", "value").rows() == [
-            ("x", "b", "b1"),
-            ("y", "b", "b2"),
-            ("x", "a", "a1"),
-            ("y", "a", "a2"),
+        assert df.select(ROW, f"{ROW}1", "id", "name", "value").rows() == [
+            (0, 0, "x", "b", "b1"),
+            (0, 1, "x", "a", "a1"),
+            (1, 0, "y", "b", "b2"),
+            (1, 1, "y", "a", "a2"),
         ]
 
     def test_rename(self):
