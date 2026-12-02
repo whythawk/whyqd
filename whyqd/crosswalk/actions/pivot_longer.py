@@ -32,7 +32,6 @@ class Action(BaseSchemaAction):
     """
 
     melts = True
-    native = True
 
     def __init__(self):
         super().__init__()

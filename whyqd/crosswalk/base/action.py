@@ -16,7 +16,6 @@ class BaseAction:
       outputs: How many columns of text it builds, so how many policies its step may declare.
       cites_correspondence: Its step may cite the correspondence it maps by.
       takes_value: Its script gives a value, written into every row, in place of source fields.
-      native: It takes and gives a Polars frame, where the actions not yet rewritten take pandas.
       melts: Its sources become rows, so no later step can read them as columns.
 
     Examples:
@@ -32,5 +31,4 @@ class BaseAction:
     outputs: ClassVar[TextOutput] = TextOutput.NONE
     cites_correspondence: ClassVar[bool] = False
     takes_value: ClassVar[bool] = False
-    native: ClassVar[bool] = False
     melts: ClassVar[bool] = False

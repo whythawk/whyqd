@@ -46,7 +46,6 @@ class Action(BaseMorphAction):
     """
 
     outputs = TextOutput.PER_FIELD
-    native = True
 
     def __init__(self):
         self.name = "SEPARATE"

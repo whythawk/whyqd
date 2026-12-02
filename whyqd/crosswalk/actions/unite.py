@@ -34,7 +34,6 @@ class Action(BaseMorphAction):
     """
 
     outputs = TextOutput.ONE
-    native = True
     BY: ClassVar[str] = ", "
 
     def __init__(self) -> None:

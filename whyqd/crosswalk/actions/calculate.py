@@ -37,7 +37,6 @@ class Action(BaseSchemaAction):
     """
 
     reads_as = FieldType.NUMBER
-    native = True
     ADD: ClassVar[str] = "+"
     SUBTRACT: ClassVar[str] = "-"
 

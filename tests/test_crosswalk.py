@@ -7,6 +7,8 @@ import pandas as pd
 import pytest
 
 import whyqd as qd
+from whyqd.crosswalk.actions.categorise import Action as Categorise
+from whyqd.crosswalk.actions.pivot_categories import Action as PivotCategories
 from whyqd.models import (
     ActionScriptModel,
     FieldModel,
@@ -120,6 +122,22 @@ def categories() -> tuple[qd.SchemaDefinition, qd.SchemaDefinition]:
         }
     )
     return source, destination
+
+
+class TestCategoryScriptForm:
+    @pytest.mark.parametrize(
+        "action, script, says",
+        [
+            (Categorise, "CATEGORISE 'group'::'g1' 'kind'::['t1']", "no source"),
+            (Categorise, "CATEGORISE > 'group' < 'kind'::['t1']", "no destination term"),
+            (PivotCategories, "PIVOT_CATEGORIES > 'group' < 'kind'", "no header rows"),
+            (PivotCategories, "PIVOT_CATEGORIES > 'group' < 'kind'::['t1']", "not whole numbers"),
+            (PivotCategories, "PIVOT_CATEGORIES 'group' < 'kind'::[0]", "no destination"),
+        ],
+    )
+    def test_a_missing_part_is_refused(self, action, script, says):
+        with pytest.raises(ValueError, match=rf"{says}.*\[whyqd:script-form\]"):
+            action().parse(script=script)
 
 
 class TestUnknownCategory:

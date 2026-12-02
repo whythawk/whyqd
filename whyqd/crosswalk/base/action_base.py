@@ -6,7 +6,6 @@ from typing import List, Union, TYPE_CHECKING
 from whyqd.crosswalk.base.action import BaseAction
 
 if TYPE_CHECKING:
-    import pandas as pd
     import polars as pl
     from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, SchemaStepModel
 
@@ -154,7 +153,7 @@ class BaseSchemaAction(BaseAction):
         cells = values.cast(pl.String).alias(reading.CELL)
         return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE]
 
-    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
         """The table with the action run on it. Each action overrides this with what it does.
 
         Parameters:

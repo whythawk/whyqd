@@ -31,7 +31,6 @@ class Action(BaseSchemaAction):
 
     outputs = TextOutput.ONE
     takes_value = True
-    native = True
 
     def __init__(self) -> None:
         super().__init__()

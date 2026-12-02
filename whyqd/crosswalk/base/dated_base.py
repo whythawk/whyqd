@@ -29,7 +29,6 @@ class BaseDatedAction(BaseSchemaAction):
     reads_as = FieldType.DATE
     dated = True
     maps_directly = True
-    native = True
     LINKS: ClassVar[str] = "+"
     beats: ClassVar[Callable[[pl.Series, pl.Series], pl.Series]]
 

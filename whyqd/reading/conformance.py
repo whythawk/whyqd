@@ -99,7 +99,6 @@ class ConformanceParser:
         self.reading = ReadingParser()
         self.cell = CellParser()
         self.row_key = RowKeyParser()
-        self.fields: dict[str, str | None] = {}
         self.refused: list[Refused] = []
         self.conflicted: set[str] = set()
         self.faults: list[FindingModel] = []
@@ -126,9 +125,8 @@ class ConformanceParser:
         missing: list[str],
         inputs: dict[str, str],
     ) -> pl.DataFrame:
-        """The table for the actions: each declared field read, the rest kept as text, each field's type, or `None` for
-        text, in `fields`. `inputs` names an undeclared field an action reads as a type, whose refusals are recorded and
-        whose text is left for that action."""
+        """The table for the actions: each declared field read, the rest kept as text. `inputs` names an undeclared field
+        an action reads as a type, whose refusals are recorded and whose text is left for that action."""
         rows = table[self.row_key.ROW]
         columns = []
         for field in fields:
@@ -141,10 +139,8 @@ class ConformanceParser:
                 self.keep(field=field.name, cells=cells, readings=read, rows=rows)
                 self.warn_currencies(field=field.name, readings=read, dtype=field.dtype, policy=field.policy)
                 columns.append(read[self.reading.VALUE].alias(field.name))
-                self.fields[field.name] = field.dtype
                 continue
             columns.append(cells.alias(field.name))
-            self.fields[field.name] = None
             if tags is not None:
                 self.warn_stored(field=field.name, types=tags, rows=rows)
             if field.name in inputs:
