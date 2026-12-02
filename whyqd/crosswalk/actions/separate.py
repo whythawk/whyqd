@@ -6,7 +6,7 @@ from whyqd.crosswalk.base import BaseMorphAction
 from whyqd.dtypes import TextOutput
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
     from whyqd.models import MorphStepModel
 
 
@@ -46,6 +46,7 @@ class Action(BaseMorphAction):
     """
 
     outputs = TextOutput.PER_FIELD
+    native = True
 
     def __init__(self):
         self.name = "SEPARATE"
@@ -55,27 +56,37 @@ class Action(BaseMorphAction):
         )
         self.structure = ["fields"]
 
-    def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
-        import pandas as pd
+    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+        """The source split by `by`, as written, each part into its destination in order, a cell with fewer parts
+        empty in the rest; a null passes through as a null in every destination. A source with one part at most is
+        left unsplit, its destinations unwritten.
 
-        destination, source, source_param = step.destination, step.source, step.source_param
-        # separateting indefinite numbers of items
-        # https://stackoverflow.com/a/50459986/295606
-        # https://stackoverflow.com/a/39358924/295606
-        # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.Series.str.extract.html
-        if not source_param:
-            raise ValueError("SEPARATE action did not receive an expected separate-by parameter.")
-        if len(source) != 1:
-            raise ValueError("SEPARATE action should have only a single source field for separating.")
-        # A null holds no parts, so it passes through as a null in every destination
-        parts = [len(x.split(source_param)) for x in df[source[0].name] if not pd.isna(x)]
-        num_columns = max(parts, default=1)
-        if num_columns == 1:
-            return df
-        if not isinstance(destination, list) or num_columns != len(destination):
+        Raises:
+          ValueError: If the step gives no separator, or more than one source, or its destinations do not number the
+            most parts a cell splits into.
+        """
+        from whyqd.models import FindingModel
+
+        destination, source, by = step.destination or [], step.source, step.source_param
+        names = FindingModel.listed([f"`{field.name}`" for field in source], limit=None)
+        if not by:
             raise ValueError(
-                f"SEPARATE action needs to separate {num_columns} columns by received {len(destination)} for destination."
+                f"`SEPARATE` of {names} gives no separator. Write one before its source, as `';'::['field']`. "
+                "[whyqd:step-structure]"
             )
-        new_columns = [c.name for c in destination]
-        df[new_columns] = df[source[0].name].str.split(source_param, expand=True, regex=False)
-        return df
+        if len(source) != 1:
+            raise ValueError(
+                f"`SEPARATE` reads {names}, but splits one field. Name a single source. [whyqd:step-structure]"
+            )
+        parts = df[source[0].name].str.split(by)
+        most = parts.list.len().max() or 1
+        if most == 1:
+            return df
+        if len(destination) != most:
+            raise ValueError(
+                f"`SEPARATE` splits `{source[0].name}` into up to {most} parts by `{by}`, but names {len(destination)} "
+                "destinations. Name one for each part. [whyqd:separate-parts]"
+            )
+        return df.with_columns(
+            parts.list.get(i, null_on_oob=True).alias(field.name) for i, field in enumerate(destination)
+        )

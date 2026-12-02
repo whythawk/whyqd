@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
     from whyqd.models import MorphStepModel
 
 
@@ -19,15 +19,17 @@ class Action(BaseMorphAction):
         ```
     """
 
+    native = True
+
     def __init__(self) -> None:
         self.name = "DEDUPE"
         self.title = "Deduplicate"
         self.description = "Remove all duplicated rows from a DataFrame."
         self.structure = []
 
-    def transform(self, *, df: pd.DataFrame, step: MorphStepModel) -> pd.DataFrame:
+    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
         from whyqd.sources.row_key import RowKeyParser
 
         row_key = RowKeyParser()
         values = [c for c in df.columns if not row_key.is_part(c)]
-        return df.drop_duplicates(subset=values) if values else df
+        return df.unique(subset=values, keep="first", maintain_order=True) if values else df

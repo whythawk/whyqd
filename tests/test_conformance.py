@@ -485,6 +485,27 @@ class TestActions:
         run.process()
         assert run.data["latest"].tolist() == ["b"]
 
+    def test_unite_renders_a_date_as_its_date(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["x", "d"], ["a", "2024-01-02"]],
+            source={"d": {"type": "date"}},
+            destination={"z": {"type": "string"}},
+            scripts=["UNITE > 'z' < '|'::['x', 'd']"],
+        )
+        run.process()
+        assert run.data["z"].tolist() == ["a|2024-01-02"]
+
+    def test_dedupe_compares_lists_by_value(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["a", "c"], ["x", "1"], ["x", "1"]],
+            destination={"b": {"type": "array"}},
+            scripts=["COLLATE > 'b' < ['a', 'c']", "DEDUPE"],
+        )
+        run.process()
+        assert run.data["b"].tolist() == [["x", "1"]]
+
 
 class TestDiagnose:
     def test_a_schema_is_checked_before_any_crosswalk_exists(self, tmp_path):

@@ -9,6 +9,7 @@ from pyarrow import ArrowException
 
 from whyqd.dtypes import FieldType
 from whyqd.reading.reading import ReadingParser
+from whyqd.sources.row_key import RowKeyParser
 
 
 class FrameParser:
@@ -60,8 +61,9 @@ class FrameParser:
 
     def to_actions(self, *, df: pl.DataFrame, fields: dict[str, str | None]) -> pd.DataFrame:
         """The Polars frame as the actions take it: each field read as a type in its pandas form; text as text with
-        nulls; a list or a column of mixed types as Python objects; every other column as it converts."""
-        index = pd.RangeIndex(df.height)
+        nulls; a list or a column of mixed types as Python objects; every other column as it converts. The index is the
+        row key, so an action naming a row by the index names it by its key."""
+        index = pd.Index(df[RowKeyParser.ROW].to_list())
         columns = {}
         for name in df.columns:
             column = df[name]

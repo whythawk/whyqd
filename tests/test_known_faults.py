@@ -30,17 +30,20 @@ TYPING = json.loads((DATA / "synthetic-typing" / "typing-key.json").read_text(en
 
 class TestKnownFaults:
     def test_dedupe_ignores_the_row_key(self):
-        df = pd.DataFrame({RowKeyParser.ROW: [0, 1, 2, 3], "a": ["x", "y", "x", "z"], "b": ["1", "2", "1", "3"]})
+        df = pl.DataFrame({RowKeyParser.ROW: [0, 1, 2, 3], "a": ["x", "y", "x", "z"], "b": ["1", "2", "1", "3"]})
         action = Dedupe()
         df = action.transform(df=df, step=MorphStepModel(action=action.settings))
-        assert df[RowKeyParser.ROW].tolist() == [0, 1, 3]
+        assert df[RowKeyParser.ROW].to_list() == [0, 1, 3]
 
     def test_deblank_ignores_the_row_key(self):
-        df = pd.DataFrame({RowKeyParser.ROW: [0, 1, 2], "a": ["x", None, "z"], "b": ["1", None, None], "c": [None] * 3})
+        df = pl.DataFrame(
+            {RowKeyParser.ROW: [0, 1, 2], "a": ["x", None, "z"], "b": ["1", None, None], "c": [None, None, None]},
+            schema_overrides={"c": pl.String},
+        )
         action = Deblank()
         df = action.transform(df=df, step=MorphStepModel(action=action.settings))
-        assert df[RowKeyParser.ROW].tolist() == [0, 2]
-        assert df.columns.tolist() == [RowKeyParser.ROW, "a", "b", "c"]
+        assert df[RowKeyParser.ROW].to_list() == [0, 2]
+        assert df.columns == [RowKeyParser.ROW, "a", "b", "c"]
 
     def test_categorise_ignores_blank_cells(self):
         cases = TYPING["categorise"]["groups"]["string"]["cases"]
@@ -68,25 +71,23 @@ class TestKnownFaults:
         assert df.columns.tolist() == [*kept, "name", "value"]
 
     def test_separate_passes_nulls_through(self):
-        df = pd.DataFrame({"s": ["a;b", None, "c;d"]})
+        df = pl.DataFrame({"s": ["a;b", None, "c;d"]})
         destination = [FieldModel(name="p", type="string"), FieldModel(name="q", type="string")]
         action = Separate()
         source = [FieldModel(name="s", type="string")]
         step = MorphStepModel(action=action.settings, destination=destination, source=source, source_param=";")
         df = action.transform(df=df, step=step)
-        assert df[["p", "q"]].iloc[[0, 2]].values.tolist() == [["a", "b"], ["c", "d"]]
-        assert df[["p", "q"]].iloc[1].isna().all()
+        assert df.select("p", "q").rows() == [("a", "b"), (None, None), ("c", "d")]
 
     @pytest.mark.parametrize("by", ["..", "||"])
     def test_separate_splits_by_the_separator_as_written(self, by):
-        df = pd.DataFrame({"s": [f"a{by}b", f"c{by}d", "e.f"]})
+        df = pl.DataFrame({"s": [f"a{by}b", f"c{by}d", "e.f"]})
         destination = [FieldModel(name="p", type="string"), FieldModel(name="q", type="string")]
         action = Separate()
         source = [FieldModel(name="s", type="string")]
         step = MorphStepModel(action=action.settings, destination=destination, source=source, source_param=by)
         df = action.transform(df=df, step=step)
-        assert df[["p", "q"]].iloc[:2].values.tolist() == [["a", "b"], ["c", "d"]]
-        assert df["p"].iloc[2] == "e.f" and pd.isna(df["q"].iloc[2])
+        assert df.select("p", "q").rows() == [("a", "b"), ("c", "d"), ("e.f", None)]
 
     def test_pivot_categories_refuses_a_null_header(self):
         df = pd.DataFrame({"c": ["Cat1", "t2", None, "t4"]})

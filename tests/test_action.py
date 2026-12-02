@@ -4,10 +4,13 @@ from pathlib import Path
 import json
 
 import pandas as pd
+import polars as pl
+import pytest
 
 import whyqd as qd
 from whyqd.crosswalk.actions.pivot_longer import Action as PivotLonger
-from whyqd.models import FieldModel, SchemaStepModel
+from whyqd.crosswalk.actions.separate import Action as Separate
+from whyqd.models import FieldModel, MorphStepModel, SchemaStepModel
 
 SOURCE_DIRECTORY = Path(__file__).resolve(strict=True).parent / "data"
 # CTHULHU
@@ -206,3 +209,28 @@ class TestAction:
         assert _test_script_action(script, INTERIM_SCHEMA_CTHULHU, DESTINATION_SCHEMA_CTHULHU, INTERIM_DATA_CTHULHU)
         script = "UNITE > 'reference' < '*'::['Reference 1', 'Reference 2', 'Reference 3', 'Reference 4', 'Reference 5', 'Reference 6', 'Reference 7', 'Reference 8']"
         assert _test_script_action(script, INTERIM_SCHEMA_CTHULHU, DESTINATION_SCHEMA_CTHULHU, INTERIM_DATA_CTHULHU)
+
+
+class TestSeparateRefuses:
+    def separate(self, *, sources: list[str], destinations: int, by: str | None):
+        df = pl.DataFrame({"s": ["a;b;c"], "t": ["x"]})
+        action = Separate()
+        step = MorphStepModel(
+            action=action.settings,
+            destination=[FieldModel(name=f"p{i}", type="string") for i in range(destinations)],
+            source=[FieldModel(name=name, type="string") for name in sources],
+            source_param=by,
+        )
+        return action.transform(df=df, step=step)
+
+    def test_no_separator(self):
+        with pytest.raises(ValueError, match=r"`s`.*no separator.*\[whyqd:step-structure\]"):
+            self.separate(sources=["s"], destinations=3, by=None)
+
+    def test_more_than_one_source(self):
+        with pytest.raises(ValueError, match=r"`s` and `t`.*\[whyqd:step-structure\]"):
+            self.separate(sources=["s", "t"], destinations=3, by=";")
+
+    def test_destinations_short_of_the_parts(self):
+        with pytest.raises(ValueError, match=r"up to 3 parts.*names 2 destinations.*\[whyqd:separate-parts\]"):
+            self.separate(sources=["s"], destinations=2, by=";")
