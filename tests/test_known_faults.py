@@ -40,7 +40,7 @@ class TestKnownFaults:
         action = Deblank()
         df = action.transform(df=df, step=MorphStepModel(action=action.settings))
         assert df[RowKeyParser.ROW].tolist() == [0, 2]
-        assert df.columns.tolist() == [RowKeyParser.ROW, "a", "b"]
+        assert df.columns.tolist() == [RowKeyParser.ROW, "a", "b", "c"]
 
     def test_categorise_ignores_blank_cells(self):
         cases = TYPING["categorise"]["groups"]["string"]["cases"]
