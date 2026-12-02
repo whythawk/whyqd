@@ -140,12 +140,34 @@ class TestCategoryScriptForm:
             action().parse(script=script)
 
 
+class TestCategoryParser:
+    @pytest.mark.parametrize(
+        "script, says",
+        [
+            ("PIVOT_CATEGORIES > 'group' < 'kind'", r"no header rows.*\[whyqd:script-form\]"),
+            ("CATEGORISE > 'group'::'g1' < 'kind'", r"no source terms.*\[whyqd:script-form\]"),
+            ("CATEGORISE > 'group'::'g1' 'kind'::['t1']", r"`<`.*\[whyqd:script-form\]"),
+            ("CATEGORISE > 'nowhere'::'g1' < 'kind'::['t1']", r"`nowhere`.*destination.*\[whyqd:field-unknown\]"),
+            ("CATEGORISE > 'group'::'g1' < 'nowhere'::['t1']", r"`nowhere`.*source.*\[whyqd:field-unknown\]"),
+            ("CATEGORISE > 'group'::'g1' < 'plain'::['t1']", r"`plain`.*no categories.*\[whyqd:field-no-categories\]"),
+            ("CATEGORISE > 'group'::'g1' < 'kind'::['t9']", r"`t9`.*`kind`.*`t1` and `t2`.*\[whyqd:category-unknown\]"),
+        ],
+    )
+    def test_refuses_naming_the_fault(self, script, says):
+        source, destination = categories()
+        source.fields.add(term={"name": "plain", "type": "string"})
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=says):
+            crosswalk.actions.add(term=script)
+
+
 class TestUnknownCategory:
     def test_refused_when_written(self):
         source, destination = categories()
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
-        with pytest.raises(ValueError, match=r"`nowhere`.*`g1`, `g2`.*\[whyqd:category-unknown\]"):
+        with pytest.raises(ValueError, match=r"`nowhere`.*`g1` and `g2`.*\[whyqd:category-unknown\]"):
             crosswalk.actions.add(term=UNKNOWN)
 
     def test_diagnose_finds_it_and_proposes_dropping_it(self):
