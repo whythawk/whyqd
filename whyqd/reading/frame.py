@@ -8,19 +8,17 @@ import polars as pl
 from pyarrow import ArrowException
 
 from whyqd.dtypes import FieldType
-from whyqd.models import PolicyModel
 from whyqd.reading.reading import ReadingParser
 
 
 class FrameParser:
     """What crosses between the actions' pandas frames and Polars, until the actions are written in Polars: the frame
-    into the actions and back, a conformed table as the pandas callers have it, and a pandas column read as a type.
+    into the actions and back, and a conformed table as the pandas callers have it.
 
     Examples:
       ```python
       frame = FrameParser()
       df = frame.from_actions(df=actions(frame.to_actions(df=df, fields=fields)))
-      frame.values(column=df["amount"], dtype="number", policy=policy)
       ```
     """
 
@@ -43,25 +41,6 @@ class FrameParser:
     def without_blanks(self, *, column: pd.Series) -> pd.Series:
         """A text column with each blank cell, empty or only whitespace, as an empty one: a blank is never a value."""
         return column.where(~self.reading.is_blank(self.cells(column)).to_numpy(), None)
-
-    def is_usable_as(self, column: pd.Series, dtype: str) -> bool:
-        """Whether an action can use a column's values as they are, as a number or a date."""
-        kind = str(column.dtype).lower()
-        if dtype == FieldType.NUMBER.value:
-            return kind in ("float64", "int64")
-        return dtype == FieldType.DATE.value and "datetime64" in kind
-
-    def values(self, *, column: pd.Series, dtype: str, policy: PolicyModel | None = None) -> pd.Series:
-        """A column an action reads as `dtype`: as it is if already typed, or read by its field's declaration, with a
-        cell that cannot be read left empty, since the transform has already recorded its refusal."""
-        if self.is_usable_as(column, dtype):
-            if dtype == FieldType.NUMBER.value:
-                return pd.Series(column.to_numpy(dtype="float64", na_value=float("nan")), index=column.index)
-            return column
-        read = self.reading.column(cells=self.cells(column), dtype=dtype, policy=policy)
-        if dtype == FieldType.NUMBER.value:
-            return pd.Series(read[self.reading.VALUE].to_list(), index=column.index, dtype="Float64").astype("float64")
-        return pd.Series(pd.to_datetime(read[self.reading.VALUE].to_list(), errors="coerce"), index=column.index)
 
     def pandas(self, value: pl.Series, dtype: str, index: pd.Index) -> pd.Series:
         """A read column for the pandas frame."""
