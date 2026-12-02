@@ -3,7 +3,6 @@ from pathlib import Path
 
 import json
 
-import pandas as pd
 import polars as pl
 import pytest
 
@@ -157,17 +156,17 @@ class TestAction:
         assert _test_script_action(script, INTERIM_SCHEMA_CTHULHU, destination, INTERIM_DATA_CTHULHU)
 
     def test_pivot_longer_follows_source_column_order(self):
-        df = pd.DataFrame({"id": ["x", "y"], "b": ["b1", "b2"], "a": ["a1", "a2"]})
+        df = pl.DataFrame({"id": ["x", "y"], "b": ["b1", "b2"], "a": ["a1", "a2"]})
         destination = [FieldModel(name="name", type="string"), FieldModel(name="value", type="string")]
         source = [FieldModel(name="a", type="string"), FieldModel(name="b", type="string")]
         action = PivotLonger()
         step = SchemaStepModel(action=action.settings, destination=destination, source=source)
         df = action.transform(df=df, step=step)
-        assert df[["id", "name", "value"]].values.tolist() == [
-            ["x", "b", "b1"],
-            ["y", "b", "b2"],
-            ["x", "a", "a1"],
-            ["y", "a", "a2"],
+        assert df.select("id", "name", "value").rows() == [
+            ("x", "b", "b1"),
+            ("y", "b", "b2"),
+            ("x", "a", "a1"),
+            ("y", "a", "a2"),
         ]
 
     def test_rename(self):

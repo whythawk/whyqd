@@ -6,7 +6,7 @@ from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
     from whyqd.models import SchemaStepModel
 
 
@@ -32,6 +32,7 @@ class Action(BaseSchemaAction):
     """
 
     melts = True
+    native = True
 
     def __init__(self):
         super().__init__()
@@ -45,14 +46,28 @@ class Action(BaseSchemaAction):
             raise ValueError(f"Action source script does not conform to required structure. ({destination})")
         return super().validate(destination=destination, source=source)
 
-    def transform(self, *, df: pd.DataFrame, step: SchemaStepModel) -> pd.DataFrame:
-        import pandas as pd
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+        """The named columns melted into rows, a block of every row for each, in the table's column order, not the
+        script's; the other columns kept, in theirs. Each row takes the next part of the row key, its column's place
+        among those melted. Where the melted columns hold more than one type, each value is text, as an array holds it.
+        """
+        import polars as pl
 
-        destination, source = step.destination, step.source
-        # Melted blocks and kept columns follow the source's column order, not the order the script lists them
-        named = {c.name for c in source}
-        columns = [c for c in df.columns if c in named]
-        id_columns = [c for c in df.columns if c not in named]
-        name_field, value_name = destination[0].name, destination[1].name
-        # https://pandas.pydata.org/docs/reference/api/pandas.melt.html
-        return pd.melt(df, id_vars=id_columns, value_vars=columns, var_name=name_field, value_name=value_name)
+        from whyqd.reading.conformance import ConformanceParser
+        from whyqd.sources.row_key import RowKeyParser
+
+        named = {field.name for field in step.source}
+        melted = [c for c in df.columns if c in named]
+        kept = [c for c in df.columns if c not in named]
+        name, value = step.destination[0].name, step.destination[1].name
+        part = RowKeyParser().next_part(columns=df.columns)
+        if len({df[c].dtype for c in melted}) > 1:
+            array = ConformanceParser()
+            df = df.with_columns(
+                pl.col(c).map_elements(array.as_item, return_dtype=pl.String)
+                for c in melted
+                if df[c].dtype != pl.String
+            )
+        place = {column: i for i, column in enumerate(melted)}
+        long = df.unpivot(on=melted, index=kept, variable_name=name, value_name=value)
+        return long.with_columns(pl.col(name).replace_strict(place, return_dtype=pl.UInt32).alias(part))
