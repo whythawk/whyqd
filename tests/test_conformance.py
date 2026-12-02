@@ -521,6 +521,21 @@ class TestActions:
         run.process()
         assert run.data["z"].tolist() == ["x", "x"]
 
+    def test_categorise_matches_a_typed_source_by_its_text(self, tmp_path):
+        codes = {"type": "integer", "constraints": {"category": [{"name": "1"}, {"name": "2"}]}}
+        run = build(
+            tmp_path,
+            [["k", "a"], ["0", "1"], ["1", "2"]],
+            source={"a": codes},
+            destination={
+                "k": {"type": "string"},
+                "z": {"type": "string", "constraints": {"category": [{"name": "x"}]}},
+            },
+            scripts=["RENAME > 'k' < ['k']", "CATEGORISE > 'z'::'x' < 'a'::['1']"],
+        )
+        run.process()
+        assert run.data["z"].eq("x").fillna(False).tolist() == [True, False]
+
     def test_dedupe_compares_lists_by_value(self, tmp_path):
         run = build(
             tmp_path,
