@@ -3,11 +3,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base.action import BaseAction
+from whyqd.dtypes import FieldType
 from whyqd.parsers.script import ScriptParser
 
 if TYPE_CHECKING:
     import pandas as pd
-    from whyqd.models import CategoryActionModel, CategoryStepModel, CategoryTermsModel
+    from whyqd.models import CategoryActionModel, CategoryStepModel, CategoryTermsModel, FieldModel
     from whyqd.reading.frame import FrameParser
 
 
@@ -96,6 +97,10 @@ class BaseCategoryAction(BaseAction):
             source_category=source_terms[1] if len(source_terms) == 2 else None,
         )
 
+    def typed(self, field: FieldModel) -> bool:
+        """Whether a field declares a type other than text, so its cells are read as that type."""
+        return bool(field.dtype) and field.dtype != FieldType.STRING.value
+
     def transform(self, *, df: pd.DataFrame, step: CategoryStepModel) -> pd.DataFrame:
         """The table with the destination's term set wherever the source holds an assigned term, or, where the one
         assigned term is a boolean, wherever the source holds a value or not; a destination of type `array` gains the
@@ -124,7 +129,7 @@ class BaseCategoryAction(BaseAction):
             # Conditions are contingent on values in a column
             # A zero is absent unless the field's `zeroAsTrue` counts it, and a blank always is
             zero_counts = bool(source.constraints and source.constraints.zeroAsTrue)
-            if source.dtype and source.dtype not in ["string", "object"]:
+            if self.typed(source):
                 if pd.api.types.is_numeric_dtype(conditions) and not pd.api.types.is_bool_dtype(conditions):
                     conditions = conditions if zero_counts else conditions.replace({0: np.nan})
             else:
@@ -132,7 +137,11 @@ class BaseCategoryAction(BaseAction):
             present = [not (pd.isnull(x) or (not x and not zero_counts)) for x in conditions.tolist()]
             conditions = pd.Series(present if assigned[0].name else [not p for p in present])
         else:
-            # The conditional column values are categorised directly
+            if self.typed(source):
+                from whyqd.reading.conformance import ConformanceParser
+
+                array = ConformanceParser()
+                conditions = conditions.map(lambda v: None if pd.isna(v) else array.as_item(v))
             conditions = conditions.isin([c.name for c in assigned])
         # Array-based categorisation adds additional terms to existing columns
         if destination.dtype == "array":
