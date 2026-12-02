@@ -56,20 +56,22 @@ class Action(BaseSchemaAction):
         return super().validate(destination=destination, source=source)
 
     def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
-        """The named columns melted into rows, a block of every row for each, in the table's column order, not the
-        script's; the other columns kept, in theirs. Each row takes the next part of the row key, its column's place
-        among those melted. Where the melted columns hold more than one type, each value is text, as an array holds it.
+        """The named columns melted into rows, the other columns kept in the table's order. Each row takes the next
+        part of the row key, its column's place among those melted in the table's column order, not the script's, and
+        the rows are sorted by every part, so each source row's melted rows sit together. Where the melted columns hold
+        more than one type, each value is text, as an array holds it.
         """
         import polars as pl
 
         from whyqd.reading.conformance import ConformanceParser
         from whyqd.sources.row_key import RowKeyParser
 
+        row_key = RowKeyParser()
         named = {field.name for field in step.source}
         melted = [c for c in df.columns if c in named]
         kept = [c for c in df.columns if c not in named]
         name, value = step.destination[0].name, step.destination[1].name
-        part = RowKeyParser().next_part(columns=df.columns)
+        part = row_key.next_part(columns=df.columns)
         if len({df[c].dtype for c in melted}) > 1:
             array = ConformanceParser()
             df = df.with_columns(
@@ -79,4 +81,5 @@ class Action(BaseSchemaAction):
             )
         place = {column: i for i, column in enumerate(melted)}
         long = df.unpivot(on=melted, index=kept, variable_name=name, value_name=value)
-        return long.with_columns(pl.col(name).replace_strict(place, return_dtype=pl.UInt32).alias(part))
+        long = long.with_columns(pl.col(name).replace_strict(place, return_dtype=pl.UInt32).alias(part))
+        return long.sort(row_key.parts(columns=long.columns))
