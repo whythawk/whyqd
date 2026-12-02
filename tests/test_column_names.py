@@ -17,15 +17,17 @@ from whyqd.sources.row_key import RowKeyParser
 LAYOUTS = Path(__file__).resolve().parent / "data" / "synthetic-layouts"
 HOSTILE = json.loads((LAYOUTS / "answer-key.json").read_text(encoding="utf-8"))["csv"]["hostile-headers.csv"]
 NAMES = HOSTILE["names"]
-# Read as nesting, or split at the comma, by the morph parser, which does not hex a script before splitting it
-MORPH_FAULTS = {"Rate [2026]", "Code, Local"}
+# Each holds a mark of the script grammar itself, which no reader gives but a schema may declare
+GRAMMAR = ["Code::Local", "Low < High", "High > Low"]
 
 
 def crosswalk() -> qd.CrosswalkDefinition:
     source = qd.SchemaDefinition()
     source.set(schema={"name": "hostile"})
     source.fields.add_multi(
-        terms=[{"name": n, "type": "string", "constraints": {"category": [{"name": "v00"}]}} for n in NAMES]
+        terms=[
+            {"name": n, "type": "string", "constraints": {"category": [{"name": "v00"}]}} for n in [*NAMES, *GRAMMAR]
+        ]
     )
     destination = qd.SchemaDefinition()
     destination.set(schema={"name": "destination"})
@@ -49,26 +51,35 @@ def first_field(source):
 
 def scripts(name: str) -> list[pytest.param]:
     term = f"'{name}'"
-    morph = (
-        pytest.mark.xfail(strict=True, raises=ValueError, reason="the morph parser splits names")
-        if name in MORPH_FAULTS
-        else ()
-    )
     return [
         pytest.param(name, f"RENAME > 'target' < [{term}]", id=f"rename-{name!r}"),
-        pytest.param(name, f"UNITE > 'target' < ', '::[{term}, 'Rate Relief']", marks=morph, id=f"unite-{name!r}"),
-        pytest.param(name, f"SEPARATE > ['target', 'other'] < ';;'::[{term}]", marks=morph, id=f"separate-{name!r}"),
+        pytest.param(name, f"UNITE > 'target' < ', '::[{term}, 'Rate Relief']", id=f"unite-{name!r}"),
+        pytest.param(name, f"SEPARATE > ['target', 'other'] < ';;'::[{term}]", id=f"separate-{name!r}"),
         pytest.param(name, f"CATEGORISE > 'flag'::True < {term}::['v00']", id=f"categorise-{name!r}"),
         pytest.param(name, f"PIVOT_CATEGORIES > 'target' < {term}::[0]", id=f"pivot-categories-{name!r}"),
     ]
 
 
 class TestColumnNames:
-    @pytest.mark.parametrize("name, script", [p for n in NAMES for p in scripts(n)])
+    @pytest.mark.parametrize("name, script", [p for n in [*NAMES, *GRAMMAR] for p in scripts(n)])
     def test_every_name_resolves_to_its_field(self, name, script):
         definition = crosswalk()
-        parsed = definition.actions.parse(script=script)
-        assert first_field(parsed["source"]).uuid == definition.schema_source.fields.get(name=name).uuid
+        step = definition.actions.parse(script=script)
+        assert first_field(step.source).uuid == definition.schema_source.fields.get(name=name).uuid
+
+    @pytest.mark.parametrize("name", ["Out::Local", "Out < High", "Out > Low"])
+    def test_every_name_resolves_as_a_destination(self, name):
+        definition = crosswalk()
+        definition.schema_destination.fields.add(term={"name": name, "type": "string"})
+        for script in (f"RENAME > '{name}' < ['Rate']", f"UNITE > '{name}' < ', '::['Rate', 'Rate Relief']"):
+            step = definition.actions.parse(script=script)
+            destination = step.destination[0] if isinstance(step.destination, list) else step.destination
+            assert destination.uuid == definition.schema_destination.fields.get(name=name).uuid
+
+    @pytest.mark.parametrize("separator", [", ", "Rate"])
+    def test_a_morph_keeps_its_parameter(self, separator):
+        script = f"UNITE > 'target' < '{separator}'::['Code::Local', 'Rate Relief']"
+        assert crosswalk().actions.parse(script=script).source_param == separator
 
     def test_names_are_unique_and_clear_of_the_row_key(self):
         row_key = RowKeyParser()

@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
+    from whyqd.models import MorphStepModel
 
 
 class Action(BaseMorphAction):
@@ -16,8 +17,8 @@ class Action(BaseMorphAction):
         "DELETE_ROWS < [int, int, int, etc.]"
         ```
 
-        Where `int` are  specific integer row references / indices. Delete specifically does *not* reindex the rows so
-        that future reference calls will reference a static index.
+        Where each `int` is a row key, which never changes, so a later step names the same rows. After `PIVOT_LONGER`,
+        a key names every row its source row became.
 
     !!! example
         ```python
@@ -31,14 +32,10 @@ class Action(BaseMorphAction):
         self.description = "Delete rows provided in a list. They don't have to be contiguous."
         self.structure = ["rows"]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        rows: list[int] = None,
-        destination: None = None,
-        source: None = None,
-        source_param: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
-        return df.drop(df.index.intersection(rows))
+    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+        """The table without the rows whose row key the script names, a row past the table's end naming none."""
+        import polars as pl
+
+        from whyqd.sources.row_key import RowKeyParser
+
+        return df.filter(~pl.col(RowKeyParser.ROW).is_in(step.rows))

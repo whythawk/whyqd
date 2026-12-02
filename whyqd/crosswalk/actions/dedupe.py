@@ -5,11 +5,13 @@ from typing import TYPE_CHECKING
 from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
+    from whyqd.models import MorphStepModel
 
 
 class Action(BaseMorphAction):
-    """Remove all duplicated rows from a DataFrame.
+    """Remove all duplicated rows from a DataFrame, keeping the first of each. A row is judged on its values alone, never
+    the row key, which makes every row unique.
 
     !!! tip "Script template"
         ```python
@@ -23,15 +25,9 @@ class Action(BaseMorphAction):
         self.description = "Remove all duplicated rows from a DataFrame."
         self.structure = []
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: None = None,
-        source: None = None,
-        rows: None = None,
-        source_param: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
-        # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.drop_duplicates.html
-        return df.drop_duplicates()
+    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+        from whyqd.sources.row_key import RowKeyParser
+
+        row_key = RowKeyParser()
+        values = [c for c in df.columns if not row_key.is_part(c)]
+        return df.unique(subset=values, keep="first", maintain_order=True) if values else df

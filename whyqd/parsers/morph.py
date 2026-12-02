@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import Type, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
+from whyqd.models import MorphStepModel
 from whyqd.parsers.script import SchemaPairParser
 
 if TYPE_CHECKING:
-    import pandas as pd
-    from whyqd.models import MorphActionModel, FieldModel
     from whyqd.crosswalk.base import BaseMorphAction
 
 
@@ -16,22 +15,21 @@ class MorphParser(SchemaPairParser):
     Which lists a morph takes, and in what order, is its `structure`; either may open with a `'parameter'::`.
     """
 
-    def parse(
-        self,
-        *,
-        script: str,
-        action: BaseMorphAction,
-    ) -> dict[str, MorphActionModel | list[FieldModel] | list[int] | str]:
+    def parse(self, *, script: str, action: BaseMorphAction) -> MorphStepModel:
         """A morph script's action, fields, rows, and parameters, checked against the morph's structure.
 
         Returns:
-          `{"action", "destination", "source", "rows", "source_param", "destination_param"}`, each `None` where the
-          script has none.
+          The step, each part `None` where the script has none.
 
         Raises:
           ValueError: If a list is nested, a field is in neither schema, or a list the structure needs is missing.
         """
         source, destination, rows, source_param, destination_param = None, None, None, None, None
+        script, names = self.parser.masked(script=script, names=self.names)
+
+        def literal(text: str) -> str | int | float | bool | list:
+            return self.parser.get_literal(text=self.parser.unmasked(text=text, names=names))
+
         # Parse source terms
         root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) == 2:
@@ -39,7 +37,7 @@ class MorphParser(SchemaPairParser):
             optional = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
             if len(optional) == 2:
                 # Must be a string
-                source_param = self.parser.get_literal(text=optional[0])
+                source_param = literal(optional[0])
                 root[1] = optional[1]
             if "rows" in action.structure:
                 # Parsing "< [rows]"
@@ -49,7 +47,7 @@ class MorphParser(SchemaPairParser):
                 # Parsing "< [fields]"
                 # Can be either of `schema_source` or `schema_destination`
                 source = self.get_morph_struts(term=root[1])
-                source = [self.parser.get_literal(text=f) for f in source]
+                source = [literal(f) for f in source]
                 source = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in source]
         # Parse destination terms
         root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
@@ -58,11 +56,11 @@ class MorphParser(SchemaPairParser):
             optional = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
             if len(optional) == 2:
                 # Must be a string
-                destination_param = self.parser.get_literal(text=optional[0])
+                destination_param = literal(optional[0])
                 root[1] = optional[1]
             # Can be either of `schema_source` or `schema_destination`
             destination = self.get_morph_struts(term=root[1])
-            destination = [self.parser.get_literal(text=f) for f in destination]
+            destination = [literal(f) for f in destination]
             destination = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in destination]
         # Validate structure
         if (source or destination) and "fields" not in action.structure:
@@ -76,42 +74,10 @@ class MorphParser(SchemaPairParser):
         else:
             if "rows" in action.structure:
                 raise ValueError(f"Script error for {action.name} Morph. No valid input rows provided.")
-        return {
-            "action": action,
-            "destination": destination,
-            "source": source,
-            "rows": rows,
-            "source_param": source_param,
-            "destination_param": destination_param,
-        }
-
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        action: Type[BaseMorphAction],
-        source: list[FieldModel] | FieldModel | None = None,
-        destination: list[FieldModel] | FieldModel | None = None,
-        rows: list[int] | None = None,
-        source_param: str | None = None,
-        destination_param: str | None = None,
-        **kwargs,
-    ) -> pd.DataFrame:
-        """The table with the morph run on it, which may add, remove, or reshape its columns and rows.
-
-        Parameters:
-          df: The table.
-          action: The morph to run.
-          source: The fields it reads.
-          destination: The fields it writes.
-          rows: The rows it names, by row key.
-          source_param: The parameter before its source list.
-          destination_param: The parameter before its destination list.
-        """
-        return action.transform(
-            df=df,
-            source=source,
+        return MorphStepModel(
+            action=action.settings,
             destination=destination,
+            source=source,
             rows=rows,
             source_param=source_param,
             destination_param=destination_param,

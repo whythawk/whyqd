@@ -38,6 +38,19 @@ class RowKeyParser:
         match = self._part.match(column)
         return bool(match) and match.group(1) != "0"
 
+    def parts(self, *, columns: Iterable[str]) -> list[str]:
+        """The key's parts a table holds, in the order that sorts it: `__row__`, then `__row__1` and on."""
+        return sorted((c for c in columns if self.is_part(c)), key=self.position)
+
+    def next_part(self, *, columns: Iterable[str]) -> str:
+        """The part an action that turns one row into several adds: `__row__1`, or one past the last the table holds."""
+        taken = [self.position(c) for c in self.parts(columns=columns)]
+        return f"{self.ROW}{max(taken, default=0) + 1}"
+
+    def position(self, part: str) -> int:
+        """A part's place in the key: `0` for `__row__`, `1` for `__row__1`."""
+        return int(self._part.match(part).group(1) or 0)
+
     def deconflict(self, *, columns: Iterable[str]) -> list[str]:
         """Source column names with any named like a part of the key renamed, so the key can be added.
 

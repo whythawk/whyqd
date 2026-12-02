@@ -6,12 +6,13 @@ from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
+    from whyqd.models import SchemaStepModel
 
 
 class Action(BaseSchemaAction):
     """
-    Rename the source field to the destination field.
+    Take the source field's values as the destination field's. The source stays as read, for any later step.
 
     !!! tip "Script template"
         ```python
@@ -29,6 +30,8 @@ class Action(BaseSchemaAction):
         ```
     """
 
+    maps_directly = True
+
     def __init__(self) -> None:
         super().__init__()
         self.name = "RENAME"
@@ -38,14 +41,7 @@ class Action(BaseSchemaAction):
         )
         self.structure = [FieldModel]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel],
-    ) -> pd.DataFrame:
-        # Rename, note, can only be one field if a rename ...
-        # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.rename.html
-        # {'from': 'too'}
-        return df.rename(index=str, columns={source[0].name: destination.name})
+    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+        import polars as pl
+
+        return df.with_columns(pl.col(step.source[0].name).alias(step.destination.name))

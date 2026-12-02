@@ -7,17 +7,17 @@ report holds everything found; and a constraint applied is checked. Everywhere b
 
 import json
 import warnings
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import openpyxl
-import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
 from whyqd import ConformanceError
 from whyqd.models import ActionScriptModel, FieldModel, PolicyModel
-from whyqd.reading.frame import FrameParser
+from whyqd.reading.conformance import ConformanceParser
 
 DATA = Path(__file__).resolve().parent / "data"
 PRESENCE = json.loads((DATA / "synthetic-typing" / "typing-key.json").read_text(encoding="utf-8"))["categorise"]
@@ -174,9 +174,10 @@ class TestTypes:
         assert run.data["a"].tolist() == ["1", "1.5", "100000000000000000000"]
 
     def test_a_built_value_has_one_text_whichever_path_it_takes(self):
-        cells, tags = FrameParser().as_cells(
-            pd.Series(
-                [timedelta(hours=25, minutes=30), pd.Timestamp("2024-04-01 09:30"), pd.Timestamp("2024-04-01"), ""]
+        cells, tags = ConformanceParser().as_cells(
+            pl.Series(
+                [timedelta(hours=25, minutes=30), datetime(2024, 4, 1, 9, 30), datetime(2024, 4, 1), ""],
+                dtype=pl.Object,
             )
         )
         assert cells.to_list() == ["PT25H30M", "2024-04-01T09:30:00", "2024-04-01", ""]
@@ -342,6 +343,17 @@ class TestConstraints:
         assert faults(run) == [("a", code, count)]
 
     @pytest.mark.parametrize(
+        "constraints, code", [({"minimum": 2}, "constraint-minimum"), ({"maximum": 2}, "constraint-maximum")]
+    )
+    def test_an_exact_decimals_bounds_are_checked(self, tmp_path, constraints, code):
+        rows = [["key", "a"], ["0", "1.5"], ["1", "2.0"], ["2", "2.5"]]
+        exact = {"type": "number", "policy": {"base": "decimal"}, "constraints": constraints}
+        run = build(tmp_path, rows, destination={"key": {"type": "string"}, "a": exact})
+        with pytest.raises(ValueError):
+            run.process()
+        assert faults(run) == [("a", code, 1)]
+
+    @pytest.mark.parametrize(
         "constraints, code", [({"minLength": 2}, "constraint-min-length"), ({"maxLength": 2}, "constraint-max-length")]
     )
     def test_a_string_length_is_checked(self, tmp_path, constraints, code):
@@ -483,6 +495,67 @@ class TestActions:
         )
         run.process()
         assert run.data["latest"].tolist() == ["b"]
+
+    def test_unite_renders_a_date_as_its_date(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["x", "d"], ["a", "2024-01-02"]],
+            source={"d": {"type": "date"}},
+            destination={"z": {"type": "string"}},
+            scripts=["UNITE > 'z' < '|'::['x', 'd']"],
+        )
+        run.process()
+        assert run.data["z"].tolist() == ["a|2024-01-02"]
+
+    @pytest.mark.parametrize(
+        "after",
+        ["RENAME > 'z' < ['a']", "PIVOT_LONGER > ['name_2', 'value_2'] < ['a']"],
+    )
+    def test_a_column_pivoted_into_rows_cannot_be_read_after(self, tmp_path, after):
+        fields = ["name", "value", "name_2", "value_2", "z"]
+        run = build(
+            tmp_path,
+            [["id", "a", "b"], ["1", "x", "y"]],
+            destination={name: {"type": "string"} for name in fields},
+            scripts=["PIVOT_LONGER > ['name', 'value'] < ['a', 'b']", after],
+        )
+        with pytest.raises(ValueError, match=r"`a`.*`PIVOT_LONGER`.*\[whyqd:field-pivoted\]"):
+            run.process()
+
+    def test_a_column_read_before_its_pivot_runs(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["id", "a", "b"], ["1", "x", "y"]],
+            destination={"name": {"type": "string"}, "value": {"type": "string"}, "z": {"type": "string"}},
+            scripts=["RENAME > 'z' < ['a']", "PIVOT_LONGER > ['name', 'value'] < ['a', 'b']"],
+        )
+        run.process()
+        assert run.data["z"].tolist() == ["x", "x"]
+
+    def test_categorise_matches_a_typed_source_by_its_text(self, tmp_path):
+        codes = {"type": "integer", "constraints": {"category": [{"name": "1"}, {"name": "2"}]}}
+        run = build(
+            tmp_path,
+            [["k", "a"], ["0", "1"], ["1", "2"]],
+            source={"a": codes},
+            destination={
+                "k": {"type": "string"},
+                "z": {"type": "string", "constraints": {"category": [{"name": "x"}]}},
+            },
+            scripts=["RENAME > 'k' < ['k']", "CATEGORISE > 'z'::'x' < 'a'::['1']"],
+        )
+        run.process()
+        assert run.data["z"].eq("x").fillna(False).tolist() == [True, False]
+
+    def test_dedupe_compares_lists_by_value(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["a", "c"], ["x", "1"], ["x", "1"]],
+            destination={"b": {"type": "array"}},
+            scripts=["COLLATE > 'b' < ['a', 'c']", "DEDUPE"],
+        )
+        run.process()
+        assert run.data["b"].tolist() == [["x", "1"]]
 
 
 class TestDiagnose:
