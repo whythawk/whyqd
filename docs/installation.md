@@ -25,6 +25,20 @@ Then import in Python:
 import whyqd as qd
 ```
 
+**whyqd** returns [Polars](https://pola.rs) dataframes. Extras add what only some work needs:
+
+| Extra | Installs | For |
+|---|---|---|
+| `whyqd[pandas]` | pandas, pyarrow | `.to_pandas()` on a dataframe **whyqd** returns |
+| `whyqd[excel]` | xlsxwriter | Saving a transform's output as XLSX |
+| `whyqd[verify-1x]` | pandas, pyarrow, numpy, openpyxl, xlrd | Verifying a checksum saved by **whyqd** 1.x |
+| `whyqd[pdf]` | pdfplumber | Reading a table from a PDF |
+| `whyqd[diagnose]` | charset-normalizer | Proposing a CSV's encoding |
+
+```bash
+pip install "whyqd[pandas,excel]"
+```
+
 ## Settings
 
 The following can be set in your root `.env` project file:
@@ -41,7 +55,7 @@ The following can be set in your root `.env` project file:
 - `PARQUET` (or `PRQ`): "application/vnd.apache.parquet"
 - `FEATHER` (or `FTR`): "application/vnd.apache.feather"
 
-Declare it like so:
+A transform's output is saved as CSV, XLSX, Parquet, or Feather; XLS is read, never written. Declare a type like so:
 
 ```python
 MIMETYPE = "xlsx" # upper- or lower-case is fine
