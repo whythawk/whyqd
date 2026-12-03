@@ -157,13 +157,9 @@ class CRUDField(CRUDBase[FieldModel]):
                 column = terms[name] if isinstance(terms, pl.DataFrame) else terms
                 terms = column.unique(maintain_order=True).to_list()
             if has_array or field.dtype == FieldType.ARRAY:
-                # Multiple categories in a row
                 field.dtype = FieldType.ARRAY
-                # This will only work where it's a 2D array, which it 'should' be
-                # https://stackoverflow.com/a/38900498/295606
-                terms = [
-                    x for inner in [[item] if not isinstance(item, list) else item for item in terms] for x in inner
-                ]
+                items =(item for term in terms for item in (term if isinstance(term, list) else [term]))
+                terms = list(dict.fromkeys(items))
             field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]
 
     def get_category(self, *, name: str, category: bool | str) -> CategoryModel | None:

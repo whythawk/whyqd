@@ -112,3 +112,10 @@ class TestCategoriesFromData:
     def test_a_column_or_a_list_gives_its_terms(self):
         assert self.categories(pl.Series("a", ["y", "x", "y"])) == ["y", "x"]
         assert self.categories(["x", "y"]) == ["x", "y"]
+
+    def test_an_array_column_gives_each_item_once(self):
+        table = pl.DataFrame({"a": [["x", "y"], ["y", None], None]})
+        assert self.categories(table, dtype="array") == ["x", "y"]
+
+    def test_a_list_of_arrays_gives_each_item_once(self):
+        assert self.categories([["x", "y"], ["y"]], has_array=True) == ["x", "y"]
