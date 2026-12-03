@@ -540,12 +540,10 @@ transform.get_citation()
 Those of you familiar with Dataverse's [universal numerical fingerprint](http://guides.dataverse.org/en/latest/developers/unf/index.html)
 may be wondering where it is? **whyqd**, similarly, produces a unique hash for each datasource. Ours is based on 
 [BLAKE2b](https://en.wikipedia.org/wiki/BLAKE_(hash_function)) and is included in the data source model saved in the 
-transform.
+transform: the output file's byte hash, and, for a CSV or XLSX output, the hash of its cells (`fp0`).
 
 ```python
-transform.get.dataDestination.get_checksum("table-1x")
-
-'a8d03afd7d5b93163dac56ba23a7c75dedf42b8999295e560f3d633d54457e9de3ae95dea8181f238e549a7fba10a36723d2f1b1d94ef3f2273129a58bfc0751'
+transform.get.dataDestination.get_checksum("bytes")
 ```
 
 ## Extending the tutorial

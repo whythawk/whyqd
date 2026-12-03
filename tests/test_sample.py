@@ -47,9 +47,9 @@ class TestStoredTransforms:
         path = SAMPLE / "stockport" / "stockport.TRANSFORM"
         stored = json.loads(path.read_text(encoding="utf-8"))
         data_source = stored["dataSource"] | {"path": str(source_file(path))}
-        # Its own source as the destination, so the source must verify for the run to reach the last comparison
+        # Its own source as a 1.x output, so the source must verify for the run to reach the last comparison
         stored["dataDestination"] = data_source
-        with pytest.raises(ValueError, match="Checksum provided"):
+        with pytest.raises(ValueError, match=r"\[whyqd:output-unreproduced\]"):
             qd.TransformDefinition().validate(
                 transform=stored,
                 data_destination=data_source["path"],

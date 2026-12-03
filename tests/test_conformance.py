@@ -136,6 +136,52 @@ class TestHalting:
         assert not (tmp_path / "out").exists() or not any((tmp_path / "out").iterdir())
         assert run.get.dataDestination is None
 
+
+class TestOutput:
+    """A saved output records what it holds and how to prove it, and validates by that proof."""
+
+    FORMATS = ["csv", "parquet", "feather", "xlsx"]
+
+    def saved(self, tmp_path, mimetype, rows=None):
+        rows = rows or [["a", "b", "c"], ["5", "2024-04-13", "x"], ["7", "", "y"]]
+        destination = {"a": {"type": "integer"}, "b": {"type": "date"}, "c": {"type": "string"}}
+        run = build(tmp_path, rows, destination=destination)
+        run.process()
+        run.save(directory=tmp_path / "out", mimetype=mimetype)
+        return run, tmp_path / "out" / f"{run.get.name}.transform"
+
+    @pytest.mark.parametrize("mimetype", FORMATS)
+    def test_it_records_each_column_by_its_destination_type_and_its_checksums(self, tmp_path, mimetype):
+        run, _ = self.saved(tmp_path, mimetype)
+        output = run.get.dataDestination
+        assert [(c.name, c.dtype) for c in output.columns] == [("a", "integer"), ("b", "date"), ("c", "string")]
+        assert output.index == 2
+        assert not output.preserve
+        contents = sorted(c.content for c in output.checksums)
+        assert contents == (["bytes"] if mimetype in ("parquet", "feather") else ["bytes", "fp0"])
+
+    @pytest.mark.parametrize("mimetype", FORMATS)
+    def test_it_validates_in_every_format(self, tmp_path, mimetype):
+        run, definition = self.saved(tmp_path, mimetype)
+        assert qd.TransformDefinition().validate(transform=definition, data_destination=run.get.dataDestination.path)
+
+    @pytest.mark.parametrize("mimetype", ["csv", "parquet"])
+    def test_an_output_changed_after_saving_is_refused(self, tmp_path, mimetype):
+        run, definition = self.saved(tmp_path, mimetype)
+        (tmp_path / "other").mkdir()
+        other, _ = self.saved(tmp_path / "other", mimetype, rows=[["a", "b", "c"], ["6", "2024-04-13", "x"]])
+        with pytest.raises(ValueError, match=r"is not the output this transform saved.*\[whyqd:output-changed\]"):
+            qd.TransformDefinition().validate(transform=definition, data_destination=other.get.dataDestination.path)
+
+    @pytest.mark.parametrize("mimetype", ["csv", "parquet"])
+    def test_a_run_building_another_output_is_refused(self, tmp_path, mimetype):
+        run, definition = self.saved(tmp_path, mimetype)
+        stored = json.loads(definition.read_text(encoding="utf-8"))
+        for action in stored["crosswalk"]["actions"]:
+            action["script"] = action["script"].replace("< ['c']", "< ['a']")
+        with pytest.raises(ValueError, match=r"does not build .*\[whyqd:output-unreproduced\]"):
+            qd.TransformDefinition().validate(transform=stored, data_destination=run.get.dataDestination.path)
+
     def test_each_run_reports_everything_it_can(self, tmp_path):
         run = build(
             tmp_path,

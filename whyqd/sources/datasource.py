@@ -26,10 +26,11 @@ from whyqd.models import (
     DataSourceModel,
     DataSourceAttributeModel,
     DialectModel,
+    FieldModel,
     FindingModel,
     ReportModel,
 )
-from whyqd.dtypes import ChecksumContent, MimeType, FieldType
+from whyqd.dtypes import ChecksumContent, MimeType
 
 if TYPE_CHECKING:
     from whyqd.core.schema import SchemaDefinition
@@ -38,10 +39,10 @@ if TYPE_CHECKING:
 
 class DataSourceParser:
     """A file as a data source: found, read through its format's reader as its dialect says, described, diagnosed,
-    and verified; and a transform's saved output described as 1.x described it."""
+    and verified; and a transform's output written, described, and compared with the output written again."""
 
-    # pandas' names for the dtypes a frame's column is recorded as a `number` by
-    PANDAS_NUMBERS: ClassVar[frozenset[str]] = frozenset({"float64", "int64", "Float64", "Int64"})
+    # Formats storing each column's type, so an output in one is compared typed, never as text
+    TYPED: ClassVar[frozenset[MimeType]] = frozenset({MimeType.PARQUET, MimeType.FEATHER})
     # The formats a transform's output is saved as: no maintained library writes `.xls`, and a PDF is read only
     WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
 
@@ -110,13 +111,16 @@ class DataSourceParser:
         table, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
         return table.to_pandas()
 
-    def set(self, *, df: pd.DataFrame, source: str | Path, mimetype: MimeType) -> None:
+    def set(self, *, df: pd.DataFrame, source: str | Path, mimetype: MimeType) -> Path:
         """Save a frame as a file of a format, its suffix the format's.
 
         Parameters:
           df: The frame, saved without its index.
           source: The file's path; its suffix is replaced.
           mimetype: CSV, XLSX, Parquet, or Feather.
+
+        Returns:
+          The path written.
 
         Raises:
           ValueError: For a format whyqd does not write, before anything is written.
@@ -131,6 +135,22 @@ class DataSourceParser:
             df.to_excel(source, index=False)
         else:
             df.to_csv(source, index=False)
+        return source
+
+    def reproduces(self, *, saved: DataSourceModel, path: Path, again: Path) -> bool:
+        """Whether a transform's output written again holds the same table as the output saved: a format storing types
+        compared typed, value for value; a text format by `fp0`.
+
+        Parameters:
+          saved: The saved output's data source, its path the file to compare.
+          path: The saved output's file.
+          again: The output written again, in the same format.
+        """
+        mime = self.get_mimetype(mimetype=saved.mime)
+        if mime in self.TYPED:
+            read = pl.read_parquet if mime == MimeType.PARQUET else pl.read_ipc
+            return read(path).equals(read(again))
+        return self.fingerprint(source=saved, path=path) == self.fingerprint(source=saved, path=again)
 
     def writable(self, *, mimetype: MimeType) -> None:
         """Refuse a format whyqd does not write a transform's output as.
@@ -530,33 +550,31 @@ class DataSourceParser:
         ]
 
     def get_source_data_model(
-        self, *, df: pd.DataFrame, source: Path | str, mimetype: str | MimeType
+        self, *, source: Path, mimetype: MimeType, fields: list[FieldModel], rows: int
     ) -> DataSourceModel:
-        """The data source of a transform's output, from the frame it was saved from, with its `table-1x` checksum.
+        """The data source of a transform's saved output: each column typed by the destination field it holds, its row
+        count, and its file's byte hash, with its `fp0` where the format is text, so a file saved again with the same
+        cells still verifies.
 
         Parameters:
-          df: The output, as saved.
-          source: Where it was saved.
-          mimetype: The format it was saved as.
+          source: The file written.
+          mimetype: The format it was written as.
+          fields: The destination fields the output holds, in its order.
+          rows: The output's row count.
         """
-        columns = self.get_header_columns(df=df)
-        return DataSourceModel(
-            path=str(source),
-            mime=self.get_mimetype(mimetype=mimetype),
-            columns=columns,
-            preserve=[c.name for c in columns if c.dtype == FieldType.STRING],
-            checksums=[self.definition_formats.checksum(value=self.v1.table(df=df), content=ChecksumContent.TABLE_1X)],
-            index=df.shape[0],
-            attributes=DataSourceAttributeModel({}),
-        )
-
-    def get_header_columns(self, *, df: pd.DataFrame) -> list[ColumnModel]:
-        """A frame's columns, each typed `number` where pandas holds it as one of `PANDAS_NUMBERS`, else `string`, a date
-        column included, as 1.x recorded them."""
-        return [
-            ColumnModel(name=k, dtype=FieldType.NUMBER if str(v) in self.PANDAS_NUMBERS else FieldType.STRING)
-            for k, v in df.dtypes.items()
-        ]
+        checksum = self.definition_formats.checksum
+        parts = {
+            "path": str(source),
+            "mime": mimetype,
+            "columns": [ColumnModel(name=field.name, dtype=field.dtype) for field in fields],
+            "index": rows,
+            "attributes": DataSourceAttributeModel({}),
+        }
+        checksums = [checksum(value=self.fingerprints.byte_hash(source=source), content=ChecksumContent.BYTES)]
+        if mimetype not in self.TYPED:
+            fp0 = self.fingerprint(source=DataSourceModel(**parts, checksums=checksums), path=source)
+            checksums.append(checksum(value=fp0, content=ChecksumContent.FP0))
+        return DataSourceModel(**parts, checksums=checksums)
 
     def get_mimetype(self, mimetype: str | MimeType) -> MimeType:
         """A format by its name (`CSV`, `PRQ`) or its media type (`text/csv`).
