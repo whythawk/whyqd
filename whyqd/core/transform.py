@@ -473,11 +473,11 @@ class TransformDefinition(BaseDefinition):
             self.destination_path = self.definitions.directory(directory)
         today = self.utc.now().date().isoformat()
         if filename:
-            source = self.destination_path / f"{today}-{filename}.{mimetype.name}"
+            source = self.destination_path / f"{today}-{filename}{mimetype.suffix}"
         else:
             source = (
                 self.destination_path
-                / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}.{mimetype.name}"
+                / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}{mimetype.suffix}"
             )
         self.model.dataDestination = self.reader.get_source_data_model(df=self.data, source=source, mimetype=mimetype)
         self.reader.set(df=self.data, source=source, mimetype=mimetype)

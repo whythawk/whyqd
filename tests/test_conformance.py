@@ -106,6 +106,16 @@ class TestHalting:
         saved = sorted(p.name for p in (tmp_path / "new").iterdir())
         assert len(saved) == 2 and saved[-1].endswith(".transform")
 
+    @pytest.mark.parametrize("mimetype", ["csv", "parquet", "prq", "feather", "xlsx"])
+    def test_an_output_is_named_with_its_formats_suffix_in_lower_case(self, tmp_path, mimetype):
+        run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
+        run.process()
+        run.save(directory=tmp_path / "out", filename="rates.final", mimetype=mimetype)
+        (output,) = [p.name for p in (tmp_path / "out").iterdir() if not p.name.endswith(".transform")]
+        suffix = {"prq": "parquet"}.get(mimetype, mimetype)
+        assert output.endswith(f"-rates.final.{suffix}")
+        assert run.get.dataDestination.path.endswith(output)
+
     def test_each_run_reports_everything_it_can(self, tmp_path):
         run = build(
             tmp_path,
