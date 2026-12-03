@@ -23,9 +23,7 @@ classifiers = [
 ]
 dependencies = [
     "fastexcel>=0.21.0,<0.22",
-    "numpy>=2.4.6,<3",
     "packaging>=26.3,<27",
-    "pandas>=3.0.6,<4",
     "polars>=2.0.0,<3",
     "pyarrow>=24,<27",
     "pydantic>=2.13.4,<3",
@@ -43,6 +41,7 @@ pdf = [
     "pdfplumber>=0.11.10,<0.12",
 ]
 verify-1x = [
+    "numpy>=2.4.6,<3",
     "openpyxl>=3.1.5,<4",
     "pandas>=3.0.6,<4",
     "pyarrow>=24,<27",
@@ -50,6 +49,10 @@ verify-1x = [
 ]
 excel = [
     "xlsxwriter>=3.3.5,<4",
+]
+pandas = [
+    "pandas>=3.0.6,<4",
+    "pyarrow>=24,<27",
 ]
 
 [project.urls]
