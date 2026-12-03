@@ -54,7 +54,8 @@ class TransformDefinition(BaseDefinition):
       ```
     """
 
-    UNREADY: ClassVar[str] = "Before performing data transform provide both a data source and a crosswalk."
+    # What a run needs, as a message names it, and the model's slot holding it
+    PARTS: ClassVar[dict[str, str]] = {"data source": "dataSource", "crosswalk": "crosswalk"}
     PANDAS: ClassVar[dict[str, str]] = {
         FieldType.NUMBER.value: "Float64",
         FieldType.INTEGER.value: "Int64",
@@ -135,8 +136,7 @@ class TransformDefinition(BaseDefinition):
             with something to check.
           ValueError: If there are missing required destination fields in the crosswalk.
         """
-        if not self.model.dataSource or not self.model.crosswalk:
-            raise ValueError(self.UNREADY)
+        self.ready()
         # The package imports this module, so its version is read here, once it has loaded
         import whyqd
 
@@ -180,8 +180,7 @@ class TransformDefinition(BaseDefinition):
         """
         from whyqd.reading.proposal import ProposalParser
 
-        if not self.model.dataSource or not self.model.crosswalk:
-            raise ValueError(self.UNREADY)
+        self.ready()
         held = self.report
         self.crosswalk.validate()
         self.bound(source=self.model.dataSource)
@@ -204,6 +203,20 @@ class TransformDefinition(BaseDefinition):
                 elif found is not None:
                     report.proposals.append(found)
         return report
+
+    def ready(self) -> None:
+        """Refuse to run without both a data source and a crosswalk.
+
+        Raises:
+          ValueError: Naming what is missing.
+        """
+        missing = [name for name, part in self.PARTS.items() if not getattr(self.model, part)]
+        if missing:
+            them = "it" if len(missing) == 1 else "them"
+            raise ValueError(
+                f"The transform has no {' and '.join(missing)}, so it cannot run. Give {them} with `set`. "
+                "[whyqd:transform-unready]"
+            )
 
     def typed(self) -> dict[str, str]:
         """Each source field read as a type, and that type: the destination's where an action maps the field directly,
@@ -466,7 +479,10 @@ class TransformDefinition(BaseDefinition):
           ValueError: For a format whyqd does not write, before anything is saved.
         """
         if self.data is None:
-            raise ValueError("No destination data available. First run a crosswalk.")
+            raise ValueError(
+                "The transform has no output to save. Run `process` first, and save once it builds. "
+                "[whyqd:transform-unbuilt]"
+            )
         mimetype = self.reader.get_mimetype(mimetype=mimetype or self.destination_mimetype)
         self.reader.writable(mimetype=mimetype)
         self.destination_mimetype = mimetype
