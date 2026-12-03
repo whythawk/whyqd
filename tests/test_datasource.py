@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
-import pandas as pd
 import polars as pl
 import pytest
 from pydantic import AnyUrl
@@ -122,12 +121,12 @@ class TestDataSource:
         expected = DataSourceParser().get(source=datasource.get)
         # Gone, so the data can only be the derive's
         source.unlink()
-        pd.testing.assert_frame_equal(datasource.get_data(), expected)
+        assert datasource.get_data().equals(expected)
         # A second derive replaces it
         other = tmp_path / "other.csv"
         other.write_text("Code\n1\n", encoding="utf-8")
         datasource.derive_model(source=other, mimetype=CSVTYPE)
-        assert datasource.get_data()["Code"].tolist() == ["1"]
+        assert datasource.get_data()["Code"].to_list() == ["1"]
 
     def test_conforming_keeps_every_value_in_its_row(self):
         # Actions can leave rows out of key order; reading must keep every value in its row
@@ -141,14 +140,6 @@ class TestDataSource:
         assert df["__row__"].to_list() == [7, 3]
         assert df["amount"].to_list() == [80.0, 88.5]
         assert df["reliefs"].to_list() == [["80.0", None], ["88.5", "12.0"]]
-
-    def test_a_frames_columns_are_typed_as_1x_typed_them(self):
-        # A date column is recorded as `string`, as 1.x recorded it; typing records dates
-        df = pd.DataFrame(
-            {"a": [1.5], "b": pd.array([1], dtype="Int64"), "c": pd.to_datetime(["2024-01-04"]), "d": ["x"]}
-        )
-        columns = DataSourceParser().get_header_columns(df=df)
-        assert [c.dtype for c in columns] == ["number", "number", "string", "string"]
 
     def test_a_column_takes_whyqds_types_only(self):
         with pytest.raises(ValueError):

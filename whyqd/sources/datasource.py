@@ -4,12 +4,12 @@ import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
-import pandas as pd
 import polars as pl
 
 from whyqd.parsers.format import FormatParser
 from whyqd.reading.conformance import ConformanceParser
 from whyqd.sources.arrow import ArrowParser
+from whyqd.sources.cell import CellParser
 from whyqd.sources.csv import CsvParser
 from whyqd.sources.diagnosis import DiagnosisParser
 from whyqd.sources.excel import ExcelParser
@@ -26,10 +26,11 @@ from whyqd.models import (
     DataSourceModel,
     DataSourceAttributeModel,
     DialectModel,
+    FieldModel,
     FindingModel,
     ReportModel,
 )
-from whyqd.dtypes import ChecksumContent, MimeType, FieldType
+from whyqd.dtypes import ChecksumContent, MimeType
 
 if TYPE_CHECKING:
     from whyqd.core.schema import SchemaDefinition
@@ -38,12 +39,17 @@ if TYPE_CHECKING:
 
 class DataSourceParser:
     """A file as a data source: found, read through its format's reader as its dialect says, described, diagnosed,
-    and verified; and a transform's saved output described as 1.x described it."""
+    and verified; and a transform's output written, described, and compared with the output written again."""
 
-    # pandas' names for the dtypes a frame's column is recorded as a `number` by
-    PANDAS_NUMBERS: ClassVar[frozenset[str]] = frozenset({"float64", "int64", "Float64", "Int64"})
+    # Formats storing each column's type, so an output in one is compared typed, never as text
+    TYPED: ClassVar[frozenset[MimeType]] = frozenset({MimeType.PARQUET, MimeType.FEATHER})
+    # The formats a transform's output is saved as: no maintained library writes `.xls`, and a PDF is read only
+    WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
+    # An array's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
+    SEPARATOR: ClassVar[str] = "|"
 
     def __init__(self):
+        self.cell = CellParser()
         self.definition_formats = FormatParser()
         self.diagnoses = DiagnosisParser()
         self.fingerprints = FingerprintParser()
@@ -69,7 +75,7 @@ class DataSourceParser:
         mimetype: str | MimeType | None = None,
         directory: str | Path | None = None,
         **settings: object,
-    ) -> pd.DataFrame:
+    ) -> pl.DataFrame:
         """A data source's table, read by its `dialect`, every cell as its text, keyed by `__row__`.
 
         Parameters:
@@ -103,36 +109,99 @@ class DataSourceParser:
                     UserWarning,
                     stacklevel=2,
                 )
-            return table.to_pandas()
+            return table
         path = self.location.locate(source=source, directory=directory)
         table, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
-        return table.to_pandas()
+        return table
 
-    def set(self, *, df: pd.DataFrame, source: str | Path, mimetype: MimeType) -> None:
+    def set(self, *, df: pl.DataFrame, source: str | Path, mimetype: MimeType) -> Path:
         """Save a frame as a file of a format, its suffix the format's.
 
+        Parquet and Feather keep every type. CSV and XLSX keep what each can hold, and write the rest as text: an
+        array as its items joined by `SEPARATOR` (`a|b`), a missing item left empty (`a||b`), and, in a CSV, a duration
+        as ISO 8601 (`PT25M`).
+
         Parameters:
-          df: The frame, saved without its index.
+          df: The frame.
           source: The file's path; its suffix is replaced.
-          mimetype: CSV, XLS, XLSX, Parquet, or Feather.
+          mimetype: CSV, XLSX, Parquet, or Feather.
+
+        Returns:
+          The path written.
 
         Raises:
-          FileExistsError: For a format with no suffix to give the file.
+          ValueError: For a format whyqd does not write, or an array item holding `SEPARATOR` in a text format,
+            before anything is written.
+          ImportError: For XLSX, if the `excel` extra is not installed.
         """
-        if not isinstance(source, Path):
-            source = Path(source)
-        try:
-            source = source.with_suffix(f".{mimetype.name}")
-        except Exception as e:
-            raise FileExistsError(f"Save mimetype not supported, `{mimetype}`.") from e
-        if mimetype in [MimeType.PRQ, MimeType.PARQUET]:
-            df.to_parquet(path=source, engine="pyarrow", index=False)
-        if mimetype in [MimeType.FTR, MimeType.FEATHER]:
-            df.to_feather(path=source)
-        if mimetype in [MimeType.XLS, MimeType.XLSX]:
-            df.to_excel(source, index=False)
-        if mimetype == MimeType.CSV:
-            df.to_csv(source, index=False)
+        self.writable(mimetype=mimetype)
+        source = Path(source).with_suffix(mimetype.suffix)
+        if mimetype == MimeType.PARQUET:
+            df.write_parquet(source)
+        elif mimetype == MimeType.FEATHER:
+            # Polars' newer layouts (a list of `string_view`) are refused by other Arrow readers, pandas' among them
+            df.write_ipc(source, compat_level=pl.CompatLevel.oldest())
+        elif mimetype == MimeType.XLSX:
+            text = self.as_text(df=df, durations=False)
+            try:
+                text.write_excel(source)
+            except ModuleNotFoundError as e:
+                raise ImportError("Saving an XLSX file needs the extra: pip install whyqd[excel]") from e
+        else:
+            self.as_text(df=df, durations=True).write_csv(source)
+        return source
+
+    def as_text(self, *, df: pl.DataFrame, durations: bool) -> pl.DataFrame:
+        """A frame with each array, and with `durations` each duration, as the text a text format holds.
+
+        Raises:
+          ValueError: For an array item holding `SEPARATOR`, naming its column and first row.
+        """
+        columns = []
+        for name, dtype in df.schema.items():
+            column = pl.col(name)
+            if isinstance(dtype, pl.List):
+                items = column.list.eval(pl.element().cast(pl.String))
+                marked = items.list.eval(pl.element().str.contains(self.SEPARATOR, literal=True)).list.any()
+                if (held := df.select(marked)[name].fill_null(False)).any():
+                    raise ValueError(
+                        f"Column `{name}` holds an array item with `{self.SEPARATOR}` in it, at row "
+                        f"{held.arg_true()[0]}, which a text format uses to separate items. Save as Parquet or Feather, "
+                        "which keep arrays. [whyqd:array-separator]"
+                    )
+                column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR)
+            elif durations and isinstance(dtype, pl.Duration):
+                column = column.map_elements(lambda v: self.cell.duration(value=v), return_dtype=pl.String)
+            columns.append(column)
+        return df.select(columns)
+
+    def reproduces(self, *, saved: DataSourceModel, path: Path, again: Path) -> bool:
+        """Whether a transform's output written again holds the same table as the output saved: a format storing types
+        compared typed, value for value; a text format by `fp0`.
+
+        Parameters:
+          saved: The saved output's data source, its path the file to compare.
+          path: The saved output's file.
+          again: The output written again, in the same format.
+        """
+        mime = self.get_mimetype(mimetype=saved.mime)
+        if mime in self.TYPED:
+            read = pl.read_parquet if mime == MimeType.PARQUET else pl.read_ipc
+            return read(path).equals(read(again))
+        return self.fingerprint(source=saved, path=path) == self.fingerprint(source=saved, path=again)
+
+    def writable(self, *, mimetype: MimeType) -> None:
+        """Refuse a format whyqd does not write a transform's output as.
+
+        Raises:
+          ValueError: Naming the formats it writes.
+        """
+        if mimetype not in self.WRITES:
+            formats = FindingModel.listed(sorted(f"`{m.suffix.removeprefix('.')}`" for m in self.WRITES), limit=None)
+            raise ValueError(
+                f"whyqd cannot write `{mimetype.suffix.removeprefix('.')}` files. Save as one of {formats}. "
+                "[whyqd:format-unwritable]"
+            )
 
     def declare(self, *, dialect: DialectModel | dict | None) -> DialectModel:
         """A dialect as the wrangler declares it, refusing a setting whyqd does not know, naming those it does."""
@@ -519,33 +588,31 @@ class DataSourceParser:
         ]
 
     def get_source_data_model(
-        self, *, df: pd.DataFrame, source: Path | str, mimetype: str | MimeType
+        self, *, source: Path, mimetype: MimeType, fields: list[FieldModel], rows: int
     ) -> DataSourceModel:
-        """The data source of a transform's output, from the frame it was saved from, with its `table-1x` checksum.
+        """The data source of a transform's saved output: each column typed by the destination field it holds, its row
+        count, and its file's byte hash, with its `fp0` where the format is text, so a file saved again with the same
+        cells still verifies.
 
         Parameters:
-          df: The output, as saved.
-          source: Where it was saved.
-          mimetype: The format it was saved as.
+          source: The file written.
+          mimetype: The format it was written as.
+          fields: The destination fields the output holds, in its order.
+          rows: The output's row count.
         """
-        columns = self.get_header_columns(df=df)
-        return DataSourceModel(
-            path=str(source),
-            mime=self.get_mimetype(mimetype=mimetype),
-            columns=columns,
-            preserve=[c.name for c in columns if c.dtype == FieldType.STRING],
-            checksums=[self.definition_formats.checksum(value=self.v1.table(df=df), content=ChecksumContent.TABLE_1X)],
-            index=df.shape[0],
-            attributes=DataSourceAttributeModel({}),
-        )
-
-    def get_header_columns(self, *, df: pd.DataFrame) -> list[ColumnModel]:
-        """A frame's columns, each typed `number` where pandas holds it as one of `PANDAS_NUMBERS`, else `string`, a date
-        column included, as 1.x recorded them."""
-        return [
-            ColumnModel(name=k, dtype=FieldType.NUMBER if str(v) in self.PANDAS_NUMBERS else FieldType.STRING)
-            for k, v in df.dtypes.items()
-        ]
+        checksum = self.definition_formats.checksum
+        parts = {
+            "path": str(source),
+            "mime": mimetype,
+            "columns": [ColumnModel(name=field.name, dtype=field.dtype) for field in fields],
+            "index": rows,
+            "attributes": DataSourceAttributeModel({}),
+        }
+        checksums = [checksum(value=self.fingerprints.byte_hash(source=source), content=ChecksumContent.BYTES)]
+        if mimetype not in self.TYPED:
+            fp0 = self.fingerprint(source=DataSourceModel(**parts, checksums=checksums), path=source)
+            checksums.append(checksum(value=fp0, content=ChecksumContent.FP0))
+        return DataSourceModel(**parts, checksums=checksums)
 
     def get_mimetype(self, mimetype: str | MimeType) -> MimeType:
         """A format by its name (`CSV`, `PRQ`) or its media type (`text/csv`).

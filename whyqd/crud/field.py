@@ -8,7 +8,7 @@ from whyqd.models import FieldModel, ConstraintsModel, CategoryModel
 from whyqd.dtypes import FieldType
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
 
 
 class CRUDField(CRUDBase[FieldModel]):
@@ -125,7 +125,7 @@ class CRUDField(CRUDBase[FieldModel]):
         self,
         *,
         name: str,
-        terms: pd.DataFrame | pd.Series | list[str] | None = None,
+        terms: pl.DataFrame | pl.Series | list[str] | None = None,
         as_bool: bool = False,
         has_array: bool = False,
         zero_as_true: bool = False,
@@ -135,13 +135,14 @@ class CRUDField(CRUDBase[FieldModel]):
 
         Parameters:
           name:  Specific name for a field already in the Schema
-          terms:  Data provided as a table or column containing string terms, as arrays or individual terms
+          terms:  A Polars table holding the field's column, as `get_data` gives it, or that column, or a list of terms;
+            a column's terms are its distinct values in the order they first appear, arrays or single terms
           as_bool:  Set the category terms as booleans, `True` and `False`, so `CATEGORISE` can assign `True` to any
             value of the field's type, a blank never being one
           has_array:  Set `True` if data terms are arrays, or the Field is of type `FieldType.ARRAY`
           zero_as_true:  With `as_bool`, count a zero as present, on a number or integer field only
         """
-        import pandas as pd
+        import polars as pl
 
         field = self.get(name=name)
         if not field.constraints:
@@ -153,20 +154,13 @@ class CRUDField(CRUDBase[FieldModel]):
                 field.constraints = field.constraints.model_copy(update={"zeroAsTrue": True})
         else:
             if not isinstance(terms, list):
-                terms = terms[name].unique()
+                column = terms[name] if isinstance(terms, pl.DataFrame) else terms
+                terms = column.unique(maintain_order=True).to_list()
             if has_array or field.dtype == FieldType.ARRAY:
-                # Multiple categories in a row
                 field.dtype = FieldType.ARRAY
-                # This will only work where it's a 2D array, which it 'should' be
-                # https://stackoverflow.com/a/38900498/295606
-                terms = [
-                    x for inner in [[item] if not isinstance(item, list) else item for item in terms] for x in inner
-                ]
-            field.constraints.category = [
-                CategoryModel(**{"name": term})
-                for term in terms
-                if not (term is pd.NA or pd.isnull(term) or term is None)
-            ]
+                items =(item for term in terms for item in (term if isinstance(term, list) else [term]))
+                terms = list(dict.fromkeys(items))
+            field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]
 
     def get_category(self, *, name: str, category: bool | str) -> CategoryModel | None:
         """Get a specific field from the list of fields defining this schema, called by a unique `name`.

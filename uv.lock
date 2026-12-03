@@ -2783,9 +2783,7 @@ name = "whyqd"
 source = { editable = "." }
 dependencies = [
     { name = "fastexcel" },
-    { name = "numpy" },
     { name = "packaging" },
-    { name = "pandas" },
     { name = "polars" },
     { name = "pyarrow" },
     { name = "pydantic" },
@@ -2799,10 +2797,18 @@ dependencies = [
 diagnose = [
     { name = "charset-normalizer" },
 ]
+excel = [
+    { name = "xlsxwriter" },
+]
+pandas = [
+    { name = "pandas" },
+    { name = "pyarrow" },
+]
 pdf = [
     { name = "pdfplumber" },
 ]
 verify-1x = [
+    { name = "numpy" },
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "pyarrow" },
@@ -2834,14 +2840,15 @@ notebooks = [
 requires-dist = [
     { name = "charset-normalizer", marker = "extra == 'diagnose'", specifier = ">=3.5.2,<4" },
     { name = "fastexcel", specifier = ">=0.21.0,<0.22" },
-    { name = "numpy", specifier = ">=2.4.6,<3" },
+    { name = "numpy", marker = "extra == 'verify-1x'", specifier = ">=2.4.6,<3" },
     { name = "openpyxl", marker = "extra == 'verify-1x'", specifier = ">=3.1.5,<4" },
     { name = "packaging", specifier = ">=26.3,<27" },
-    { name = "pandas", specifier = ">=3.0.6,<4" },
+    { name = "pandas", marker = "extra == 'pandas'", specifier = ">=3.0.6,<4" },
     { name = "pandas", marker = "extra == 'verify-1x'", specifier = ">=3.0.6,<4" },
     { name = "pdfplumber", marker = "extra == 'pdf'", specifier = ">=0.11.10,<0.12" },
     { name = "polars", specifier = ">=2.0.0,<3" },
     { name = "pyarrow", specifier = ">=24,<27" },
+    { name = "pyarrow", marker = "extra == 'pandas'", specifier = ">=24,<27" },
     { name = "pyarrow", marker = "extra == 'verify-1x'", specifier = ">=24,<27" },
     { name = "pydantic", specifier = ">=2.13.4,<3" },
     { name = "pydantic-settings", specifier = ">=2.14.1,<3" },
@@ -2849,8 +2856,9 @@ requires-dist = [
     { name = "randomname", specifier = ">=0.2.1,<0.3" },
     { name = "rfc8785", specifier = ">=0.1.4,<0.2" },
     { name = "xlrd", marker = "extra == 'verify-1x'", specifier = ">=2.0.2,<3" },
+    { name = "xlsxwriter", marker = "extra == 'excel'", specifier = ">=3.3.5,<4" },
 ]
-provides-extras = ["diagnose", "pdf", "verify-1x"]
+provides-extras = ["diagnose", "excel", "pandas", "pdf", "verify-1x"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2878,4 +2886,13 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/07/5a/377161c2d3538d1990d7af382c79f3b2372e880b65de21b01b1a2b78691e/xlrd-2.0.2.tar.gz", hash = "sha256:08b5e25de58f21ce71dc7db3b3b8106c1fa776f3024c54e45b45b374e89234c9", size = 100167, upload-time = "2025-06-14T08:46:39.039Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1a/62/c8d562e7766786ba6587d09c5a8ba9f718ed3fa8af7f4553e8f91c36f302/xlrd-2.0.2-py2.py3-none-any.whl", hash = "sha256:ea762c3d29f4cca48d82df517b6d89fbce4db3107f9d78713e48cd321d5c9aa9", size = 96555, upload-time = "2025-06-14T08:46:37.766Z" },
+]
+
+[[package]]
+name = "xlsxwriter"
+version = "3.3.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/bf/48/7f8ca4313f31fd49cd2461eb7e73cf5d18689a5f723f2eba15a32eadeb95/xlsxwriter-3.3.5.tar.gz", hash = "sha256:428f41ab403564b0c4572112aa1f6ff92bbe2a4a75eb2f18e4e631b8d3645808", size = 240090, upload-time = "2026-11-29T23:54:54.866Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a8/30/c896baec721610b0c594ff3660387c21227c8fa0ed05610cae036c90447e/xlsxwriter-3.3.5-py3-none-any.whl", hash = "sha256:655bd84020f3edbff5b5b6bd188d0b9865064c999aafccdae63e44d3f9dadf7e", size = 192819, upload-time = "2026-11-29T23:54:53.393Z" },
 ]

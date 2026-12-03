@@ -288,7 +288,7 @@ for key, cw_script in CROSSWALK_SCRIPTS.items():
     # Transform a data source
     transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=DATA_SOURCE[key])
     transform.process()
-    TRANSFORM_DATA.append(transform.data)
+    TRANSFORM_DATA.append(transform.data.to_pandas())
 ```
 
 This leaves us with four transformed data files which need to be merged into our single convenience schema. As we do this, we need to deal with special cases.

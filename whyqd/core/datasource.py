@@ -9,7 +9,7 @@ from whyqd.models import DataSourceModel, CitationModel, DialectModel, ReportMod
 from whyqd.core.base import BaseDefinition
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import polars as pl
 
     from whyqd.core.schema import SchemaDefinition
 
@@ -87,8 +87,9 @@ class DataSourceDefinition(BaseDefinition):
         if schema:
             self.model = self.definitions.build(kind=DataSourceModel, source=schema, model=self.model)
 
-    def get_data(self, *, refresh: bool = False) -> pd.DataFrame | None:
-        """Get the data source's table as a pandas dataframe.
+    def get_data(self, *, refresh: bool = False) -> pl.DataFrame | None:
+        """Get the data source's table as a Polars dataframe, every cell its text, keyed by `__row__`
+        (`.to_pandas()` for pandas, with the `pandas` extra).
 
         Parameters:
           refresh: Force an update of the dataframe if there have been attribute changes.
@@ -96,7 +97,7 @@ class DataSourceDefinition(BaseDefinition):
         Returns:
           A dataframe, or none.
         """
-        if self.model and (refresh or self.data is None or self.data.empty):
+        if self.model and (refresh or self.data is None or self.data.is_empty()):
             self.data = self.reader.get(source=self.model)
         return self.data
 
@@ -130,7 +131,7 @@ class DataSourceDefinition(BaseDefinition):
             source=source, mimetype=mimetype, dialect=dialect, names=names, **settings
         )
         # Held so the first `get_data` need not read the file again
-        self.data = None if isinstance(self.model, list) else table.to_pandas()
+        self.data = None if isinstance(self.model, list) else table
         return self.model
 
     def diagnose(
