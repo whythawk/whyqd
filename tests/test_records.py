@@ -10,7 +10,7 @@ import csv
 import json
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
@@ -24,14 +24,14 @@ FENLAND = DATA / "sample" / "fenland" / "2026-10-25-Fenland District Council.csv
 ROW = RowKeyParser.ROW
 
 
-def read(source: Path, dialect: dict) -> tuple[qd.models.DataSourceModel, pd.DataFrame]:
+def read(source: Path, dialect: dict) -> tuple[qd.models.DataSourceModel, pl.DataFrame]:
     datasource = qd.DataSourceDefinition()
     datasource.derive_model(source=source, mimetype="CSV", dialect=dialect)
     return datasource.get, DataSourceParser().get(source=datasource.get)
 
 
-def rows(df: pd.DataFrame, names: list[str]) -> list[list[str | None]]:
-    return [[None if pd.isna(c) else c for c in row] for row in df[names].values.tolist()]
+def rows(df: pl.DataFrame, names: list[str]) -> list[list[str | None]]:
+    return [list(row) for row in df.select(names).rows()]
 
 
 def cells(rows: list[list[str]]) -> list[list[str | None]]:
@@ -54,7 +54,7 @@ class TestRowsPerRecord:
         model, df = read(LAYOUTS / "two-line-records.csv", KEY["dialect"])
         assert model.dialect.rowsPerRecord == KEY["dialect"]["rowsPerRecord"]
         assert [c.name for c in model.columns] == KEY["names"]
-        assert df[ROW].tolist() == list(range(len(KEY["rows"])))
+        assert df[ROW].to_list() == list(range(len(KEY["rows"])))
         assert rows(df, KEY["names"]) == cells(KEY["rows"])
 
     def test_fenland_joins_each_pair(self):
@@ -67,7 +67,7 @@ class TestRowsPerRecord:
         model, df = read(FENLAND, {"rowsPerRecord": [47, 1]})
         assert [c.name for c in model.columns] == names
         assert model.index == len(joined) - 1 == 50
-        assert df[ROW].tolist() == list(range(50))
+        assert df[ROW].to_list() == list(range(50))
         assert rows(df, names) == cells(joined[1:])
 
     def test_a_quoted_line_break_stays_in_its_cell(self, tmp_path):

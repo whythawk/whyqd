@@ -365,7 +365,7 @@ class TestConversion:
             run.process()
             if "differs" in round_:
                 continue
-        rows = run.data.astype(object).where(run.data.notna(), None).to_dict("records")
+        rows = run.data.to_dicts()
         assert len(rows) == len(entry["values"])
         for got, want in zip(rows, entry["values"], strict=True):
             for field, dtype in DESTINATION.items():

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
-import pandas as pd
 import polars as pl
 import pytest
 from pydantic import AnyUrl
@@ -122,12 +121,12 @@ class TestDataSource:
         expected = DataSourceParser().get(source=datasource.get)
         # Gone, so the data can only be the derive's
         source.unlink()
-        pd.testing.assert_frame_equal(datasource.get_data(), expected)
+        assert datasource.get_data().equals(expected)
         # A second derive replaces it
         other = tmp_path / "other.csv"
         other.write_text("Code\n1\n", encoding="utf-8")
         datasource.derive_model(source=other, mimetype=CSVTYPE)
-        assert datasource.get_data()["Code"].tolist() == ["1"]
+        assert datasource.get_data()["Code"].to_list() == ["1"]
 
     def test_conforming_keeps_every_value_in_its_row(self):
         # Actions can leave rows out of key order; reading must keep every value in its row

@@ -10,6 +10,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
@@ -39,16 +40,16 @@ def frame() -> pd.DataFrame:
     )
 
 
-def read(source: Path, mimetype: str) -> tuple[qd.models.DataSourceModel, pd.DataFrame]:
+def read(source: Path, mimetype: str) -> tuple[qd.models.DataSourceModel, pl.DataFrame]:
     datasource = qd.DataSourceDefinition()
     datasource.derive_model(source=source, mimetype=mimetype)
     df = DataSourceParser().get(source=datasource.get)
-    assert df[ROW].tolist() == list(range(len(df)))
+    assert df[ROW].to_list() == list(range(len(df)))
     return datasource.get, df
 
 
-def rows(df: pd.DataFrame, names: list[str]) -> list[list[str | None]]:
-    return [[None if pd.isna(c) else c for c in row] for row in df[names].values.tolist()]
+def rows(df: pl.DataFrame, names: list[str]) -> list[list[str | None]]:
+    return [list(row) for row in df.select(names).rows()]
 
 
 class TestColumnar:
@@ -74,4 +75,4 @@ class TestColumnar:
         pd.DataFrame({ROW: ["a", "b"], "x": ["1", "2"]}).to_parquet(source)
         model, df = read(source, "PARQUET")
         assert [c.name for c in model.columns] == [f"{ROW}.1", "x"]
-        assert df[f"{ROW}.1"].tolist() == ["a", "b"]
+        assert df[f"{ROW}.1"].to_list() == ["a", "b"]

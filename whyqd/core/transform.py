@@ -21,7 +21,6 @@ from whyqd.core.base import BaseDefinition
 from whyqd.config.settings import settings
 
 if TYPE_CHECKING:
-    import pandas as pd
     import polars as pl
 
 
@@ -57,12 +56,6 @@ class TransformDefinition(BaseDefinition):
 
     # What a run needs, as a message names it, and the model's slot holding it
     PARTS: ClassVar[dict[str, str]] = {"data source": "dataSource", "crosswalk": "crosswalk"}
-    PANDAS: ClassVar[dict[str, str]] = {
-        FieldType.NUMBER.value: "Float64",
-        FieldType.INTEGER.value: "Int64",
-        FieldType.BOOLEAN.value: "boolean",
-        FieldType.STRING.value: "string",
-    }
 
     def __init__(
         self,
@@ -125,8 +118,8 @@ class TransformDefinition(BaseDefinition):
             self.model.crosswalk = self.crosswalk.get
 
     def process(self, *, strict: bool = False) -> None:
-        """Perform a crosswalk. You can access the dataframe after completion at `.data`, if it exists, and what the run
-        found at `.report`.
+        """Perform a crosswalk. The output is at `.data` once built, a Polars dataframe, each column of the destination
+        field's type (`.data.to_pandas()` for pandas, with the `pandas` extra); what the run found is at `.report`.
 
         Parameters:
           strict: Treat every warning as a fault, so a run either builds exactly what a plain run builds, with nothing
@@ -148,7 +141,7 @@ class TransformDefinition(BaseDefinition):
         self.crosswalk.validate()
         self.bound(source=self.model.dataSource)
         self.data = None
-        self.data = self.as_pandas(self.conform(source=self.model.dataSource, strict=strict))
+        self.data = self.conform(source=self.model.dataSource, strict=strict)
         self.model.ended = self.utc.now()
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
@@ -289,27 +282,6 @@ class TransformDefinition(BaseDefinition):
             )
         return df.select(names)
 
-    def as_pandas(self, df: pl.DataFrame) -> pd.DataFrame:
-        """A conformed table as pandas, each destination field in the form its type has always had there: a number,
-        an integer, a boolean, or text as pandas' nullable type, an exact decimal and an array's items as Python
-        objects, any other type as it converts."""
-        import pandas as pd
-        import polars as pl
-
-        index = pd.RangeIndex(df.height)
-        columns = {}
-        for field in self.crosswalk.schema_destination.fields.get_all():
-            if field.name not in df.columns:
-                continue
-            column = df[field.name]
-            if isinstance(column.dtype, (pl.List, pl.Object)) or column.dtype == pl.Decimal:
-                columns[field.name] = pd.Series(column.to_list(), index=index, dtype=object)
-            elif nullable := self.PANDAS.get(field.dtype):
-                columns[field.name] = pd.Series(column.to_list(), index=index, dtype=nullable)
-            else:
-                columns[field.name] = pd.Series(column.to_pandas().to_numpy(), index=index)
-        return pd.DataFrame(columns, index=index)
-
     def reads(self, *, conformance, destination_fields: list) -> tuple[dict, dict, set, dict]:
         """What the crosswalk's actions read: the policy each destination field's text is built under, the undeclared
         source fields an action reads as a type, every source field read, and the destination type of each source field
@@ -428,7 +400,7 @@ class TransformDefinition(BaseDefinition):
                 raise ValueError(changed)
         self.crosswalk.validate()
         self.bound(source=model)
-        df = self.as_pandas(self.conform(source=model))
+        df = self.conform(source=model).to_pandas()
         if table is not None:
             if self.reader.v1.table(df=df) != table:
                 raise ValueError(unreproduced)
@@ -517,7 +489,7 @@ class TransformDefinition(BaseDefinition):
                 self.destination_path
                 / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}{mimetype.suffix}"
             )
-        written = self.reader.set(df=self.data, source=source, mimetype=mimetype)
+        written = self.reader.set(df=self.data.to_pandas(), source=source, mimetype=mimetype)
         fields = [
             field for field in self.crosswalk.schema_destination.fields.get_all() if field.name in self.data.columns
         ]

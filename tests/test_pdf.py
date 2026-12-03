@@ -13,7 +13,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
@@ -32,26 +32,24 @@ ROW = RowKeyParser.ROW
 PAGES = {"Ruled": "1", "MergedHeader": "2", "Landscape": "4", "RepeatedHeader": "5-7", "HeaderOnce": "8-10"}
 
 
-def read(source: Path, dialect: dict, names: list[str] | None = None) -> tuple[qd.models.DataSourceModel, pd.DataFrame]:
+def read(source: Path, dialect: dict, names: list[str] | None = None) -> tuple[qd.models.DataSourceModel, pl.DataFrame]:
     datasource = qd.DataSourceDefinition()
     datasource.derive_model(
         source=source, mimetype="PDF", dialect=dialect, **({} if names is None else {"names": names})
     )
     model = datasource.get[0] if isinstance(datasource.get, list) else datasource.get
     df = DataSourceParser().get(source=model)
-    assert df[ROW].tolist() == list(range(len(df)))
+    assert df[ROW].to_list() == list(range(len(df)))
     return model, df
 
 
-def words(rows: list[list[str | None]]) -> list[list[str | None]]:
+def words(rows: list[tuple[str | None, ...]]) -> list[list[str | None]]:
     # A cell's words, so a wrap kept as a line break compares equal to the space it replaced; an empty cell is missing
-    return [
-        [None if c is None or pd.isna(c) or not str(c).split() else " ".join(str(c).split()) for c in r] for r in rows
-    ]
+    return [[None if c is None or not str(c).split() else " ".join(str(c).split()) for c in r] for r in rows]
 
 
-def table(df: pd.DataFrame, names: list[str]) -> list[list[str | None]]:
-    return words(df[names].values.tolist())
+def table(df: pl.DataFrame, names: list[str]) -> list[list[str | None]]:
+    return words(df.select(names).rows())
 
 
 def expected(path: Path) -> tuple[list[str], list[list[str | None]]]:

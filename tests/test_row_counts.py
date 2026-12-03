@@ -38,7 +38,7 @@ def crosswalk(
 def run(definition: qd.CrosswalkDefinition, datasource: qd.DataSourceDefinition) -> list[str]:
     transform = qd.TransformDefinition(crosswalk=definition, data_source=datasource.get)
     transform.process()
-    return transform.data["x"].tolist()
+    return transform.data["x"].to_list()
 
 
 class TestRowCounts:

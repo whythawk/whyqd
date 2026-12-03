@@ -35,5 +35,5 @@ class TestRowKey:
         datasource = qd.DataSourceDefinition()
         datasource.derive_model(source=source, mimetype="CSV", dialect=dialect)
         df = DataSourceParser().get(source=datasource.get)
-        assert df[RowKeyParser.ROW].tolist() == df.index.tolist() == list(range(len(lines) - start))
-        assert df.iloc[0].tolist()[1] == lines[start].split(",")[0]
+        assert df[RowKeyParser.ROW].to_list() == list(range(len(lines) - start))
+        assert df.row(0)[1] == lines[start].split(",")[0]

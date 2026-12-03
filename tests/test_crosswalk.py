@@ -305,7 +305,7 @@ class TestNestedScripts:
         crosswalk.actions.add(term=NESTED)
         transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
         transform.process()
-        assert transform.data.columns.tolist() == ["x"] and transform.data["x"].tolist() == [6.0]
+        assert transform.data.columns == ["x"] and transform.data["x"].to_list() == [6.0]
 
     @pytest.mark.parametrize(
         "script, says",
