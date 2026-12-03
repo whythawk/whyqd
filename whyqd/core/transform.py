@@ -227,7 +227,6 @@ class TransformDefinition(BaseDefinition):
 
         Raises:
           ConformanceError: If the table cannot conform.
-          ValueError: If a required destination field is never built.
         """
         import polars as pl
 
@@ -248,9 +247,6 @@ class TransformDefinition(BaseDefinition):
         built = {c.removeprefix(prefix): c for c in df.columns if c.startswith(prefix)}
         df = df.select([*row_key, *[pl.col(column).alias(name) for name, column in built.items()]])
         names = [f.name for f in destination_fields if f.name in df.columns]
-        required = {f.name for f in destination.fields.get_required()} - set(df.columns)
-        if required:
-            raise ValueError(f"Missing required destination fields in crosswalked data: {required}")
         df = conformance.destination(
             df=df.select([*row_key, *names]),
             fields=destination_fields,
