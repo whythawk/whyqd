@@ -453,7 +453,7 @@ class TransformDefinition(BaseDefinition):
         Parameters:
           directory:  Defaults to working directory
           filename:  Defaults to model name
-          mimetype: **whyqd** supports saving to CSV, XLS, XLSX, Feather and Parquet files. Defaults to Parquet.
+          mimetype: **whyqd** supports saving to CSV, XLSX, Feather and Parquet files. Defaults to Parquet.
           created_by:  Declare the model creator/updater
           hide_uuid:  Hide all UUIDs in the nested JSON output.
           format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
@@ -461,14 +461,15 @@ class TransformDefinition(BaseDefinition):
 
         Returns:
           Boolean True if saved.
+
+        Raises:
+          ValueError: For a format whyqd does not write, before anything is saved.
         """
         if self.data is None:
             raise ValueError("No destination data available. First run a crosswalk.")
-        if mimetype:
-            mimetype = self.reader.get_mimetype(mimetype=mimetype)
-            self.destination_mimetype = mimetype
-        else:
-            mimetype = self.reader.get_mimetype(mimetype=self.destination_mimetype)
+        mimetype = self.reader.get_mimetype(mimetype=mimetype or self.destination_mimetype)
+        self.reader.writable(mimetype=mimetype)
+        self.destination_mimetype = mimetype
         if directory:
             self.destination_path = self.definitions.directory(directory)
         today = self.utc.now().date().isoformat()
