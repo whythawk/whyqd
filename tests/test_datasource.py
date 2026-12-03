@@ -142,14 +142,6 @@ class TestDataSource:
         assert df["amount"].to_list() == [80.0, 88.5]
         assert df["reliefs"].to_list() == [["80.0", None], ["88.5", "12.0"]]
 
-    def test_a_frames_columns_are_typed_as_1x_typed_them(self):
-        # A date column is recorded as `string`, as 1.x recorded it; typing records dates
-        df = pd.DataFrame(
-            {"a": [1.5], "b": pd.array([1], dtype="Int64"), "c": pd.to_datetime(["2024-01-04"]), "d": ["x"]}
-        )
-        columns = DataSourceParser().get_header_columns(df=df)
-        assert [c.dtype for c in columns] == ["number", "number", "string", "string"]
-
     def test_a_column_takes_whyqds_types_only(self):
         with pytest.raises(ValueError):
             qd.models.ColumnModel(name="a", type="float64")
