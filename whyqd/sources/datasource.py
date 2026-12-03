@@ -4,12 +4,12 @@ import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
-import pandas as pd
 import polars as pl
 
 from whyqd.parsers.format import FormatParser
 from whyqd.reading.conformance import ConformanceParser
 from whyqd.sources.arrow import ArrowParser
+from whyqd.sources.cell import CellParser
 from whyqd.sources.csv import CsvParser
 from whyqd.sources.diagnosis import DiagnosisParser
 from whyqd.sources.excel import ExcelParser
@@ -45,8 +45,11 @@ class DataSourceParser:
     TYPED: ClassVar[frozenset[MimeType]] = frozenset({MimeType.PARQUET, MimeType.FEATHER})
     # The formats a transform's output is saved as: no maintained library writes `.xls`, and a PDF is read only
     WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
+    # An array's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
+    SEPARATOR: ClassVar[str] = "|"
 
     def __init__(self):
+        self.cell = CellParser()
         self.definition_formats = FormatParser()
         self.diagnoses = DiagnosisParser()
         self.fingerprints = FingerprintParser()
@@ -111,11 +114,15 @@ class DataSourceParser:
         table, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
         return table
 
-    def set(self, *, df: pd.DataFrame, source: str | Path, mimetype: MimeType) -> Path:
+    def set(self, *, df: pl.DataFrame, source: str | Path, mimetype: MimeType) -> Path:
         """Save a frame as a file of a format, its suffix the format's.
 
+        Parquet and Feather keep every type. CSV and XLSX keep what each can hold, and write the rest as text: an
+        array as its items joined by `SEPARATOR` (`a|b`), a missing item left empty (`a||b`), and, in a CSV, a duration
+        as ISO 8601 (`PT25M`).
+
         Parameters:
-          df: The frame, saved without its index.
+          df: The frame.
           source: The file's path; its suffix is replaced.
           mimetype: CSV, XLSX, Parquet, or Feather.
 
@@ -123,19 +130,50 @@ class DataSourceParser:
           The path written.
 
         Raises:
-          ValueError: For a format whyqd does not write, before anything is written.
+          ValueError: For a format whyqd does not write, or an array item holding `SEPARATOR` in a text format,
+            before anything is written.
+          ImportError: For XLSX, if the `excel` extra is not installed.
         """
         self.writable(mimetype=mimetype)
         source = Path(source).with_suffix(mimetype.suffix)
         if mimetype == MimeType.PARQUET:
-            df.to_parquet(path=source, engine="pyarrow", index=False)
+            df.write_parquet(source)
         elif mimetype == MimeType.FEATHER:
-            df.to_feather(path=source)
+            # Polars' newer layouts (a list of `string_view`) are refused by other Arrow readers, pandas' among them
+            df.write_ipc(source, compat_level=pl.CompatLevel.oldest())
         elif mimetype == MimeType.XLSX:
-            df.to_excel(source, index=False)
+            text = self.as_text(df=df, durations=False)
+            try:
+                text.write_excel(source)
+            except ModuleNotFoundError as e:
+                raise ImportError("Saving an XLSX file needs the extra: pip install whyqd[excel]") from e
         else:
-            df.to_csv(source, index=False)
+            self.as_text(df=df, durations=True).write_csv(source)
         return source
+
+    def as_text(self, *, df: pl.DataFrame, durations: bool) -> pl.DataFrame:
+        """A frame with each array, and with `durations` each duration, as the text a text format holds.
+
+        Raises:
+          ValueError: For an array item holding `SEPARATOR`, naming its column and first row.
+        """
+        columns = []
+        for name, dtype in df.schema.items():
+            column = pl.col(name)
+            if isinstance(dtype, pl.List):
+                items = column.list.eval(pl.element().cast(pl.String))
+                marked = items.list.eval(pl.element().str.contains(self.SEPARATOR, literal=True)).list.any()
+                if (held := df.select(marked)[name].fill_null(False)).any():
+                    raise ValueError(
+                        f"Column `{name}` holds an array item with `{self.SEPARATOR}` in it, at row "
+                        f"{held.arg_true()[0]}, which a text format uses to separate items. Save as Parquet or Feather, "
+                        "which keep arrays. [whyqd:array-separator]"
+                    )
+                column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR)
+            elif durations and isinstance(dtype, pl.Duration):
+                column = column.map_elements(lambda v: self.cell.duration(value=v), return_dtype=pl.String)
+            columns.append(column)
+        return df.select(columns)
 
     def reproduces(self, *, saved: DataSourceModel, path: Path, again: Path) -> bool:
         """Whether a transform's output written again holds the same table as the output saved: a format storing types
