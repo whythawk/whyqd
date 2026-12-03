@@ -122,7 +122,7 @@ class DataSourceParser:
         if not isinstance(source, Path):
             source = Path(source)
         try:
-            source = source.with_suffix(f".{mimetype.name}")
+            source = source.with_suffix(mimetype.suffix)
         except Exception as e:
             raise FileExistsError(f"Save mimetype not supported, `{mimetype}`.") from e
         if mimetype in [MimeType.PRQ, MimeType.PARQUET]:
