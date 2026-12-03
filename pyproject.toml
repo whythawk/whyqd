@@ -48,6 +48,9 @@ verify-1x = [
     "pyarrow>=24,<27",
     "xlrd>=2.0.2,<3",
 ]
+excel = [
+    "xlsxwriter>=3.3.5,<4",
+]
 
 [project.urls]
 Homepage = "https://whyqd.com"

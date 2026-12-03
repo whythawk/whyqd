@@ -400,9 +400,9 @@ class TransformDefinition(BaseDefinition):
                 raise ValueError(changed)
         self.crosswalk.validate()
         self.bound(source=model)
-        df = self.conform(source=model).to_pandas()
+        df = self.conform(source=model)
         if table is not None:
-            if self.reader.v1.table(df=df) != table:
+            if self.reader.v1.table(df=df.to_pandas()) != table:
                 raise ValueError(unreproduced)
             return True
         mime = self.reader.get_mimetype(mimetype=output.mime)
@@ -489,7 +489,7 @@ class TransformDefinition(BaseDefinition):
                 self.destination_path
                 / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}{mimetype.suffix}"
             )
-        written = self.reader.set(df=self.data.to_pandas(), source=source, mimetype=mimetype)
+        written = self.reader.set(df=self.data, source=source, mimetype=mimetype)
         fields = [
             field for field in self.crosswalk.schema_destination.fields.get_all() if field.name in self.data.columns
         ]

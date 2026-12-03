@@ -5,7 +5,9 @@ A refused cell halts only where the crosswalk reads it, in a row that survives; 
 report holds everything found; and a constraint applied is checked. Everywhere before the transform, a problem warns.
 """
 
+import csv
 import json
+import sys
 import warnings
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -172,6 +174,43 @@ class TestOutput:
         other, _ = self.saved(tmp_path / "other", mimetype, rows=[["a", "b", "c"], ["6", "2024-04-13", "x"]])
         with pytest.raises(ValueError, match=r"is not the output this transform saved.*\[whyqd:output-changed\]"):
             qd.TransformDefinition().validate(transform=definition, data_destination=other.get.dataDestination.path)
+
+    def text(self, tmp_path, mimetype, rows, destination, scripts):
+        run = build(tmp_path, rows, destination=destination, scripts=scripts)
+        run.process()
+        run.save(directory=tmp_path / "out", mimetype=mimetype)
+        path = Path(run.get.dataDestination.path)
+        if mimetype == "csv":
+            return list(csv.reader(path.open(encoding="utf-8", newline="")))
+        return [[c for c in row] for row in openpyxl.load_workbook(path).active.iter_rows(values_only=True)]
+
+    @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
+    def test_an_array_is_written_as_its_items_joined_a_missing_one_empty(self, tmp_path, mimetype):
+        rows = [["p", "q", "r"], ["a", "", "c"]]
+        scripts = ["COLLATE > 'z' < ['p', 'q', 'r']"]
+        written = self.text(tmp_path, mimetype, rows, {"z": {"type": "array"}}, scripts)
+        assert written == [["z"], ["a||c"]]
+
+    @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
+    def test_an_array_item_holding_the_separator_is_refused(self, tmp_path, mimetype):
+        scripts = ["COLLATE > 'z' < ['p', 'q']"]
+        run = build(tmp_path, [["p", "q"], ["a|b", "c"]], destination={"z": {"type": "array"}}, scripts=scripts)
+        run.process()
+        with pytest.raises(ValueError, match=r"`z`.*row 0.*\[whyqd:array-separator\]"):
+            run.save(directory=tmp_path / "out", mimetype=mimetype)
+        assert run.get.dataDestination is None
+
+    def test_an_xlsx_output_without_its_extra_names_it(self, tmp_path, monkeypatch):
+        run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
+        run.process()
+        monkeypatch.setitem(sys.modules, "xlsxwriter", None)
+        with pytest.raises(ImportError, match=r"whyqd\[excel\]"):
+            run.save(directory=tmp_path / "out", mimetype="xlsx")
+
+    def test_a_boolean_and_a_duration_are_written_to_csv_as_text_reads_them(self, tmp_path):
+        rows = [["b", "d"], ["true", "PT25M"]]
+        destination = {"b": {"type": "boolean"}, "d": {"type": "duration"}}
+        assert self.text(tmp_path, "csv", rows, destination, None) == [["b", "d"], ["true", "PT25M"]]
 
     @pytest.mark.parametrize("mimetype", ["csv", "parquet"])
     def test_a_run_building_another_output_is_refused(self, tmp_path, mimetype):
