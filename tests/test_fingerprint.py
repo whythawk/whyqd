@@ -81,7 +81,7 @@ class TestFp0:
         source.write_text("Name,Code\n a ,1\n", encoding="utf-8")
         datasource = derive(source, "CSV", {"trim": True})
         df = datasource.get_data()
-        assert df["Name"].tolist() == ["a"]
+        assert df["Name"].to_list() == ["a"]
 
     def test_each_sheet_has_its_own_fp0(self, tmp_path):
         source = workbook(tmp_path / "two.xlsx", {"A1": "Name", "A2": "a"}, sheets=("One", "Two"))

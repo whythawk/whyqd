@@ -93,5 +93,5 @@ class TestColumnNames:
         assert [c.name for c in datasource.get.columns] == NAMES
         df = DataSourceParser().get(source=datasource.get)
         assert [c for c in df.columns if c != RowKeyParser.ROW] == NAMES
-        assert df[RowKeyParser.ROW].tolist() == list(range(len(HOSTILE["rows"])))
-        assert df[NAMES].values.tolist() == HOSTILE["rows"]
+        assert df[RowKeyParser.ROW].to_list() == list(range(len(HOSTILE["rows"])))
+        assert [list(row) for row in df.select(NAMES).rows()] == HOSTILE["rows"]

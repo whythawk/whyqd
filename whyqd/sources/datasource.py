@@ -72,7 +72,7 @@ class DataSourceParser:
         mimetype: str | MimeType | None = None,
         directory: str | Path | None = None,
         **settings: object,
-    ) -> pd.DataFrame:
+    ) -> pl.DataFrame:
         """A data source's table, read by its `dialect`, every cell as its text, keyed by `__row__`.
 
         Parameters:
@@ -106,10 +106,10 @@ class DataSourceParser:
                     UserWarning,
                     stacklevel=2,
                 )
-            return table.to_pandas()
+            return table
         path = self.location.locate(source=source, directory=directory)
         table, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
-        return table.to_pandas()
+        return table
 
     def set(self, *, df: pd.DataFrame, source: str | Path, mimetype: MimeType) -> Path:
         """Save a frame as a file of a format, its suffix the format's.

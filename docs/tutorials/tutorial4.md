@@ -216,12 +216,11 @@ Our output data look like this:
 
 The objective of a **whyqd** transform isn't just archival data, but as an input in other research or applications. These arrays are
 very efficient for storage, but aren't particularly useful for anything else. We can quickly recover the full long-form data structure
-using [`explode`](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.explode.html) applied to the array fields:
+using [`explode`](https://docs.pola.rs/api/python/stable/reference/dataframe/api/polars.DataFrame.explode.html) applied to the array fields:
 
 ```python
-df = transform.data.copy()
-df = df.explode(["occupation_state_reliefs", "prop_ba_rates"])
-df.drop_duplicates(inplace=True)
+df = transform.data.explode(["occupation_state_reliefs", "prop_ba_rates"])
+df = df.drop_nulls(subset=["occupation_state_reliefs", "prop_ba_rates"]).unique()
 ```
 
 Which gives us this:

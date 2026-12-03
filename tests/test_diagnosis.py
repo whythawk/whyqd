@@ -9,7 +9,6 @@ import json
 import sys
 from pathlib import Path
 
-import pandas as pd
 import pytest
 
 import whyqd as qd
@@ -74,7 +73,7 @@ def test_each_proposal_once_declared_reads_to_the_key(name):
     )
     df = datasource.get_data()
     assert [c.name for c in datasource.get.columns] == case["names"]
-    assert [[None if pd.isna(c) else c for c in row] for row in df[case["names"]].values.tolist()] == [
+    assert [list(row) for row in df.select(case["names"]).rows()] == [
         [c if c != "" else None for c in row] for row in case["rows"]
     ]
 

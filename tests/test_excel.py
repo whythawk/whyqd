@@ -13,7 +13,7 @@ from pathlib import Path
 import zipfile
 
 import openpyxl
-import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
@@ -44,15 +44,15 @@ def derive(
     return models
 
 
-def sheet(models: list[qd.models.DataSourceModel], name: str) -> tuple[qd.models.DataSourceModel, pd.DataFrame]:
+def sheet(models: list[qd.models.DataSourceModel], name: str) -> tuple[qd.models.DataSourceModel, pl.DataFrame]:
     (model,) = [m for m in models if m.dialect.sheet == name]
     df = DataSourceParser().get(source=model)
-    assert df[ROW].tolist() == list(range(len(df)))
+    assert df[ROW].to_list() == list(range(len(df)))
     return model, df
 
 
-def rows(df: pd.DataFrame, names: list[str]) -> list[list[str | None]]:
-    return [[None if pd.isna(c) else c for c in row] for row in df[names].values.tolist()]
+def rows(df: pl.DataFrame, names: list[str]) -> list[list[str | None]]:
+    return [list(row) for row in df.select(names).rows()]
 
 
 def stored(cell: dict) -> str | None:
@@ -164,7 +164,7 @@ def test_a_workbook_dated_from_1904_reads_its_own_dates(tmp_path):
     datasource = qd.DataSourceDefinition()
     datasource.derive_model(source=source, mimetype="XLSX")
     model = datasource.get[0] if isinstance(datasource.get, list) else datasource.get
-    value = DataSourceParser().get(source=model)["Start Date"].iloc[0]
+    value = DataSourceParser().get(source=model)["Start Date"][0]
     assert str(value).startswith("2024-04-01")
 
 
