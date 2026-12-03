@@ -116,6 +116,15 @@ class TestHalting:
         assert output.endswith(f"-rates.final.{suffix}")
         assert run.get.dataDestination.path.endswith(output)
 
+    @pytest.mark.parametrize("mimetype", ["pdf", "xls"])
+    def test_a_format_whyqd_cannot_write_is_refused_before_anything_is_saved(self, tmp_path, mimetype):
+        run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
+        run.process()
+        with pytest.raises(ValueError, match=rf"`{mimetype}`.*`xlsx`.*\[whyqd:format-unwritable\]"):
+            run.save(directory=tmp_path / "out", mimetype=mimetype)
+        assert not (tmp_path / "out").exists() or not any((tmp_path / "out").iterdir())
+        assert run.get.dataDestination is None
+
     def test_each_run_reports_everything_it_can(self, tmp_path):
         run = build(
             tmp_path,

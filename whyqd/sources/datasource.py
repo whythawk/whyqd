@@ -42,6 +42,8 @@ class DataSourceParser:
 
     # pandas' names for the dtypes a frame's column is recorded as a `number` by
     PANDAS_NUMBERS: ClassVar[frozenset[str]] = frozenset({"float64", "int64", "Float64", "Int64"})
+    # The formats a transform's output is saved as: no maintained library writes `.xls`, and a PDF is read only
+    WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
 
     def __init__(self):
         self.definition_formats = FormatParser()
@@ -114,25 +116,34 @@ class DataSourceParser:
         Parameters:
           df: The frame, saved without its index.
           source: The file's path; its suffix is replaced.
-          mimetype: CSV, XLS, XLSX, Parquet, or Feather.
+          mimetype: CSV, XLSX, Parquet, or Feather.
 
         Raises:
-          FileExistsError: For a format with no suffix to give the file.
+          ValueError: For a format whyqd does not write, before anything is written.
         """
-        if not isinstance(source, Path):
-            source = Path(source)
-        try:
-            source = source.with_suffix(mimetype.suffix)
-        except Exception as e:
-            raise FileExistsError(f"Save mimetype not supported, `{mimetype}`.") from e
-        if mimetype in [MimeType.PRQ, MimeType.PARQUET]:
+        self.writable(mimetype=mimetype)
+        source = Path(source).with_suffix(mimetype.suffix)
+        if mimetype == MimeType.PARQUET:
             df.to_parquet(path=source, engine="pyarrow", index=False)
-        if mimetype in [MimeType.FTR, MimeType.FEATHER]:
+        elif mimetype == MimeType.FEATHER:
             df.to_feather(path=source)
-        if mimetype in [MimeType.XLS, MimeType.XLSX]:
+        elif mimetype == MimeType.XLSX:
             df.to_excel(source, index=False)
-        if mimetype == MimeType.CSV:
+        else:
             df.to_csv(source, index=False)
+
+    def writable(self, *, mimetype: MimeType) -> None:
+        """Refuse a format whyqd does not write a transform's output as.
+
+        Raises:
+          ValueError: Naming the formats it writes.
+        """
+        if mimetype not in self.WRITES:
+            formats = FindingModel.listed(sorted(f"`{m.suffix.removeprefix('.')}`" for m in self.WRITES), limit=None)
+            raise ValueError(
+                f"whyqd cannot write `{mimetype.suffix.removeprefix('.')}` files. Save as one of {formats}. "
+                "[whyqd:format-unwritable]"
+            )
 
     def declare(self, *, dialect: DialectModel | dict | None) -> DialectModel:
         """A dialect as the wrangler declares it, refusing a setting whyqd does not know, naming those it does."""
