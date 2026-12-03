@@ -15,6 +15,11 @@ class MimeType(str, Enum):
     FTR = "application/vnd.apache.feather"
     PDF = "application/pdf"
 
+    @property
+    def suffix(self) -> str:
+        """The suffix a file of this format is saved with, `.parquet` for both Parquet's names."""
+        return f".{self.name.lower()}"
+
     @classmethod
     def value_of(cls, value):
         # https://stackoverflow.com/a/56567247/295606

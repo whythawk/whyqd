@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
@@ -35,8 +36,8 @@ def cells(rows: list[list[str]]) -> list[list[str | None]]:
     return [[c if c != "" else None for c in row] for row in rows]
 
 
-def values(df: pd.DataFrame) -> list[list[str | None]]:
-    return [[None if pd.isna(c) else c for c in row] for row in df.values.tolist()]
+def values(df: pl.DataFrame) -> list[list[str | None]]:
+    return [list(row) for row in df.rows()]
 
 
 def write(tmp_path: Path, text: str) -> Path:
@@ -52,25 +53,25 @@ class TestHeader:
         datasource.derive_model(source=LAYOUTS / "title-above.csv", mimetype="CSV", dialect=case["dialect"])
         df = table(datasource)
         assert [c.name for c in datasource.get.columns] == case["names"]
-        assert df[ROW].tolist() == list(range(len(case["rows"])))
-        assert values(df[case["names"]]) == cells(case["rows"])
+        assert df[ROW].to_list() == list(range(len(case["rows"])))
+        assert values(df.select(case["names"])) == cells(case["rows"])
 
     def test_each_sheet_takes_its_own_dialect(self):
         datasource = qd.DataSourceDefinition()
         datasource.derive_model(source=WORLD_BANK, mimetype="XLSX", dialect=[{"skipRows": 3}, {}, {}])
         df = table(datasource, 0)
         assert datasource.get[0].index == 264
-        assert df[ROW].tolist() == list(range(264))
-        assert df["Country Name"].iloc[0] == "Aruba"
-        assert "Country Name" not in df["Country Name"].tolist()
+        assert df[ROW].to_list() == list(range(264))
+        assert df["Country Name"][0] == "Aruba"
+        assert "Country Name" not in df["Country Name"].to_list()
 
     def test_no_header_row_is_named_by_position(self, tmp_path):
         datasource = qd.DataSourceDefinition()
         datasource.derive_model(source=write(tmp_path, "a,b\n1,2\n"), mimetype="CSV", dialect={"headerRowCount": 0})
         df = table(datasource)
         assert [c.name for c in datasource.get.columns] == ["column_0", "column_1"]
-        assert df[ROW].tolist() == [0, 1]
-        assert df[["column_0", "column_1"]].values.tolist() == [["a", "b"], ["1", "2"]]
+        assert df[ROW].to_list() == [0, 1]
+        assert values(df.select("column_0", "column_1")) == [["a", "b"], ["1", "2"]]
 
     def test_no_header_row_takes_the_names_given(self, tmp_path):
         datasource = qd.DataSourceDefinition()
@@ -78,7 +79,7 @@ class TestHeader:
         datasource.derive_model(source=source, mimetype="CSV", dialect={"headerRowCount": 0}, names=["x", "y"])
         df = table(datasource)
         assert datasource.get.dialect.headerRowCount == 0
-        assert df[["x", "y"]].values.tolist() == [["a", "b"], ["1", "2"]]
+        assert values(df.select("x", "y")) == [["a", "b"], ["1", "2"]]
 
     def test_names_past_the_grid_are_columns_the_file_leaves_empty(self, tmp_path):
         # A format with a fixed set of fields, whose last are empty throughout this file, so the grid trims them
@@ -89,7 +90,7 @@ class TestHeader:
         df = table(datasource)
         assert [c.name for c in datasource.get.columns] == ["x", "y", "z", "w"]
         assert datasource.get.columns[3].profile.blank == 2
-        assert values(df[["x", "y", "z", "w"]]) == [["a", "b", None, None], ["1", "2", None, None]]
+        assert values(df.select("x", "y", "z", "w")) == [["a", "b", None, None], ["1", "2", None, None]]
 
     def test_names_past_the_grid_leave_the_fingerprint_alone(self, tmp_path):
         source = write(tmp_path, "a,b\n1,2\n")
@@ -110,7 +111,7 @@ class TestHeader:
             names=names,
         )
         assert [c.name for c in datasource.get.columns] == names
-        assert table(datasource)["field_0"].tolist()[0] == "0660"
+        assert table(datasource)["field_0"][0] == "0660"
 
     def test_columns_past_the_names_are_named_by_position_and_nothing_shifts(self, tmp_path):
         datasource = qd.DataSourceDefinition()
@@ -119,7 +120,7 @@ class TestHeader:
             datasource.derive_model(source=source, mimetype="CSV", dialect={"headerRowCount": 0}, names=["x", "y"])
         names = ["x", "y", "Unnamed: 2", "Unnamed: 3"]
         assert [c.name for c in datasource.get.columns] == names
-        assert table(datasource)[names].values.tolist() == [["a", "b", "c", "d"], ["1", "2", "3", "4"]]
+        assert values(table(datasource).select(names)) == [["a", "b", "c", "d"], ["1", "2", "3", "4"]]
 
     def test_a_name_by_position_gives_way_to_a_name_given(self, tmp_path):
         datasource = qd.DataSourceDefinition()
@@ -135,8 +136,8 @@ class TestHeader:
         source = write(tmp_path, "Rate,Rate\nfrom,to\n1,2\n")
         datasource.derive_model(source=source, mimetype="CSV", dialect={"headerRowCount": 2}, names=["start", "end"])
         df = table(datasource)
-        assert df[ROW].tolist() == [0]
-        assert df[["start", "end"]].values.tolist() == [["1", "2"]]
+        assert df[ROW].to_list() == [0]
+        assert values(df.select("start", "end")) == [["1", "2"]]
 
     def test_a_header_over_two_rows_without_names_is_refused(self, tmp_path):
         datasource = qd.DataSourceDefinition()
@@ -165,15 +166,15 @@ class TestHeader1x:
         assert model.dialect is not None and model.dialect.headerRowCount == 0
         expected = V1ChecksumParser().read(source=model)
         df = DataSourceParser().get(source=model)
-        assert df[ROW].tolist() == list(range(len(expected))) == list(range(268))
-        assert values(df[["Country Name"]])[:5] == [
+        assert df[ROW].to_list() == list(range(len(expected))) == list(range(268))
+        assert values(df.select("Country Name"))[:5] == [
             ["Data Source"],
             ["Last Updated Date"],
             [None],
             ["Country Name"],
             ["Aruba"],
         ]
-        assert df["Country Name"].fillna("").tolist() == expected["Country Name"].fillna("").tolist()
+        assert df["Country Name"].fill_null("").to_list() == expected["Country Name"].fillna("").tolist()
 
     def test_a_stored_crosswalk_gives_the_same_output(self):
         # Its `DELETE_ROWS < [0, 1, 2, 3]` removes the title rows and the header row, which 1.x kept as data
@@ -188,12 +189,15 @@ class TestHeader1x:
         # 1.x wrote the pivot's rows a block a year, where they now follow the row key, so both are put in one order
         expected, got = (
             frame.sort_values(by=["country_code", "year"], kind="stable").reset_index(drop=True)
-            for frame in (expected, transform.data)
+            for frame in (expected, transform.data.to_pandas())
         )
         # 1.x held a year as a pandas period, and a year now reads as the date it ends on
         assert got["year"].dt.year.tolist() == expected["year"].dt.year.tolist()
         assert (got["year"].dt.month == 12).all() and (got["year"].dt.day == 31).all()
-        pd.testing.assert_frame_equal(got.drop(columns="year"), expected.drop(columns="year"))
+        # The output is Polars, so its pandas dtypes are `to_pandas()`'s, not 1.x's: the values are compared, each
+        # missing value as pandas' one missing value
+        got, expected = (frame.drop(columns="year").convert_dtypes() for frame in (got, expected))
+        pd.testing.assert_frame_equal(got, expected, check_dtype=False)
 
     def test_no_header_row_with_names_keeps_them(self):
         model = qd.DataSourceDefinition(source=DATA / "test_cthulu_source.data").get
@@ -201,4 +205,4 @@ class TestHeader1x:
         assert model.dialect is not None and model.dialect.headerRowCount == 0
         df = DataSourceParser().get(source=model)
         assert [c for c in df.columns if c != ROW] == model.names
-        assert df[ROW].tolist() == list(range(model.index))
+        assert df[ROW].to_list() == list(range(model.index))

@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 
+import polars as pl
 import pytest
 
 import whyqd as qd
@@ -94,3 +95,27 @@ class TestSchema:
         schema = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": "a", "type": "string"}]})
         with pytest.raises(ValueError, match=r"\[whyqd:field-no-categories\]"):
             schema.fields.get_category(name="a", category="x")
+
+
+class TestCategoriesFromData:
+    """A field's categories are a column's distinct terms, in the order they first appear, with no missing value."""
+
+    def categories(self, terms, dtype="string", **settings) -> list:
+        schema = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": "a", "type": dtype}]})
+        schema.fields.set_categories(name="a", terms=terms, **settings)
+        return [c.name for c in schema.fields.get(name="a").constraints.category]
+
+    def test_a_table_gives_its_columns_terms(self):
+        table = pl.DataFrame({"__row__": [0, 1, 2, 3], "a": ["y", None, "x", "y"]})
+        assert self.categories(table) == ["y", "x"]
+
+    def test_a_column_or_a_list_gives_its_terms(self):
+        assert self.categories(pl.Series("a", ["y", "x", "y"])) == ["y", "x"]
+        assert self.categories(["x", "y"]) == ["x", "y"]
+
+    def test_an_array_column_gives_each_item_once(self):
+        table = pl.DataFrame({"a": [["x", "y"], ["y", None], None]})
+        assert self.categories(table, dtype="array") == ["x", "y"]
+
+    def test_a_list_of_arrays_gives_each_item_once(self):
+        assert self.categories([["x", "y"], ["y"]], has_array=True) == ["x", "y"]

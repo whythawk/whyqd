@@ -13,7 +13,6 @@ The layouts read elsewhere: `title-above.csv` in `test_header.py`, `hostile-head
 import json
 from pathlib import Path
 
-import pandas as pd
 import pytest
 
 import whyqd as qd
@@ -49,10 +48,10 @@ def test_each_layout_reads_to_its_key(name):
     assert datasource.get.dialect is not None
     df = DataSourceParser().get(source=datasource.get)
     assert [c.name for c in datasource.get.columns] == case["names"]
-    assert df[ROW].tolist() == list(range(len(case["rows"])))
+    assert df[ROW].to_list() == list(range(len(case["rows"])))
     # The key writes an empty cell as the file does; the table holds it as missing, as `CellParser.render` gives it
     expected = [[c if c != "" else None for c in row] for row in case["rows"]]
-    assert [[None if pd.isna(c) else c for c in row] for row in df[case["names"]].values.tolist()] == expected
+    assert [list(row) for row in df.select(case["names"]).rows()] == expected
 
 
 def test_only_a_line_end_ends_a_row(tmp_path):
@@ -62,7 +61,7 @@ def test_only_a_line_end_ends_a_row(tmp_path):
     datasource = qd.DataSourceDefinition()
     datasource.derive_model(source=source, mimetype="CSV")
     df = DataSourceParser().get(source=datasource.get)
-    assert df[["Code", "Name"]].values.tolist() == [["1", "a\u0085b"], ["2", "c d\f"], ["3", "e"]]
+    assert [list(row) for row in df.select("Code", "Name").rows()] == [["1", "a\u0085b"], ["2", "c d\f"], ["3", "e"]]
 
 
 def test_a_1x_csv_with_a_blank_line_warns_that_its_rows_are_renumbered():

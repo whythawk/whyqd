@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
-import pandas as pd
+import polars as pl
 
 import whyqd as qd
 from whyqd.sources.datasource import DataSourceParser
@@ -92,4 +92,5 @@ class TestTutorialRates:
             )
             # Gather chunks in May
             chunks.append(transform.data)
-        df = pd.concat(chunks)
+        df = pl.concat(chunks, how="diagonal_relaxed")
+        assert len(df) == sum(len(chunk) for chunk in chunks)

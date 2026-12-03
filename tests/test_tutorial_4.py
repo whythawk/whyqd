@@ -69,10 +69,9 @@ class TestTutorialVariations:
             transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
         )
         # 6. Explode the array data columns
-        df = transform.data.copy()
+        df = transform.data
         for column in ["occupation_state_reliefs", "prop_ba_rates"]:
-            assert all(isinstance(x, list) and len(x) == 4 for x in df[column]), column
+            assert all(isinstance(x, list) and len(x) == 4 for x in df[column].to_list()), column
         df = df.explode(["occupation_state_reliefs", "prop_ba_rates"])
-        df.dropna(subset=["occupation_state_reliefs", "prop_ba_rates"], inplace=True)
-        df.drop_duplicates(inplace=True)
+        df = df.drop_nulls(subset=["occupation_state_reliefs", "prop_ba_rates"]).unique()
         assert len(df) == 1127

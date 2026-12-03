@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+import tempfile
 import warnings
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
@@ -20,7 +21,6 @@ from whyqd.core.base import BaseDefinition
 from whyqd.config.settings import settings
 
 if TYPE_CHECKING:
-    import pandas as pd
     import polars as pl
 
 
@@ -54,13 +54,8 @@ class TransformDefinition(BaseDefinition):
       ```
     """
 
-    UNREADY: ClassVar[str] = "Before performing data transform provide both a data source and a crosswalk."
-    PANDAS: ClassVar[dict[str, str]] = {
-        FieldType.NUMBER.value: "Float64",
-        FieldType.INTEGER.value: "Int64",
-        FieldType.BOOLEAN.value: "boolean",
-        FieldType.STRING.value: "string",
-    }
+    # What a run needs, as a message names it, and the model's slot holding it
+    PARTS: ClassVar[dict[str, str]] = {"data source": "dataSource", "crosswalk": "crosswalk"}
 
     def __init__(
         self,
@@ -123,8 +118,8 @@ class TransformDefinition(BaseDefinition):
             self.model.crosswalk = self.crosswalk.get
 
     def process(self, *, strict: bool = False) -> None:
-        """Perform a crosswalk. You can access the dataframe after completion at `.data`, if it exists, and what the run
-        found at `.report`.
+        """Perform a crosswalk. The output is at `.data` once built, a Polars dataframe, each column of the destination
+        field's type (`.data.to_pandas()` for pandas, with the `pandas` extra); what the run found is at `.report`.
 
         Parameters:
           strict: Treat every warning as a fault, so a run either builds exactly what a plain run builds, with nothing
@@ -135,8 +130,7 @@ class TransformDefinition(BaseDefinition):
             with something to check.
           ValueError: If there are missing required destination fields in the crosswalk.
         """
-        if not self.model.dataSource or not self.model.crosswalk:
-            raise ValueError(self.UNREADY)
+        self.ready()
         # The package imports this module, so its version is read here, once it has loaded
         import whyqd
 
@@ -147,7 +141,7 @@ class TransformDefinition(BaseDefinition):
         self.crosswalk.validate()
         self.bound(source=self.model.dataSource)
         self.data = None
-        self.data = self.as_pandas(self.conform(source=self.model.dataSource, strict=strict))
+        self.data = self.conform(source=self.model.dataSource, strict=strict)
         self.model.ended = self.utc.now()
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
@@ -180,8 +174,7 @@ class TransformDefinition(BaseDefinition):
         """
         from whyqd.reading.proposal import ProposalParser
 
-        if not self.model.dataSource or not self.model.crosswalk:
-            raise ValueError(self.UNREADY)
+        self.ready()
         held = self.report
         self.crosswalk.validate()
         self.bound(source=self.model.dataSource)
@@ -205,6 +198,20 @@ class TransformDefinition(BaseDefinition):
                     report.proposals.append(found)
         return report
 
+    def ready(self) -> None:
+        """Refuse to run without both a data source and a crosswalk.
+
+        Raises:
+          ValueError: Naming what is missing.
+        """
+        missing = [name for name, part in self.PARTS.items() if not getattr(self.model, part)]
+        if missing:
+            them = "it" if len(missing) == 1 else "them"
+            raise ValueError(
+                f"The transform has no {' and '.join(missing)}, so it cannot run. Give {them} with `set`. "
+                "[whyqd:transform-unready]"
+            )
+
     def typed(self) -> dict[str, str]:
         """Each source field read as a type, and that type: the destination's where an action maps the field directly,
         an action's where it reads the field as one, and the field's own where it declares one. A field already
@@ -227,7 +234,6 @@ class TransformDefinition(BaseDefinition):
 
         Raises:
           ConformanceError: If the table cannot conform.
-          ValueError: If a required destination field is never built.
         """
         import polars as pl
 
@@ -248,9 +254,6 @@ class TransformDefinition(BaseDefinition):
         built = {c.removeprefix(prefix): c for c in df.columns if c.startswith(prefix)}
         df = df.select([*row_key, *[pl.col(column).alias(name) for name, column in built.items()]])
         names = [f.name for f in destination_fields if f.name in df.columns]
-        required = {f.name for f in destination.fields.get_required()} - set(df.columns)
-        if required:
-            raise ValueError(f"Missing required destination fields in crosswalked data: {required}")
         df = conformance.destination(
             df=df.select([*row_key, *names]),
             fields=destination_fields,
@@ -278,27 +281,6 @@ class TransformDefinition(BaseDefinition):
                 stacklevel=2,
             )
         return df.select(names)
-
-    def as_pandas(self, df: pl.DataFrame) -> pd.DataFrame:
-        """A conformed table as pandas, each destination field in the form its type has always had there: a number,
-        an integer, a boolean, or text as pandas' nullable type, an exact decimal and an array's items as Python
-        objects, any other type as it converts."""
-        import pandas as pd
-        import polars as pl
-
-        index = pd.RangeIndex(df.height)
-        columns = {}
-        for field in self.crosswalk.schema_destination.fields.get_all():
-            if field.name not in df.columns:
-                continue
-            column = df[field.name]
-            if isinstance(column.dtype, (pl.List, pl.Object)) or column.dtype == pl.Decimal:
-                columns[field.name] = pd.Series(column.to_list(), index=index, dtype=object)
-            elif nullable := self.PANDAS.get(field.dtype):
-                columns[field.name] = pd.Series(column.to_list(), index=index, dtype=nullable)
-            else:
-                columns[field.name] = pd.Series(column.to_pandas().to_numpy(), index=index)
-        return pd.DataFrame(columns, index=index)
 
     def reads(self, *, conformance, destination_fields: list) -> tuple[dict, dict, set, dict]:
         """What the crosswalk's actions read: the policy each destination field's text is built under, the undeclared
@@ -351,35 +333,30 @@ class TransformDefinition(BaseDefinition):
         data_source: DataSourceModel | dict | Path | str | None = None,
         mimetype_source: str | MimeType | None = None,
     ) -> bool:
-        """Verify a transform: its source is the file it was built from, its output is the file given, and running its
-        crosswalk again on the source builds that output.
+        """Verify a transform: its source is the file it was built from, its output is the file it saved, and running
+        its crosswalk again on the source builds that output.
+
+        The output is the file saved by its byte hash, or, for CSV and XLSX, by its cells (`fp0`), with a warning. Run
+        again, the output is written in the same format and compared: Parquet and Feather by their typed values, CSV and
+        XLSX by their cells. An output saved by whyqd 1.x is checked as 1.x checked it, which needs the `verify-1x`
+        extra.
 
         Parameters:
           transform: Path to a transform definition, or a dictionary conforming to a transform model.
           data_destination: The output file to check, by path.
-          mimetype_destination: The output file's format: CSV, XLS, XLSX, Feather, or Parquet.
+          mimetype_destination: The output file's format, where it differs from the stored one.
           data_source: The source, where it is not the one the transform names: a data source, a dictionary of one,
             or the path of the same file elsewhere.
           mimetype_source: For a source given by path, its format, where it differs from the stored one.
 
         Raises:
-          ImportError: If the `verify-1x` extra is not installed.
-          ValueError: If any steps fail to validate.
+          ImportError: For an output saved by 1.x, if the `verify-1x` extra is not installed.
+          ValueError: If the source or the output is not the file the transform used or saved, or the run builds
+            another output.
 
         Returns:
           A boolean `True` on successful validation.
         """
-        # An output's checksums are 1.x's, so the files are read as 1.x read them
-        v1 = self.reader.v1
-
-        def crosscheck(df, checksum: str) -> None:
-            if (generated := v1.table(df=df)) != checksum:
-                raise ValueError(
-                    f"Checksum provided ({checksum}) is not equal to the generated checksum ({generated}). Check your "
-                    "data source."
-                )
-
-        # Prepare
         self.set(transform=transform)
         # Validate source
         model = self.model.dataSource
@@ -393,22 +370,47 @@ class TransformDefinition(BaseDefinition):
                 moved["mime"] = self.reader.get_mimetype(mimetype=mimetype_source)
             model = model.model_copy(update=moved)
         self.reader.verify(source=model)
-        # Validate destination
-        destination_df = v1.read(
-            source=data_destination, mimetype=mimetype_destination, preserve=self.model.dataDestination.preserve
+        if self.model.dataDestination is None:
+            raise ValueError(
+                "The transform records no saved output to validate. Run `process`, then `save`. "
+                "[whyqd:transform-unbuilt]"
+            )
+        moved = {"path": str(data_destination)}
+        if mimetype_destination:
+            moved["mime"] = self.reader.get_mimetype(mimetype=mimetype_destination)
+        output = self.model.dataDestination.model_copy(update=moved)
+        changed = (
+            f"`{output.name}` is not the output this transform saved. Validate the file it saved. "
+            "[whyqd:output-changed]"
         )
-        destination_checksum = self.model.dataDestination.get_checksum(ChecksumContent.TABLE_1X)
-        if not destination_checksum:
-            raise ValueError("Validation failed. Data destination has no saved checksum.")
-        crosscheck(destination_df, destination_checksum)
-        # Validate crosswalk, coercing to source schema prior to crosswalk
+        unreproduced = (
+            f"Running the crosswalk again on `{model.name}` does not build `{output.name}`. Find what changed since "
+            "it was saved. [whyqd:output-unreproduced]"
+        )
+        # An output 1.x saved holds the table 1.x printed, so it is read and hashed as 1.x did
+        table = output.get_checksum(ChecksumContent.TABLE_1X)
+        if table is None:
+            try:
+                self.reader.verify(source=output)
+            except ValueError as e:
+                raise ValueError(changed) from e
+        else:
+            v1 = self.reader.v1
+            if v1.table(df=v1.read(source=output.path, mimetype=output.mime, preserve=output.preserve)) != table:
+                raise ValueError(changed)
         self.crosswalk.validate()
         self.bound(source=model)
-        try:
-            crosswalk_df = self.as_pandas(self.conform(source=model))
-        except ValueError as e:
-            raise ValueError(f"Validation failed. {e}") from e
-        crosscheck(crosswalk_df, destination_checksum)
+        df = self.conform(source=model)
+        if table is not None:
+            if self.reader.v1.table(df=df.to_pandas()) != table:
+                raise ValueError(unreproduced)
+            return True
+        mime = self.reader.get_mimetype(mimetype=output.mime)
+        with tempfile.TemporaryDirectory() as directory:
+            again = self.reader.set(df=df, source=Path(directory) / "again", mimetype=mime)
+            path = self.reader.location.locate(source=output.path)
+            if not self.reader.reproduces(saved=output, path=path, again=again):
+                raise ValueError(unreproduced)
         return True
 
     def bound(self, *, source: DataSourceModel) -> None:
@@ -457,7 +459,7 @@ class TransformDefinition(BaseDefinition):
         Parameters:
           directory:  Defaults to working directory
           filename:  Defaults to model name
-          mimetype: **whyqd** supports saving to CSV, XLS, XLSX, Feather and Parquet files. Defaults to Parquet.
+          mimetype: **whyqd** supports saving to CSV, XLSX, Feather and Parquet files. Defaults to Parquet.
           created_by:  Declare the model creator/updater
           hide_uuid:  Hide all UUIDs in the nested JSON output.
           format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
@@ -465,26 +467,35 @@ class TransformDefinition(BaseDefinition):
 
         Returns:
           Boolean True if saved.
+
+        Raises:
+          ValueError: For a format whyqd does not write, before anything is saved.
         """
         if self.data is None:
-            raise ValueError("No destination data available. First run a crosswalk.")
-        if mimetype:
-            mimetype = self.reader.get_mimetype(mimetype=mimetype)
-            self.destination_mimetype = mimetype
-        else:
-            mimetype = self.reader.get_mimetype(mimetype=self.destination_mimetype)
+            raise ValueError(
+                "The transform has no output to save. Run `process` first, and save once it builds. "
+                "[whyqd:transform-unbuilt]"
+            )
+        mimetype = self.reader.get_mimetype(mimetype=mimetype or self.destination_mimetype)
+        self.reader.writable(mimetype=mimetype)
+        self.destination_mimetype = mimetype
         if directory:
             self.destination_path = self.definitions.directory(directory)
         today = self.utc.now().date().isoformat()
         if filename:
-            source = self.destination_path / f"{today}-{filename}.{mimetype.name}"
+            source = self.destination_path / f"{today}-{filename}{mimetype.suffix}"
         else:
             source = (
                 self.destination_path
-                / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}.{mimetype.name}"
+                / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}{mimetype.suffix}"
             )
-        self.model.dataDestination = self.reader.get_source_data_model(df=self.data, source=source, mimetype=mimetype)
-        self.reader.set(df=self.data, source=source, mimetype=mimetype)
+        written = self.reader.set(df=self.data, source=source, mimetype=mimetype)
+        fields = [
+            field for field in self.crosswalk.schema_destination.fields.get_all() if field.name in self.data.columns
+        ]
+        self.model.dataDestination = self.reader.get_source_data_model(
+            source=written, mimetype=mimetype, fields=fields, rows=len(self.data)
+        )
         return super().save(
             filename=filename, directory=directory, created_by=created_by, hide_uuid=hide_uuid, format=format
         )

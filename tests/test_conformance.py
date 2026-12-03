@@ -5,9 +5,11 @@ A refused cell halts only where the crosswalk reads it, in a row that survives; 
 report holds everything found; and a constraint applied is checked. Everywhere before the transform, a problem warns.
 """
 
+import csv
 import json
+import sys
 import warnings
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import openpyxl
@@ -67,8 +69,8 @@ class TestHalting:
             tmp_path, [["a", "b"], ["1", "2024-04-13"]], destination={"a": {"type": "number"}, "b": {"type": "date"}}
         )
         run.process()
-        assert run.data["a"].tolist() == [1.0]
-        assert str(run.data["b"].tolist()[0]).startswith("2024-04-13")
+        assert run.data["a"].to_list() == [1.0]
+        assert str(run.data["b"].to_list()[0]).startswith("2024-04-13")
         assert run.report.findings == []
 
     def test_a_refusal_at_the_destination_halts_and_builds_nothing(self, tmp_path):
@@ -95,8 +97,19 @@ class TestHalting:
         run = build(tmp_path, [["a"], ["<5"]], destination={"a": {"type": "number"}})
         with pytest.raises(ValueError):
             run.process()
-        with pytest.raises(ValueError, match="No destination data"):
+        with pytest.raises(ValueError, match=r"no output to save.*`process`.*\[whyqd:transform-unbuilt\]"):
             run.save(directory=tmp_path)
+
+    @pytest.mark.parametrize("missing", ["data source", "crosswalk", "data source and crosswalk"])
+    def test_a_transform_without_its_parts_says_which_are_missing(self, tmp_path, missing):
+        run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
+        if "data source" in missing:
+            run.model.dataSource = None
+        if "crosswalk" in missing:
+            run.model.crosswalk = None
+        for method in (run.process, run.diagnose):
+            with pytest.raises(ValueError, match=rf"has no {missing},.*`set`.*\[whyqd:transform-unready\]"):
+                method()
 
     def test_a_save_makes_its_directory(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
@@ -105,6 +118,108 @@ class TestHalting:
         run.save(directory=tmp_path / "new")
         saved = sorted(p.name for p in (tmp_path / "new").iterdir())
         assert len(saved) == 2 and saved[-1].endswith(".transform")
+
+    @pytest.mark.parametrize("mimetype", ["csv", "parquet", "prq", "feather", "xlsx"])
+    def test_an_output_is_named_with_its_formats_suffix_in_lower_case(self, tmp_path, mimetype):
+        run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
+        run.process()
+        run.save(directory=tmp_path / "out", filename="rates.final", mimetype=mimetype)
+        (output,) = [p.name for p in (tmp_path / "out").iterdir() if not p.name.endswith(".transform")]
+        suffix = {"prq": "parquet"}.get(mimetype, mimetype)
+        assert output.endswith(f"-rates.final.{suffix}")
+        assert run.get.dataDestination.path.endswith(output)
+
+    @pytest.mark.parametrize("mimetype", ["pdf", "xls"])
+    def test_a_format_whyqd_cannot_write_is_refused_before_anything_is_saved(self, tmp_path, mimetype):
+        run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
+        run.process()
+        with pytest.raises(ValueError, match=rf"`{mimetype}`.*`xlsx`.*\[whyqd:format-unwritable\]"):
+            run.save(directory=tmp_path / "out", mimetype=mimetype)
+        assert not (tmp_path / "out").exists() or not any((tmp_path / "out").iterdir())
+        assert run.get.dataDestination is None
+
+
+class TestOutput:
+    """A saved output records what it holds and how to prove it, and validates by that proof."""
+
+    FORMATS = ["csv", "parquet", "feather", "xlsx"]
+
+    def saved(self, tmp_path, mimetype, rows=None):
+        rows = rows or [["a", "b", "c"], ["5", "2024-04-13", "x"], ["7", "", "y"]]
+        destination = {"a": {"type": "integer"}, "b": {"type": "date"}, "c": {"type": "string"}}
+        run = build(tmp_path, rows, destination=destination)
+        run.process()
+        run.save(directory=tmp_path / "out", mimetype=mimetype)
+        return run, tmp_path / "out" / f"{run.get.name}.transform"
+
+    @pytest.mark.parametrize("mimetype", FORMATS)
+    def test_it_records_each_column_by_its_destination_type_and_its_checksums(self, tmp_path, mimetype):
+        run, _ = self.saved(tmp_path, mimetype)
+        output = run.get.dataDestination
+        assert [(c.name, c.dtype) for c in output.columns] == [("a", "integer"), ("b", "date"), ("c", "string")]
+        assert output.index == 2
+        assert not output.preserve
+        contents = sorted(c.content for c in output.checksums)
+        assert contents == (["bytes"] if mimetype in ("parquet", "feather") else ["bytes", "fp0"])
+
+    @pytest.mark.parametrize("mimetype", FORMATS)
+    def test_it_validates_in_every_format(self, tmp_path, mimetype):
+        run, definition = self.saved(tmp_path, mimetype)
+        assert qd.TransformDefinition().validate(transform=definition, data_destination=run.get.dataDestination.path)
+
+    @pytest.mark.parametrize("mimetype", ["csv", "parquet"])
+    def test_an_output_changed_after_saving_is_refused(self, tmp_path, mimetype):
+        run, definition = self.saved(tmp_path, mimetype)
+        (tmp_path / "other").mkdir()
+        other, _ = self.saved(tmp_path / "other", mimetype, rows=[["a", "b", "c"], ["6", "2024-04-13", "x"]])
+        with pytest.raises(ValueError, match=r"is not the output this transform saved.*\[whyqd:output-changed\]"):
+            qd.TransformDefinition().validate(transform=definition, data_destination=other.get.dataDestination.path)
+
+    def text(self, tmp_path, mimetype, rows, destination, scripts):
+        run = build(tmp_path, rows, destination=destination, scripts=scripts)
+        run.process()
+        run.save(directory=tmp_path / "out", mimetype=mimetype)
+        path = Path(run.get.dataDestination.path)
+        if mimetype == "csv":
+            return list(csv.reader(path.open(encoding="utf-8", newline="")))
+        return [[c for c in row] for row in openpyxl.load_workbook(path).active.iter_rows(values_only=True)]
+
+    @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
+    def test_an_array_is_written_as_its_items_joined_a_missing_one_empty(self, tmp_path, mimetype):
+        rows = [["p", "q", "r"], ["a", "", "c"]]
+        scripts = ["COLLATE > 'z' < ['p', 'q', 'r']"]
+        written = self.text(tmp_path, mimetype, rows, {"z": {"type": "array"}}, scripts)
+        assert written == [["z"], ["a||c"]]
+
+    @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
+    def test_an_array_item_holding_the_separator_is_refused(self, tmp_path, mimetype):
+        scripts = ["COLLATE > 'z' < ['p', 'q']"]
+        run = build(tmp_path, [["p", "q"], ["a|b", "c"]], destination={"z": {"type": "array"}}, scripts=scripts)
+        run.process()
+        with pytest.raises(ValueError, match=r"`z`.*row 0.*\[whyqd:array-separator\]"):
+            run.save(directory=tmp_path / "out", mimetype=mimetype)
+        assert run.get.dataDestination is None
+
+    def test_an_xlsx_output_without_its_extra_names_it(self, tmp_path, monkeypatch):
+        run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
+        run.process()
+        monkeypatch.setitem(sys.modules, "xlsxwriter", None)
+        with pytest.raises(ImportError, match=r"whyqd\[excel\]"):
+            run.save(directory=tmp_path / "out", mimetype="xlsx")
+
+    def test_a_boolean_and_a_duration_are_written_to_csv_as_text_reads_them(self, tmp_path):
+        rows = [["b", "d"], ["true", "PT25M"]]
+        destination = {"b": {"type": "boolean"}, "d": {"type": "duration"}}
+        assert self.text(tmp_path, "csv", rows, destination, None) == [["b", "d"], ["true", "PT25M"]]
+
+    @pytest.mark.parametrize("mimetype", ["csv", "parquet"])
+    def test_a_run_building_another_output_is_refused(self, tmp_path, mimetype):
+        run, definition = self.saved(tmp_path, mimetype)
+        stored = json.loads(definition.read_text(encoding="utf-8"))
+        for action in stored["crosswalk"]["actions"]:
+            action["script"] = action["script"].replace("< ['c']", "< ['a']")
+        with pytest.raises(ValueError, match=r"does not build .*\[whyqd:output-unreproduced\]"):
+            qd.TransformDefinition().validate(transform=stored, data_destination=run.get.dataDestination.path)
 
     def test_each_run_reports_everything_it_can(self, tmp_path):
         run = build(
@@ -126,7 +241,7 @@ class TestHalting:
             tmp_path, rows, source=declared, destination=declared, scripts=["DELETE_ROWS < [1]", "RENAME > 'a' < ['a']"]
         )
         run.process()
-        assert run.data["a"].tolist() == [1.0]
+        assert run.data["a"].to_list() == [1.0]
 
     def test_a_field_no_action_reads_only_warns(self, tmp_path):
         run = build(
@@ -159,7 +274,7 @@ class TestHalting:
             missing=["N/A"],
         )
         run.process()
-        assert run.data["a"].isna().tolist() == [True, False]
+        assert run.data["a"].is_null().to_list() == [True, False]
 
 
 class TestTypes:
@@ -171,7 +286,7 @@ class TestTypes:
             destination={"a": {"type": "string"}},
         )
         run.process()
-        assert run.data["a"].tolist() == ["1", "1.5", "100000000000000000000"]
+        assert run.data["a"].to_list() == ["1", "1.5", "100000000000000000000"]
 
     def test_a_built_value_has_one_text_whichever_path_it_takes(self):
         cells, tags = ConformanceParser().as_cells(
@@ -199,7 +314,7 @@ class TestTypes:
             destination={"a": {"type": "number"}},
         )
         run.process()
-        assert run.data["a"].tolist() == [1.0, 0.0]
+        assert run.data["a"].to_list() == [1.0, 0.0]
         assert warned(run) == [("a", "boolean-as-number")]
 
     def test_a_number_reads_as_a_boolean_and_says_so(self, tmp_path):
@@ -207,7 +322,7 @@ class TestTypes:
             tmp_path, [["a"], ["1"], ["0"]], source={"a": {"type": "number"}}, destination={"a": {"type": "boolean"}}
         )
         run.process()
-        assert run.data["a"].tolist() == [True, False]
+        assert run.data["a"].to_list() == [True, False]
         assert warned(run) == [("a", "number-as-boolean")]
 
     def test_any_other_number_halts_as_a_boolean(self, tmp_path):
@@ -227,7 +342,7 @@ class TestTypes:
         )
         with pytest.warns(UserWarning, match=r"\[whyqd:transform-warned\]"):
             run.process()
-        assert [str(v)[:19] for v in run.data["a"].tolist()] == ["2024-04-13 00:00:00", "2024-04-14 00:00:00"]
+        assert run.data["a"].to_list() == [date(2024, 4, 13), date(2024, 4, 14)]
         assert warned(run) == [("a", "time-dropped")]
 
     def test_several_written_dates_become_one_date(self, tmp_path):
@@ -242,7 +357,7 @@ class TestTypes:
             destination={"a": {"type": "date"}},
         )
         run.process()
-        assert [str(v)[:10] for v in run.data["a"].tolist()] == ["2024-04-13", "2024-04-14", "2024-04-15"]
+        assert [str(v)[:10] for v in run.data["a"].to_list()] == ["2024-04-13", "2024-04-14", "2024-04-15"]
 
     def test_a_workbooks_bare_serial_reads_and_warns_until_declared(self, tmp_path):
         path = tmp_path / "source.xlsx"
@@ -267,12 +382,12 @@ class TestTypes:
         warned_run = run({"format": "dd/mm/yyyy"})
         with pytest.warns(UserWarning, match=r"\[whyqd:transform-warned\]"):
             warned_run.process()
-        assert [str(v)[:10] for v in warned_run.data["a"].tolist()] == ["2024-01-04", "2024-04-13"]
+        assert [str(v)[:10] for v in warned_run.data["a"].to_list()] == ["2024-01-04", "2024-04-13"]
         named = [str(found) for found in warned_run.report.findings if found.code == "serial-read"]
         assert len(named) == 1 and "`rules.serial`" in named[0]
         confirmed = run({"format": "dd/mm/yyyy", "rules": {"serial": "excel-1900"}})
         confirmed.process()
-        assert [str(v)[:10] for v in confirmed.data["a"].tolist()] == ["2024-01-04", "2024-04-13"]
+        assert [str(v)[:10] for v in confirmed.data["a"].to_list()] == ["2024-01-04", "2024-04-13"]
         assert warned(confirmed) == []
 
     def test_a_number_becomes_an_integer_rounding_half_away_from_zero(self, tmp_path):
@@ -284,18 +399,18 @@ class TestTypes:
         )
         with pytest.warns(UserWarning, match=r"\[whyqd:transform-warned\]"):
             run.process()
-        assert run.data["a"].tolist() == [5, 6, 6, -6, 3]
+        assert run.data["a"].to_list() == [5, 6, 6, -6, 3]
         assert warned(run) == [("a", "integer-rounded")]
 
     def test_text_is_kept_exactly(self, tmp_path):
         run = build(tmp_path, [["a"], ["'  x  y"], ["a\\b"]])
         run.process()
-        assert run.data["a"].tolist() == ["'  x  y", "a\\b"]
+        assert run.data["a"].to_list() == ["'  x  y", "a\\b"]
 
     def test_whitespace_in_a_text_field_is_kept_and_fails_required(self, tmp_path):
         run = build(tmp_path, [["k", "a"], ["1", "   "]])
         run.process()
-        assert run.data["a"].tolist() == ["   "]
+        assert run.data["a"].to_list() == ["   "]
         run = build(
             tmp_path,
             [["k", "a"], ["1", "   "]],
@@ -310,7 +425,7 @@ class TestTypes:
             tmp_path, [["a"], ["2024-04-13"]], source={"a": {"type": "date"}}, destination={"a": {"type": "month"}}
         )
         run.process()
-        assert str(run.data["a"].tolist()[0]).startswith("2024-04-30")
+        assert str(run.data["a"].to_list()[0]).startswith("2024-04-30")
 
     def test_an_exact_destination_keeps_its_digits(self, tmp_path):
         run = build(
@@ -319,7 +434,7 @@ class TestTypes:
             destination={"a": {"type": "number", "policy": {"base": "decimal"}}},
         )
         run.process()
-        assert [str(v) for v in run.data["a"].tolist()] == ["1234.100", "0.125"]
+        assert [str(v) for v in run.data["a"].to_list()] == ["1234.100", "0.125"]
 
 
 class TestConstraints:
@@ -391,7 +506,7 @@ class TestWarnings:
         declared = {"a": {"type": "number", "policy": {"rules": {"currency": ["£"]}}}}
         run = build(tmp_path, [["a"], ["£5"]], source=declared, destination={"a": {"type": "number"}})
         run.process()
-        assert run.data["a"].tolist() == [5.0]
+        assert run.data["a"].to_list() == [5.0]
         assert warned(run) == []
 
     def test_a_read_with_something_to_check_warns_and_builds(self, tmp_path):
@@ -441,7 +556,7 @@ class TestActions:
         script.policy = PolicyModel(format="dd/mm/yyyy")
         run.crosswalk.crud.get_all()[0].policy = script.policy
         run.process()
-        assert str(run.data["when"].tolist()[0]).startswith("2024-02-01")
+        assert str(run.data["when"].to_list()[0]).startswith("2024-02-01")
 
     def test_an_actions_policy_is_checked_against_its_destination(self, tmp_path):
         run = build(
@@ -469,7 +584,7 @@ class TestActions:
             scripts=["CALCULATE > 'total' < [+ 'a', - 'b']"],
         )
         run.process()
-        assert run.data["total"].tolist() == [3.0]
+        assert run.data["total"].to_list() == [3.0]
 
     def test_calculate_halts_on_an_input_it_cannot_read(self, tmp_path):
         run = build(
@@ -494,7 +609,7 @@ class TestActions:
             scripts=["SELECT_NEWEST > 'latest' < ['old' + 'old_date', 'new' + 'new_date']"],
         )
         run.process()
-        assert run.data["latest"].tolist() == ["b"]
+        assert run.data["latest"].to_list() == ["b"]
 
     def test_unite_renders_a_date_as_its_date(self, tmp_path):
         run = build(
@@ -505,7 +620,7 @@ class TestActions:
             scripts=["UNITE > 'z' < '|'::['x', 'd']"],
         )
         run.process()
-        assert run.data["z"].tolist() == ["a|2024-01-02"]
+        assert run.data["z"].to_list() == ["a|2024-01-02"]
 
     @pytest.mark.parametrize(
         "after",
@@ -530,7 +645,7 @@ class TestActions:
             scripts=["RENAME > 'z' < ['a']", "PIVOT_LONGER > ['name', 'value'] < ['a', 'b']"],
         )
         run.process()
-        assert run.data["z"].tolist() == ["x", "x"]
+        assert run.data["z"].to_list() == ["x", "x"]
 
     def test_categorise_matches_a_typed_source_by_its_text(self, tmp_path):
         codes = {"type": "integer", "constraints": {"category": [{"name": "1"}, {"name": "2"}]}}
@@ -545,7 +660,7 @@ class TestActions:
             scripts=["RENAME > 'k' < ['k']", "CATEGORISE > 'z'::'x' < 'a'::['1']"],
         )
         run.process()
-        assert run.data["z"].eq("x").fillna(False).tolist() == [True, False]
+        assert run.data["z"].eq("x").fill_null(False).to_list() == [True, False]
 
     def test_dedupe_compares_lists_by_value(self, tmp_path):
         run = build(
@@ -555,7 +670,7 @@ class TestActions:
             scripts=["COLLATE > 'b' < ['a', 'c']", "DEDUPE"],
         )
         run.process()
-        assert run.data["b"].tolist() == [["x", "1"]]
+        assert run.data["b"].to_list() == [["x", "1"]]
 
 
 class TestDiagnose:
@@ -601,7 +716,7 @@ class TestPresence:
         rows = [["k", "a"], *[[str(i), c["text"]] for i, c in enumerate(cases)]]
         run = build(tmp_path, rows, source={"a": self.field(group)}, destination=self.RELIEF, scripts=self.SCRIPTS)
         run.process()
-        assert run.data["relief"].eq("present").fillna(False).tolist() == [c["outcome"] == "present" for c in cases]
+        assert run.data["relief"].eq("present").fill_null(False).to_list() == [c["outcome"] == "present" for c in cases]
 
     @pytest.mark.parametrize("name, text", HALTS)
     def test_a_cell_that_cannot_be_its_type_halts(self, tmp_path, name, text):
@@ -679,7 +794,7 @@ class TestBarkingAndDagenham:
     def test_a_relief_is_present_where_its_start_date_is(self):
         run = self.transform(declared=True)
         run.process()
-        types = [value or [] for value in run.data["occupierReliefType"].tolist()]
+        types = [value or [] for value in run.data["occupierReliefType"].to_list()]
         for name, term in self.RELIEFS.items():
             assert [term in held for held in types] == [bool(cell) for cell in self.cells(name)], name
 
@@ -715,14 +830,14 @@ class TestUsdate:
                 destination={"a": {"type": "date"}},
             )
         run.process()
-        assert [str(v)[:10] for v in run.data["a"].tolist()] == ["2024-04-13", "2024-04-13"]
+        assert [str(v)[:10] for v in run.data["a"].to_list()] == ["2024-04-13", "2024-04-13"]
 
 
 def test_a_run_leaves_an_action_policy_as_written(tmp_path):
     step = {"script": "NEW > 'a' < ['01/02/2024 3:30']", "policy": {"format": "dd/MM/yyyy h:mm"}}
     run = build(tmp_path, [["x"], ["1"]], destination={"a": {"type": "datetime"}}, scripts=[step])
     run.process()
-    assert str(run.data["a"].iloc[0]) == "2024-02-01 03:30:00"
+    assert str(run.data["a"][0]) == "2024-02-01 03:30:00"
     assert run.crosswalk.actions.get_all()[0].policy.format == "dd/MM/yyyy h:mm"
 
 

@@ -12,7 +12,7 @@ import io
 import json
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 import pytest
 
 import whyqd as qd
@@ -27,7 +27,7 @@ ROW = RowKeyParser.ROW
 UNDEFINED = {0x81, 0x8D, 0x8F, 0x90, 0x9D}
 
 
-def read(name: str, dialect: dict | None = None) -> tuple[qd.models.DataSourceModel, pd.DataFrame]:
+def read(name: str, dialect: dict | None = None) -> tuple[qd.models.DataSourceModel, pl.DataFrame]:
     datasource = qd.DataSourceDefinition()
     settings = {} if dialect is None else {"dialect": dialect}
     datasource.derive_model(source=SYNTHETIC / name, mimetype="CSV", **settings)
@@ -39,9 +39,9 @@ def windows_1252(data: bytes) -> str:
     return "".join(chr(b) if b in UNDEFINED else bytes([b]).decode("cp1252") for b in data)
 
 
-def rows(df: pd.DataFrame, names: list[str]) -> list[list[str | None]]:
-    assert df[ROW].tolist() == list(range(len(df)))
-    return [[None if pd.isna(c) else c for c in row] for row in df[names].values.tolist()]
+def rows(df: pl.DataFrame, names: list[str]) -> list[list[str | None]]:
+    assert df[ROW].to_list() == list(range(len(df)))
+    return [list(row) for row in df.select(names).rows()]
 
 
 def cells(rows: list[list[str]]) -> list[list[str | None]]:
