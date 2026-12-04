@@ -46,13 +46,21 @@ class ScriptParser:
         """The settings of the action a script names.
 
         Raises:
-          ValueError: If its first term names no action.
+          ValueError: If its first term names no action, or the script has no `>` or `<` to end that term.
         """
         name = self.get_action_name(script=script)
         action = self.get_action_model(action=name)
-        if not action:
-            raise ValueError(f"Term '{name} is not a recognised ACTION.")
-        return action
+        if action:
+            return action
+        if len(name.split()) > 1:
+            raise ValueError(
+                f"`{name}` has no `>` or `<`, so it names no action. Write it as `ACTION > destination < source`. "
+                "[whyqd:action-unknown]"
+            )
+        raise ValueError(
+            f"`{name}` is not an action. Start the step with one from `CrosswalkDefinition.catalogue()`. "
+            "[whyqd:action-unknown]"
+        )
 
     def get_action_name(self, *, script: str) -> str:
         """The action a script names: its first term, which is always there, before any destination or source."""
@@ -75,7 +83,7 @@ class ScriptParser:
           schema: One schema, or the source and destination, in the order they are searched.
 
         Raises:
-          ValueError: If no schema has the field.
+          ValueError: If no schema has the field, naming the term as written, each field's hex as its name.
         """
         if not isinstance(schema, list):
             schema = [schema]
@@ -84,12 +92,18 @@ class ScriptParser:
             field = s.fields.get(name=term)
             if field:
                 break
-        if not field:
-            e = f"Field name is not recognised from either of the source or destination schema fields ({term})."
-            if len(schema) == 1:
-                e = f"Field name is not recognised from the schema fields ({term})."
-            raise ValueError(e)
-        return field
+        if field:
+            return field
+        written = str(term)
+        for known in (f for s in schema for f in s.fields.get_all()):
+            written = written.replace(known.uuid.hex, known.name)
+        if len(schema) == 1:
+            raise ValueError(
+                f"`{written}` is not a field of `{schema[0].get.name}`. Name one of its fields. [whyqd:field-unknown]"
+            )
+        raise ValueError(
+            f"`{written}` is a field of neither schema. Name a source or destination field. [whyqd:field-unknown]"
+        )
 
     def generate_contents(self, *, text: str) -> Iterator[tuple[int, str]]:
         """Each bracketed part of `text`, as its depth and contents, innermost and rightmost first, after

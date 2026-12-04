@@ -158,7 +158,7 @@ class CRUDField(CRUDBase[FieldModel]):
                 terms = column.unique(maintain_order=True).to_list()
             if has_array or field.dtype == FieldType.ARRAY:
                 field.dtype = FieldType.ARRAY
-                items =(item for term in terms for item in (term if isinstance(term, list) else [term]))
+                items = (item for term in terms for item in (term if isinstance(term, list) else [term]))
                 terms = list(dict.fromkeys(items))
             field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]
 

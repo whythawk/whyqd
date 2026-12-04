@@ -185,11 +185,19 @@ class TestUnknownCategory:
 
     def test_diagnose_reports_an_uncoded_refusal_as_its_step(self):
         source, destination = categories()
-        stored = {"name": "c", "actions": [{"script": GOOD}, {"script": "RENAME > 'group' < ['nowhere']"}]}
+        stored = {"name": "c", "actions": [{"script": GOOD}, {"script": "DELETE_ROWS"}]}
         report = qd.CrosswalkDefinition().diagnose(
             crosswalk=stored, schema_source=source, schema_destination=destination
         )
         assert [(f.code, f.step) for f in report.findings] == [("step-refused", 1)]
+
+    def test_diagnose_reports_a_coded_refusal_by_its_code(self):
+        source, destination = categories()
+        stored = {"name": "c", "actions": [{"script": GOOD}, {"script": "RENAME > 'group' < ['nowhere']"}]}
+        report = qd.CrosswalkDefinition().diagnose(
+            crosswalk=stored, schema_source=source, schema_destination=destination
+        )
+        assert [(f.code, f.step) for f in report.findings] == [("field-unknown", 1)]
 
     def test_set_drops_the_steps_named(self):
         source, destination = categories()
