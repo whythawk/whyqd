@@ -8,6 +8,7 @@ from whyqd.models import (
     CatalogueModel,
     CrosswalkModel,
     CrosswalkReportModel,
+    DataSourceModel,
     FindingModel,
     ProposalModel,
     SchemaModel,
@@ -150,49 +151,56 @@ class CrosswalkDefinition(BaseDefinition):
 
         return CatalogueParser().build()
 
-    def validate(self) -> bool:
-        """Validate that all required fields are returned from the crosswalk, and that no step reads a field an earlier
-        step melted into rows.
+    def validate(self, *, data_source: DataSourceModel | dict | Path | str | None = None) -> bool:
+        """Refuse the crosswalk unless it is sound: every step parses, every required destination field is built, no
+        step reads a field an earlier step melted into rows, and, given a data source, every row a step names is in
+        its file. The refusal is `diagnose`'s first finding, saying how many it found.
+
+        Parameters:
+          data_source: The data source the crosswalk will run on, so the rows its steps name are checked.
 
         Raises:
-          ValueError: If required destination fields are not present in the crosswalk, or a step reads a melted field.
+          ValueError: If `diagnose` finds any fault.
 
         Returns:
-          A boolean `True` if successful.
+          A boolean `True` if the crosswalk is sound.
         """
-        required = self.crud.validate(required=True)
-        if required:
-            names = "`, `".join(f.name for f in required)
-            raise ValueError(
-                f"Crosswalk `{self.model.name}` has no step building required destination fields `{names}`. Add a step "
-                "for each. [whyqd:crosswalk-required]"
-            )
-        if melted := self.crud.melted():
-            names = FindingModel.listed([f"`{name}`" for name in melted], limit=None)
-            by = FindingModel.listed(sorted({f"`{action}`" for action in melted.values()}), limit=None)
-            them = "them" if len(melted) > 1 else "it"
-            raise ValueError(
-                f"Crosswalk `{self.model.name}` reads {names} after {by} turned {them} into rows. Move each step "
-                "reading one before it. [whyqd:field-pivoted]"
-            )
-        return True
+        report = self.diagnose(data_source=data_source)
+        if not report.findings:
+            return True
+        first, count = report.findings[0], len(report.findings)
+        if count == 1:
+            raise ValueError(str(first))
+        where = "" if first.step is None else f", at step {first.step}"
+        raise ValueError(
+            f"Crosswalk `{report.name}` has {count} faults. The first{where}: {first.message} Run `diagnose` to see "
+            f"each. [whyqd:{first.code}]"
+        )
 
     def diagnose(
         self,
         *,
-        crosswalk: CrosswalkModel | dict | Path | str,
+        crosswalk: CrosswalkModel | dict | Path | str | None = None,
         schema_source: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         schema_destination: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
+        data_source: DataSourceModel | dict | Path | str | None = None,
         propose: bool = False,
     ) -> CrosswalkReportModel:
-        """Each step of a saved crosswalk that loading it would refuse, found without refusing. Nothing is applied, and
-        this definition does not change: load the crosswalk with `set`'s `drop`, naming the steps to leave out.
+        """Every fault of a crosswalk, found without refusing and without running it: each step that does not parse,
+        each step reading a field an earlier step melted into rows, each required destination field no step builds,
+        and, given a data source, each step naming a row past the end of its file. Each finding names its step, but for
+        an unbuilt field, which has none. Nothing is applied, and this definition does not change: correct the steps,
+        or load a saved crosswalk with `set`'s `drop`, naming the steps to leave out.
 
         Parameters:
-          crosswalk: A saved crosswalk, by path, dictionary, or model.
+          crosswalk: A saved crosswalk, by path, dictionary, or model; without one, this crosswalk.
           schema_source: The source schema, where the crosswalk does not hold it.
           schema_destination: The destination schema, where the crosswalk does not hold it.
-          propose: Also propose, for each refused step, leaving it out.
+          data_source: The data source the crosswalk will run on, so the rows its steps name are checked.
+          propose: Also propose, for each step that does not parse, leaving it out.
+
+        Returns:
+          The report, its findings in the order of the steps, an unbuilt field's last.
 
         Raises:
           ValueError: Where a step's refusal carries no code, which is a fault in whyqd, not in the crosswalk.
@@ -201,12 +209,12 @@ class CrosswalkDefinition(BaseDefinition):
           ```python
           import whyqd as qd
 
-          report = qd.CrosswalkDefinition().diagnose(crosswalk=CROSSWALK_PATH, propose=True)
+          report = qd.CrosswalkDefinition().diagnose(crosswalk=CROSSWALK_PATH, data_source=DATASOURCE, propose=True)
           crosswalk = qd.CrosswalkDefinition()
           crosswalk.set(crosswalk=CROSSWALK_PATH, drop=[proposal.value for proposal in report.proposals])
           ```
         """
-        model = self.definitions.build(kind=CrosswalkModel, source=crosswalk)
+        model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
         checked = CrosswalkDefinition()
         checked.set(
             crosswalk=model.model_copy(update={"actions": []}),
@@ -214,9 +222,11 @@ class CrosswalkDefinition(BaseDefinition):
             schema_destination=schema_destination,
         )
         report = CrosswalkReportModel(name=model.name)
+        places = []
         for place, step in enumerate(model.actions or []):
             try:
-                checked.actions.parse(script=step.script)
+                checked.actions.add(term=step.model_copy())
+                places.append(place)
             except ValueError as e:
                 coded = PythonPatterns.MESSAGE.match(str(e))
                 if not coded:
@@ -227,4 +237,65 @@ class CrosswalkDefinition(BaseDefinition):
                     report.proposals.append(
                         ProposalModel(setting="drop", value=place, evidence=f"`{step.script}`: {message}")
                     )
+        report.findings += checked.whole(places=places, data_source=data_source)
+        report.findings.sort(key=lambda finding: (finding.step is None, finding.step or 0))
         return report
+
+    def whole(
+        self, *, places: list[int], data_source: DataSourceModel | dict | Path | str | None
+    ) -> list[FindingModel]:
+        """The faults of this crosswalk's steps taken together, each by the place `places` gives its step: a field read
+        after it was melted into rows, a row past the end of the data source's file, and a required destination field
+        no step builds."""
+        name, found = self.model.name, []
+
+        def fault(code: str, message: str, step: int | None = None) -> FindingModel:
+            return FindingModel(code=code, kind=FindingKind.FAULT, message=message, step=step)
+
+        for at, read in self.crud.melted().items():
+            names = FindingModel.listed([f"`{field}`" for field in read], limit=None)
+            by = FindingModel.listed(sorted({f"`{action}`" for action in read.values()}), limit=None)
+            them = "them" if len(read) > 1 else "it"
+            found.append(
+                fault(
+                    "field-pivoted",
+                    f"Step {places[at]} of crosswalk `{name}` reads {names} after {by} turned {them} into rows. Move "
+                    "it before that step.",
+                    places[at],
+                )
+            )
+        if data_source is not None and (named := self.crud.rows()):
+            source = (
+                data_source
+                if isinstance(data_source, DataSourceModel)
+                else self.definitions.build(kind=DataSourceModel, source=data_source)
+            )
+            if source.index is None:
+                found.append(
+                    fault(
+                        "rows-uncounted",
+                        f"`{source.name}` has no row count, so the rows the crosswalk names cannot be checked. Derive "
+                        "it again.",
+                    )
+                )
+            else:
+                for at, rows in named.items():
+                    if past := sorted({r for r in rows if not 0 <= r < source.index}):
+                        found.append(
+                            fault(
+                                "row-past-end",
+                                f"Step {places[at]} names rows {past} of `{source.name}`, which has {source.index}, "
+                                "numbered from 0. Check the rows it names.",
+                                places[at],
+                            )
+                        )
+        if required := self.crud.validate(required=True):
+            names = "`, `".join(field.name for field in required)
+            found.append(
+                fault(
+                    "crosswalk-required",
+                    f"Crosswalk `{name}` has no step building required destination fields `{names}`. Add a step for "
+                    "each.",
+                )
+            )
+        return found

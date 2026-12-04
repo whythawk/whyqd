@@ -128,7 +128,7 @@ class TransformDefinition(BaseDefinition):
         Raises:
           ConformanceError: If the table cannot conform to the destination schema, or under `strict` a value was read
             with something to check.
-          ValueError: If there are missing required destination fields in the crosswalk.
+          ValueError: If the crosswalk is not sound on this data source, as `CrosswalkDefinition.validate` says.
         """
         self.ready()
         # The package imports this module, so its version is read here, once it has loaded
@@ -137,9 +137,7 @@ class TransformDefinition(BaseDefinition):
         self.model.started = self.utc.now()
         self.model.ended = None
         self.model.whyqd = whyqd.__version__
-        # Validate crosswalk
-        self.crosswalk.validate()
-        self.bound(source=self.model.dataSource)
+        self.crosswalk.validate(data_source=self.model.dataSource)
         self.data = None
         self.data = self.conform(source=self.model.dataSource, strict=strict)
         self.model.ended = self.utc.now()
@@ -160,7 +158,8 @@ class TransformDefinition(BaseDefinition):
           The report.
 
         Raises:
-          ValueError: Without both a data source and a crosswalk, or where a required destination field is never built.
+          ValueError: Without both a data source and a crosswalk, or where the crosswalk is not sound on this data
+            source, as `CrosswalkDefinition.validate` says.
 
         Examples:
           ```python
@@ -176,8 +175,7 @@ class TransformDefinition(BaseDefinition):
 
         self.ready()
         held = self.report
-        self.crosswalk.validate()
-        self.bound(source=self.model.dataSource)
+        self.crosswalk.validate(data_source=self.model.dataSource)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
@@ -398,8 +396,7 @@ class TransformDefinition(BaseDefinition):
             v1 = self.reader.v1
             if v1.table(df=v1.read(source=output.path, mimetype=output.mime, preserve=output.preserve)) != table:
                 raise ValueError(changed)
-        self.crosswalk.validate()
-        self.bound(source=model)
+        self.crosswalk.validate(data_source=model)
         df = self.conform(source=model)
         if table is not None:
             if self.reader.v1.table(df=df.to_pandas()) != table:
@@ -412,27 +409,6 @@ class TransformDefinition(BaseDefinition):
             if not self.reader.reproduces(saved=output, path=path, again=again):
                 raise ValueError(unreproduced)
         return True
-
-    def bound(self, *, source: DataSourceModel) -> None:
-        """Refuse a row-level action naming a row past the end of the data source's file, by its `index`, since a
-        schema carried from another file holds no row count.
-
-        Raises:
-          ValueError: Naming the rows past its end, or where the data source has no row count to check them by.
-        """
-        named = self.crosswalk.crud.rows()
-        if not named:
-            return
-        if source.index is None:
-            raise ValueError(
-                f"`{source.name}` has no row count, so the rows the crosswalk names cannot be checked. Derive it "
-                "again. [whyqd:rows-uncounted]"
-            )
-        if past := sorted({r for r in named if not 0 <= r < source.index}):
-            raise ValueError(
-                f"The crosswalk names rows {past} of `{source.name}`, which has {source.index}, numbered from 0. "
-                "Check the rows each action names. [whyqd:row-past-end]"
-            )
 
     def save(
         self,
