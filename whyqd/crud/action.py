@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from collections.abc import Callable
 from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
@@ -269,17 +270,22 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 gone |= {name: step.action.name for name in names}
         return found
 
-    def transform_all(self, *, df: pl.DataFrame) -> pl.DataFrame:
+    def transform_all(
+        self, *, df: pl.DataFrame, each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None
+    ) -> pl.DataFrame:
         """The table with every step run on it in order, each destination column under `DESTINATION`.
 
         Parameters:
           df: The table.
+          each: Called after each step with its place, from 0, its script, and the table it left.
 
         Returns:
           The table.
         """
-        for script in self.get_all():
+        for place, script in enumerate(self.get_all()):
             df = self.transform(df=df, script=script)
+            if each:
+                each(place, script, df)
         return df
 
     def set_schema(
