@@ -11,6 +11,14 @@ class ActionKind(str, Enum):
     CATEGORY = "category"
 
 
+class MorphTerm(str, Enum):
+    """The lists a morph's script may take, as its `structure` names them."""
+
+    FIELDS = "fields"
+    ROWS = "rows"
+    SOURCE = "source"
+
+
 class TextOutput(str, Enum):
     """How many columns of text an action builds, so how many policies its step may declare to read them."""
 

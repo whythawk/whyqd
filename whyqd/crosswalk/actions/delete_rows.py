@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
+from whyqd.dtypes import MorphTerm
 
 if TYPE_CHECKING:
     import polars as pl
@@ -20,7 +21,7 @@ class Action(BaseMorphAction):
         self.name = "DELETE_ROWS"
         self.title = "Delete rows"
         self.description = "Delete the rows a list names by their row keys, in any order."
-        self.structure = ["rows"]
+        self.structure = [MorphTerm.ROWS]
 
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
         """The table without the rows whose row key the script names, a row past the table's end naming none."""

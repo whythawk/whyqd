@@ -17,10 +17,6 @@ FIXTURE = json.loads(
 PLACEHOLDER = re.compile(r"[0-9a-f]{32}")
 # Steps whose refusal is not yet coded, or a good step still refused: each leaves once that is fixed
 PENDING = {
-    "DEDUPE > ['label']",
-    "DELETE_ROWS",
-    "DELETE_ROWS < [[1, 2]]",
-    "UNITE > 'label' < '-'::['name', [CALCULATE < [+ 'amount']]]",
     "COLLATE > 'items' < ['name', [CALCULATE < [+ 'amount']]]",
     "SEPARATE > ['part_a', 'part_b'] < ';'::['name', 'joined']",
 }
@@ -82,3 +78,30 @@ class TestScript:
         hexed = f"{source.fields.get(name='name').uuid.hex} extra"
         with pytest.raises(ValueError, match=r"`name extra` is not a field of `faults-source`"):
             ScriptParser().get_schema_field(term=hexed, schema=source)
+
+
+class TestMorph:
+    @pytest.mark.parametrize(
+        "script, says",
+        [
+            ("DEDUPE > ['label']", r"`DEDUPE` takes no fields, but names some\. Remove them\."),
+            ("UNITE", r"`UNITE` names no fields\. Write them after `>` or `<`"),
+            ("DELETE_ROWS", r"`DELETE_ROWS` names no rows\. Write them after `<`, as `\[0, 1\]`\."),
+            ("DELETE_ROWS < [[1, 2]]", r"`DELETE_ROWS` reads one flat list, but finds one inside another"),
+            ("UNITE > 'label' < '-'::['name', ['joined']]", r"`UNITE` reads one flat list"),
+        ],
+    )
+    def test_each_refusal_says_what_to_do(self, script, says):
+        with pytest.raises(ValueError, match=says) as refused:
+            crosswalk().actions.parse(script=script)
+        assert not PLACEHOLDER.search(str(refused.value))
+
+
+class TestCategory:
+    def test_terms_nested_are_refused(self):
+        with pytest.raises(ValueError, match=r"`CATEGORISE` reads one flat list.*\[whyqd:nesting-refused\]"):
+            crosswalk().actions.parse(script="CATEGORISE > 'band'::'low' < 'group'::[['x'], 'y']")
+
+    def test_terms_unbracketed_are_refused_as_their_form(self):
+        with pytest.raises(ValueError, match=r"`CATEGORISE` lists no source terms.*\[whyqd:script-form\]"):
+            crosswalk().actions.parse(script="CATEGORISE > 'band'::'low' < 'group'::'x'")

@@ -185,7 +185,10 @@ class TestUnknownCategory:
 
     def test_diagnose_reports_an_uncoded_refusal_as_its_step(self):
         source, destination = categories()
-        stored = {"name": "c", "actions": [{"script": GOOD}, {"script": "DELETE_ROWS"}]}
+        stored = {
+            "name": "c",
+            "actions": [{"script": GOOD}, {"script": "COLLATE > 'group' < ['kind', [CALCULATE < [+ 'kind']]]"}],
+        }
         report = qd.CrosswalkDefinition().diagnose(
             crosswalk=stored, schema_source=source, schema_destination=destination
         )
