@@ -40,14 +40,67 @@ class TestWritten:
         crosswalk().actions.parse(script=step["script"])
 
 
+STORED = {"name": "faults", "actions": [{"script": step["script"]} for step in FIXTURE["steps"]]}
+# The destination field `code` is required and built by no step, a fault of the whole crosswalk, with no step
+UNBUILT = (None, "crosswalk-required")
+
+
+def expected(*whens: str) -> list[tuple[int | None, str]]:
+    return [(place, step["code"]) for place, step in enumerate(FIXTURE["steps"]) if step["when"] in whens]
+
+
+def faults_source() -> qd.DataSourceDefinition:
+    derived = qd.DataSourceDefinition()
+    derived.derive_model(
+        source=Path(__file__).resolve().parent / "data" / "crosswalk-faults" / "faults.csv", mimetype="csv"
+    )
+    return derived
+
+
+def diagnosed(**kwargs) -> list[tuple[int | None, str]]:
+    report = qd.CrosswalkDefinition().diagnose(
+        crosswalk=STORED, schema_source=FIXTURE["source"], schema_destination=FIXTURE["destination"], **kwargs
+    )
+    return [(finding.step, finding.code) for finding in report.findings]
+
+
 class TestDiagnosed:
-    def test_each_fault_written_is_found_by_its_code_at_its_step(self):
-        stored = {"name": "faults", "actions": [{"script": step["script"]} for step in FIXTURE["steps"]]}
-        report = qd.CrosswalkDefinition().diagnose(
-            crosswalk=stored, schema_source=FIXTURE["source"], schema_destination=FIXTURE["destination"]
-        )
-        expected = [(place, step["code"]) for place, step in enumerate(FIXTURE["steps"]) if step["when"] == "written"]
-        assert [(finding.step, finding.code) for finding in report.findings] == expected
+    def test_every_fault_but_the_rows_is_found_without_a_file(self):
+        rows = [step for step in expected("whole") if step[1] == "row-past-end"]
+        assert diagnosed() == [step for step in expected("written", "whole") if step not in rows] + [UNBUILT]
+
+    def test_with_its_file_the_rows_are_found_too(self):
+        assert diagnosed(data_source=faults_source().get) == expected("written", "whole") + [UNBUILT]
+
+    def test_a_file_with_no_row_count_is_found_once(self):
+        source = faults_source().get.model_copy(update={"index": None})
+        found = diagnosed(data_source=source)
+        assert found.count((None, "rows-uncounted")) == 1
+        assert not [step for step in found if step[1] == "row-past-end"]
+
+    def test_a_loaded_crosswalk_checks_itself(self):
+        loaded = crosswalk()
+        for step in FIXTURE["steps"]:
+            if step["when"] != "written":
+                loaded.actions.add(term=step["script"])
+        report = loaded.diagnose()
+        assert [finding.code for finding in report.findings] == ["field-pivoted", "crosswalk-required"]
+
+    def test_validate_refuses_naming_how_many_and_the_first(self):
+        loaded = crosswalk()
+        for step in FIXTURE["steps"]:
+            if step["when"] != "written":
+                loaded.actions.add(term=step["script"])
+        with pytest.raises(ValueError, match=r"has 3 faults\. The first, at step \d+:.*\[whyqd:field-pivoted\]$"):
+            loaded.validate(data_source=faults_source().get)
+
+    def test_validate_gives_a_lone_fault_as_it_is(self):
+        loaded = crosswalk()
+        loaded.actions.add(term="RENAME > 'label' < ['name']")
+        with pytest.raises(
+            ValueError, match=r"^Crosswalk `faults` has no step building.*\[whyqd:crosswalk-required\]$"
+        ):
+            loaded.validate()
 
     def test_a_refusal_with_no_code_is_raised_not_reported(self, monkeypatch):
         def bare(self, *, script):
