@@ -8,6 +8,7 @@ from .category import CategoryModel
 from .dialect import DialectModel
 from .profile import ProfileModel
 from .report import CrosswalkReportModel, FindingModel, ProposalModel, ReportModel, SettingModel
+from .preview import PreviewModel, PreviewStepModel
 from .policy import NumberFormatModel, PolicyModel, RulesModel
 from .column import ColumnModel
 from .actionscript import ActionScriptModel
