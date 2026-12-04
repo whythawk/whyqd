@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import ClassVar
 
-from whyqd.dtypes import FieldType, TextOutput
+from whyqd.dtypes import ActionKind, FieldType, TextOutput
 
 
 class BaseAction:
@@ -10,6 +10,7 @@ class BaseAction:
     defaults to the action doing none of these; an action sets those it does.
 
     Attributes:
+      kind: What it works on, set by its base: fields, the table's rows, or a field's categories.
       templates: Its script's forms, each term named for what it holds.
       examples: Scripts it parses, as a wrangler would write them.
       reads_as: The type it reads each source as, whatever the source schema declares.
@@ -27,6 +28,7 @@ class BaseAction:
       ```
     """
 
+    kind: ClassVar[ActionKind | None] = None
     templates: ClassVar[tuple[str, ...]] = ()
     examples: ClassVar[tuple[str, ...]] = ()
     reads_as: ClassVar[FieldType | None] = None
