@@ -10,19 +10,15 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Remove all duplicated rows from a DataFrame, keeping the first of each. A row is judged on its values alone, never
-    the row key, which makes every row unique.
+    """A row is judged on its values alone, never the row key, which makes every row unique."""
 
-    !!! tip "Script template"
-        ```python
-        "DEDUPE"
-        ```
-    """
+    templates = ("DEDUPE",)
+    examples = templates
 
     def __init__(self) -> None:
         self.name = "DEDUPE"
         self.title = "Deduplicate"
-        self.description = "Remove all duplicated rows from a DataFrame."
+        self.description = "Remove every duplicated row from a table, keeping the first of each."
         self.structure = []
 
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:

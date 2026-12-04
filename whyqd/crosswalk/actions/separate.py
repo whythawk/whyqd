@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
-from whyqd.dtypes import TextOutput
+from whyqd.dtypes import MorphTerm, TextOutput
 
 if TYPE_CHECKING:
     import polars as pl
@@ -11,72 +11,65 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Separate the string values in a single column into any number of new columns on a specified key.
+    """`'by'` can be any text but `::`, which the script itself uses. A cell that splits into more parts than there are
+    destinations is refused. `SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']` will
+    transform:
 
-    !!! tip "Script template"
-        ```python
-        "SEPARATE > ['destination_field_1', 'destination_field_2', etc. ] < 'by'::['source_field']"
-        ```
+    | ID | separate_column         |
+    |:---|:------------------------|
+    | 2  | Dogs;;Cats;;Fish        |
+    | 3  | Cats;;Bats;;Hats;;Mats  |
+    | 4  | Sharks;;Crabs           |
 
-        Where `'by'` can be any `string` with one **MAJOR** caveat. Since `::` is used in the query, you **cannot** use
-        it for separating.
+    Into:
 
-    !!! example
-        ```python
-        "SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']"
-        ```
-
-        Will transform:
-
-        | ID | separate_column         |
-        |:---|:------------------------|
-        | 2  | Dogs;;Cats;;Fish        |
-        | 3  | Cats;;Bats;;Hats;;Mats  |
-        | 4  | Sharks;;Crabs           |
-
-        Bitwise into each destination field. If more fields are required than are assigned, will raise an error.
-
-        | ID | separate_column         | new_1 | new_2 | new_3 | new_4 |
-        |:---|:------------------------|:------|:------|:------|:------|
-        | 2  | Dogs;;Cats;;Fish        |Dogs   | Cats  | Fish  |       |
-        | 3  | Cats;;Bats;;Hats;;Mats  |Cats   | Bats  | Hats  | Mats  |
-        | 4  | Sharks;;Crabs           |Sharks | Crabs |       |       |
-
-        You will need a different strategy if separation results in more categories than you have destination fields for.
+    | ID | separate_column         | new_1 | new_2 | new_3 | new_4 |
+    |:---|:------------------------|:------|:------|:------|:------|
+    | 2  | Dogs;;Cats;;Fish        |Dogs   | Cats  | Fish  |       |
+    | 3  | Cats;;Bats;;Hats;;Mats  |Cats   | Bats  | Hats  | Mats  |
+    | 4  | Sharks;;Crabs           |Sharks | Crabs |       |       |
     """
 
+    templates = ("SEPARATE > ['destination_field_1', 'destination_field_2', etc.] < 'by'::['source_field']",)
+    examples = ("SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']",)
     outputs = TextOutput.PER_FIELD
 
     def __init__(self):
         self.name = "SEPARATE"
         self.title = "Separate strings"
-        self.description = (
-            "Separate the string values in a single column into any number of new columns on a specified key."
-        )
-        self.structure = ["fields"]
+        self.description = "Split the text of one source field at a separator, a part into each destination field."
+        self.structure = [MorphTerm.FIELDS]
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
-        """The source split by `by`, as written, each part into its destination in order, a cell with fewer parts
-        empty in the rest; a null passes through as a null in every destination. A source with one part at most is
-        left unsplit, its destinations unwritten.
+    def validate(self, *, step: MorphStepModel) -> bool:
+        """Whether the step gives a separator and a single source to split.
 
         Raises:
-          ValueError: If the step gives no separator, or more than one source, or its destinations do not number the
-            most parts a cell splits into.
+          ValueError: If it gives no separator, or more than one source.
         """
         from whyqd.models import FindingModel
 
-        destination, source, by = step.destination or [], step.source, step.source_param
-        names = FindingModel.listed([f"`{field.name}`" for field in source], limit=None)
-        if not by:
+        names = FindingModel.listed([f"`{field.name}`" for field in step.source or []], limit=None)
+        if not step.source_param:
             raise ValueError(
                 f"`SEPARATE` of {names} gives no separator. Write one before its source, as `';'::['field']`. "
                 "[whyqd:step-structure]"
             )
-        if len(source) != 1:
+        if len(step.source or []) != 1:
             raise ValueError(
                 f"`SEPARATE` reads {names}, but splits one field. Name a single source. [whyqd:step-structure]"
             )
+        return True
+
+    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+        """The source split by `by`, as written, each part into its destination in order, a cell with fewer parts
+        empty in the rest; a null passes through as a null in every destination. A source with one part at most is
+        left unsplit, its destinations unwritten. The step's separator and single source are checked as it is
+        written, by `validate`.
+
+        Raises:
+          ValueError: If its destinations do not number the most parts a cell splits into.
+        """
+        destination, source, by = step.destination or [], step.source, step.source_param
         parts = df[source[0].name].str.split(by)
         most = parts.list.len().max() or 1
         if most == 1:

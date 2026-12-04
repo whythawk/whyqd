@@ -183,13 +183,13 @@ class TestUnknownCategory:
         (proposal,) = report.proposals
         assert (proposal.setting, proposal.value) == ("drop", finding.step)
 
-    def test_diagnose_reports_an_uncoded_refusal_as_its_step(self):
+    def test_diagnose_reports_a_coded_refusal_by_its_code(self):
         source, destination = categories()
         stored = {"name": "c", "actions": [{"script": GOOD}, {"script": "RENAME > 'group' < ['nowhere']"}]}
         report = qd.CrosswalkDefinition().diagnose(
             crosswalk=stored, schema_source=source, schema_destination=destination
         )
-        assert [(f.code, f.step) for f in report.findings] == [("step-refused", 1)]
+        assert [(f.code, f.step) for f in report.findings] == [("field-unknown", 1)]
 
     def test_set_drops_the_steps_named(self):
         source, destination = categories()
@@ -289,6 +289,17 @@ class TestNestedScripts:
         df = numbers().actions.transform(df=pl.DataFrame(self.FRAME), script=NESTED)
         assert df[f"{CRUDAction.DESTINATION}x"].to_list() == [6.0]
         assert df[f"{CRUDAction.NESTED}3"].to_list() == [5.0]
+
+    def test_a_nested_script_is_collated_beside_a_field(self):
+        script = "COLLATE > 'x' < ['a', [CALCULATE < [+ 'b', + 'c']]]"
+        df = numbers().actions.transform(df=pl.DataFrame(self.FRAME), script=script)
+        assert df[f"{CRUDAction.NESTED}1"].to_list() == [5.0]
+        (collated,) = df[f"{CRUDAction.DESTINATION}x"].to_list()
+        assert len(collated) == 2 and collated[0] == "1"
+
+    def test_a_list_inside_a_collation_is_refused(self):
+        with pytest.raises(ValueError, match=r"`COLLATE` finds a list.*\[whyqd:step-structure\]"):
+            numbers().actions.parse(script="COLLATE > 'x' < ['a', ['b', 'c']]")
 
     def test_a_script_nested_two_deep_runs(self):
         script = "CALCULATE > 'x' < [+ 'a', - [CALCULATE < [+ 'b', + [CALCULATE < [+ 'c', + 'c']]]]]"

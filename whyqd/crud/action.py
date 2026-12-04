@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from collections.abc import Callable
 from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
@@ -235,10 +236,15 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         """A field a step writes, under `DESTINATION`."""
         return field.model_copy(update={"name": f"{self.DESTINATION}{field.name}"})
 
-    def rows(self) -> list[int]:
-        """Every row a step names, a morph's or a pivot's header rows, in script order."""
-        steps = [self.parse(script=script) for script in self.get_all()]
-        return [r for step in steps if isinstance(step, (MorphStepModel, CategoryStepModel)) for r in step.rows or []]
+    def rows(self) -> dict[int, list[int]]:
+        """The rows each step names, a morph's or a pivot's header rows, by the step's place among the steps, from
+        0; a step naming none is left out."""
+        found = {}
+        for place, script in enumerate(self.get_all()):
+            step = self.parse(script=script)
+            if isinstance(step, (MorphStepModel, CategoryStepModel)) and step.rows:
+                found[place] = step.rows
+        return found
 
     def flatten(self, terms) -> list:
         """A step's source terms, however deep an action nested them."""
@@ -250,29 +256,36 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             return [found for term in terms for found in self.flatten(term)]
         return [terms]
 
-    def melted(self) -> dict[str, str]:
-        """Each field a step reads after an earlier step melted it into rows, with the action that melted it."""
+    def melted(self) -> dict[int, dict[str, str]]:
+        """The fields each step reads after an earlier step melted them into rows, each with the action that melted
+        it, by the reading step's place among the steps, from 0; a step reading none is left out."""
         gone, found = {}, {}
-        for script in self.get_all():
+        for place, script in enumerate(self.get_all()):
             step = self.parse(script=script)
             action = self.parser.get_action_class(actn=step.action)
             names = [term.name for term in self.flatten(step.source) if isinstance(term, FieldModel)]
-            found |= {name: gone[name] for name in names if name in gone}
+            if read := {name: gone[name] for name in names if name in gone}:
+                found[place] = read
             if action.melts:
                 gone |= {name: step.action.name for name in names}
         return found
 
-    def transform_all(self, *, df: pl.DataFrame) -> pl.DataFrame:
+    def transform_all(
+        self, *, df: pl.DataFrame, each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None
+    ) -> pl.DataFrame:
         """The table with every step run on it in order, each destination column under `DESTINATION`.
 
         Parameters:
           df: The table.
+          each: Called after each step with its place, from 0, its script, and the table it left.
 
         Returns:
           The table.
         """
-        for script in self.get_all():
+        for place, script in enumerate(self.get_all()):
             df = self.transform(df=df, script=script)
+            if each:
+                each(place, script, df)
         return df
 
     def set_schema(

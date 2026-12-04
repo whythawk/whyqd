@@ -2,6 +2,7 @@
 from __future__ import annotations
 import tempfile
 import warnings
+from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
 
@@ -12,6 +13,8 @@ from whyqd.models import (
     DataSourceModel,
     FieldModel,
     FindingModel,
+    PreviewModel,
+    PreviewStepModel,
     ReportModel,
     TransformModel,
 )
@@ -128,7 +131,7 @@ class TransformDefinition(BaseDefinition):
         Raises:
           ConformanceError: If the table cannot conform to the destination schema, or under `strict` a value was read
             with something to check.
-          ValueError: If there are missing required destination fields in the crosswalk.
+          ValueError: If the crosswalk is not sound on this data source, as `CrosswalkDefinition.validate` says.
         """
         self.ready()
         # The package imports this module, so its version is read here, once it has loaded
@@ -137,9 +140,7 @@ class TransformDefinition(BaseDefinition):
         self.model.started = self.utc.now()
         self.model.ended = None
         self.model.whyqd = whyqd.__version__
-        # Validate crosswalk
-        self.crosswalk.validate()
-        self.bound(source=self.model.dataSource)
+        self.crosswalk.validate(data_source=self.model.dataSource)
         self.data = None
         self.data = self.conform(source=self.model.dataSource, strict=strict)
         self.model.ended = self.utc.now()
@@ -160,7 +161,8 @@ class TransformDefinition(BaseDefinition):
           The report.
 
         Raises:
-          ValueError: Without both a data source and a crosswalk, or where a required destination field is never built.
+          ValueError: Without both a data source and a crosswalk, or where the crosswalk is not sound on this data
+            source, as `CrosswalkDefinition.validate` says.
 
         Examples:
           ```python
@@ -176,8 +178,7 @@ class TransformDefinition(BaseDefinition):
 
         self.ready()
         held = self.report
-        self.crosswalk.validate()
-        self.bound(source=self.model.dataSource)
+        self.crosswalk.validate(data_source=self.model.dataSource)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
@@ -197,6 +198,88 @@ class TransformDefinition(BaseDefinition):
                 elif found is not None:
                     report.proposals.append(found)
         return report
+
+    def preview(self, *, rows: int = settings.PREVIEW_ROWS) -> PreviewModel:
+        """The run, step by step, on the first rows after each, so a script is corrected rather than guessed at. Each
+        step runs on the whole table, as `process` runs it, and is then cut to `rows`. Building nothing and changing
+        nothing here: `data` and `report` stay as they were.
+
+        Each step shows the row key, the source fields it read, and the destination fields it wrote, by their own
+        names; a field both read and written shows as written. Then the conformed table and the run's report, or, where
+        the run halts, the report saying why. A step refused at the run, such as a cell splitting into more parts than
+        `SEPARATE` names, stops the preview there, every step before it shown.
+
+        Parameters:
+          rows: How many of the first rows to show after each step.
+
+        Returns:
+          The preview.
+
+        Raises:
+          ValueError: Without both a data source and a crosswalk, or where the crosswalk is not sound on this data
+            source, as `CrosswalkDefinition.validate` says.
+
+        Examples:
+          ```python
+          import whyqd as qd
+
+          transform = qd.TransformDefinition(crosswalk=CROSSWALK, data_source=DATASOURCE)
+          preview = transform.preview(rows=5)
+          for step in preview.steps:
+              print(step.step, step.script, step.height)
+              print(step.frame)
+          ```
+        """
+        import polars as pl
+
+        from whyqd.config.patterns import PythonPatterns
+        from whyqd.sources.row_key import RowKeyParser
+
+        self.ready()
+        self.crosswalk.validate(data_source=self.model.dataSource)
+        crud, row_key, preview = self.crosswalk.crud, RowKeyParser(), PreviewModel()
+
+        def kept(place: int, script: ActionScriptModel, df: pl.DataFrame) -> None:
+            step = crud.parse(script=script)
+            read = list(dict.fromkeys(term.name for term in crud.flatten(step.source) if isinstance(term, FieldModel)))
+            written = step.destination if isinstance(step.destination, list) else [step.destination]
+            wrote = [field.name for field in written if field is not None]
+            shown = [pl.col(column) for column in df.columns if row_key.is_part(column)]
+            shown += [pl.col(name) for name in read if name in df.columns and name not in wrote]
+            shown += [
+                pl.col(f"{crud.DESTINATION}{name}").alias(name)
+                for name in wrote
+                if f"{crud.DESTINATION}{name}" in df.columns
+            ]
+            preview.steps.append(
+                PreviewStepModel(
+                    step=place,
+                    script=script.script,
+                    read=read,
+                    wrote=wrote,
+                    height=df.height,
+                    frame=df.head(rows).select(shown),
+                )
+            )
+
+        held = self.report
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                preview.conformed = self.conform(source=self.model.dataSource, each=kept).head(rows)
+            preview.report = self.report
+        except ConformanceError as e:
+            preview.report = e.report
+        except ValueError as e:
+            coded = PythonPatterns.MESSAGE.match(str(e))
+            if not coded:
+                raise
+            preview.refusal = FindingModel(
+                code=coded.group(2), kind=FindingKind.FAULT, message=coded.group(1), step=len(preview.steps)
+            )
+        finally:
+            self.report = held
+        return preview
 
     def ready(self) -> None:
         """Refuse to run without both a data source and a crosswalk.
@@ -228,9 +311,16 @@ class TransformDefinition(BaseDefinition):
                 found[field.name] = field.dtype
         return found
 
-    def conform(self, *, source: DataSourceModel, strict: bool = False) -> pl.DataFrame:
+    def conform(
+        self,
+        *,
+        source: DataSourceModel,
+        strict: bool = False,
+        each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None,
+    ) -> pl.DataFrame:
         """The table the crosswalk builds from `source`, conforming to the destination schema, or a halt that leaves its
-        reasons in `report`. Under `strict`, every warning is a fault.
+        reasons in `report`. Under `strict`, every warning is a fault. `each` is called after each step, as
+        `CRUDAction.transform_all` calls it.
 
         Raises:
           ConformanceError: If the table cannot conform.
@@ -247,7 +337,7 @@ class TransformDefinition(BaseDefinition):
         df = conformance.source(
             table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
         )
-        df = self.crosswalk.crud.transform_all(df=df)
+        df = self.crosswalk.crud.transform_all(df=df, each=each)
         conformance.settle_source(df=df, read_fields=read_fields)
         row_key = [c for c in df.columns if conformance.row_key.is_part(c)]
         prefix = self.crosswalk.crud.DESTINATION
@@ -398,8 +488,7 @@ class TransformDefinition(BaseDefinition):
             v1 = self.reader.v1
             if v1.table(df=v1.read(source=output.path, mimetype=output.mime, preserve=output.preserve)) != table:
                 raise ValueError(changed)
-        self.crosswalk.validate()
-        self.bound(source=model)
+        self.crosswalk.validate(data_source=model)
         df = self.conform(source=model)
         if table is not None:
             if self.reader.v1.table(df=df.to_pandas()) != table:
@@ -412,27 +501,6 @@ class TransformDefinition(BaseDefinition):
             if not self.reader.reproduces(saved=output, path=path, again=again):
                 raise ValueError(unreproduced)
         return True
-
-    def bound(self, *, source: DataSourceModel) -> None:
-        """Refuse a row-level action naming a row past the end of the data source's file, by its `index`, since a
-        schema carried from another file holds no row count.
-
-        Raises:
-          ValueError: Naming the rows past its end, or where the data source has no row count to check them by.
-        """
-        named = self.crosswalk.crud.rows()
-        if not named:
-            return
-        if source.index is None:
-            raise ValueError(
-                f"`{source.name}` has no row count, so the rows the crosswalk names cannot be checked. Derive it "
-                "again. [whyqd:rows-uncounted]"
-            )
-        if past := sorted({r for r in named if not 0 <= r < source.index}):
-            raise ValueError(
-                f"The crosswalk names rows {past} of `{source.name}`, which has {source.index}, numbered from 0. "
-                "Check the rows each action names. [whyqd:row-past-end]"
-            )
 
     def save(
         self,

@@ -303,7 +303,11 @@ class PolicyModel(BaseModel):
                 f"Field `{name}` needs `rules.yearStart` with a `yy` pattern, and only then: `yy` does not say which "
                 "century. Declare both, or neither. [whyqd:policy-year-start]"
             )
-        if every & grammar.NAME_FIELDS and not rules.language and not (rules.monthNames and grammar.WEEKDAY not in str(every)):
+        if (
+            every & grammar.NAME_FIELDS
+            and not rules.language
+            and not (rules.monthNames and grammar.WEEKDAY not in str(every))
+        ):
             raise ValueError(
                 f"Field `{name}` has names in its pattern, so it needs `rules.language`, such as `de`, to say which "
                 "names they are. [whyqd:policy-names]"

@@ -51,7 +51,7 @@ class CategoryParser(SchemaPairParser):
                 all_uniques = source.constraints.category
                 assigned = []
                 failed = []
-                assigned_uniques = self.get_assigned_uniques(text=terms.source_category)
+                assigned_uniques = self.get_assigned_uniques(text=terms.source_category, action=action.name)
                 for c in assigned_uniques:
                     category = self.get_schema_field_category(field=source, term=c, is_source=True)
                     if category:
@@ -208,15 +208,19 @@ class CategoryParser(SchemaPairParser):
         """The schema a term belongs to, as a message names it."""
         return "source" if is_source else "destination"
 
-    def get_assigned_uniques(self, *, text: str) -> list[str]:
+    def get_assigned_uniques(self, *, text: str, action: str) -> list[str]:
         """The terms of a flat bracketed list, each as its literal.
 
         Raises:
-          ValueError: If the list is nested.
+          ValueError: If the terms are not in brackets, or the list is nested.
         """
         terms = list(self.parser.generate_contents(text=text))
+        if not terms:
+            raise ValueError(
+                f"`{action}` lists no source terms. Write them in brackets, as `'field'::['term']`. [whyqd:script-form]"
+            )
         if len(terms) != 1:
-            raise ValueError(f"Category assignment actions must not be nested. ({text}).")
+            raise ValueError(self.flat_only(action=action))
         return [
             self.parser.get_literal(text=t)
             for t in self.parser.get_split_terms(script=terms[0][1], by=self.parser.TERMS, maxsplit=-1)

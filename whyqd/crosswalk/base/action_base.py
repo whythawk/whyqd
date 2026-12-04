@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from typing import List, Union, TYPE_CHECKING
 
 from whyqd.crosswalk.base.action import BaseAction
+from whyqd.dtypes import ActionKind
 
 if TYPE_CHECKING:
     import polars as pl
@@ -28,6 +29,8 @@ class BaseSchemaAction(BaseAction):
 
     Where the structure of the source array is defined by the ACTION.
     """
+
+    kind = ActionKind.SCHEMA
 
     def __init__(self) -> None:
         self.name = ""
