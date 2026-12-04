@@ -15,22 +15,10 @@ FIXTURE = json.loads(
 )
 # A placeholder a parser gives a name while it splits a script, which no message may show
 PLACEHOLDER = re.compile(r"[0-9a-f]{32}")
-# Steps whose refusal is not yet coded, or a good step still refused: each leaves once that is fixed
-PENDING = {
-    "SEPARATE > ['part_a', 'part_b'] < ';'::['name', 'joined']",
-}
 
 
 def steps(when: str | None) -> list:
-    return [
-        pytest.param(
-            step,
-            id=step["script"],
-            marks=pytest.mark.xfail(strict=True) if step["script"] in PENDING else (),
-        )
-        for step in FIXTURE["steps"]
-        if step["when"] == when
-    ]
+    return [pytest.param(step, id=step["script"]) for step in FIXTURE["steps"] if step["when"] == when]
 
 
 def crosswalk() -> qd.CrosswalkDefinition:

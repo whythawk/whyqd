@@ -76,7 +76,7 @@ class MorphParser(SchemaPairParser):
             raise ValueError(
                 f"`{action.name}` names no rows. Write them after `<`, as `[0, 1]`. [whyqd:step-structure]"
             )
-        return MorphStepModel(
+        step = MorphStepModel(
             action=action.settings,
             destination=destination,
             source=source,
@@ -84,6 +84,8 @@ class MorphParser(SchemaPairParser):
             source_param=source_param,
             destination_param=destination_param,
         )
+        action.validate(step=step)
+        return step
 
     def get_morph_struts(self, *, term: str, action: BaseMorphAction) -> list[str]:
         """A bracketed list's terms, or a lone term as a list of one.
