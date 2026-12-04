@@ -11,34 +11,18 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """
-    Take the source field's values as the destination field's. The source stays as read, for any later step.
+    """The source stays as read, for any later step, and only the first source is used. The most common action, since
+    many source and destination fields mean the same thing under different names."""
 
-    !!! tip "Script template"
-        ```python
-        "RENAME > 'destination_field' < ['source_field']"
-        ```
-
-        Where only the first `source_field` will be used.
-
-    This - ideally - is the most commonly-used script action as many source and destination fields have the same intention
-    but different names.
-
-    !!! example
-        ```python
-        "RENAME > 'occupant_name' < ['Primary Liable party name']"
-        ```
-    """
-
+    templates = ("RENAME > 'destination_field' < ['source_field']",)
+    examples = ("RENAME > 'occupant_name' < ['Primary Liable party name']",)
     maps_directly = True
 
     def __init__(self) -> None:
         super().__init__()
         self.name = "RENAME"
         self.title = "Rename"
-        self.description = (
-            "Rename an existing field to conform to a schema name. Only valid where a single field is provided."
-        )
+        self.description = "Take a source field's values as a destination field's."
         self.structure = [FieldModel]
 
     def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:

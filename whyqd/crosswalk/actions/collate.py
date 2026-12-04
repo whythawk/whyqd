@@ -11,43 +11,31 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
+    """The order of the sources is the order of the items, and `~` holds a place with an empty item. Collating several
+    corresponding columns (a date, a description, and a value for each of four reliefs, say) gives arrays of the same
+    length, which a table pivots together into rows by Polars' `explode`, each relief its own row:
+
+    ```python
+    "CATEGORISE > 'laReliefExemptionType'::'mandatory' < 'Mandatory Relief Code'::['MANDATORY 80%']"
+    "CATEGORISE > 'laReliefExemptionType'::'discretionary' < 'Discretionary Relief Code'::['20%']"
+    df = df.explode(["laReliefExemptionType", "laReliefExemptionAmount"])
+    ```
     """
-    Collate a list of source fields into an array of corresponding values in a destination field.
 
-    !!! tip "Script template"
-        ```python
-        "COLLATE > 'destination_field' < ['source_field', 'source_field', etc.]"
-        ```
-
-        Where the order of collation is important and is used to create an array (list) of values from corresponding sources.
-        Any missing values will be included as `None`.
-
-    This can be used as part of a process which will permit multiple corresponding columns (e.g. a `date`, `description`,
-    `value` sequence) to each be placed in an array, and then pivoted using `df.explode`.
-
-    !!! example
-        ```python
-        "COLLATE > 'laReliefExemptionAmount' < ['Mandatory Relief Amount', 'Discretionary Relief Amount', 'Additional Relief Amount', 'Small Business Rate Relief Amount']"
-        ```
-        This could be sequenced with:
-        ```python
-        "CATEGORISE > 'laReliefExemptionType'::'mandatory' < 'Mandatory Relief Code'::['COMMUNITY AMATEUR SPORTS CLUB RELIEFM','MANDATORY 80%']"
-        "CATEGORISE > 'laReliefExemptionType'::'discretionary' < 'Discretionary Relief Code'::['20%']"
-        "CATEGORISE > 'laReliefExemptionType'::'retail' < 'Additional Relief Code'::['RETAIL SCHEME']"
-        "CATEGORISE > 'laReliefExemptionType'::'small_business' < 'Small Business Rate Relief'::['yes']"
-        ```
-        This creates two arrays, each with four elements, and permits the following `pandas` transform:
-        ```python
-        df = df.explode(["laReliefExemptionType","laReliefExemptionAmount"])
-        ```
-    """
+    templates = ("COLLATE > 'destination_field' < ['source_field', ~, 'source_field', etc.]",)
+    examples = (
+        "COLLATE > 'laReliefExemptionAmount' < ['Mandatory Relief Amount', 'Discretionary Relief Amount', "
+        "'Additional Relief Amount', 'Small Business Rate Relief Amount']",
+        "COLLATE > 'laReliefExemptionAmount' < ['Mandatory Relief Amount', ~, 'Additional Relief Amount']",
+    )
 
     def __init__(self) -> None:
         super().__init__()
         self.name = "COLLATE"
         self.title = "Collate"
         self.description = (
-            "Collate a list of source fields into an array of corresponding values in a destination field."
+            "Collate source fields, in order, into an array in a destination field, a missing value kept as an empty "
+            "item."
         )
         self.structure = [ModifierModel, FieldModel]
 

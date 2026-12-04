@@ -10,6 +10,8 @@ class BaseAction:
     defaults to the action doing none of these; an action sets those it does.
 
     Attributes:
+      templates: Its script's forms, each term named for what it holds.
+      examples: Scripts it parses, as a wrangler would write them.
       reads_as: The type it reads each source as, whatever the source schema declares.
       dated: Its sources come in pairs, each value with the date beside it, and only the dates are read as `reads_as`.
       maps_directly: Its destination takes a source's value as it is, so the two fields' types must agree.
@@ -25,6 +27,8 @@ class BaseAction:
       ```
     """
 
+    templates: ClassVar[tuple[str, ...]] = ()
+    examples: ClassVar[tuple[str, ...]] = ()
     reads_as: ClassVar[FieldType | None] = None
     dated: ClassVar[bool] = False
     maps_directly: ClassVar[bool] = False

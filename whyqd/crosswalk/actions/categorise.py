@@ -5,30 +5,23 @@ from whyqd.crosswalk.base import BaseCategoryAction
 
 
 class Action(BaseCategoryAction):
-    """Associate category terms in a source data field to a specific categorical term in a destination field. If there
-     are numerous source and destination terms, then individual scripts are needed for each.
+    """Each destination term takes a step of its own.
 
-    !!! tip "Script template"
-         ```python
-         "CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term']"
-         ```
-
-         - If `destination_term` is a boolean (`True` or `False`) then `source_term` hits will assign that boolean value.
-         - If `source_term` is a boolean (`True` or `False`) then any value in that column will be assigned `True` or
-           `False` and convey the `destination_term` value.
-           If the `source_term` is boolean, then there **must** only be one source term.
-
-    !!! example
-        ```python
-        "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', 'Mandatory']"
-        ```
+    - If `destination_term` is a boolean (`True` or `False`), each source term found assigns that boolean.
+    - If `source_term` is a boolean, any value in the source assigns `True`, and none `False`, conveying the
+      `destination_term`; a boolean source term stands alone.
     """
 
+    templates = ("CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term']",)
+    examples = (
+        "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', "
+        "'Mandatory']",
+    )
     cites_correspondence = True
 
     def __init__(self) -> None:
         super().__init__()
         self.name = "CATEGORISE"
         self.title = "Categorise"
-        self.description = "Associate category terms in a source data field to a specific categorical term in a destination field. If there are numerous source and destination terms, then individual scripts are needed for each."
+        self.description = "Map terms of a source field to one term of a destination field."
         self.structure = ["boolean", "unique"]
