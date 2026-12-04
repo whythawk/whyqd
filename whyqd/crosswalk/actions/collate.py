@@ -44,23 +44,19 @@ class Action(BaseSchemaAction):
         return [ModifierModel(**{"name": "~", "title": "Spacer"})]
 
     def validate(self, *, destination: FieldModel, source: list) -> bool:
-        """
-        Validate that script source structure conforms to the ACTION structure.
+        """Whether each source term is a field, a nested step, or a spacer, in any order and number, unlike the
+        structure's fixed groups that other actions read.
 
-        Returns
-        -------
-        bool
+        Raises:
+          ValueError: If a term is a list of terms, which a collation cannot hold.
         """
-        if not isinstance(source, list):
-            raise ValueError(f"Action source script does not conform to required structure. ({source})")
+        from whyqd.models import SchemaStepModel
+
         for term in source:
-            # Loops through the phrasing of the structure, and checks that each term is as expected
-            # does not check that the actual terms match, though
-            if isinstance(term, tuple(self.structure)):
-                continue
-            else:
+            if not isinstance(term, (*self.structure, SchemaStepModel)):
                 raise ValueError(
-                    f"Source structure ({term}) doesn't conform to ACTION structure requirements ({self.structure})."
+                    "`COLLATE` finds a list where it takes a field, a nested step, or `~`. Write each term on its "
+                    "own. [whyqd:step-structure]"
                 )
         return True
 
