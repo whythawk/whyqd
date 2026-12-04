@@ -11,48 +11,33 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Separate the string values in a single column into any number of new columns on a specified key.
+    """`'by'` can be any text but `::`, which the script itself uses. A cell that splits into more parts than there are
+    destinations is refused. `SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']` will
+    transform:
 
-    !!! tip "Script template"
-        ```python
-        "SEPARATE > ['destination_field_1', 'destination_field_2', etc. ] < 'by'::['source_field']"
-        ```
+    | ID | separate_column         |
+    |:---|:------------------------|
+    | 2  | Dogs;;Cats;;Fish        |
+    | 3  | Cats;;Bats;;Hats;;Mats  |
+    | 4  | Sharks;;Crabs           |
 
-        Where `'by'` can be any `string` with one **MAJOR** caveat. Since `::` is used in the query, you **cannot** use
-        it for separating.
+    Into:
 
-    !!! example
-        ```python
-        "SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']"
-        ```
-
-        Will transform:
-
-        | ID | separate_column         |
-        |:---|:------------------------|
-        | 2  | Dogs;;Cats;;Fish        |
-        | 3  | Cats;;Bats;;Hats;;Mats  |
-        | 4  | Sharks;;Crabs           |
-
-        Bitwise into each destination field. If more fields are required than are assigned, will raise an error.
-
-        | ID | separate_column         | new_1 | new_2 | new_3 | new_4 |
-        |:---|:------------------------|:------|:------|:------|:------|
-        | 2  | Dogs;;Cats;;Fish        |Dogs   | Cats  | Fish  |       |
-        | 3  | Cats;;Bats;;Hats;;Mats  |Cats   | Bats  | Hats  | Mats  |
-        | 4  | Sharks;;Crabs           |Sharks | Crabs |       |       |
-
-        You will need a different strategy if separation results in more categories than you have destination fields for.
+    | ID | separate_column         | new_1 | new_2 | new_3 | new_4 |
+    |:---|:------------------------|:------|:------|:------|:------|
+    | 2  | Dogs;;Cats;;Fish        |Dogs   | Cats  | Fish  |       |
+    | 3  | Cats;;Bats;;Hats;;Mats  |Cats   | Bats  | Hats  | Mats  |
+    | 4  | Sharks;;Crabs           |Sharks | Crabs |       |       |
     """
 
+    templates = ("SEPARATE > ['destination_field_1', 'destination_field_2', etc.] < 'by'::['source_field']",)
+    examples = ("SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']",)
     outputs = TextOutput.PER_FIELD
 
     def __init__(self):
         self.name = "SEPARATE"
         self.title = "Separate strings"
-        self.description = (
-            "Separate the string values in a single column into any number of new columns on a specified key."
-        )
+        self.description = "Split the text of one source field at a separator, a part into each destination field."
         self.structure = ["fields"]
 
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:

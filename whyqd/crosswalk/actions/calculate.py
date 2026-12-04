@@ -12,30 +12,21 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """Calculate the value of a field derived from the values of other fields. Requires a `MODIFIER` indicating whether
-    the fields should be added or subtracted from the current total.
-
-    !!! tip "Script template"
-        ```python
-        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier 'source_field', etc]"
-        ```
-
-        Where the `modifier` is either of `+` or `-`. If you want to change the sign of the values in a column,
-        *before* further arithmatic, you'll need to do this sort of script:
-
-        ```python
-        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier CALCULATE < [- 'source_field']"
-        ```
-
-    !!! example
-        ```python
-        "CALCULATE > 'total' < [+ 'income', - 'expenses']"
-        ```
+    """Each source takes a modifier, the first included: `+` adds it, `-` subtracts it. To change a sum's sign before
+    it is added, nest a `CALCULATE` in place of a field, as the second template shows.
 
     !!! warning
         This is still very rudimentary. Enhancements should stick to basic `reverse Polish notation` arithmetic.
     """
 
+    templates = (
+        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier 'source_field', etc.]",
+        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier [CALCULATE < [- 'source_field']]]",
+    )
+    examples = (
+        "CALCULATE > 'total' < [+ 'income', - 'expenses']",
+        "CALCULATE > 'total' < [+ 'income', + [CALCULATE < [- 'expenses']]]",
+    )
     reads_as = FieldType.NUMBER
     ADD: ClassVar[str] = "+"
     SUBTRACT: ClassVar[str] = "-"
@@ -44,7 +35,10 @@ class Action(BaseSchemaAction):
         super().__init__()
         self.name = "CALCULATE"
         self.title = "Calculate"
-        self.description = "Derive a calculation from a list of fields. Each field must have a modifier, including the first (e.g. +A -B +C)."
+        self.description = (
+            "Add and subtract the values of source fields, each read as a number, into a destination field; empty "
+            "where every source is."
+        )
         self.structure = [ModifierModel, FieldModel]
 
     @property

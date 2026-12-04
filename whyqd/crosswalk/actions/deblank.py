@@ -10,16 +10,14 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Remove every blank row from a table. A row is judged on its values alone, never the row key, which is never blank.
+    """A row is judged on its values alone, never the row key, which is never blank.
 
     Every column stays, a blank one included, so a later step can still read it; only the destination schema's fields
     reach the output, so a blank spacer column never does.
-
-    !!! tip "Script template"
-        ```python
-        "DEBLANK"
-        ```
     """
+
+    templates = ("DEBLANK",)
+    examples = templates
 
     def __init__(self) -> None:
         self.name = "DEBLANK"
