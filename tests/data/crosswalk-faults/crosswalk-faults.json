@@ -1,0 +1,54 @@
+{
+  "description": "One crosswalk holding one fault of each kind a crosswalk can meet, over faults.csv. Each step gives its script, the code that refuses it or null for a good step, and when it is refused: as it is written, when the crosswalk is checked whole, or at the run. The destination field `code` is required and built by no step.",
+  "source": {
+    "name": "faults-source",
+    "fields": [
+      {"name": "name", "type": "string"},
+      {"name": "joined", "type": "string"},
+      {"name": "amount", "type": "string"},
+      {"name": "credit", "type": "string"},
+      {"name": "kind", "type": "string"},
+      {"name": "group", "type": "string", "constraints": {"category": [{"name": "x"}, {"name": "y"}]}},
+      {"name": "q1", "type": "string"},
+      {"name": "q2", "type": "string"}
+    ]
+  },
+  "destination": {
+    "name": "faults-destination",
+    "fields": [
+      {"name": "label", "type": "string", "constraints": {"required": true}},
+      {"name": "total", "type": "number"},
+      {"name": "part_a", "type": "string"},
+      {"name": "part_b", "type": "string"},
+      {"name": "flag", "type": "boolean", "constraints": {"category": [{"name": true}, {"name": false}]}},
+      {"name": "band", "type": "string", "constraints": {"category": [{"name": "low"}, {"name": "high"}]}},
+      {"name": "quarter", "type": "string"},
+      {"name": "value", "type": "string"},
+      {"name": "items", "type": "array"},
+      {"name": "code", "type": "string", "constraints": {"required": true}}
+    ]
+  },
+  "steps": [
+    {"script": "RENAME > 'label' < ['name']", "code": null, "when": null},
+    {"script": "RENAMED > 'label' < ['name']", "code": "action-unknown", "when": "written"},
+    {"script": "RENAME 'label' ['name']", "code": "action-unknown", "when": "written"},
+    {"script": "RENAME > 'label' < ['nowhere']", "code": "field-unknown", "when": "written"},
+    {"script": "CALCULATE > 'total' < [+ 'amount', - CALCULATE < [+ 'credit']]", "code": "nesting-refused", "when": "written"},
+    {"script": "RENAME > 'label'", "code": "step-structure", "when": "written"},
+    {"script": "DEDUPE > ['label']", "code": "step-structure", "when": "written"},
+    {"script": "DELETE_ROWS", "code": "step-structure", "when": "written"},
+    {"script": "DELETE_ROWS < [[1, 2]]", "code": "nesting-refused", "when": "written"},
+    {"script": "UNITE > 'label' < '-'::['name', [CALCULATE < [+ 'amount']]]", "code": "nesting-refused", "when": "written"},
+    {"script": "COLLATE > 'items' < 'name'", "code": null, "when": null},
+    {"script": "COLLATE > 'items' < ['name', [CALCULATE < [+ 'amount']]]", "code": null, "when": null},
+    {"script": "CALCULATE > 'total' < [+ 'amount', - [CALCULATE > 'total' < [+ 'credit']]]", "code": "nesting-refused", "when": "written"},
+    {"script": "CATEGORISE > 'band'::'low'", "code": "script-form", "when": "written"},
+    {"script": "CATEGORISE > 'flag'::True < 'kind'::['a']", "code": "field-no-categories", "when": "written"},
+    {"script": "CATEGORISE > 'band'::'middle' < 'group'::['x']", "code": "category-unknown", "when": "written"},
+    {"script": "CATEGORISE > 'band'::'low' < 'group'::['z']", "code": "category-unknown", "when": "written"},
+    {"script": "SEPARATE > ['part_a', 'part_b'] < ';'::['name', 'joined']", "code": "step-structure", "when": "written"},
+    {"script": "PIVOT_LONGER > ['quarter', 'value'] < ['q1', 'q2']", "code": null, "when": null},
+    {"script": "RENAME > 'part_a' < ['q1']", "code": "field-pivoted", "when": "whole"},
+    {"script": "DELETE_ROWS < [0, 9]", "code": "row-past-end", "when": "whole"}
+  ]
+}

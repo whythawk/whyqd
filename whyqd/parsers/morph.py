@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from whyqd.dtypes import MorphTerm
 from whyqd.models import MorphStepModel
 from whyqd.parsers.script import SchemaPairParser
 
@@ -22,7 +23,8 @@ class MorphParser(SchemaPairParser):
           The step, each part `None` where the script has none.
 
         Raises:
-          ValueError: If a list is nested, a field is in neither schema, or a list the structure needs is missing.
+          ValueError: If a list is nested, a field is in neither schema, a list the structure needs is missing, or
+            one it does not take is given.
         """
         source, destination, rows, source_param, destination_param = None, None, None, None, None
         script, names = self.parser.masked(script=script, names=self.names)
@@ -39,14 +41,14 @@ class MorphParser(SchemaPairParser):
                 # Must be a string
                 source_param = literal(optional[0])
                 root[1] = optional[1]
-            if "rows" in action.structure:
+            if MorphTerm.ROWS in action.structure:
                 # Parsing "< [rows]"
                 # Must all be of type `int`
-                rows = [int(i) for i in self.get_morph_struts(term=root[1])]
-            if "fields" in action.structure:
+                rows = [int(i) for i in self.get_morph_struts(term=root[1], action=action)]
+            if MorphTerm.FIELDS in action.structure:
                 # Parsing "< [fields]"
                 # Can be either of `schema_source` or `schema_destination`
-                source = self.get_morph_struts(term=root[1])
+                source = self.get_morph_struts(term=root[1], action=action)
                 source = [literal(f) for f in source]
                 source = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in source]
         # Parse destination terms
@@ -59,22 +61,22 @@ class MorphParser(SchemaPairParser):
                 destination_param = literal(optional[0])
                 root[1] = optional[1]
             # Can be either of `schema_source` or `schema_destination`
-            destination = self.get_morph_struts(term=root[1])
+            destination = self.get_morph_struts(term=root[1], action=action)
             destination = [literal(f) for f in destination]
             destination = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in destination]
-        # Validate structure
-        if (source or destination) and "fields" not in action.structure:
-            raise ValueError(f"Script error for {action.name} Morph. Fields are not a valid input.")
-        if not (source or destination) and "fields" in action.structure:
-            raise ValueError(f"Script error for {action.name} Morph. No valid input fields provided.")
+        if (source or destination) and MorphTerm.FIELDS not in action.structure:
+            raise ValueError(f"`{action.name}` takes no fields, but names some. Remove them. [whyqd:step-structure]")
+        if not (source or destination) and MorphTerm.FIELDS in action.structure:
+            raise ValueError(
+                f"`{action.name}` names no fields. Write them after `>` or `<`, as its template shows. "
+                "[whyqd:step-structure]"
+            )
         # The rows are checked against the data source's row count where the crosswalk meets it, in the transform
-        if rows:
-            if "rows" not in action.structure:
-                raise ValueError(f"Script error for {action.name} Morph. Rows are not a valid input.")
-        else:
-            if "rows" in action.structure:
-                raise ValueError(f"Script error for {action.name} Morph. No valid input rows provided.")
-        return MorphStepModel(
+        if not rows and MorphTerm.ROWS in action.structure:
+            raise ValueError(
+                f"`{action.name}` names no rows. Write them after `<`, as `[0, 1]`. [whyqd:step-structure]"
+            )
+        step = MorphStepModel(
             action=action.settings,
             destination=destination,
             source=source,
@@ -82,8 +84,10 @@ class MorphParser(SchemaPairParser):
             source_param=source_param,
             destination_param=destination_param,
         )
+        action.validate(step=step)
+        return step
 
-    def get_morph_struts(self, *, term: str) -> list[str]:
+    def get_morph_struts(self, *, term: str, action: BaseMorphAction) -> list[str]:
         """A bracketed list's terms, or a lone term as a list of one.
 
         Raises:
@@ -94,5 +98,5 @@ class MorphParser(SchemaPairParser):
             # It wasn't a list
             return [term]
         if len(terms) != 1:
-            raise ValueError(f"Morph actions must not be nested. ({term}).")
+            raise ValueError(self.flat_only(action=action.name))
         return self.parser.get_split_terms(script=terms[0][1], by=self.parser.TERMS, maxsplit=-1)

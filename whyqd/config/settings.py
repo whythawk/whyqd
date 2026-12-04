@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     REPORT_PREVIEW_TAIL: ClassVar[int] = 5
     REPORT_CELL_WIDTH: ClassVar[int] = 40
     REPORT_LINE_WIDTH: ClassVar[int] = 160
+    # The rows a transform's preview shows after each step, so a script is read on a few rows, the same each time
+    PREVIEW_ROWS: ClassVar[int] = 10
     # The lines a proposed delimiter is judged on, and the encodings a proposal chooses among, from `ENCODINGS` below:
     # unconstrained, detection misreads small files, and UTF-16 is read by its byte-order mark alone
     REPORT_SAMPLE_LINES: ClassVar[int] = 1000

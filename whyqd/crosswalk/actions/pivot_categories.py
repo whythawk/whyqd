@@ -11,56 +11,49 @@ if TYPE_CHECKING:
 
 
 class Action(BaseCategoryAction):
-    """Convert row-level categories into field categorisations.
+    """Each `int` is the row key of a row whose value in `source_field` is a category. Makes several assumptions:
 
-    !!! tip "Script template"
-        ```python
-        "PIVOT_CATEGORIES > 'destination_field' < 'source_field'::[int, int, int, etc.]"
-        ```
+    - Rows may contain more than one category
+    - All terms in indexed rows in the same field are related
+    - Categories are assigned downwards to all rows between indices
+    - The last indexed category is assigned to all rows to the end of the table
 
-        Where `int` contains the rows that define the categories, and `field` are the fields to include. Makes several
-        assumptions:
+    `PIVOT_CATEGORIES > 'NewField' < 'Field'::[1, 5]` will transform:
 
-        - Rows may contain more than one category
-        - All terms in indexed rows in the same field are related
-        - Categories are assigned downwards to all rows between indices
-        - The last indexed category is assigned to all rows to the end of the table
+    | ID | Field |
+    |:---|:------|
+    | 1  | Cat1  |
+    | 2  | Term2 |
+    | 3  | Term3 |
+    | 4  | Term4 |
+    | 5  | Cat2  |
+    | 6  | Term6 |
+    | 7  | Term7 |
+    | 8  | Term8 |
 
-    !!! example
-        ```python
-        "PIVOT_CATEGORIES > 'NewField' < 'Field'::[1, 5]"
-        ```
+    To:
 
-        Will transform:
-
-        | ID | Field |
-        |:---|:------|
-        | 1  | Cat1  |
-        | 2  | Term2 |
-        | 3  | Term3 |
-        | 4  | Term4 |
-        | 5  | Cat2  |
-        | 6  | Term6 |
-        | 7  | Term7 |
-        | 8  | Term8 |
-
-        To:
-
-        | ID | Field | NewField |
-        |:---|:------|:---------|
-        | 2  | Term2 | Cat1     |
-        | 3  | Term3 | Cat1     |
-        | 4  | Term4 | Cat1     |
-        | 6  | Term6 | Cat2     |
-        | 7  | Term7 | Cat2     |
-        | 8  | Term8 | Cat2     |
+    | ID | Field | NewField |
+    |:---|:------|:---------|
+    | 2  | Term2 | Cat1     |
+    | 3  | Term3 | Cat1     |
+    | 4  | Term4 | Cat1     |
+    | 6  | Term6 | Cat2     |
+    | 7  | Term7 | Cat2     |
+    | 8  | Term8 | Cat2     |
     """
+
+    templates = ("PIVOT_CATEGORIES > 'destination_field' < 'source_field'::[int, int, int, etc.]",)
+    examples = ("PIVOT_CATEGORIES > 'NewField' < 'Field'::[1, 5]",)
 
     def __init__(self):
         super().__init__()
         self.name = "PIVOT_CATEGORIES"
         self.title = "Pivot categories"
-        self.description = "Convert row-level categories into field categorisations."
+        self.description = (
+            "Turn the rows of a field that hold category headings into a destination field, each heading given to the "
+            "rows beneath it."
+        )
 
     def parse(self, *, script: str) -> CategoryTermsModel:
         """The script's terms as written, its source term the header rows.

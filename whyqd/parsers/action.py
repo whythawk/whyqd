@@ -75,7 +75,7 @@ class ActionParser(SchemaPairParser):
         bracketed list of terms.
 
         Raises:
-          ValueError: If a term names no field or modifier.
+          ValueError: If a term names no field or modifier, or is a nested step written without its brackets.
         """
         text = text.strip()
         if text.startswith(self.parser.OPEN) and text.endswith(self.parser.CLOSE):
@@ -88,8 +88,14 @@ class ActionParser(SchemaPairParser):
             term = self.parser.get_literal(text=part)
             if term in action.modifier_terms:
                 found.append(action.get_modifier(term=term))
-            else:
-                found.append(self.parser.get_schema_field(term=term, schema=self.schemas))
+                continue
+            head = str(term).split()[0] if str(term).split() else ""
+            if self.parser.get_action_model(action=head) and not any(s.fields.get(name=term) for s in self.schemas):
+                raise ValueError(
+                    f"`{head}` is nested in a script without brackets around it. Write the nested step inside `[` "
+                    "and `]`. [whyqd:nesting-refused]"
+                )
+            found.append(self.parser.get_schema_field(term=term, schema=self.schemas))
         return found
 
     def nested(self, *, text: str, action: BaseSchemaAction) -> SchemaStepModel | list:

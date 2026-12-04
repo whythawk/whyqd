@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
+from whyqd.dtypes import MorphTerm
 
 if TYPE_CHECKING:
     import polars as pl
@@ -10,27 +11,17 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Delete rows provided in a list. They don't have to be contiguous.
+    """Each `int` is a row key, which never changes, so a later step names the same rows. After `PIVOT_LONGER`, a key
+    names every row its source row became."""
 
-    !!! tip "Script template"
-        ```python
-        "DELETE_ROWS < [int, int, int, etc.]"
-        ```
-
-        Where each `int` is a row key, which never changes, so a later step names the same rows. After `PIVOT_LONGER`,
-        a key names every row its source row became.
-
-    !!! example
-        ```python
-        "DELETE_ROWS < [0, 1, 2, 3]"
-        ```
-    """
+    templates = ("DELETE_ROWS < [int, int, int, etc.]",)
+    examples = ("DELETE_ROWS < [0, 1, 2, 3]", "DELETE_ROWS < [7, 2]")
 
     def __init__(self) -> None:
         self.name = "DELETE_ROWS"
         self.title = "Delete rows"
-        self.description = "Delete rows provided in a list. They don't have to be contiguous."
-        self.structure = ["rows"]
+        self.description = "Delete the rows a list names by their row keys, in any order."
+        self.structure = [MorphTerm.ROWS]
 
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
         """The table without the rows whose row key the script names, a row past the table's end naming none."""

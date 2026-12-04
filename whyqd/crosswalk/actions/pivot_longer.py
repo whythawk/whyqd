@@ -11,33 +11,21 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """Pivot a list of columns to create a new long table format.
+    """`name_field` holds each source field's name, and `value_field` its value in that row. Its source fields become
+    rows, so a later step cannot read them; read them before the pivot."""
 
-    !!! tip "Script template"
-        ```python
-        "PIVOT_LONGER > ['name_field', 'value_field'] < ['source_field', 'source_field', etc.]"
-        ```
-
-        Will assign to the destination fields as:
-
-        - name_field: containing the original source field names, as appropriate,
-        - value_field: containing the original values corresponding to the original source fields.
-
-    !!! example
-        ```python
-        "PIVOT_LONGER > ['year', 'values'] < ['1990', '1991', '1992', '1993']"
-        ```
-
-        Its source fields become rows, so a later step cannot read them; read them before the pivot.
-    """
-
+    templates = ("PIVOT_LONGER > ['name_field', 'value_field'] < ['source_field', 'source_field', etc.]",)
+    examples = ("PIVOT_LONGER > ['year', 'values'] < ['1990', '1991', '1992', '1993']",)
     melts = True
 
     def __init__(self):
         super().__init__()
         self.name = "PIVOT_LONGER"
         self.title = "Pivot longer"
-        self.description = "Transform a DataFrame from wide to long format."
+        self.description = (
+            "Pivot source fields into rows, wide to long: their names into one destination field, their values into "
+            "another."
+        )
         self.structure = [FieldModel]
 
     def validate(self, *, destination: list[FieldModel] | FieldModel, source: list) -> bool:

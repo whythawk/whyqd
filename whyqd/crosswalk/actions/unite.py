@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
-from whyqd.dtypes import TextOutput
+from whyqd.dtypes import MorphTerm, TextOutput
 
 if TYPE_CHECKING:
     import polars as pl
@@ -11,28 +11,17 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """
-    Unite a list of columns with a selected `string` (i.e. concatenating text in multiple fields).
+    """`'by'` can be any text but `::`, which the script itself uses; left out, it is `', '`. Each value is joined as
+    its text, an empty one left out."""
 
-    !!! tip "Script template"
-        ```python
-        "UNITE > 'destination_field' < 'by'::['source_field', 'source_field', etc.]"
-        ```
-
-        Or:
-        ```python
-        "UNITE > 'destination_field' < ['source_field', 'source_field', etc.]"
-        ```
-
-        Where `'by'` can be any `string` with one **MAJOR** caveat. Since `::` is used in the query, you **cannot** use it
-        for joining. By default this will be `', '` and so, alternatively, you can leave the `'by'` term out.
-
-    !!! example
-        ```python
-        "UNITE > 'reference' < ', '::['Reference 1', 'Reference 2', 'Reference 3']"
-        ```
-    """
-
+    templates = (
+        "UNITE > 'destination_field' < 'by'::['source_field', 'source_field', etc.]",
+        "UNITE > 'destination_field' < ['source_field', 'source_field', etc.]",
+    )
+    examples = (
+        "UNITE > 'reference' < ' - '::['Reference 1', 'Reference 2', 'Reference 3']",
+        "UNITE > 'reference' < ['Reference 1', 'Reference 2']",
+    )
     outputs = TextOutput.ONE
     BY: ClassVar[str] = ", "
 
@@ -40,8 +29,8 @@ class Action(BaseMorphAction):
         super().__init__()
         self.name = "UNITE"
         self.title = "Unite"
-        self.description = "Unite values in different fields to create a new concatenated value. Each value will be converted to a string (e.g. A: 'Word 1' B: 'Word 2' => 'Word 1 Word 2')."
-        self.structure = ["fields"]
+        self.description = "Join the text of source fields into one destination field, by a separator."
+        self.structure = [MorphTerm.FIELDS]
 
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
         """Each row's values that are not empty, joined by `by` and their ends trimmed; empty text where every source

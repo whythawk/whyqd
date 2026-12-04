@@ -67,8 +67,7 @@ class ReadingWarning(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            CURRENCY: "A currency mark was read past, the number kept. Declaring it in `rules.currency` "
-            "confirms it.",
+            CURRENCY: "A currency mark was read past, the number kept. Declaring it in `rules.currency` confirms it.",
             SIGN: "A negative form such as `(x)` or `x-` was read as negative. Declaring it in `rules.negative` "
             "confirms it.",
             PERCENT: "A percent was read as a fraction, `5%` as 0.05. Declaring `rules.percent` confirms it.",
