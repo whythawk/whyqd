@@ -5,7 +5,14 @@ from typing import ClassVar
 
 from whyqd.config.patterns import PythonPatterns
 from whyqd.dtypes import FindingKind
-from whyqd.models import CrosswalkModel, CrosswalkReportModel, FindingModel, ProposalModel, SchemaModel
+from whyqd.models import (
+    CatalogueModel,
+    CrosswalkModel,
+    CrosswalkReportModel,
+    FindingModel,
+    ProposalModel,
+    SchemaModel,
+)
 from whyqd.core import SchemaDefinition
 from whyqd.crud import CRUDAction
 from whyqd.core.base import BaseDefinition
@@ -125,6 +132,27 @@ class CrosswalkDefinition(BaseDefinition):
                 "[whyqd:crosswalk-schemas]"
             )
         return self.crud
+
+    @classmethod
+    def catalogue(cls) -> CatalogueModel:
+        """Every action a crosswalk's script can name: its grammar as templates, what it works on and reads, and
+        scripts it parses. Built from the actions themselves, so it is always the code's own account.
+
+        Returns:
+          The catalogue, an entry for each action by name.
+
+        Examples:
+          ```python
+          import whyqd as qd
+
+          entry = qd.CrosswalkDefinition.catalogue().get("SEPARATE")
+          entry.templates  # ["SEPARATE > ['destination_field_1', 'destination_field_2', etc.] < 'by'::['source_field']"]
+          entry.examples   # ["SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']"]
+          ```
+        """
+        from whyqd.parsers.catalogue import CatalogueParser
+
+        return CatalogueParser().build()
 
     def validate(self) -> bool:
         """Validate that all required fields are returned from the crosswalk, and that no step reads a field an earlier

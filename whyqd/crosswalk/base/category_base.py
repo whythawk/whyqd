@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base.action import BaseAction
-from whyqd.dtypes import FieldType
+from whyqd.dtypes import ActionKind, FieldType
 from whyqd.parsers.script import ScriptParser
 
 if TYPE_CHECKING:
@@ -21,6 +21,8 @@ class BaseCategoryAction(BaseAction):
       "CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term', 'source_term']"
       ```
     """
+
+    kind = ActionKind.CATEGORY
 
     def __init__(self) -> None:
         self.parser = ScriptParser()

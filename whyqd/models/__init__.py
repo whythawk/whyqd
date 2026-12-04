@@ -16,6 +16,7 @@ from .version import VersionModel
 from .action_schema import SchemaActionModel
 from .action_morph import MorphActionModel
 from .action_category import CategoryActionModel
+from .catalogue import ActionEntryModel, CatalogueModel
 from .constraints import ConstraintsModel
 from .fields import FieldModel
 from .step import CategoryStepModel, CategoryTermsModel, MorphStepModel, SchemaStepModel

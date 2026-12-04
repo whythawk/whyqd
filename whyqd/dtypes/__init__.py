@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from .mime import MimeType
-from .action import TextOutput
+from .action import ActionKind, TextOutput
 from .field import FieldFamilies, FieldType
 from .cell import CellType, FormatClass, SerialDate
 from .checksum import ChecksumContent

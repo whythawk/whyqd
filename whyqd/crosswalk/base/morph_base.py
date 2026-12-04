@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base.action import BaseAction
+from whyqd.dtypes import ActionKind
 from whyqd.models import MorphActionModel
 
 if TYPE_CHECKING:
@@ -27,6 +28,8 @@ class BaseMorphAction(BaseAction):
       ```
     """
 
+    kind = ActionKind.MORPH
+
     def __init__(self) -> None:
         self.name = ""
         self.title = ""
@@ -39,7 +42,6 @@ class BaseMorphAction(BaseAction):
         morph_settings = {
             "name": self.name,
             "title": self.title,
-            "type": "morph",
             "description": self.description,
             "structure": self.structure,
         }
