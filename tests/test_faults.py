@@ -17,7 +17,6 @@ FIXTURE = json.loads(
 PLACEHOLDER = re.compile(r"[0-9a-f]{32}")
 # Steps whose refusal is not yet coded, or a good step still refused: each leaves once that is fixed
 PENDING = {
-    "COLLATE > 'items' < ['name', [CALCULATE < [+ 'amount']]]",
     "SEPARATE > ['part_a', 'part_b'] < ';'::['name', 'joined']",
 }
 
