@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
-from whyqd.dtypes import TextOutput
+from whyqd.dtypes import MorphTerm, TextOutput
 
 if TYPE_CHECKING:
     import polars as pl
@@ -38,7 +38,7 @@ class Action(BaseMorphAction):
         self.name = "SEPARATE"
         self.title = "Separate strings"
         self.description = "Split the text of one source field at a separator, a part into each destination field."
-        self.structure = ["fields"]
+        self.structure = [MorphTerm.FIELDS]
 
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
         """The source split by `by`, as written, each part into its destination in order, a cell with fewer parts

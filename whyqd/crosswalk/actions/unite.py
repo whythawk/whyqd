@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
-from whyqd.dtypes import TextOutput
+from whyqd.dtypes import MorphTerm, TextOutput
 
 if TYPE_CHECKING:
     import polars as pl
@@ -30,7 +30,7 @@ class Action(BaseMorphAction):
         self.name = "UNITE"
         self.title = "Unite"
         self.description = "Join the text of source fields into one destination field, by a separator."
-        self.structure = ["fields"]
+        self.structure = [MorphTerm.FIELDS]
 
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
         """Each row's values that are not empty, joined by `by` and their ends trimmed; empty text where every source
