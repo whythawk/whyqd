@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from pathlib import Path
-from typing import ClassVar
 
 from whyqd.config.patterns import PythonPatterns
 from whyqd.dtypes import FindingKind
@@ -40,9 +39,6 @@ class CrosswalkDefinition(BaseDefinition):
       crosswalk.set(schema_source=SCHEMA_SOURCE, schema_destination=SCHEMA_DESTINATION)
       ```
     """
-
-    # The code of a step's refusal that has none of its own yet
-    STEP_REFUSED: ClassVar[str] = "step-refused"
 
     def __init__(
         self,
@@ -198,6 +194,9 @@ class CrosswalkDefinition(BaseDefinition):
           schema_destination: The destination schema, where the crosswalk does not hold it.
           propose: Also propose, for each refused step, leaving it out.
 
+        Raises:
+          ValueError: Where a step's refusal carries no code, which is a fault in whyqd, not in the crosswalk.
+
         Examples:
           ```python
           import whyqd as qd
@@ -220,7 +219,9 @@ class CrosswalkDefinition(BaseDefinition):
                 checked.actions.parse(script=step.script)
             except ValueError as e:
                 coded = PythonPatterns.MESSAGE.match(str(e))
-                code, message = (coded.group(2), coded.group(1)) if coded else (self.STEP_REFUSED, str(e))
+                if not coded:
+                    raise
+                code, message = coded.group(2), coded.group(1)
                 report.findings.append(FindingModel(code=code, kind=FindingKind.FAULT, message=message, step=place))
                 if propose:
                     report.proposals.append(
