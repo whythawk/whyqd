@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import whyqd as qd
+from whyqd.crud.action import CRUDAction
 from whyqd.parsers.script import ScriptParser
 
 FIXTURE = json.loads(
@@ -37,6 +38,27 @@ class TestWritten:
     @pytest.mark.parametrize("step", steps(None))
     def test_a_good_step_parses(self, step):
         crosswalk().actions.parse(script=step["script"])
+
+
+class TestDiagnosed:
+    def test_each_fault_written_is_found_by_its_code_at_its_step(self):
+        stored = {"name": "faults", "actions": [{"script": step["script"]} for step in FIXTURE["steps"]]}
+        report = qd.CrosswalkDefinition().diagnose(
+            crosswalk=stored, schema_source=FIXTURE["source"], schema_destination=FIXTURE["destination"]
+        )
+        expected = [(place, step["code"]) for place, step in enumerate(FIXTURE["steps"]) if step["when"] == "written"]
+        assert [(finding.step, finding.code) for finding in report.findings] == expected
+
+    def test_a_refusal_with_no_code_is_raised_not_reported(self, monkeypatch):
+        def bare(self, *, script):
+            raise ValueError("A refusal with no code.")
+
+        monkeypatch.setattr(CRUDAction, "parse", bare)
+        stored = {"name": "faults", "actions": [{"script": FIXTURE["steps"][0]["script"]}]}
+        with pytest.raises(ValueError, match=r"^A refusal with no code\.$"):
+            qd.CrosswalkDefinition().diagnose(
+                crosswalk=stored, schema_source=FIXTURE["source"], schema_destination=FIXTURE["destination"]
+            )
 
 
 class TestScript:
