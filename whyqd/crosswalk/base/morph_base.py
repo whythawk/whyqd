@@ -47,6 +47,15 @@ class BaseMorphAction(BaseAction):
         }
         return MorphActionModel(**morph_settings)
 
+    def validate(self, *, step: MorphStepModel) -> bool:
+        """Whether a parsed step fits the morph beyond its structure, checked as the step is written. A morph that
+        needs more than its structure overrides this.
+
+        Raises:
+          ValueError: If the step does not fit.
+        """
+        return True
+
     def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
         """The table with the morph run on it, which may add, remove, or reshape its columns and rows. Each morph
         overrides this with what it does.

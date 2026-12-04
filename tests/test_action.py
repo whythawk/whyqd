@@ -214,24 +214,35 @@ class TestAction:
 
 
 class TestSeparateRefuses:
-    def separate(self, *, sources: list[str], destinations: int, by: str | None):
-        df = pl.DataFrame({"s": ["a;b;c"], "t": ["x"]})
-        action = Separate()
-        step = MorphStepModel(
-            action=action.settings,
+    def step(self, *, sources: list[str], destinations: int, by: str | None) -> MorphStepModel:
+        return MorphStepModel(
+            action=Separate().settings,
             destination=[FieldModel(name=f"p{i}", type="string") for i in range(destinations)],
             source=[FieldModel(name=name, type="string") for name in sources],
             source_param=by,
         )
-        return action.transform(df=df, step=step)
+
+    def separate(self, *, sources: list[str], destinations: int, by: str | None):
+        df = pl.DataFrame({"s": ["a;b;c"], "t": ["x"]})
+        return Separate().transform(df=df, step=self.step(sources=sources, destinations=destinations, by=by))
 
     def test_no_separator(self):
         with pytest.raises(ValueError, match=r"`s`.*no separator.*\[whyqd:step-structure\]"):
-            self.separate(sources=["s"], destinations=3, by=None)
+            Separate().validate(step=self.step(sources=["s"], destinations=3, by=None))
 
     def test_more_than_one_source(self):
         with pytest.raises(ValueError, match=r"`s` and `t`.*\[whyqd:step-structure\]"):
-            self.separate(sources=["s", "t"], destinations=3, by=";")
+            Separate().validate(step=self.step(sources=["s", "t"], destinations=3, by=";"))
+
+    def test_refused_as_the_step_is_written(self):
+        source = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": n, "type": "string"} for n in "st"]})
+        destination = qd.SchemaDefinition(
+            source={"name": "d", "fields": [{"name": f"p{i}", "type": "string"} for i in range(2)]}
+        )
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=r"no separator.*\[whyqd:step-structure\]"):
+            crosswalk.actions.add(term="SEPARATE > ['p0', 'p1'] < ['s']")
 
     def test_destinations_short_of_the_parts(self):
         with pytest.raises(ValueError, match=r"up to 3 parts.*names 2 destinations.*\[whyqd:separate-parts\]"):
