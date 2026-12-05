@@ -86,7 +86,8 @@ class FieldModel(BaseModel):
 
     @model_validator(mode="after")
     def policy_fits(self) -> FieldModel:
-        if self.policy:
+        # An extension type reads only the parts of a policy it declares, checked as its schema loads it
+        if self.policy and self.dtype in {t.value for t in FieldType}:
             self.policy.standardise(dtype=self.dtype)
             self.policy.check(name=self.name, dtype=self.dtype)
         return self

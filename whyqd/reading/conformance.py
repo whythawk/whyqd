@@ -20,6 +20,7 @@ from whyqd.dtypes import (
     ReadingKind,
 )
 from whyqd.models import FieldModel, FindingModel, PolicyModel, ReportModel
+from whyqd.reading.extension import BaseExtensionType
 from whyqd.reading.reading import ReadingParser
 from whyqd.sources.cell import CellParser
 from whyqd.sources.row_key import RowKeyParser
@@ -103,6 +104,10 @@ class ConformanceParser:
         self.conflicted: set[str] = set()
         self.faults: list[FindingModel] = []
         self.warnings: list[FindingModel] = []
+
+    def extend(self, *, types: dict[str, BaseExtensionType]) -> None:
+        """Read these extension types too, as `ReadingParser.extend` does."""
+        self.reading.extend(types=types)
 
     def missing(self, cells: pl.Series, missing: list[str]) -> pl.Series:
         """A cell the schema declares to mean nothing, as an empty one."""
@@ -279,6 +284,9 @@ class ConformanceParser:
                 and column.dtype.time_zone is None
                 and (values == values.dt.truncate("1d")).all()
             )
+        if extension := self.reading.extension(dtype):
+            # Text is what every unread column holds, so a type reading to text always reads its column
+            return extension.dtype != pl.String and column.dtype == extension.dtype
         typed = isinstance(column.dtype, self.TYPED.get(dtype, ()))
         # An empty time column is read like any other column, never passed on as typed
         return typed and not (dtype == FieldType.TIME.value and column.null_count() == column.len())
@@ -383,7 +391,7 @@ class ConformanceParser:
         if (
             declared in (self.TEXT, *FieldFamilies.NOT_READ)
             or wanted in (self.TEXT, *FieldFamilies.NOT_READ)
-            or declared == wanted
+            or declared.lower() == wanted.lower()
         ):
             return
         if {declared, wanted} <= FieldFamilies.DATES or {declared, wanted} <= self.NUMBERS_OR_BOOLEAN:
