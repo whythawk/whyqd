@@ -4,7 +4,7 @@
   "description": "A whyqd transform as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "ActionScriptModel": {
-      "description": "One step of a crosswalk: its action script, why it holds, the correspondence a `CATEGORISE` step cites, and how\nto read the text it builds. Only `script` is required.",
+      "description": "One step of a crosswalk: its action script, why it holds, the correspondence a `CATEGORISE` step cites, and how\nto read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is\nchecked where the action is known, as the crosswalk parses the step (`CRUDAction.parse`).",
       "properties": {
         "uuid": {
           "description": "Unique identity for the Action. Automatically generated.",
@@ -974,10 +974,10 @@
       "type": "string"
     },
     "ExtensionModel": {
-      "description": "An action or type a definition uses that whyqd does not include, from the package that provides it.\n\nAn extension is known by its package and its name together, since one name in two packages need not do the same\nthing. Its version is a range in the Python packaging standard's\n[version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/) syntax, such as\n`>=1.2.3,<2`; a transform records the exact version it ran, as `==1.2.3`.",
+      "description": "An action or type a definition uses that whyqd does not include, from the package that provides it.\n\nAn extension is known by its package and its name together, since one name in two packages need not do the same\nthing. Its name begins with `ext_`, in any case (`ext_postcode`, `EXT_NORMALISE_ADDRESS`), which none of whyqd's\nown names do, so an extension can never be taken for one of whyqd's, nor meet one whyqd adds later. Its version is\na range in the Python packaging standard's\n[version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/) syntax, such as\n`>=1.2.3,<2`; a transform records the exact version it ran, as `==1.2.3`.",
       "properties": {
         "name": {
-          "description": "The action's or type's name, as a definition writes it.",
+          "description": "The action's or type's name, as a definition writes it, beginning `ext_`.",
           "title": "Name",
           "type": "string"
         },
@@ -1019,7 +1019,7 @@
       "type": "object"
     },
     "FieldModel": {
-      "description": "One field of a schema: its name and type, what its values must meet, and, for a type read from text, how to read\nit (`policy`).",
+      "description": "One field of a schema: its name and type, what its values must meet, and, for a type read from text, how to read\nit (`policy`). Its type is one of whyqd's, or an extension type its schema declares, named `ext_…`; a `list` may\nsay what its items are (`itemType`), as [Table Schema](https://datapackage.org/standard/table-schema/#list) has it.",
       "properties": {
         "uuid": {
           "description": "Unique identity for the field. Automatically generated.",
@@ -1059,8 +1059,29 @@
           "title": "Description"
         },
         "type": {
-          "$ref": "#/$defs/FieldType",
-          "description": "A field must contain values of a specific type."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "pattern": "^[eE][xX][tT]_",
+              "type": "string"
+            }
+          ],
+          "description": "A field must contain values of a specific type: whyqd's, or an extension type its schema declares.",
+          "title": "Type"
+        },
+        "itemType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What a `list`'s items are: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` where none is given."
         },
         "example": {
           "anyOf": [
@@ -1126,7 +1147,7 @@
         "number",
         "integer",
         "boolean",
-        "array",
+        "list",
         "time",
         "duration",
         "usdate",
@@ -1776,6 +1797,64 @@
       "title": "SerialDate",
       "type": "string"
     },
+    "UsedExtensionModel": {
+      "description": "An extension as a transform ran it: its exact version (`==1.2.3`), and what it ran with apart from its code,\nsince a package's data, such as a trained model, can change while its version does not.",
+      "properties": {
+        "name": {
+          "description": "The action's or type's name, as a definition writes it, beginning `ext_`.",
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ExtensionKind",
+          "description": "Whether it is an action or a type."
+        },
+        "distribution": {
+          "description": "The installed package that provides it.",
+          "title": "Distribution",
+          "type": "string"
+        },
+        "version": {
+          "description": "The versions of that package the definition accepts.",
+          "title": "Version",
+          "type": "string"
+        },
+        "iri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An IRI giving the extension's meaning.",
+          "title": "Iri"
+        },
+        "data": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the extension ran with apart from its code, such as its model's checksum, as it reports it; none where it has none.",
+          "title": "Data"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "distribution",
+        "version"
+      ],
+      "title": "UsedExtensionModel",
+      "type": "object"
+    },
     "UsedReferenceModel": {
       "description": "A versioned source as a transform used it, with checksums of its content, since a public list can change\nunder one address and version.",
       "properties": {
@@ -1994,9 +2073,9 @@
     },
     "extensions": {
       "default": [],
-      "description": "The extensions the run used, each at the exact version that ran (`==1.2.3`).",
+      "description": "The extensions the run used, each at the exact version that ran (`==1.2.3`), with what it ran with apart from its code.",
       "items": {
-        "$ref": "#/$defs/ExtensionModel"
+        "$ref": "#/$defs/UsedExtensionModel"
       },
       "title": "Extensions",
       "type": "array"

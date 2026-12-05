@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import whyqd as qd
+from whyqd.crud import CRUDAction
 from whyqd.models import ActionScriptModel
 from whyqd.parsers.format import FormatParser
 
@@ -237,7 +238,7 @@ class TestActionPolicy:
         ids=lambda p: p.split()[0] if isinstance(p, str) else "",
     )
     def test_on_an_action_building_text(self, script, policy):
-        assert ActionScriptModel(script=script, policy=policy).policy is not None
+        CRUDAction().fits(step=ActionScriptModel(script=script, policy=policy))
 
     @pytest.mark.parametrize(
         "script, policy",
@@ -251,7 +252,7 @@ class TestActionPolicy:
     )
     def test_refused_elsewhere(self, script, policy):
         with pytest.raises(ValueError, match=r"\[whyqd:policy-on-action\]"):
-            ActionScriptModel(script=script, policy=policy)
+            CRUDAction().fits(step=ActionScriptModel(script=script, policy=policy))
 
 
 CROSSWALK = DIRECTORY / "test_crosswalk.crosswalk"

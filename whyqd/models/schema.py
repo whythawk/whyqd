@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from pydantic import field_validator, ConfigDict, BaseModel, Field, ValidationInfo
+from pydantic import field_validator, ConfigDict, BaseModel, Field, ValidationInfo, model_validator
 from typing import List, Optional, Union
 
+from whyqd.dtypes import ExtensionKind, FieldType
 from whyqd.models.citation import CitationModel
 from whyqd.models.extension import ExtensionModel
 from whyqd.models.fields import FieldModel
 from whyqd.models.identifier import DefinitionName, Identifier
+from whyqd.models.report import FindingModel
 from whyqd.models.version import VersionModel
 
 
@@ -61,3 +63,15 @@ class SchemaModel(BaseModel):
                 "once. Rename or remove the repeats. [whyqd:field-repeated]"
             )
         return v
+
+    @model_validator(mode="after")
+    def types_declared(self) -> SchemaModel:
+        builtin = {t.value for t in FieldType}
+        declared = {e.name.lower() for e in self.extensions if e.kind == ExtensionKind.TYPE.value}
+        if undeclared := [f.name for f in self.fields if f.dtype not in builtin and f.dtype.lower() not in declared]:
+            names = FindingModel.listed([f"`{name}`" for name in undeclared], limit=None)
+            raise ValueError(
+                f"Schema `{self.name}` types fields {names} by an extension it does not declare. Declare each in its "
+                "`extensions`. [whyqd:type-undeclared]"
+            )
+        return self

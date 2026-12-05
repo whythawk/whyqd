@@ -38,3 +38,13 @@ class BaseAction:
     cites_correspondence: ClassVar[bool] = False
     takes_value: ClassVar[bool] = False
     melts: ClassVar[bool] = False
+
+    def data(self) -> str | None:
+        """What the action runs with apart from its code, as a transform records it: an extension carrying a trained
+        model or a lookup table returns its checksum or its own version, since those can change while its package's
+        version does not. whyqd's own actions carry none.
+
+        Returns:
+          Its data's identity, or `None` where it has no data apart from its code.
+        """
+        return None

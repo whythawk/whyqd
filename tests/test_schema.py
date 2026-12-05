@@ -7,13 +7,15 @@ import pytest
 
 import whyqd as qd
 from whyqd.parsers.definition import DefinitionParser
+from whyqd.parsers.format import FormatParser
 
 DEFINITIONS = DefinitionParser()
 DIRECTORY = Path(__file__).resolve().parent / "data"
 DATA_MODEL = {"SINGLE": DEFINITIONS.load(source=DIRECTORY / "raw_E06000044_014_0.data")}
 SCHEMA_SOURCE = DIRECTORY / "test_schema.schema"
 SCHEMA_DATA = {
-    "SOURCE": DEFINITIONS.load(source=SCHEMA_SOURCE),
+    # The stored schema is 1.x's, so it is compared as whyqd reads it
+    "SOURCE": FormatParser().upgrade(DEFINITIONS.load(source=SCHEMA_SOURCE)),
     "DERIVED": DEFINITIONS.load(source=DIRECTORY / "test_derived_schema.schema"),
 }
 
@@ -113,9 +115,9 @@ class TestCategoriesFromData:
         assert self.categories(pl.Series("a", ["y", "x", "y"])) == ["y", "x"]
         assert self.categories(["x", "y"]) == ["x", "y"]
 
-    def test_an_array_column_gives_each_item_once(self):
+    def test_a_list_column_gives_each_item_once(self):
         table = pl.DataFrame({"a": [["x", "y"], ["y", None], None]})
-        assert self.categories(table, dtype="array") == ["x", "y"]
+        assert self.categories(table, dtype="list") == ["x", "y"]
 
-    def test_a_list_of_arrays_gives_each_item_once(self):
-        assert self.categories([["x", "y"], ["y"]], has_array=True) == ["x", "y"]
+    def test_a_list_of_lists_gives_each_item_once(self):
+        assert self.categories([["x", "y"], ["y"]], has_list=True) == ["x", "y"]

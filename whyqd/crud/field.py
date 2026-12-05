@@ -127,7 +127,7 @@ class CRUDField(CRUDBase[FieldModel]):
         name: str,
         terms: pl.DataFrame | pl.Series | list[str] | None = None,
         as_bool: bool = False,
-        has_array: bool = False,
+        has_list: bool = False,
         zero_as_true: bool = False,
     ) -> None:
         """Derive unique category constraints from a data column for a specific field, called by a unique `name`
@@ -136,10 +136,10 @@ class CRUDField(CRUDBase[FieldModel]):
         Parameters:
           name:  Specific name for a field already in the Schema
           terms:  A Polars table holding the field's column, as `get_data` gives it, or that column, or a list of terms;
-            a column's terms are its distinct values in the order they first appear, arrays or single terms
+            a column's terms are its distinct values in the order they first appear, lists or single terms
           as_bool:  Set the category terms as booleans, `True` and `False`, so `CATEGORISE` can assign `True` to any
             value of the field's type, a blank never being one
-          has_array:  Set `True` if data terms are arrays, or the Field is of type `FieldType.ARRAY`
+          has_list:  Set `True` if data terms are lists, or the Field is of type `FieldType.LIST`
           zero_as_true:  With `as_bool`, count a zero as present, on a number or integer field only
         """
         import polars as pl
@@ -156,8 +156,8 @@ class CRUDField(CRUDBase[FieldModel]):
             if not isinstance(terms, list):
                 column = terms[name] if isinstance(terms, pl.DataFrame) else terms
                 terms = column.unique(maintain_order=True).to_list()
-            if has_array or field.dtype == FieldType.ARRAY:
-                field.dtype = FieldType.ARRAY
+            if has_list or field.dtype == FieldType.LIST:
+                field.dtype = FieldType.LIST
                 items = (item for term in terms for item in (term if isinstance(term, list) else [term]))
                 terms = list(dict.fromkeys(items))
             field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]

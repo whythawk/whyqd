@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
 
-from whyqd.dtypes import ChecksumContent, FieldType, FindingKind, MimeType
+from whyqd.dtypes import ChecksumContent, ExtensionKind, FieldType, FindingKind, MimeType
 from whyqd.models import (
     ActionScriptModel,
     CrosswalkModel,
@@ -17,6 +17,7 @@ from whyqd.models import (
     PreviewStepModel,
     ReportModel,
     TransformModel,
+    UsedExtensionModel,
 )
 from whyqd.models.utc import UtcParser
 from whyqd.core import CrosswalkDefinition
@@ -25,6 +26,8 @@ from whyqd.config.settings import settings
 
 if TYPE_CHECKING:
     import polars as pl
+
+    from whyqd.reading.extension import BaseExtensionType
 
 
 class ConformanceError(ValueError):
@@ -140,10 +143,48 @@ class TransformDefinition(BaseDefinition):
         self.model.started = self.utc.now()
         self.model.ended = None
         self.model.whyqd = whyqd.__version__
+        self.model.extensions = []
         self.crosswalk.validate(data_source=self.model.dataSource)
         self.data = None
         self.data = self.conform(source=self.model.dataSource, strict=strict)
+        self.model.extensions = self.ran()
         self.model.ended = self.utc.now()
+
+    def ran(self) -> list[UsedExtensionModel]:
+        """Each extension the run used, at its installed version exact, with what it runs with apart from its code:
+        each action the crosswalk's steps run, a nested step's included, and each type a field of either schema
+        names."""
+        actions = self.crosswalk.crud
+        named = actions.named()
+        used = [
+            self.definitions.extensions.used(
+                declaration=declared, data=actions.parser.known[declared.name.upper()][0]().data()
+            )
+            for declared in self.crosswalk.get.extensions
+            if declared.kind == ExtensionKind.ACTION.value and declared.name.upper() in named
+        ]
+        for schema in (self.crosswalk.schema_source, self.crosswalk.schema_destination):
+            types = schema.types()
+            typed = {field.dtype.lower() for field in schema.fields.get_all()}
+            used += [
+                self.definitions.extensions.used(declaration=declared, data=types[declared.name.lower()].data())
+                for declared in schema.get.extensions
+                if declared.kind == ExtensionKind.TYPE.value and declared.name.lower() in typed
+            ]
+        return used
+
+    def types(self) -> dict[str, BaseExtensionType]:
+        """The reader of each extension type either schema declares, by its name."""
+        return self.crosswalk.schema_source.types() | self.crosswalk.schema_destination.types()
+
+    def writers(self) -> dict[str, Callable[[pl.Series], pl.Series]]:
+        """How each destination field of an extension type writes itself as text, by the field's name."""
+        types = self.crosswalk.schema_destination.types()
+        return {
+            field.name: types[field.dtype.lower()].write
+            for field in self.crosswalk.schema_destination.fields.get_all()
+            if field.dtype.lower() in types
+        }
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
         """What a run would find, building nothing and changing nothing here: the report `process` would leave, each
@@ -302,7 +343,9 @@ class TransformDefinition(BaseDefinition):
         from whyqd.reading.conformance import ConformanceParser
 
         destination_fields = self.crosswalk.schema_destination.fields.get_all()
-        _, inputs, _, mapped = self.reads(conformance=ConformanceParser(), destination_fields=destination_fields)
+        conformance = ConformanceParser()
+        conformance.extend(types=self.types())
+        _, inputs, _, mapped = self.reads(conformance=conformance, destination_fields=destination_fields)
         found = {**mapped, **inputs}
         for field in self.crosswalk.schema_source.fields.get_all():
             if field.policy is not None:
@@ -330,6 +373,7 @@ class TransformDefinition(BaseDefinition):
         from whyqd.reading.conformance import ConformanceParser
 
         conformance = ConformanceParser()
+        conformance.extend(types=self.types())
         origin, destination = self.crosswalk.schema_source, self.crosswalk.schema_destination
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
@@ -473,10 +517,7 @@ class TransformDefinition(BaseDefinition):
             f"`{output.name}` is not the output this transform saved. Validate the file it saved. "
             "[whyqd:output-changed]"
         )
-        unreproduced = (
-            f"Running the crosswalk again on `{model.name}` does not build `{output.name}`. Find what changed since "
-            "it was saved. [whyqd:output-unreproduced]"
-        )
+        recorded = list(self.model.extensions)
         # An output 1.x saved holds the table 1.x printed, so it is read and hashed as 1.x did
         table = output.get_checksum(ChecksumContent.TABLE_1X)
         if table is None:
@@ -490,17 +531,34 @@ class TransformDefinition(BaseDefinition):
                 raise ValueError(changed)
         self.crosswalk.validate(data_source=model)
         df = self.conform(source=model)
+        unreproduced = self.unreproduced(source=model.name, output=output.name, recorded=recorded)
         if table is not None:
             if self.reader.v1.table(df=df.to_pandas()) != table:
                 raise ValueError(unreproduced)
             return True
         mime = self.reader.get_mimetype(mimetype=output.mime)
         with tempfile.TemporaryDirectory() as directory:
-            again = self.reader.set(df=df, source=Path(directory) / "again", mimetype=mime)
+            again = self.reader.set(df=df, source=Path(directory) / "again", mimetype=mime, writers=self.writers())
             path = self.reader.location.locate(source=output.path)
             if not self.reader.reproduces(saved=output, path=path, again=again):
                 raise ValueError(unreproduced)
         return True
+
+    def unreproduced(self, *, source: str, output: str, recorded: list[UsedExtensionModel]) -> str:
+        """The refusal of an output a run does not build again, naming each extension that ran otherwise than the
+        transform records, its version or its data, as a cause to look at first."""
+        installed = {(e.kind, e.name): e for e in self.ran()}
+        changed = [
+            f"`{was.name}` ran as {was.version}{f' with data `{was.data}`' if was.data else ''}, and is now "
+            f"{now.version}{f' with data `{now.data}`' if now.data else ''}"
+            for was in recorded
+            if (now := installed.get((was.kind, was.name))) and (now.version, now.data) != (was.version, was.data)
+        ]
+        cause = f" {'; '.join(changed)}." if changed else ""
+        return (
+            f"Running the crosswalk again on `{source}` does not build `{output}`.{cause} Find what changed since it "
+            "was saved. [whyqd:output-unreproduced]"
+        )
 
     def save(
         self,
@@ -557,7 +615,7 @@ class TransformDefinition(BaseDefinition):
                 self.destination_path
                 / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}{mimetype.suffix}"
             )
-        written = self.reader.set(df=self.data, source=source, mimetype=mimetype)
+        written = self.reader.set(df=self.data, source=source, mimetype=mimetype, writers=self.writers())
         fields = [
             field for field in self.crosswalk.schema_destination.fields.get_all() if field.name in self.data.columns
         ]

@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from whyqd.models import FieldModel, SchemaModel, DataSourceModel
+from whyqd.dtypes import ExtensionKind
+from whyqd.models import FieldModel, FindingModel, SchemaModel, DataSourceModel
 from whyqd.crud.field import CRUDField
 from whyqd.core.base import BaseDefinition
+
+if TYPE_CHECKING:
+    from whyqd.reading.extension import BaseExtensionType
 
 
 class SchemaDefinition(BaseDefinition):
@@ -76,6 +81,39 @@ class SchemaDefinition(BaseDefinition):
         """
         self.model = self.definitions.build(kind=SchemaModel, source=schema, model=self.model)
         self._refresh_model_fields()
+        if self.model.extensions:
+            self.types()
+
+    def types(self) -> dict[str, BaseExtensionType]:
+        """The reader of each extension type the schema declares, by its name, each loaded now.
+
+        Returns:
+          Each type's reader, for `ReadingParser.extend`.
+
+        Raises:
+          ValueError: If a declared type cannot be loaded, as `ExtensionParser.load` says, or a field's `policy`
+            declares a part its type does not read.
+        """
+        if not self.model:
+            return {}
+        types = {
+            declared.name.lower(): self.definitions.extensions.load(declaration=declared)()
+            for declared in self.model.extensions
+            if declared.kind == ExtensionKind.TYPE.value
+        }
+        for field in self.model.fields:
+            if not ((reader := types.get(field.dtype.lower())) and field.policy):
+                continue
+            declared = set(field.policy.declared_rules().model_fields_set)
+            if field.policy.format is not None:
+                declared.add("format")
+            if unread := sorted(declared - reader.reads):
+                named = FindingModel.listed([f"`{part}`" for part in unread], limit=None)
+                raise ValueError(
+                    f"Field `{field.name}` is `{field.dtype}`, which does not read {named}. Remove them from its "
+                    "`policy`. [whyqd:policy-conflict]"
+                )
+        return types
 
     @property
     def fields(self) -> CRUDField:

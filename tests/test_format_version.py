@@ -158,6 +158,45 @@ class TestFieldTypesAndBounds:
             schema([{"name": "a", "type": "string", "constraints": {"minLength": 5, "maxLength": 2}}], format="2.0")
 
 
+class TestListType:
+    def test_1x_array_is_a_list_of_text(self):
+        (field,) = as_json(schema([{"name": "a", "type": "array"}]).get_json())["fields"]
+        assert (field["type"], field.get("itemType")) == ("list", None)
+
+    def test_1x_save_writes_array_back(self):
+        written = as_json(schema([{"name": "a", "type": "array"}]).get_json(format="1.x"))
+        assert written["fields"][0]["type"] == "array"
+
+    def test_a_list_of_text_saves_as_1x(self):
+        written = as_json(
+            schema([{"name": "a", "type": "list", "itemType": "string"}], format="2.0").get_json(format="1.x")
+        )
+        assert (written["fields"][0]["type"], "itemType" in written["fields"][0]) == ("array", False)
+
+    def test_item_type_round_trips(self):
+        written = as_json(schema([{"name": "a", "type": "list", "itemType": "date"}], format="2.0").get_json())
+        assert written["fields"][0]["itemType"] == "date"
+
+    def test_1x_save_refuses_typed_items(self):
+        with pytest.raises(ValueError, match=r"`a` is a list of typed items.*\[whyqd:format-1x-refused\]"):
+            schema([{"name": "a", "type": "list", "itemType": "date"}], format="2.0").get_json(format="1.x")
+
+    @pytest.mark.parametrize(
+        "field, refusal",
+        [
+            ({"name": "a", "type": "array"}, r"`a` is `array`.*`list`.*\[whyqd:type-unknown\]"),
+            ({"name": "a", "type": "postcode"}, r"`postcode`.*`ext_`.*\[whyqd:type-unknown\]"),
+            ({"name": "a", "type": "string", "itemType": "date"}, r"`a` is `string`.*\[whyqd:item-type-not-list\]"),
+            ({"name": "a", "type": "list", "itemType": "year"}, r"`year`.*\[whyqd:item-type\]"),
+            ({"name": "a", "type": "ext_postcode"}, r"`a`.*\[whyqd:type-undeclared\]"),
+        ],
+        ids=["2.0 array", "unknown", "items on a string", "year items", "undeclared extension"],
+    )
+    def test_refused(self, field, refusal):
+        with pytest.raises(ValueError, match=refusal):
+            schema([field], format="2.0")
+
+
 class TestVerify1x:
     @pytest.mark.parametrize("path", DATA_SOURCES, ids=lambda p: p.name)
     def test_verifies_and_adds_byte_hash_and_fp0(self, path):

@@ -20,6 +20,7 @@ from whyqd.dtypes import (
     ReadingKind,
 )
 from whyqd.models import FieldModel, FindingModel, PolicyModel, ReportModel
+from whyqd.reading.extension import BaseExtensionType
 from whyqd.reading.reading import ReadingParser
 from whyqd.sources.cell import CellParser
 from whyqd.sources.row_key import RowKeyParser
@@ -86,6 +87,8 @@ class ConformanceParser:
         "correct its declaration or remove it",
     }
 
+    # A list's place in its column, kept beside its items while they are read one by one, so each list is rebuilt
+    PLACE: ClassVar[str] = "place"
     # The Polars types a destination field takes as they are, once an action has built them
     TYPED: ClassVar[dict[str, tuple[type[pl.DataType], ...]]] = {
         FieldType.NUMBER.value: (pl.Float64, pl.Float32),
@@ -103,6 +106,10 @@ class ConformanceParser:
         self.conflicted: set[str] = set()
         self.faults: list[FindingModel] = []
         self.warnings: list[FindingModel] = []
+
+    def extend(self, *, types: dict[str, BaseExtensionType]) -> None:
+        """Read these extension types too, as `ReadingParser.extend` does."""
+        self.reading.extend(types=types)
 
     def missing(self, cells: pl.Series, missing: list[str]) -> pl.Series:
         """A cell the schema declares to mean nothing, as an empty one."""
@@ -245,8 +252,10 @@ class ConformanceParser:
                 continue
             column = df[field.name]
             if field.dtype in FieldFamilies.NOT_READ:
-                if field.dtype == FieldType.ARRAY.value:
+                if field.dtype == FieldType.LIST.value:
                     column = pl.Series(field.name, [self.as_list(value) for value in column.to_list()])
+                    if field.itemType not in (None, self.TEXT):
+                        column = self.items(field=field, column=column, rows=rows)
                     df = df.with_columns(column)
                 self.check_constraints(field=field, column=column, rows=rows)
                 continue
@@ -267,6 +276,27 @@ class ConformanceParser:
             self.check_constraints(field=field, column=df[field.name], rows=rows, skip=refused)
         return df
 
+    def items(self, *, field: FieldModel, column: pl.Series, rows: pl.Series) -> pl.Series:
+        """A list's items, each read as its `itemType` in that type's canonical form, as Table Schema reads a list, a
+        list field holding no policy; an item that cannot be read is refused as a cell is, at its row, and kept empty.
+
+        Returns:
+          The lists, each item of its type, a missing list kept missing.
+        """
+        place = self.PLACE
+        listed = pl.DataFrame({place: pl.int_range(0, column.len(), eager=True), self.reading.CELL: column})
+        flat = listed.explode(self.reading.CELL)
+        cells = flat[self.reading.CELL].cast(pl.String)
+        read = self.reading.column(cells=cells, dtype=field.itemType)
+        at = rows.gather(flat[place])
+        self.warn_cells(field=field.name, readings=read, rows=at)
+        self.faults += self.reading.findings(field=field.name, cells=cells, readings=read, rows=at)
+        values = flat.with_columns(read[self.reading.VALUE].alias(self.reading.CELL))
+        rebuilt = values.group_by(place, maintain_order=True).agg(pl.col(self.reading.CELL))[self.reading.CELL]
+        return rebuilt.zip_with(column.is_not_null(), pl.Series([None] * column.len(), dtype=rebuilt.dtype)).alias(
+            field.name
+        )
+
     def is_typed_as(self, column: pl.Series, dtype: str) -> bool:
         """Whether a built column already holds its destination type, so it is passed on as it is: a date is a date,
         or a time-zone-free datetime at midnight in every row."""
@@ -279,6 +309,9 @@ class ConformanceParser:
                 and column.dtype.time_zone is None
                 and (values == values.dt.truncate("1d")).all()
             )
+        if extension := self.reading.extension(dtype):
+            # Text is what every unread column holds, so a type reading to text always reads its column
+            return extension.dtype != pl.String and column.dtype == extension.dtype
         typed = isinstance(column.dtype, self.TYPED.get(dtype, ()))
         # An empty time column is read like any other column, never passed on as typed
         return typed and not (dtype == FieldType.TIME.value and column.null_count() == column.len())
@@ -302,7 +335,7 @@ class ConformanceParser:
         return pl.Series(self.reading.CELL, texts, dtype=pl.String), pl.Series(self.reading.CELL, tags, dtype=pl.String)
 
     def as_list(self, value) -> list | None:
-        """An array's value, from a list or the literal a saved file holds, each item as text."""
+        """A list's value, from a list or the literal a saved file holds, each item as text."""
         if isinstance(value, str):
             value = ast.literal_eval(value)
         if value is None or not len(value):
@@ -310,11 +343,11 @@ class ConformanceParser:
         return [None if self.is_null(item) else self.as_item(item) for item in value]
 
     def is_null(self, item) -> bool:
-        """Whether an array's item holds nothing: `None`, or a float that is not a number."""
+        """Whether a list's item holds nothing: `None`, or a float that is not a number."""
         return item is None or (isinstance(item, float) and math.isnan(item))
 
     def as_item(self, item) -> str:
-        """An array's item as text: a date read at the source as its date alone, as a date cell renders."""
+        """A list's item as text: a date read at the source as its date alone, as a date cell renders."""
         if isinstance(item, datetime) and item.time() == time(0):
             return item.date().isoformat()
         return str(item).strip()
@@ -383,7 +416,7 @@ class ConformanceParser:
         if (
             declared in (self.TEXT, *FieldFamilies.NOT_READ)
             or wanted in (self.TEXT, *FieldFamilies.NOT_READ)
-            or declared == wanted
+            or declared.lower() == wanted.lower()
         ):
             return
         if {declared, wanted} <= FieldFamilies.DATES or {declared, wanted} <= self.NUMBERS_OR_BOOLEAN:

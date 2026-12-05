@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 class Action(BaseSchemaAction):
     """The order of the sources is the order of the items, and `~` holds a place with an empty item. Collating several
-    corresponding columns (a date, a description, and a value for each of four reliefs, say) gives arrays of the same
+    corresponding columns (a date, a description, and a value for each of four reliefs, say) gives lists of the same
     length, which a table pivots together into rows by Polars' `explode`, each relief its own row:
 
     ```python
@@ -34,7 +34,7 @@ class Action(BaseSchemaAction):
         self.name = "COLLATE"
         self.title = "Collate"
         self.description = (
-            "Collate source fields, in order, into an array in a destination field, a missing value kept as an empty "
+            "Collate source fields, in order, into a list in a destination field, a missing value kept as an empty "
             "item."
         )
         self.structure = [ModifierModel, FieldModel]
@@ -84,15 +84,15 @@ class Action(BaseSchemaAction):
         return dtype.inner if isinstance(dtype, pl.List) else dtype
 
     def as_text(self, term: pl.Expr, dtype: pl.DataType) -> pl.Expr:
-        """A term's values, or a list's items, as the text a destination array holds them as."""
+        """A term's values, or a list's items, as the text a destination list holds them as."""
         import polars as pl
 
         from whyqd.reading.conformance import ConformanceParser
 
-        array = ConformanceParser()
+        listed = ConformanceParser()
         if isinstance(dtype, pl.List):
             return term.map_elements(
-                lambda items: [None if array.is_null(i) else array.as_item(i) for i in items],
+                lambda items: [None if listed.is_null(i) else listed.as_item(i) for i in items],
                 return_dtype=pl.List(pl.String),
             )
-        return term.map_elements(array.as_item, return_dtype=pl.String)
+        return term.map_elements(listed.as_item, return_dtype=pl.String)

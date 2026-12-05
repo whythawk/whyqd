@@ -49,7 +49,7 @@ DESTINATION = {
     "name": "examples-destination",
     "fields": [
         {"name": "total", "type": "number"},
-        {"name": "laReliefExemptionAmount", "type": "array"},
+        {"name": "laReliefExemptionAmount", "type": "list"},
         {"name": "la_code", "type": "string"},
         {"name": "NewField", "type": "string"},
         {"name": "year", "type": "string"},

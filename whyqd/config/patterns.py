@@ -2,7 +2,8 @@
 """Every regular expression whyqd runs, kept apart from the code that runs it, one class to each engine's syntax.
 
 Polars runs Rust's `regex` crate (https://docs.rs/regex/latest/regex/#syntax), whose syntax is not Python's `re`:
-`\\p{Cc}` and the class intersection `&&` are Rust's alone. A pattern lives in the class whose engine runs it.
+`\\p{Cc}` and the class intersection `&&` are Rust's alone. A pattern lives in the class whose engine runs it, a saved
+definition's JSON Schema being whoever validates the file.
 """
 
 import re
@@ -188,3 +189,11 @@ class PythonPatterns:
     ROW_PART: ClassVar[str] = r"^{row}(\d*)$"
     # A refusal or warning, its text and its code: `Something was found. [whyqd:a-code]`
     MESSAGE: ClassVar[re.Pattern] = re.compile(r"^(.*) \[whyqd:([a-z0-9-]+)\]$", re.DOTALL)
+
+
+class JsonSchemaPatterns:
+    """Patterns a saved definition's JSON Schema holds, in the syntax JSON Schema takes, ECMA-262's
+    (https://json-schema.org/draft/2020-12/json-schema-validation#section-4.3), for whoever validates a saved file."""
+
+    # An extension type's name, beginning `ext_` in any case, as `ExtensionModel.PREFIX` sets it
+    EXTENSION: ClassVar[str] = "^[eE][xX][tT]_"

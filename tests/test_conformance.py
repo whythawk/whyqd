@@ -185,18 +185,40 @@ class TestOutput:
         return [[c for c in row] for row in openpyxl.load_workbook(path).active.iter_rows(values_only=True)]
 
     @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
-    def test_an_array_is_written_as_its_items_joined_a_missing_one_empty(self, tmp_path, mimetype):
+    def test_a_list_is_written_as_its_items_joined_a_missing_one_empty(self, tmp_path, mimetype):
         rows = [["p", "q", "r"], ["a", "", "c"]]
         scripts = ["COLLATE > 'z' < ['p', 'q', 'r']"]
-        written = self.text(tmp_path, mimetype, rows, {"z": {"type": "array"}}, scripts)
+        written = self.text(tmp_path, mimetype, rows, {"z": {"type": "list"}}, scripts)
         assert written == [["z"], ["a||c"]]
 
+    @pytest.mark.parametrize(
+        "item_type, cells, joined",
+        [
+            (
+                "datetime",
+                ["2024-04-13T10:00:00", "2024-05-01T09:30:00"],
+                "2024-04-13T10:00:00.000000|2024-05-01T09:30:00.000000",
+            ),
+            ("time", ["10:00:00", ""], "10:00:00.000000000|"),
+            ("date", ["2024-04-13", "2024-05-01"], "2024-04-13|2024-05-01"),
+            ("integer", ["5", "7"], "5|7"),
+            ("boolean", ["true", "false"], "true|false"),
+        ],
+        ids=["datetime", "time", "date", "integer", "boolean"],
+    )
+    def test_typed_items_written_as_a_column_of_their_type(self, tmp_path, item_type, cells, joined):
+        destination = {"z": {"type": "list", "itemType": item_type}, "s": {"type": item_type}}
+        scripts = ["COLLATE > 'z' < ['p', 'q']", "RENAME > 's' < ['p']"]
+        written = self.text(tmp_path, "csv", [["p", "q"], cells], destination, scripts)
+        assert written[1][0] == joined
+        assert written[1][0].split("|")[0] == written[1][1]
+
     @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
-    def test_an_array_item_holding_the_separator_is_refused(self, tmp_path, mimetype):
+    def test_a_list_item_holding_the_separator_is_refused(self, tmp_path, mimetype):
         scripts = ["COLLATE > 'z' < ['p', 'q']"]
-        run = build(tmp_path, [["p", "q"], ["a|b", "c"]], destination={"z": {"type": "array"}}, scripts=scripts)
+        run = build(tmp_path, [["p", "q"], ["a|b", "c"]], destination={"z": {"type": "list"}}, scripts=scripts)
         run.process()
-        with pytest.raises(ValueError, match=r"`z`.*row 0.*\[whyqd:array-separator\]"):
+        with pytest.raises(ValueError, match=r"`z`.*row 0.*\[whyqd:list-separator\]"):
             run.save(directory=tmp_path / "out", mimetype=mimetype)
         assert run.get.dataDestination is None
 
@@ -666,11 +688,42 @@ class TestActions:
         run = build(
             tmp_path,
             [["a", "c"], ["x", "1"], ["x", "1"]],
-            destination={"b": {"type": "array"}},
+            destination={"b": {"type": "list"}},
             scripts=["COLLATE > 'b' < ['a', 'c']", "DEDUPE"],
         )
         run.process()
         assert run.data["b"].to_list() == [["x", "1"]]
+
+
+class TestListItems:
+    COLLATE = ["COLLATE > 'z' < ['p', 'q']"]
+
+    def run(self, tmp_path, rows, item_type=None):
+        parts = {"type": "list"} | ({"itemType": item_type} if item_type else {})
+        return build(tmp_path, rows, destination={"z": parts}, scripts=self.COLLATE)
+
+    def test_each_item_read_as_its_type(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["2024-04-13", "2024-05-01"]], "date")
+        run.process()
+        assert run.data["z"].to_list() == [[date(2024, 4, 13), date(2024, 5, 1)]]
+        assert run.data["z"].dtype == pl.List(pl.Date)
+
+    def test_numbers_and_an_empty_item(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["5", ""], ["7", "8"]], "integer")
+        run.process()
+        assert run.data["z"].to_list() == [[5, None], [7, 8]]
+
+    def test_untyped_items_stay_text(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["5", "2024-04-13"]])
+        run.process()
+        assert run.data["z"].to_list() == [["5", "2024-04-13"]]
+
+    def test_an_item_that_cannot_be_read_halts_at_its_row(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["5", "7"], ["8", "TBC"]], "integer")
+        with pytest.raises(ConformanceError):
+            run.process()
+        (fault,) = [f for f in run.report.findings if f.kind == "fault"]
+        assert (fault.field, fault.rows) == ("z", [1])
 
 
 class TestDiagnose:
