@@ -185,11 +185,33 @@ class TestOutput:
         return [[c for c in row] for row in openpyxl.load_workbook(path).active.iter_rows(values_only=True)]
 
     @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
-    def test_an_array_is_written_as_its_items_joined_a_missing_one_empty(self, tmp_path, mimetype):
+    def test_a_list_is_written_as_its_items_joined_a_missing_one_empty(self, tmp_path, mimetype):
         rows = [["p", "q", "r"], ["a", "", "c"]]
         scripts = ["COLLATE > 'z' < ['p', 'q', 'r']"]
         written = self.text(tmp_path, mimetype, rows, {"z": {"type": "list"}}, scripts)
         assert written == [["z"], ["a||c"]]
+
+    @pytest.mark.parametrize(
+        "item_type, cells, joined",
+        [
+            (
+                "datetime",
+                ["2024-04-13T10:00:00", "2024-05-01T09:30:00"],
+                "2024-04-13T10:00:00.000000|2024-05-01T09:30:00.000000",
+            ),
+            ("time", ["10:00:00", ""], "10:00:00.000000000|"),
+            ("date", ["2024-04-13", "2024-05-01"], "2024-04-13|2024-05-01"),
+            ("integer", ["5", "7"], "5|7"),
+            ("boolean", ["true", "false"], "true|false"),
+        ],
+        ids=["datetime", "time", "date", "integer", "boolean"],
+    )
+    def test_typed_items_written_as_a_column_of_their_type(self, tmp_path, item_type, cells, joined):
+        destination = {"z": {"type": "list", "itemType": item_type}, "s": {"type": item_type}}
+        scripts = ["COLLATE > 'z' < ['p', 'q']", "RENAME > 's' < ['p']"]
+        written = self.text(tmp_path, "csv", [["p", "q"], cells], destination, scripts)
+        assert written[1][0] == joined
+        assert written[1][0].split("|")[0] == written[1][1]
 
     @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
     def test_a_list_item_holding_the_separator_is_refused(self, tmp_path, mimetype):

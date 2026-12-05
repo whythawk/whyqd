@@ -87,6 +87,8 @@ class ConformanceParser:
         "correct its declaration or remove it",
     }
 
+    # A list's place in its column, kept beside its items while they are read one by one, so each list is rebuilt
+    PLACE: ClassVar[str] = "place"
     # The Polars types a destination field takes as they are, once an action has built them
     TYPED: ClassVar[dict[str, tuple[type[pl.DataType], ...]]] = {
         FieldType.NUMBER.value: (pl.Float64, pl.Float32),
@@ -281,7 +283,7 @@ class ConformanceParser:
         Returns:
           The lists, each item of its type, a missing list kept missing.
         """
-        place = "place"
+        place = self.PLACE
         listed = pl.DataFrame({place: pl.int_range(0, column.len(), eager=True), self.reading.CELL: column})
         flat = listed.explode(self.reading.CELL)
         cells = flat[self.reading.CELL].cast(pl.String)

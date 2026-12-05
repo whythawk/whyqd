@@ -49,6 +49,8 @@ class DataSourceParser:
     WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
     # A list's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
     SEPARATOR: ClassVar[str] = "|"
+    # The item types whose text a cast gives otherwise than a CSV column of their type holds
+    SERIALISED: ClassVar[tuple[type[pl.DataType], ...]] = (pl.Datetime, pl.Time)
 
     def __init__(self):
         self.cell = CellParser()
@@ -181,19 +183,36 @@ class DataSourceParser:
             if name in writers:
                 column = writers[name](df[name]).alias(name)
             elif isinstance(dtype, pl.List):
-                items = column.list.eval(pl.element().cast(pl.String))
+                items = self.item_text(df[name]) if isinstance(dtype.inner, self.SERIALISED) else df[name]
+                items = pl.lit(items).list.eval(pl.element().cast(pl.String))
                 marked = items.list.eval(pl.element().str.contains(self.SEPARATOR, literal=True)).list.any()
-                if (held := df.select(marked)[name].fill_null(False)).any():
+                if (held := df.select(marked.alias(name))[name].fill_null(False)).any():
                     raise ValueError(
                         f"Column `{name}` holds a list item with `{self.SEPARATOR}` in it, at row "
                         f"{held.arg_true()[0]}, which a text format uses to separate items. Save as Parquet or Feather, "
                         "which keep lists. [whyqd:list-separator]"
                     )
-                column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR)
+                column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR).alias(name)
             elif durations and isinstance(dtype, pl.Duration):
                 column = column.map_elements(lambda v: self.cell.duration(value=v), return_dtype=pl.String)
             columns.append(column)
         return df.select(columns)
+
+    def item_text(self, column: pl.Series) -> pl.Series:
+        """A list's items as the text a CSV column of their type holds, by Polars' own CSV writer, whose text for a
+        datetime or a time differs from a cast's: `2024-04-13T10:00:00.000000`, not `2024-04-13 10:00:00.000000`."""
+        import io
+
+        place = ConformanceParser.PLACE
+        flat = pl.DataFrame({place: pl.int_range(0, column.len(), eager=True), column.name: column}).explode(
+            column.name
+        )
+        buffer = io.StringIO()
+        flat.select(column.name).write_csv(buffer, include_header=False, quote_style="never")
+        texts = buffer.getvalue().splitlines()
+        written = flat.with_columns(pl.Series(column.name, texts, dtype=pl.String).replace("", None))
+        rebuilt = written.group_by(place, maintain_order=True).agg(pl.col(column.name))[column.name]
+        return rebuilt.zip_with(column.is_not_null(), pl.Series([None] * column.len(), dtype=rebuilt.dtype))
 
     def reproduces(self, *, saved: DataSourceModel, path: Path, again: Path) -> bool:
         """Whether a transform's output written again holds the same table as the output saved: a format storing types
