@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 import json
+import sys
 from pathlib import Path
 
 import polars as pl
@@ -22,6 +23,9 @@ MODULE = '''
 from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import FieldModel
 
+# The data the action runs with apart from its code, as a trained model would be, which a test may change
+DATA = None
+
 
 class Action(BaseSchemaAction):
     def __init__(self, name="EXT_NORMALISE_ADDRESS"):
@@ -34,7 +38,13 @@ class Action(BaseSchemaAction):
     def transform(self, *, df, step):
         import polars as pl
 
-        return df.with_columns(pl.col(step.source[0].name).str.to_uppercase().alias(step.destination.name))
+        normalised = pl.col(step.source[0].name).str.to_uppercase()
+        if DATA:
+            normalised = normalised + pl.lit(DATA)
+        return df.with_columns(normalised.alias(step.destination.name))
+
+    def data(self):
+        return DATA
 
 
 class Misnamed(Action):
@@ -275,3 +285,62 @@ class TestCrosswalk:
         impostor = installed.load(declaration=ExtensionModel(**declaration()))
         parser.extensions = {"RENAME": (impostor, impostor().settings)}
         assert parser.get_action_class(actn=parser.get_action_model(action="RENAME")) is actions["RENAME"]
+
+
+class TestRunRecord:
+    DATA_SOURCE = DIRECTORY / "raw_E06000044_014_0.data"
+
+    @pytest.fixture
+    def module(self, installed, monkeypatch):
+        """The installed package's module, its data as the test sets it."""
+        installed.load(declaration=ExtensionModel(**declaration()))
+        module = sys.modules["whyqd_postal"]
+        monkeypatch.setattr(module, "DATA", None)
+        return module
+
+    def run(self, script: str = NORMALISE) -> qd.TransformDefinition:
+        model = crosswalk(declaration())
+        model["actions"] = [
+            step if "'postcode'" not in step["script"] else step | {"script": script} for step in model["actions"]
+        ]
+        transform = qd.TransformDefinition(crosswalk=model, data_source=self.DATA_SOURCE)
+        transform.process()
+        return transform
+
+    def test_records_what_ran(self, module, monkeypatch):
+        monkeypatch.setattr(module, "DATA", "model-2026-12")
+        (ran,) = self.run().get.extensions
+        assert (ran.name, ran.distribution, ran.version, ran.data) == (
+            "EXT_NORMALISE_ADDRESS",
+            "whyqd-postal",
+            "==1.4.0",
+            "model-2026-12",
+        )
+
+    def test_records_a_nested_one(self, module):
+        (ran,) = self.run(
+            script="RENAME > 'postcode' < [[EXT_NORMALISE_ADDRESS < ['Full Property Address']]]"
+        ).get.extensions
+        assert ran.data is None
+
+    def test_records_none_unused(self, module):
+        assert self.run(script="RENAME > 'postcode' < ['Full Property Address']").get.extensions == []
+
+    def test_a_declaration_holds_no_data(self, installed):
+        written = json.loads(qd.CrosswalkDefinition(crosswalk=crosswalk(declaration(data="model-2026-12"))).get_json())
+        assert "data" not in written["extensions"][0]
+
+    def test_validate_names_changed_data(self, module, monkeypatch, tmp_path):
+        monkeypatch.setattr(module, "DATA", "-a")
+        transform = self.run()
+        transform.save(directory=tmp_path, mimetype="parquet")
+        monkeypatch.setattr(module, "DATA", "-b")
+        with pytest.raises(
+            ValueError,
+            match=r"`EXT_NORMALISE_ADDRESS` ran as ==1\.4\.0 with data `-a`, and is now ==1\.4\.0 with data `-b`.*"
+            r"\[whyqd:output-unreproduced\]",
+        ):
+            qd.TransformDefinition().validate(
+                transform=tmp_path / f"{transform.get.name}.transform",
+                data_destination=transform.get.dataDestination.path,
+            )

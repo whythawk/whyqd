@@ -301,6 +301,23 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 found[place] = step.rows
         return found
 
+    def named(self) -> set[str]:
+        """The name of every action the steps run, in capitals, a nested step's included."""
+        found = set()
+
+        def walk(term) -> None:
+            if isinstance(term, list):
+                for t in term:
+                    walk(t)
+            elif isinstance(term, (SchemaStepModel, MorphStepModel, CategoryStepModel)):
+                found.add(term.action.name.upper())
+                if isinstance(term, SchemaStepModel) and term.source:
+                    walk(term.source)
+
+        for script in self.get_all():
+            walk(self.parse(script=script))
+        return found
+
     def flatten(self, terms) -> list:
         """A step's source terms, however deep an action nested them."""
         if not terms:

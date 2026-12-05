@@ -8,7 +8,7 @@ from packaging.version import Version
 from pydantic import BaseModel
 
 from whyqd.dtypes import ExtensionKind
-from whyqd.models import CrosswalkModel, ExtensionModel, SchemaModel
+from whyqd.models import CrosswalkModel, ExtensionModel, SchemaModel, UsedExtensionModel
 
 
 class ExtensionParser:
@@ -148,6 +148,16 @@ class ExtensionParser:
                 "must give it its entry point's name. [whyqd:extension-name]"
             )
         return extension
+
+    def used(self, *, declaration: ExtensionModel, data: str | None = None) -> UsedExtensionModel:
+        """A declared extension as a run used it: its installed version exact, and the data it reported running with.
+
+        Parameters:
+          declaration: The extension, as a definition declares it.
+          data: What it ran with apart from its code, as it reports it.
+        """
+        installed = version(declaration.distribution)
+        return UsedExtensionModel(**declaration.model_dump(exclude={"version"}), version=f"=={installed}", data=data)
 
     def declared(self, model: BaseModel) -> list[ExtensionModel]:
         """Every declaration in a schema or crosswalk, and in those it embeds; a transform's record is not one."""

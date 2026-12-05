@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
 
-from whyqd.dtypes import ChecksumContent, FieldType, FindingKind, MimeType
+from whyqd.dtypes import ChecksumContent, ExtensionKind, FieldType, FindingKind, MimeType
 from whyqd.models import (
     ActionScriptModel,
     CrosswalkModel,
@@ -17,6 +17,7 @@ from whyqd.models import (
     PreviewStepModel,
     ReportModel,
     TransformModel,
+    UsedExtensionModel,
 )
 from whyqd.models.utc import UtcParser
 from whyqd.core import CrosswalkDefinition
@@ -140,10 +141,25 @@ class TransformDefinition(BaseDefinition):
         self.model.started = self.utc.now()
         self.model.ended = None
         self.model.whyqd = whyqd.__version__
+        self.model.extensions = []
         self.crosswalk.validate(data_source=self.model.dataSource)
         self.data = None
         self.data = self.conform(source=self.model.dataSource, strict=strict)
+        self.model.extensions = self.ran()
         self.model.ended = self.utc.now()
+
+    def ran(self) -> list[UsedExtensionModel]:
+        """Each extension the crosswalk's steps run, a nested step's included, at its installed version exact, with
+        what it runs with apart from its code."""
+        actions = self.crosswalk.crud
+        named = actions.named()
+        return [
+            self.definitions.extensions.used(
+                declaration=declared, data=actions.parser.known[declared.name.upper()][0]().data()
+            )
+            for declared in self.crosswalk.get.extensions
+            if declared.kind == ExtensionKind.ACTION.value and declared.name.upper() in named
+        ]
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
         """What a run would find, building nothing and changing nothing here: the report `process` would leave, each
@@ -473,10 +489,7 @@ class TransformDefinition(BaseDefinition):
             f"`{output.name}` is not the output this transform saved. Validate the file it saved. "
             "[whyqd:output-changed]"
         )
-        unreproduced = (
-            f"Running the crosswalk again on `{model.name}` does not build `{output.name}`. Find what changed since "
-            "it was saved. [whyqd:output-unreproduced]"
-        )
+        recorded = list(self.model.extensions)
         # An output 1.x saved holds the table 1.x printed, so it is read and hashed as 1.x did
         table = output.get_checksum(ChecksumContent.TABLE_1X)
         if table is None:
@@ -490,6 +503,7 @@ class TransformDefinition(BaseDefinition):
                 raise ValueError(changed)
         self.crosswalk.validate(data_source=model)
         df = self.conform(source=model)
+        unreproduced = self.unreproduced(source=model.name, output=output.name, recorded=recorded)
         if table is not None:
             if self.reader.v1.table(df=df.to_pandas()) != table:
                 raise ValueError(unreproduced)
@@ -501,6 +515,22 @@ class TransformDefinition(BaseDefinition):
             if not self.reader.reproduces(saved=output, path=path, again=again):
                 raise ValueError(unreproduced)
         return True
+
+    def unreproduced(self, *, source: str, output: str, recorded: list[UsedExtensionModel]) -> str:
+        """The refusal of an output a run does not build again, naming each extension that ran otherwise than the
+        transform records, its version or its data, as a cause to look at first."""
+        installed = {(e.kind, e.name): e for e in self.ran()}
+        changed = [
+            f"`{was.name}` ran as {was.version}{f' with data `{was.data}`' if was.data else ''}, and is now "
+            f"{now.version}{f' with data `{now.data}`' if now.data else ''}"
+            for was in recorded
+            if (now := installed.get((was.kind, was.name))) and (now.version, now.data) != (was.version, was.data)
+        ]
+        cause = f" {'; '.join(changed)}." if changed else ""
+        return (
+            f"Running the crosswalk again on `{source}` does not build `{output}`.{cause} Find what changed since it "
+            "was saved. [whyqd:output-unreproduced]"
+        )
 
     def save(
         self,
