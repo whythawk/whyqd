@@ -51,7 +51,7 @@ class TestTutorialVariations:
         schema_destination.set(schema=SCHEMA_DESTINATION)
         for field in schema_destination.fields.get_all():
             if field.name in ["occupation_state_reliefs", "prop_ba_rates"]:
-                field.dtype = "array"
+                field.dtype = "list"
         # 3. Define a Crosswalk
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(schema_source=schema_source, schema_destination=schema_destination)

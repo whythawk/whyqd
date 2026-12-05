@@ -1,7 +1,7 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `COLLATE`: Collate
 
-Collate source fields, in order, into an array in a destination field, a missing value kept as an empty item.
+Collate source fields, in order, into a list in a destination field, a missing value kept as an empty item.
 
 | Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
 |---|---|---|---|---|

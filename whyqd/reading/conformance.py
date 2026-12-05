@@ -245,7 +245,7 @@ class ConformanceParser:
                 continue
             column = df[field.name]
             if field.dtype in FieldFamilies.NOT_READ:
-                if field.dtype == FieldType.ARRAY.value:
+                if field.dtype == FieldType.LIST.value:
                     column = pl.Series(field.name, [self.as_list(value) for value in column.to_list()])
                     df = df.with_columns(column)
                 self.check_constraints(field=field, column=column, rows=rows)
@@ -302,7 +302,7 @@ class ConformanceParser:
         return pl.Series(self.reading.CELL, texts, dtype=pl.String), pl.Series(self.reading.CELL, tags, dtype=pl.String)
 
     def as_list(self, value) -> list | None:
-        """An array's value, from a list or the literal a saved file holds, each item as text."""
+        """A list's value, from a list or the literal a saved file holds, each item as text."""
         if isinstance(value, str):
             value = ast.literal_eval(value)
         if value is None or not len(value):
@@ -310,11 +310,11 @@ class ConformanceParser:
         return [None if self.is_null(item) else self.as_item(item) for item in value]
 
     def is_null(self, item) -> bool:
-        """Whether an array's item holds nothing: `None`, or a float that is not a number."""
+        """Whether a list's item holds nothing: `None`, or a float that is not a number."""
         return item is None or (isinstance(item, float) and math.isnan(item))
 
     def as_item(self, item) -> str:
-        """An array's item as text: a date read at the source as its date alone, as a date cell renders."""
+        """A list's item as text: a date read at the source as its date alone, as a date cell renders."""
         if isinstance(item, datetime) and item.time() == time(0):
             return item.date().isoformat()
         return str(item).strip()

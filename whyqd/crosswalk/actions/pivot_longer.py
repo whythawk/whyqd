@@ -46,7 +46,7 @@ class Action(BaseSchemaAction):
         """The named columns melted into rows, the other columns kept in the table's order. Each row takes the next
         part of the row key, its column's place among those melted in the table's column order, not the script's, and
         the rows are sorted by every part, so each source row's melted rows sit together. Where the melted columns hold
-        more than one type, each value is text, as an array holds it.
+        more than one type, each value is text, as a list holds it.
         """
         import polars as pl
 
@@ -60,9 +60,9 @@ class Action(BaseSchemaAction):
         name, value = step.destination[0].name, step.destination[1].name
         part = row_key.next_part(columns=df.columns)
         if len({df[c].dtype for c in melted}) > 1:
-            array = ConformanceParser()
+            listed = ConformanceParser()
             df = df.with_columns(
-                pl.col(c).map_elements(array.as_item, return_dtype=pl.String)
+                pl.col(c).map_elements(listed.as_item, return_dtype=pl.String)
                 for c in melted
                 if df[c].dtype != pl.String
             )

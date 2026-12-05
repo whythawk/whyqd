@@ -20,11 +20,13 @@ from whyqd.models import (
     SchemaStepModel,
 )
 from whyqd.parsers.definition import DefinitionParser
+from whyqd.parsers.format import FormatParser
 
 SOURCE_DIRECTORY = Path(__file__).resolve().parent / "data"
 SOURCE_SCHEMA_PATH = SOURCE_DIRECTORY / "test_source_schema.schema"
 CROSSWALK_PATH = SOURCE_DIRECTORY / "test_crosswalk.crosswalk"
-CROSSWALK = DefinitionParser().load(source=CROSSWALK_PATH)
+# The stored crosswalk is 1.x's, so it is compared as whyqd reads it
+CROSSWALK = FormatParser().upgrade(DefinitionParser().load(source=CROSSWALK_PATH))
 CROSSWALK.pop("version", None)
 CROSSWALK["schemaSource"].pop("version", None)
 CROSSWALK["schemaDestination"].pop("version", None)

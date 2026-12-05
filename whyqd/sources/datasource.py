@@ -45,7 +45,7 @@ class DataSourceParser:
     TYPED: ClassVar[frozenset[MimeType]] = frozenset({MimeType.PARQUET, MimeType.FEATHER})
     # The formats a transform's output is saved as: no maintained library writes `.xls`, and a PDF is read only
     WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
-    # An array's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
+    # A list's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
     SEPARATOR: ClassVar[str] = "|"
 
     def __init__(self):
@@ -118,7 +118,7 @@ class DataSourceParser:
         """Save a frame as a file of a format, its suffix the format's.
 
         Parquet and Feather keep every type. CSV and XLSX keep what each can hold, and write the rest as text: an
-        array as its items joined by `SEPARATOR` (`a|b`), a missing item left empty (`a||b`), and, in a CSV, a duration
+        list as its items joined by `SEPARATOR` (`a|b`), a missing item left empty (`a||b`), and, in a CSV, a duration
         as ISO 8601 (`PT25M`).
 
         Parameters:
@@ -130,7 +130,7 @@ class DataSourceParser:
           The path written.
 
         Raises:
-          ValueError: For a format whyqd does not write, or an array item holding `SEPARATOR` in a text format,
+          ValueError: For a format whyqd does not write, or a list's item holding `SEPARATOR` in a text format,
             before anything is written.
           ImportError: For XLSX, if the `excel` extra is not installed.
         """
@@ -152,10 +152,10 @@ class DataSourceParser:
         return source
 
     def as_text(self, *, df: pl.DataFrame, durations: bool) -> pl.DataFrame:
-        """A frame with each array, and with `durations` each duration, as the text a text format holds.
+        """A frame with each list, and with `durations` each duration, as the text a text format holds.
 
         Raises:
-          ValueError: For an array item holding `SEPARATOR`, naming its column and first row.
+          ValueError: For a list's item holding `SEPARATOR`, naming its column and first row.
         """
         columns = []
         for name, dtype in df.schema.items():
@@ -165,9 +165,9 @@ class DataSourceParser:
                 marked = items.list.eval(pl.element().str.contains(self.SEPARATOR, literal=True)).list.any()
                 if (held := df.select(marked)[name].fill_null(False)).any():
                     raise ValueError(
-                        f"Column `{name}` holds an array item with `{self.SEPARATOR}` in it, at row "
+                        f"Column `{name}` holds a list item with `{self.SEPARATOR}` in it, at row "
                         f"{held.arg_true()[0]}, which a text format uses to separate items. Save as Parquet or Feather, "
-                        "which keep arrays. [whyqd:array-separator]"
+                        "which keep lists. [whyqd:list-separator]"
                     )
                 column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR)
             elif durations and isinstance(dtype, pl.Duration):

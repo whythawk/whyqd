@@ -143,6 +143,12 @@ class TestCheck:
         model["extensions"] = [declaration(name="ext_postcode", kind="type")]
         assert qd.SchemaDefinition(source=model).get.extensions[0].name == "ext_postcode"
 
+    def test_a_field_names_a_declared_type_in_any_case(self, installed):
+        model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
+        model["extensions"] = [declaration(name="ext_postcode", kind="type")]
+        model["fields"][0]["type"] = "EXT_Postcode"
+        assert qd.SchemaDefinition(source=model).get.fields[0].dtype == "EXT_Postcode"
+
     def test_installed_pre_release_in_range(self, installed):
         qd.CrosswalkDefinition(crosswalk=crosswalk(declaration(distribution="whyqd-geo", version=">=1,<3")))
 
