@@ -252,6 +252,8 @@ class ConformanceParser:
             if field.dtype in FieldFamilies.NOT_READ:
                 if field.dtype == FieldType.LIST.value:
                     column = pl.Series(field.name, [self.as_list(value) for value in column.to_list()])
+                    if field.itemType not in (None, self.TEXT):
+                        column = self.items(field=field, column=column, rows=rows)
                     df = df.with_columns(column)
                 self.check_constraints(field=field, column=column, rows=rows)
                 continue
@@ -271,6 +273,27 @@ class ConformanceParser:
             refused = read[self.reading.KIND] == ReadingKind.REFUSED.value
             self.check_constraints(field=field, column=df[field.name], rows=rows, skip=refused)
         return df
+
+    def items(self, *, field: FieldModel, column: pl.Series, rows: pl.Series) -> pl.Series:
+        """A list's items, each read as its `itemType` in that type's canonical form, as Table Schema reads a list, a
+        list field holding no policy; an item that cannot be read is refused as a cell is, at its row, and kept empty.
+
+        Returns:
+          The lists, each item of its type, a missing list kept missing.
+        """
+        place = "place"
+        listed = pl.DataFrame({place: pl.int_range(0, column.len(), eager=True), self.reading.CELL: column})
+        flat = listed.explode(self.reading.CELL)
+        cells = flat[self.reading.CELL].cast(pl.String)
+        read = self.reading.column(cells=cells, dtype=field.itemType)
+        at = rows.gather(flat[place])
+        self.warn_cells(field=field.name, readings=read, rows=at)
+        self.faults += self.reading.findings(field=field.name, cells=cells, readings=read, rows=at)
+        values = flat.with_columns(read[self.reading.VALUE].alias(self.reading.CELL))
+        rebuilt = values.group_by(place, maintain_order=True).agg(pl.col(self.reading.CELL))[self.reading.CELL]
+        return rebuilt.zip_with(column.is_not_null(), pl.Series([None] * column.len(), dtype=rebuilt.dtype)).alias(
+            field.name
+        )
 
     def is_typed_as(self, column: pl.Series, dtype: str) -> bool:
         """Whether a built column already holds its destination type, so it is passed on as it is: a date is a date,

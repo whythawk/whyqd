@@ -673,6 +673,37 @@ class TestActions:
         assert run.data["b"].to_list() == [["x", "1"]]
 
 
+class TestListItems:
+    COLLATE = ["COLLATE > 'z' < ['p', 'q']"]
+
+    def run(self, tmp_path, rows, item_type=None):
+        parts = {"type": "list"} | ({"itemType": item_type} if item_type else {})
+        return build(tmp_path, rows, destination={"z": parts}, scripts=self.COLLATE)
+
+    def test_each_item_read_as_its_type(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["2024-04-13", "2024-05-01"]], "date")
+        run.process()
+        assert run.data["z"].to_list() == [[date(2024, 4, 13), date(2024, 5, 1)]]
+        assert run.data["z"].dtype == pl.List(pl.Date)
+
+    def test_numbers_and_an_empty_item(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["5", ""], ["7", "8"]], "integer")
+        run.process()
+        assert run.data["z"].to_list() == [[5, None], [7, 8]]
+
+    def test_untyped_items_stay_text(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["5", "2024-04-13"]])
+        run.process()
+        assert run.data["z"].to_list() == [["5", "2024-04-13"]]
+
+    def test_an_item_that_cannot_be_read_halts_at_its_row(self, tmp_path):
+        run = self.run(tmp_path, [["p", "q"], ["5", "7"], ["8", "TBC"]], "integer")
+        with pytest.raises(ConformanceError):
+            run.process()
+        (fault,) = [f for f in run.report.findings if f.kind == "fault"]
+        assert (fault.field, fault.rows) == ("z", [1])
+
+
 class TestDiagnose:
     def test_a_schema_is_checked_before_any_crosswalk_exists(self, tmp_path):
         path = tmp_path / "source.csv"
