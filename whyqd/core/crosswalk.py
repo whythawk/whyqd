@@ -9,6 +9,7 @@ from whyqd.models import (
     CrosswalkModel,
     CrosswalkReportModel,
     DataSourceModel,
+    ExtensionModel,
     FindingModel,
     ProposalModel,
     SchemaModel,
@@ -94,6 +95,7 @@ class CrosswalkDefinition(BaseDefinition):
             proposes for a step that would be refused. Save the crosswalk to keep it without them.
         """
         self.model = self.definitions.build(kind=CrosswalkModel, source=crosswalk, model=self.model)
+        self.crud.extend(extensions=self.model.extensions)
         if drop:
             self.model.actions = [step for place, step in enumerate(self.model.actions or []) if place not in drop]
         if self.model.schemaSource and not schema_source:
@@ -131,9 +133,12 @@ class CrosswalkDefinition(BaseDefinition):
         return self.crud
 
     @classmethod
-    def catalogue(cls) -> CatalogueModel:
+    def catalogue(cls, *, extensions: list[ExtensionModel] | None = None) -> CatalogueModel:
         """Every action a crosswalk's script can name: its grammar as templates, what it works on and reads, and
         scripts it parses. Built from the actions themselves, so it is always the code's own account.
+
+        Parameters:
+          extensions: A crosswalk's declared extensions, whose actions join whyqd's own; without them, whyqd's alone.
 
         Returns:
           The catalogue, an entry for each action by name.
@@ -149,7 +154,9 @@ class CrosswalkDefinition(BaseDefinition):
         """
         from whyqd.parsers.catalogue import CatalogueParser
 
-        return CatalogueParser().build()
+        actions = CRUDAction()
+        actions.extend(extensions=extensions or [])
+        return CatalogueParser().build(actions=actions.parser.known)
 
     def validate(self, *, data_source: DataSourceModel | dict | Path | str | None = None) -> bool:
         """Refuse the crosswalk unless it is sound: every step parses, every required destination field is built, no

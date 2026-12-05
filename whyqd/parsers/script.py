@@ -15,7 +15,9 @@ class ScriptParser:
     """The grammar every action script shares, `ACTION > destination < source`, each term but the action optional.
 
     It splits a script into its terms, reads their literals, finds the fields they name, and looks up an action by
-    name. It has no opinion on what the terms mean, or whether they are nested: each action's parser decides that.
+    name, among whyqd's own and the extension actions it is given, so a crosswalk's scripts resolve exactly the
+    extensions that crosswalk declares. It has no opinion on what the terms mean, or whether they are nested: each
+    action's parser decides that.
 
     Examples:
       ```python
@@ -34,11 +36,33 @@ class ScriptParser:
     TERMS: ClassVar[str] = ","
     QUOTE: ClassVar[str] = "'"
 
+    def __init__(self) -> None:
+        self.extensions: dict[str, tuple[type, SchemaActionModel | MorphActionModel | CategoryActionModel]] = {}
+
+    def extend(self, *, actions: list[type]) -> None:
+        """Resolve these extension actions by name too, in place of any given before.
+
+        Parameters:
+          actions: Each an action's class, as `ExtensionParser.load` gives it.
+        """
+        self.extensions = {}
+        for action in actions:
+            settings = action().settings
+            self.extensions[settings.name.upper()] = (action, settings)
+
+    @property
+    def known(self) -> dict[str, tuple[type, SchemaActionModel | MorphActionModel | CategoryActionModel]]:
+        """Every action a script may name, by its name in capitals, as its class and settings: whyqd's own, which an
+        extension never replaces, and the extensions given."""
+        # The action bases import this module, so the actions are found once it has loaded
+        from whyqd.crosswalk.actions import actions, default_actions
+
+        return self.extensions | {settings.name: (actions[settings.name], settings) for settings in default_actions}
+
     def get_action_model(self, *, action: str) -> SchemaActionModel | MorphActionModel | CategoryActionModel | None:
         """An action's settings, by its name in any case, or `None` where no action has it."""
-        from whyqd.crosswalk.actions import default_actions
-
-        return next((da for da in default_actions if da.name == action.upper()), None)
+        found = self.known.get(action.upper())
+        return found[1] if found else None
 
     def get_action_from_script(
         self, *, script: str
@@ -71,9 +95,7 @@ class ScriptParser:
         self, *, actn: SchemaActionModel | MorphActionModel | CategoryActionModel
     ) -> Type[BaseSchemaAction | BaseMorphAction | BaseCategoryAction]:
         """The class that runs the action whose settings are `actn`."""
-        from whyqd.crosswalk.actions import actions
-
-        return actions[actn.name]
+        return self.known[actn.name.upper()][0]
 
     def get_schema_field(self, *, term: str, schema: SchemaDefinition | list[SchemaDefinition]) -> FieldModel:
         """The field a term names, by its name or its hex, from the first schema that has it.
@@ -173,8 +195,8 @@ class SchemaPairParser:
         "[whyqd:crosswalk-schemas]"
     )
 
-    def __init__(self) -> None:
-        self.parser = ScriptParser()
+    def __init__(self, *, parser: ScriptParser | None = None) -> None:
+        self.parser = parser or ScriptParser()
         self.schema_source = None
         self.schema_destination = None
 

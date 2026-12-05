@@ -4,7 +4,7 @@
   "description": "A whyqd transform as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "ActionScriptModel": {
-      "description": "One step of a crosswalk: its action script, why it holds, the correspondence a `CATEGORISE` step cites, and how\nto read the text it builds. Only `script` is required.",
+      "description": "One step of a crosswalk: its action script, why it holds, the correspondence a `CATEGORISE` step cites, and how\nto read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is\nchecked where the action is known, as the crosswalk parses the step (`CRUDAction.parse`).",
       "properties": {
         "uuid": {
           "description": "Unique identity for the Action. Automatically generated.",

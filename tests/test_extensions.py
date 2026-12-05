@@ -2,13 +2,17 @@
 import json
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 import whyqd as qd
 from whyqd.crosswalk.actions import actions
+from whyqd.crud import CRUDAction
 from whyqd.dtypes import FieldType
 from whyqd.models import ExtensionModel
 from whyqd.parsers.extension import ExtensionParser
+from whyqd.parsers.script import ScriptParser
+from whyqd.sources.row_key import RowKeyParser
 
 DIRECTORY = Path(__file__).resolve().parent / "data"
 CROSSWALK = DIRECTORY / "test_crosswalk.crosswalk"
@@ -26,6 +30,11 @@ class Action(BaseSchemaAction):
         self.title = "Normalise address"
         self.description = "Take a source field's address in one form as a destination field's."
         self.structure = [FieldModel]
+
+    def transform(self, *, df, step):
+        import polars as pl
+
+        return df.with_columns(pl.col(step.source[0].name).str.to_uppercase().alias(step.destination.name))
 
 
 class Misnamed(Action):
@@ -208,3 +217,61 @@ class TestLoad:
     def test_refused(self, installed, name, refusal):
         with pytest.raises(ValueError, match=refusal):
             installed.load(declaration=ExtensionModel(**declaration(name=name)))
+
+
+NORMALISE = "EXT_NORMALISE_ADDRESS > 'postcode' < ['Full Property Address']"
+
+
+class TestCrosswalk:
+    def test_a_declaring_crosswalk_parses_it(self, installed):
+        definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
+        assert definition.actions.parse(script=NORMALISE).action.name == "EXT_NORMALISE_ADDRESS"
+
+    def test_named_in_any_case(self, installed):
+        definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
+        script = NORMALISE.replace("EXT_NORMALISE_ADDRESS", "ext_normalise_address")
+        assert definition.actions.parse(script=script).action.name == "EXT_NORMALISE_ADDRESS"
+
+    def test_it_runs(self, installed):
+        definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
+        df = pl.DataFrame({RowKeyParser.ROW: [0], "Full Property Address": ["1 high st"]})
+        df = definition.actions.transform(df=df, script=NORMALISE)
+        assert df[f"{CRUDAction.DESTINATION}postcode"].to_list() == ["1 HIGH ST"]
+
+    def test_it_nests(self, installed):
+        definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
+        step = definition.actions.parse(
+            script="RENAME > 'postcode' < [[EXT_NORMALISE_ADDRESS < ['Full Property Address']]]"
+        )
+        assert step.source[0].action.name == "EXT_NORMALISE_ADDRESS"
+
+    def test_an_undeclaring_crosswalk_refuses_it(self, installed):
+        definition = qd.CrosswalkDefinition(crosswalk=CROSSWALK)
+        with pytest.raises(ValueError, match=r"`EXT_NORMALISE_ADDRESS` is not an action.*\[whyqd:action-unknown\]"):
+            definition.actions.add(term=NORMALISE)
+
+    def test_diagnosed_with_its_declarations(self, installed):
+        model = crosswalk(declaration())
+        model["actions"] = [{"script": NORMALISE}]
+        assert not qd.CrosswalkDefinition().diagnose(crosswalk=model).findings
+        model["extensions"] = []
+        (finding,) = qd.CrosswalkDefinition().diagnose(crosswalk=model).findings
+        assert (finding.code, finding.step) == ("action-unknown", 0)
+
+    def test_a_policy_checked_against_it(self, installed):
+        definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
+        with pytest.raises(ValueError, match=r"`EXT_NORMALISE_ADDRESS` builds no text.*\[whyqd:policy-on-action\]"):
+            definition.actions.add(term={"script": NORMALISE, "policy": {"format": "dd/MM/yyyy"}})
+
+    def test_catalogued_where_declared(self, installed):
+        assert qd.CrosswalkDefinition.catalogue().get("EXT_NORMALISE_ADDRESS") is None
+        entry = qd.CrosswalkDefinition.catalogue(extensions=[ExtensionModel(**declaration())]).get(
+            "EXT_NORMALISE_ADDRESS"
+        )
+        assert entry.title == "Normalise address"
+
+    def test_a_builtin_resolves_first(self, installed):
+        parser = ScriptParser()
+        impostor = installed.load(declaration=ExtensionModel(**declaration()))
+        parser.extensions = {"RENAME": (impostor, impostor().settings)}
+        assert parser.get_action_class(actn=parser.get_action_model(action="RENAME")) is actions["RENAME"]
