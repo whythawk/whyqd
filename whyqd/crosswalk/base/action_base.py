@@ -27,7 +27,7 @@ class BaseSchemaAction(BaseAction):
 
         "ACTION > 'destination_field' < [modifier 'source_field', modifier 'source_field']"
 
-    Where the structure of the source array is defined by the ACTION.
+    Where the structure of the source list is defined by the ACTION.
     """
 
     kind = ActionKind.SCHEMA

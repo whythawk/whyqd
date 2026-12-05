@@ -403,7 +403,7 @@
         "number",
         "integer",
         "boolean",
-        "array",
+        "list",
         "time",
         "duration",
         "usdate",

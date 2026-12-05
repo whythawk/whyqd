@@ -1,19 +1,25 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 import warnings
-from pydantic import ConfigDict, BaseModel, Field, model_validator
-from typing import Optional
+from pydantic import ConfigDict, BaseModel, Field, ValidationInfo, WithJsonSchema, field_validator, model_validator
+from typing import Annotated, Optional, Union
 
+from whyqd.config.patterns import JsonSchemaPatterns
 from whyqd.models.constraints import ConstraintsModel
+from whyqd.models.extension import ExtensionModel
 from whyqd.models.identifier import Identifier
 from whyqd.models.policy import PolicyModel
 from whyqd.models.reference import ReferenceModel
+from whyqd.models.report import FindingModel
 from whyqd.dtypes import FieldFamilies, FieldType
+
+ExtensionTypeName = Annotated[str, WithJsonSchema({"type": "string", "pattern": JsonSchemaPatterns.EXTENSION})]
 
 
 class FieldModel(BaseModel):
     """One field of a schema: its name and type, what its values must meet, and, for a type read from text, how to read
-    it (`policy`)."""
+    it (`policy`). Its type is one of whyqd's, or an extension type its schema declares, named `ext_…`; a `list` may
+    say what its items are (`itemType`), as [Table Schema](https://datapackage.org/standard/table-schema/#list) has it."""
 
     uuid: Identifier = Field(description="Unique identity for the field. Automatically generated.")
     name: str = Field(
@@ -22,7 +28,16 @@ class FieldModel(BaseModel):
     )
     title: Optional[str] = Field(None, description="A human-readable version of the field name.")
     description: Optional[str] = Field(None, description="A description for the field.")
-    dtype: FieldType = Field(..., alias="type", description="A field must contain values of a specific type.")
+    dtype: Union[FieldType, ExtensionTypeName] = Field(
+        ...,
+        alias="type",
+        description="A field must contain values of a specific type: whyqd's, or an extension type its schema declares.",
+    )
+    itemType: Optional[FieldType] = Field(
+        None,
+        description="What a `list`'s items are: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or "
+        "`time`; `string` where none is given.",
+    )
     example: Optional[str] = Field(None, description="An example value, as a string, for the field.")
     constraints: Optional[ConstraintsModel] = Field(
         None, description="A set of optional constraints to define the field."
@@ -32,6 +47,42 @@ class FieldModel(BaseModel):
         None, description="The versioned term list the field's categories come from, taking precedence over `enum`."
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True, populate_by_name=True)
+
+    @field_validator("dtype", mode="before")
+    @classmethod
+    def is_known(cls, v, info: ValidationInfo):
+        """Refuse a type that is neither whyqd's nor an extension's."""
+        if isinstance(v, FieldType) or v in {t.value for t in FieldType}:
+            return v
+        if isinstance(v, str) and v.lower().startswith(ExtensionModel.PREFIX):
+            return v
+        name = info.data.get("name")
+        if v == FieldFamilies.ARRAY:
+            raise ValueError(
+                f"Field `{name}` is `{v}`, which whyqd keeps for a JSON array, not yet read. A list of one type of item "
+                f"is `{FieldType.LIST.value}`, with its `itemType`. Declare it so. [whyqd:type-unknown]"
+            )
+        raise ValueError(
+            f"Field `{name}` has type `{v}`, which is not one of whyqd's, nor an extension's, whose names begin "
+            f"`{ExtensionModel.PREFIX}`. Use one of whyqd's types. [whyqd:type-unknown]"
+        )
+
+    @model_validator(mode="after")
+    def item_type_fits(self) -> FieldModel:
+        if self.itemType is None:
+            return self
+        if self.dtype != FieldType.LIST.value:
+            raise ValueError(
+                f"Field `{self.name}` is `{self.dtype}`, so it has no items for `itemType` to type. Remove it, or make "
+                f"the field a `{FieldType.LIST.value}`. [whyqd:item-type-not-list]"
+            )
+        if self.itemType not in FieldFamilies.ITEMS:
+            allowed = FindingModel.listed([f"`{t}`" for t in sorted(FieldFamilies.ITEMS)], limit=None)
+            raise ValueError(
+                f"Field `{self.name}` types its items `{self.itemType}`, which a list's items cannot be. Use {allowed}. "
+                "[whyqd:item-type]"
+            )
+        return self
 
     @model_validator(mode="after")
     def policy_fits(self) -> FieldModel:

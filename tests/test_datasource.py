@@ -132,7 +132,7 @@ class TestDataSource:
         # Actions can leave rows out of key order; reading must keep every value in its row
         schema = qd.SchemaDefinition()
         schema.set(schema={"name": "coercion"})
-        schema.fields.add_multi(terms=[{"name": "amount", "type": "number"}, {"name": "reliefs", "type": "array"}])
+        schema.fields.add_multi(terms=[{"name": "amount", "type": "number"}, {"name": "reliefs", "type": "list"}])
         df = pl.DataFrame(
             {"__row__": [7, 3], "amount": ["80.0", "88.5"], "reliefs": [["80.0", None], ["88.5", "12.0"]]}
         )

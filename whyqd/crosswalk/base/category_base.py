@@ -93,7 +93,7 @@ class BaseCategoryAction(BaseAction):
     def transform(self, *, df: pl.DataFrame, step: CategoryStepModel) -> pl.DataFrame:
         """The table with the destination's term set wherever the source holds an assigned term, or, where the one
         assigned term is a boolean, wherever the source holds a value or not; elsewhere the destination's default, or
-        what the column already held. A destination of type `array` gains the term, or nothing, in each row's list.
+        what the column already held. A destination of type `list` gains the term, or nothing, in each row's list.
 
         Parameters:
           df: The table.
@@ -105,21 +105,21 @@ class BaseCategoryAction(BaseAction):
         import polars as pl
 
         destination, source, category, assigned = step.destination, step.source, step.category, step.assigned
-        array = destination.dtype == FieldType.ARRAY.value
+        listed = destination.dtype == FieldType.LIST.value
         held = destination.name in df.columns
         default = (
             destination.constraints.default.name
             if destination.constraints and destination.constraints.default
             else None
         )
-        otherwise = pl.col(destination.name) if held and not array else pl.lit(default)
+        otherwise = pl.col(destination.name) if held and not listed else pl.lit(default)
         if len(assigned) == 1 and isinstance(assigned[0].name, bool):
             matched = self.present(df[source.name], source)
             matched = matched if assigned[0].name else ~matched
         else:
             matched = self.text(df[source.name], source).is_in([term.name for term in assigned])
         term = pl.when(matched).then(pl.lit(category.name)).otherwise(otherwise)
-        if array:
+        if listed:
             term = pl.concat_list([pl.col(destination.name), term] if held else [term])
         return df.with_columns(term.alias(destination.name))
 
@@ -144,7 +144,7 @@ class BaseCategoryAction(BaseAction):
         return held
 
     def text(self, values: pl.Series, field: FieldModel) -> pl.Series:
-        """A source's cells as its terms are written: a typed field's each rendered as a destination array holds it."""
+        """A source's cells as its terms are written: a typed field's each rendered as a destination list holds it."""
         import polars as pl
 
         from whyqd.reading.conformance import ConformanceParser

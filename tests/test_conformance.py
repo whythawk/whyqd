@@ -188,15 +188,15 @@ class TestOutput:
     def test_an_array_is_written_as_its_items_joined_a_missing_one_empty(self, tmp_path, mimetype):
         rows = [["p", "q", "r"], ["a", "", "c"]]
         scripts = ["COLLATE > 'z' < ['p', 'q', 'r']"]
-        written = self.text(tmp_path, mimetype, rows, {"z": {"type": "array"}}, scripts)
+        written = self.text(tmp_path, mimetype, rows, {"z": {"type": "list"}}, scripts)
         assert written == [["z"], ["a||c"]]
 
     @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
-    def test_an_array_item_holding_the_separator_is_refused(self, tmp_path, mimetype):
+    def test_a_list_item_holding_the_separator_is_refused(self, tmp_path, mimetype):
         scripts = ["COLLATE > 'z' < ['p', 'q']"]
-        run = build(tmp_path, [["p", "q"], ["a|b", "c"]], destination={"z": {"type": "array"}}, scripts=scripts)
+        run = build(tmp_path, [["p", "q"], ["a|b", "c"]], destination={"z": {"type": "list"}}, scripts=scripts)
         run.process()
-        with pytest.raises(ValueError, match=r"`z`.*row 0.*\[whyqd:array-separator\]"):
+        with pytest.raises(ValueError, match=r"`z`.*row 0.*\[whyqd:list-separator\]"):
             run.save(directory=tmp_path / "out", mimetype=mimetype)
         assert run.get.dataDestination is None
 
@@ -666,7 +666,7 @@ class TestActions:
         run = build(
             tmp_path,
             [["a", "c"], ["x", "1"], ["x", "1"]],
-            destination={"b": {"type": "array"}},
+            destination={"b": {"type": "list"}},
             scripts=["COLLATE > 'b' < ['a', 'c']", "DEDUPE"],
         )
         run.process()

@@ -10,7 +10,7 @@ class FieldType(str, Enum):
     NUMBER = "number"
     INTEGER = "integer"
     BOOLEAN = "boolean"
-    ARRAY = "array"
+    LIST = "list"
     TIME = "time"
     DURATION = "duration"
     USDATE = "usdate"
@@ -27,7 +27,7 @@ class FieldType(str, Enum):
             NUMBER: "Any number-based value, including integers and floats.",
             INTEGER: "Any integer-based value.",
             BOOLEAN: "A boolean [true, false] value. Can set category constraints to fix term used.",
-            ARRAY: "Any valid array-based data.",
+            LIST: "An ordered list of values of one type, its `itemType`; text where none is declared.",
             TIME: "A time of day, in ISO 8601 format, hh:mm:ss.",
             DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are refused, having no fixed length.",
             USDATE: "A 1.x type, read as a `date` whose patterns put the month first, with any separator.",
@@ -70,8 +70,20 @@ class FieldFamilies:
     # A time of day is no date, and a year's own number is a year, so neither reads a bare number as a serial undeclared
     NO_SERIAL: ClassVar[frozenset[str]] = frozenset({FieldType.TIME.value, FieldType.YEAR.value})
     # A reading policy has nothing to declare for these
-    NO_POLICY: ClassVar[frozenset[str]] = frozenset(
-        {FieldType.STRING.value, FieldType.ARRAY.value, FieldType.ANY.value}
-    )
+    NO_POLICY: ClassVar[frozenset[str]] = frozenset({FieldType.STRING.value, FieldType.LIST.value, FieldType.ANY.value})
     # Never read cell by cell, being structures rather than values
-    NOT_READ: ClassVar[frozenset[str]] = frozenset({FieldType.ARRAY.value, FieldType.ANY.value})
+    NOT_READ: ClassVar[frozenset[str]] = frozenset({FieldType.LIST.value, FieldType.ANY.value})
+    # What a list's items may be, the item types Table Schema v2 allows a `list`
+    ITEMS: ClassVar[frozenset[str]] = frozenset(
+        {
+            FieldType.STRING.value,
+            FieldType.INTEGER.value,
+            FieldType.NUMBER.value,
+            FieldType.BOOLEAN.value,
+            FieldType.DATE.value,
+            FieldType.DATETIME.value,
+            FieldType.TIME.value,
+        }
+    )
+    # 1.x's name for a list, which a current definition may not use: Table Schema's `array` is a JSON array
+    ARRAY: ClassVar[str] = "array"

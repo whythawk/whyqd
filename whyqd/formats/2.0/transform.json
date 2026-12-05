@@ -1019,7 +1019,7 @@
       "type": "object"
     },
     "FieldModel": {
-      "description": "One field of a schema: its name and type, what its values must meet, and, for a type read from text, how to read\nit (`policy`).",
+      "description": "One field of a schema: its name and type, what its values must meet, and, for a type read from text, how to read\nit (`policy`). Its type is one of whyqd's, or an extension type its schema declares, named `ext_…`; a `list` may\nsay what its items are (`itemType`), as [Table Schema](https://datapackage.org/standard/table-schema/#list) has it.",
       "properties": {
         "uuid": {
           "description": "Unique identity for the field. Automatically generated.",
@@ -1059,8 +1059,29 @@
           "title": "Description"
         },
         "type": {
-          "$ref": "#/$defs/FieldType",
-          "description": "A field must contain values of a specific type."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "pattern": "^[eE][xX][tT]_",
+              "type": "string"
+            }
+          ],
+          "description": "A field must contain values of a specific type: whyqd's, or an extension type its schema declares.",
+          "title": "Type"
+        },
+        "itemType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What a `list`'s items are: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` where none is given."
         },
         "example": {
           "anyOf": [
@@ -1126,7 +1147,7 @@
         "number",
         "integer",
         "boolean",
-        "array",
+        "list",
         "time",
         "duration",
         "usdate",

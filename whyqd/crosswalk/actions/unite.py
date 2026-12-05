@@ -43,7 +43,7 @@ class Action(BaseMorphAction):
         return df.with_columns(united.alias(step.destination[0].name))
 
     def text(self, values: pl.Series) -> pl.Series:
-        """A source as text: as it is where it holds text, else each value as a destination array holds it."""
+        """A source as text: as it is where it holds text, else each value as a destination list holds it."""
         import polars as pl
 
         from whyqd.reading.conformance import ConformanceParser
