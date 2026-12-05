@@ -9,7 +9,7 @@ import rfc8785
 from pydantic import BaseModel
 
 from whyqd.config.settings import settings
-from whyqd.dtypes import ChecksumContent, FieldType
+from whyqd.dtypes import ChecksumContent, FieldFamilies, FieldType
 from whyqd.models import CrosswalkModel, DataSourceModel, PolicyModel, SchemaModel, TransformModel
 
 
@@ -146,8 +146,8 @@ class FormatParser:
 
     def upgrade(self, value):
         """1.x to the current format: a data source's bare checksum names what it hashed, and it gains the dialect that
-        reads it as 1.x did; a field's `time` is a `duration`; and a string field's `minimum` and `maximum`, which 1.x
-        described as lengths, are `minLength` and `maxLength`."""
+        reads it as 1.x did; a field's `time` is a `duration`, and its `array`, or a column's, a `list` of text; and a
+        string field's `minimum` and `maximum`, which 1.x described as lengths, are `minLength` and `maxLength`."""
         return self.walk(value, self.upgrade_one)
 
     def upgrade_one(self, value: dict) -> dict:
@@ -155,6 +155,9 @@ class FormatParser:
             value["checksums"] = [self.checksum(value=value.pop("checksum"), content=ChecksumContent.TABLE_1X)]
             if "dialect" not in value and (dialect := self.dialect_1x(value)) is not None:
                 value["dialect"] = dialect
+        for typed in (value.get("fields") or []) + (value.get("columns") or []):
+            if typed.get("type") == FieldFamilies.ARRAY:
+                typed["type"] = FieldType.LIST.value
         for field in value.get("fields") or []:
             if field.get("type") == FieldType.TIME.value:
                 field["type"] = FieldType.DURATION.value
@@ -189,6 +192,9 @@ class FormatParser:
             value["updated"] = value["updated"].removesuffix(settings.UTC_DESIGNATOR)
         for field in value.get("fields") or []:
             self.downgrade_field(field)
+        for column in value.get("columns") or []:
+            if column.get("type") == FieldType.LIST.value:
+                column["type"] = FieldFamilies.ARRAY
         for key in self.SCHEMAS:
             if isinstance(value.get(key), dict):
                 value[key].pop("checksums", None)
@@ -217,9 +223,16 @@ class FormatParser:
         return dialect
 
     def downgrade_field(self, field: dict) -> None:
-        """Write a field's type and bounds as 1.x names them, refusing a time of day, which 1.x's `time` is not, and a
-        length on anything but a string."""
+        """Write a field's type and bounds as 1.x names them, refusing a time of day, which 1.x's `time` is not, a list
+        of anything but text, and a length on anything but a string."""
         name, kind = field.get("name"), field.get("type")
+        if kind == FieldType.LIST.value:
+            if field.pop("itemType", FieldType.STRING.value) != FieldType.STRING.value:
+                raise ValueError(
+                    f"Field `{name}` is a list of typed items, which 1.x cannot hold: its `array` holds text. Save in "
+                    f"format 2.0. {self.REFUSED_1X}"
+                )
+            field["type"] = FieldFamilies.ARRAY
         if kind == FieldType.TIME.value:
             raise ValueError(
                 f"Field `{name}` is a time of day, which 1.x cannot hold: its `time` is a length of time. Save in "

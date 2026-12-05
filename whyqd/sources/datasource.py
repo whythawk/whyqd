@@ -30,9 +30,11 @@ from whyqd.models import (
     FindingModel,
     ReportModel,
 )
-from whyqd.dtypes import ChecksumContent, MimeType
+from whyqd.dtypes import ChecksumContent, FieldType, MimeType
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from whyqd.core.schema import SchemaDefinition
     from whyqd.sources.v1 import V1ChecksumParser
 
@@ -45,8 +47,10 @@ class DataSourceParser:
     TYPED: ClassVar[frozenset[MimeType]] = frozenset({MimeType.PARQUET, MimeType.FEATHER})
     # The formats a transform's output is saved as: no maintained library writes `.xls`, and a PDF is read only
     WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
-    # An array's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
+    # A list's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
     SEPARATOR: ClassVar[str] = "|"
+    # The item types whose text a cast gives otherwise than a CSV column of their type holds
+    SERIALISED: ClassVar[tuple[type[pl.DataType], ...]] = (pl.Datetime, pl.Time)
 
     def __init__(self):
         self.cell = CellParser()
@@ -114,23 +118,31 @@ class DataSourceParser:
         table, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
         return table
 
-    def set(self, *, df: pl.DataFrame, source: str | Path, mimetype: MimeType) -> Path:
+    def set(
+        self,
+        *,
+        df: pl.DataFrame,
+        source: str | Path,
+        mimetype: MimeType,
+        writers: dict[str, Callable[[pl.Series], pl.Series]] | None = None,
+    ) -> Path:
         """Save a frame as a file of a format, its suffix the format's.
 
-        Parquet and Feather keep every type. CSV and XLSX keep what each can hold, and write the rest as text: an
-        array as its items joined by `SEPARATOR` (`a|b`), a missing item left empty (`a||b`), and, in a CSV, a duration
-        as ISO 8601 (`PT25M`).
+        Parquet and Feather keep every type. CSV and XLSX keep what each can hold, and write the rest as text: a list
+        as its items joined by `SEPARATOR` (`a|b`), a missing item left empty (`a||b`); in a CSV, a duration as ISO
+        8601 (`PT25M`); and a column `writers` names as its writer gives it, as an extension type writes itself.
 
         Parameters:
           df: The frame.
           source: The file's path; its suffix is replaced.
           mimetype: CSV, XLSX, Parquet, or Feather.
+          writers: For a text format, the columns written by a writer of their own, by name.
 
         Returns:
           The path written.
 
         Raises:
-          ValueError: For a format whyqd does not write, or an array item holding `SEPARATOR` in a text format,
+          ValueError: For a format whyqd does not write, or a list's item holding `SEPARATOR` in a text format,
             before anything is written.
           ImportError: For XLSX, if the `excel` extra is not installed.
         """
@@ -142,38 +154,65 @@ class DataSourceParser:
             # Polars' newer layouts (a list of `string_view`) are refused by other Arrow readers, pandas' among them
             df.write_ipc(source, compat_level=pl.CompatLevel.oldest())
         elif mimetype == MimeType.XLSX:
-            text = self.as_text(df=df, durations=False)
+            text = self.as_text(df=df, durations=False, writers=writers)
             try:
                 text.write_excel(source)
             except ModuleNotFoundError as e:
                 raise ImportError("Saving an XLSX file needs the extra: pip install whyqd[excel]") from e
         else:
-            self.as_text(df=df, durations=True).write_csv(source)
+            self.as_text(df=df, durations=True, writers=writers).write_csv(source)
         return source
 
-    def as_text(self, *, df: pl.DataFrame, durations: bool) -> pl.DataFrame:
-        """A frame with each array, and with `durations` each duration, as the text a text format holds.
+    def as_text(
+        self,
+        *,
+        df: pl.DataFrame,
+        durations: bool,
+        writers: dict[str, Callable[[pl.Series], pl.Series]] | None = None,
+    ) -> pl.DataFrame:
+        """A frame with each list, with `durations` each duration, and each column `writers` names, as the text a text
+        format holds.
 
         Raises:
-          ValueError: For an array item holding `SEPARATOR`, naming its column and first row.
+          ValueError: For a list's item holding `SEPARATOR`, naming its column and first row.
         """
+        writers = writers or {}
         columns = []
         for name, dtype in df.schema.items():
             column = pl.col(name)
-            if isinstance(dtype, pl.List):
-                items = column.list.eval(pl.element().cast(pl.String))
+            if name in writers:
+                column = writers[name](df[name]).alias(name)
+            elif isinstance(dtype, pl.List):
+                items = self.item_text(df[name]) if isinstance(dtype.inner, self.SERIALISED) else df[name]
+                items = pl.lit(items).list.eval(pl.element().cast(pl.String))
                 marked = items.list.eval(pl.element().str.contains(self.SEPARATOR, literal=True)).list.any()
-                if (held := df.select(marked)[name].fill_null(False)).any():
+                if (held := df.select(marked.alias(name))[name].fill_null(False)).any():
                     raise ValueError(
-                        f"Column `{name}` holds an array item with `{self.SEPARATOR}` in it, at row "
+                        f"Column `{name}` holds a list item with `{self.SEPARATOR}` in it, at row "
                         f"{held.arg_true()[0]}, which a text format uses to separate items. Save as Parquet or Feather, "
-                        "which keep arrays. [whyqd:array-separator]"
+                        "which keep lists. [whyqd:list-separator]"
                     )
-                column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR)
+                column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR).alias(name)
             elif durations and isinstance(dtype, pl.Duration):
                 column = column.map_elements(lambda v: self.cell.duration(value=v), return_dtype=pl.String)
             columns.append(column)
         return df.select(columns)
+
+    def item_text(self, column: pl.Series) -> pl.Series:
+        """A list's items as the text a CSV column of their type holds, by Polars' own CSV writer, whose text for a
+        datetime or a time differs from a cast's: `2024-04-13T10:00:00.000000`, not `2024-04-13 10:00:00.000000`."""
+        import io
+
+        place = ConformanceParser.PLACE
+        flat = pl.DataFrame({place: pl.int_range(0, column.len(), eager=True), column.name: column}).explode(
+            column.name
+        )
+        buffer = io.StringIO()
+        flat.select(column.name).write_csv(buffer, include_header=False, quote_style="never")
+        texts = buffer.getvalue().splitlines()
+        written = flat.with_columns(pl.Series(column.name, texts, dtype=pl.String).replace("", None))
+        rebuilt = written.group_by(place, maintain_order=True).agg(pl.col(column.name))[column.name]
+        return rebuilt.zip_with(column.is_not_null(), pl.Series([None] * column.len(), dtype=rebuilt.dtype))
 
     def reproduces(self, *, saved: DataSourceModel, path: Path, again: Path) -> bool:
         """Whether a transform's output written again holds the same table as the output saved: a format storing types
@@ -291,6 +330,7 @@ class DataSourceParser:
         except ValueError:
             return []
         conformance = ConformanceParser()
+        conformance.extend(types=schema.types())
         fields = schema.fields.get_all()
         df = conformance.source(table=table, types=types, fields=fields, missing=schema.get.missingValues, inputs={})
         conformance.settle_source(df=df, read_fields={field.name for field in fields})
@@ -590,9 +630,10 @@ class DataSourceParser:
     def get_source_data_model(
         self, *, source: Path, mimetype: MimeType, fields: list[FieldModel], rows: int
     ) -> DataSourceModel:
-        """The data source of a transform's saved output: each column typed by the destination field it holds, its row
-        count, and its file's byte hash, with its `fp0` where the format is text, so a file saved again with the same
-        cells still verifies.
+        """The data source of a transform's saved output: each column typed by the destination field it holds, a field
+        of an extension type as `string`, since a column takes whyqd's types alone and its schema keeps the extension;
+        its row count; and its file's byte hash, with its `fp0` where the format is text, so a file saved again with the
+        same cells still verifies.
 
         Parameters:
           source: The file written.
@@ -604,7 +645,13 @@ class DataSourceParser:
         parts = {
             "path": str(source),
             "mime": mimetype,
-            "columns": [ColumnModel(name=field.name, dtype=field.dtype) for field in fields],
+            "columns": [
+                ColumnModel(
+                    name=field.name,
+                    dtype=field.dtype if field.dtype in {t.value for t in FieldType} else FieldType.STRING,
+                )
+                for field in fields
+            ],
             "index": rows,
             "attributes": DataSourceAttributeModel({}),
         }

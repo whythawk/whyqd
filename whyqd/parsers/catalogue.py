@@ -3,8 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import ClassVar
 
+from pydantic import BaseModel
+
 from whyqd.config.settings import settings
 from whyqd.models import ActionEntryModel, CatalogueModel, FieldModel, FindingModel, ModifierModel
+from whyqd.parsers.script import ScriptParser
 
 
 class CatalogueParser:
@@ -27,13 +30,16 @@ class CatalogueParser:
     SUFFIX: ClassVar[str] = ".md"
     NONE: ClassVar[str] = "None"
 
-    def build(self) -> CatalogueModel:
-        """Every action, by name, as its class declares it."""
-        from whyqd.crosswalk.actions import actions
+    def build(self, *, actions: dict[str, tuple[type, BaseModel]] | None = None) -> CatalogueModel:
+        """Every action, by name, as its class declares it.
 
+        Parameters:
+          actions: The actions to list, as `ScriptParser.known` gives them; without them, whyqd's own.
+        """
+        actions = actions or ScriptParser().known
         entries = []
         for name in sorted(actions):
-            action = actions[name]()
+            action = actions[name][0]()
             entries.append(
                 ActionEntryModel(
                     name=action.name,

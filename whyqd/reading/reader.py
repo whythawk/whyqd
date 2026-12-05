@@ -58,6 +58,8 @@ class BaseReadingParser:
 
     def __init__(self) -> None:
         self.patterns = PolarsPatterns()
+        # What each extension type's refusals hold and the thing to do, beside `ADVICE`, as `extend` gives them
+        self.advised: dict[str, tuple[str, str]] = {}
 
     def is_blank(self, cells: pl.Series) -> pl.Series:
         """Empty or only whitespace: typing's blank, never a value. Load holds such a cell as written."""
@@ -94,11 +96,13 @@ class BaseReadingParser:
         written = pl.Series(self.CELL, [latin.get(cell, cell) for cell in text.to_list()], dtype=pl.String)
         return written.fill_null(""), written.is_null() & text.is_not_null()
 
-    def refusal(self, refusals: tuple[tuple[pl.Expr, RefusalReason | None], ...]) -> pl.Expr:
-        """Why a cell is refused: the reason of the first condition that holds, `None` meaning it reads."""
+    def refusal(self, refusals: tuple[tuple[pl.Expr, RefusalReason | str | None], ...]) -> pl.Expr:
+        """Why a cell is refused: the reason of the first condition that holds, `None` meaning it reads; an extension
+        type's reasons are its own text."""
         reason = pl.lit(None, dtype=pl.String)
         for condition, refused in reversed(refusals):
-            written = pl.lit(None, dtype=pl.String) if refused is None else pl.lit(refused.value)
+            text = refused.value if isinstance(refused, RefusalReason) else refused
+            written = pl.lit(None, dtype=pl.String) if refused is None else pl.lit(text)
             reason = pl.when(condition).then(written).otherwise(reason)
         return reason.alias(self.REASON)
 
@@ -178,7 +182,7 @@ class BaseReadingParser:
     ) -> FindingModel:
         """One group of a column's refusals as a finding: the field, how many cells of this shape, the first row, what
         they hold, and the one thing to do."""
-        says, does = self.ADVICE[reason]
+        says, does = (self.ADVICE | self.advised)[reason]
         if reason == RefusalReason.NOT_IN_FORMAT.value and not shape.strip(f"{self.SHAPE_DIGIT}."):
             does = "set `rules.serial`, if these are Excel date serials"
         cells = (

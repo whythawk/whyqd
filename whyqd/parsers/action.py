@@ -143,13 +143,11 @@ class ActionParser(SchemaPairParser):
     def hexed_with_modifiers(self, *, script: str) -> str:
         """The script with each field name as its field's hex, as `ScriptParser.get_hexed_script` gives it, and each of
         its actions' modifiers set apart by commas, so the source splits into terms."""
-        from whyqd.crosswalk.actions import default_actions
-
         all_fields = [field for s in self.schemas for field in s.get.fields]
         script = self.parser.get_hexed_script(script=script, fields=all_fields)
         terms = self.parser.TERMS
         modifier_names = set()
-        for action in default_actions:
+        for _, action in self.parser.known.values():
             if action.name in script:
                 action_modifiers = set()
                 if getattr(action, "modifiers", None):
