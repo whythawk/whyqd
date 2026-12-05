@@ -6,7 +6,7 @@ from typing import Optional
 from whyqd.models.citation import CitationModel
 from whyqd.models.crosswalk import CrosswalkModel
 from whyqd.models.datasource import DataSourceModel
-from whyqd.models.extension import ExtensionModel
+from whyqd.models.extension import UsedExtensionModel
 from whyqd.models.identifier import DefinitionName, Identifier
 from whyqd.models.reference import UsedReferenceModel
 from whyqd.models.utc import UtcTime
@@ -46,8 +46,10 @@ class TransformModel(BaseModel):
     references: list[UsedReferenceModel] = Field(
         [], description="The versioned sources the run used, such as term lists, with checksums of their content."
     )
-    extensions: list[ExtensionModel] = Field(
-        [], description="The extensions the run used, each at the exact version that ran (`==1.2.3`)."
+    extensions: list[UsedExtensionModel] = Field(
+        [],
+        description="The extensions the run used, each at the exact version that ran (`==1.2.3`), with what it ran "
+        "with apart from its code.",
     )
     version: list[VersionModel] = Field(default=[], description="Version and update history for the method.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

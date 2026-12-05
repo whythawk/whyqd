@@ -50,3 +50,14 @@ class ExtensionModel(BaseModel):
                 "its `version`. [whyqd:extension-specifier]"
             ) from e
         return v
+
+
+class UsedExtensionModel(ExtensionModel):
+    """An extension as a transform ran it: its exact version (`==1.2.3`), and what it ran with apart from its code,
+    since a package's data, such as a trained model, can change while its version does not."""
+
+    data: Optional[str] = Field(
+        None,
+        description="What the extension ran with apart from its code, such as its model's checksum, as it reports it; "
+        "none where it has none.",
+    )
