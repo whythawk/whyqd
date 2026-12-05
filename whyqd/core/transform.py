@@ -27,6 +27,8 @@ from whyqd.config.settings import settings
 if TYPE_CHECKING:
     import polars as pl
 
+    from whyqd.reading.extension import BaseExtensionType
+
 
 class ConformanceError(ValueError):
     """A transform that cannot conform to its destination schema, and so is not built. `report` says why: every refused
@@ -149,17 +151,40 @@ class TransformDefinition(BaseDefinition):
         self.model.ended = self.utc.now()
 
     def ran(self) -> list[UsedExtensionModel]:
-        """Each extension the crosswalk's steps run, a nested step's included, at its installed version exact, with
-        what it runs with apart from its code."""
+        """Each extension the run used, at its installed version exact, with what it runs with apart from its code:
+        each action the crosswalk's steps run, a nested step's included, and each type a field of either schema
+        names."""
         actions = self.crosswalk.crud
         named = actions.named()
-        return [
+        used = [
             self.definitions.extensions.used(
                 declaration=declared, data=actions.parser.known[declared.name.upper()][0]().data()
             )
             for declared in self.crosswalk.get.extensions
             if declared.kind == ExtensionKind.ACTION.value and declared.name.upper() in named
         ]
+        for schema in (self.crosswalk.schema_source, self.crosswalk.schema_destination):
+            types = schema.types()
+            typed = {field.dtype.lower() for field in schema.fields.get_all()}
+            used += [
+                self.definitions.extensions.used(declaration=declared, data=types[declared.name.lower()].data())
+                for declared in schema.get.extensions
+                if declared.kind == ExtensionKind.TYPE.value and declared.name.lower() in typed
+            ]
+        return used
+
+    def types(self) -> dict[str, BaseExtensionType]:
+        """The reader of each extension type either schema declares, by its name."""
+        return self.crosswalk.schema_source.types() | self.crosswalk.schema_destination.types()
+
+    def writers(self) -> dict[str, Callable[[pl.Series], pl.Series]]:
+        """How each destination field of an extension type writes itself as text, by the field's name."""
+        types = self.crosswalk.schema_destination.types()
+        return {
+            field.name: types[field.dtype.lower()].write
+            for field in self.crosswalk.schema_destination.fields.get_all()
+            if field.dtype.lower() in types
+        }
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
         """What a run would find, building nothing and changing nothing here: the report `process` would leave, each
@@ -318,7 +343,9 @@ class TransformDefinition(BaseDefinition):
         from whyqd.reading.conformance import ConformanceParser
 
         destination_fields = self.crosswalk.schema_destination.fields.get_all()
-        _, inputs, _, mapped = self.reads(conformance=ConformanceParser(), destination_fields=destination_fields)
+        conformance = ConformanceParser()
+        conformance.extend(types=self.types())
+        _, inputs, _, mapped = self.reads(conformance=conformance, destination_fields=destination_fields)
         found = {**mapped, **inputs}
         for field in self.crosswalk.schema_source.fields.get_all():
             if field.policy is not None:
@@ -346,6 +373,7 @@ class TransformDefinition(BaseDefinition):
         from whyqd.reading.conformance import ConformanceParser
 
         conformance = ConformanceParser()
+        conformance.extend(types=self.types())
         origin, destination = self.crosswalk.schema_source, self.crosswalk.schema_destination
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
@@ -510,7 +538,7 @@ class TransformDefinition(BaseDefinition):
             return True
         mime = self.reader.get_mimetype(mimetype=output.mime)
         with tempfile.TemporaryDirectory() as directory:
-            again = self.reader.set(df=df, source=Path(directory) / "again", mimetype=mime)
+            again = self.reader.set(df=df, source=Path(directory) / "again", mimetype=mime, writers=self.writers())
             path = self.reader.location.locate(source=output.path)
             if not self.reader.reproduces(saved=output, path=path, again=again):
                 raise ValueError(unreproduced)
@@ -587,7 +615,7 @@ class TransformDefinition(BaseDefinition):
                 self.destination_path
                 / f"{today}-{self.model.crosswalk.schemaDestination.name}-{self.model.uuid}{mimetype.suffix}"
             )
-        written = self.reader.set(df=self.data, source=source, mimetype=mimetype)
+        written = self.reader.set(df=self.data, source=source, mimetype=mimetype, writers=self.writers())
         fields = [
             field for field in self.crosswalk.schema_destination.fields.get_all() if field.name in self.data.columns
         ]

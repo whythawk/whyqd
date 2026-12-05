@@ -13,6 +13,7 @@ from whyqd.dtypes import FieldType
 from whyqd.models import ExtensionModel
 from whyqd.parsers.extension import ExtensionParser
 from whyqd.parsers.script import ScriptParser
+from whyqd.reading.reading import ReadingParser
 from whyqd.sources.row_key import RowKeyParser
 
 DIRECTORY = Path(__file__).resolve().parent / "data"
@@ -20,8 +21,11 @@ CROSSWALK = DIRECTORY / "test_crosswalk.crosswalk"
 SCHEMA = DIRECTORY / "test_schema.schema"
 
 MODULE = '''
+import polars as pl
+
 from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import FieldModel
+from whyqd.reading.extension import BaseExtensionType
 
 # The data the action runs with apart from its code, as a trained model would be, which a test may change
 DATA = None
@@ -56,8 +60,26 @@ class Unbased:
     name = "EXT_UNBASED"
 
 
-class Extension:
-    """A type, whose interface is not yet checked."""
+class Extension(BaseExtensionType):
+    """A UK postcode, written in capitals with one space, or refused."""
+
+    dtype = pl.String
+    reads = frozenset({"format"})
+    advice = {"ext-not-a-postcode": ("is not a postcode", "correct the file, or delete the row")}
+
+    def read(self, *, cells, types, policy):
+        text = self.steps(cells).str.to_uppercase().str.replace_all(" ", "")
+        read = pl.DataFrame({self.BLANK: self.is_blank(cells), self.TYPE: types})
+        fits = text.str.contains("^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$").fill_null(False)
+        refused = self.refusal(((pl.col(self.BLANK), None), (pl.Series(fits), None), (pl.lit(True), "ext-not-a-postcode")))
+        spaced = text.str.slice(0, text.str.len_chars() - 3) + " " + text.str.slice(-3)
+        return self.outcome(read.with_columns(refused), spaced)
+
+    def write(self, values):
+        return values.str.to_lowercase()
+
+    def data(self):
+        return DATA
 '''
 
 
@@ -84,7 +106,7 @@ def installed(tmp_path, monkeypatch):
         "1.4.0",
         {
             "whyqd.actions": {"EXT_NORMALISE_ADDRESS": "Action", "EXT_MISNAMED": "Misnamed", "EXT_UNBASED": "Unbased"},
-            "whyqd.types": {"ext_postcode": "Extension"},
+            "whyqd.types": {"ext_postcode": "Extension", "ext_unbased": "Unbased"},
         },
     )
     install(
@@ -224,7 +246,7 @@ class TestLoad:
     @pytest.mark.parametrize(
         "name, refusal",
         [
-            ("EXT_UNBASED", r"`whyqd_postal:Unbased`.*subclasses none of.*\[whyqd:extension-interface\]"),
+            ("EXT_UNBASED", r"`whyqd_postal:Unbased`.*does not subclass any of.*\[whyqd:extension-interface\]"),
             ("EXT_MISNAMED", r"`EXT_MISNAMED`.*names itself `NORMALISE_ADDRESS`.*\[whyqd:extension-name\]"),
             ("EXT_GEOCODE", r"\[whyqd:extension-not-provided\]"),
         ],
@@ -350,3 +372,78 @@ class TestRunRecord:
                 transform=tmp_path / f"{transform.get.name}.transform",
                 data_destination=transform.get.dataDestination.path,
             )
+
+
+POSTCODE = declaration(name="ext_postcode", kind="type")
+
+
+class TestExtensionType:
+    @pytest.fixture
+    def postcode(self, installed):
+        return installed.load(declaration=ExtensionModel(**POSTCODE))()
+
+    def transform(self, tmp_path, cells: list[str], source: dict | None = None) -> qd.TransformDefinition:
+        """A transform of one column, `pc`, into a destination field of the extension type."""
+        path = tmp_path / "source.csv"
+        path.write_text("\n".join(["pc", *cells]) + "\n", encoding="utf-8")
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=path, mimetype="CSV")
+        derived = qd.SchemaDefinition()
+        derived.derive_model(data=datasource.get)
+        written = json.loads(derived.get_json())
+        written["fields"][0] |= source or {}
+        destination = {
+            "formatVersion": "2.0",
+            "name": "destination",
+            "extensions": [POSTCODE],
+            "fields": [{"name": "postcode", "type": "ext_postcode"}],
+        }
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(schema_source=qd.SchemaDefinition(source=written), schema_destination=destination)
+        crosswalk.actions.add(term="RENAME > 'postcode' < ['pc']")
+        return qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
+
+    def test_reads_each_cell(self, postcode):
+        reading = ReadingParser()
+        reading.extend(types={"ext_postcode": postcode})
+        read = reading.column(cells=pl.Series(["sw1a1aa", "nowhere", None]), dtype="EXT_Postcode")
+        assert read["kind"].to_list() == ["value", "refused", "blank"]
+        assert read["value"].to_list()[0] == "SW1A 1AA"
+
+    def test_runs_writes_and_records(self, installed, tmp_path):
+        transform = self.transform(tmp_path, ["sw1a1aa", "EC2A 4RH"])
+        transform.process()
+        assert transform.data["postcode"].to_list() == ["SW1A 1AA", "EC2A 4RH"]
+        (ran,) = transform.get.extensions
+        assert (ran.name, ran.kind, ran.version) == ("ext_postcode", "type", "==1.4.0")
+        transform.save(directory=tmp_path / "out", mimetype="csv")
+        saved = Path(transform.get.dataDestination.path).read_text(encoding="utf-8").splitlines()
+        assert saved == ["postcode", "sw1a 1aa", "ec2a 4rh"]
+        assert transform.get.dataDestination.columns[0].dtype == "string"
+
+    def test_a_refusal_halts_with_its_advice(self, installed, tmp_path):
+        transform = self.transform(tmp_path, ["sw1a1aa", "nowhere"])
+        with pytest.raises(qd.ConformanceError):
+            transform.process()
+        (fault,) = [f for f in transform.report.findings if f.kind == "fault"]
+        assert fault.code == "ext-not-a-postcode" and "is not a postcode" in fault.message
+
+    def test_another_type_conflicts(self, installed, tmp_path):
+        transform = self.transform(tmp_path, ["2024-04-13"], source={"type": "date"})
+        with pytest.raises(qd.ConformanceError):
+            transform.process()
+        assert [f.code for f in transform.report.findings if f.kind == "fault"] == ["type-conflict"]
+
+    def test_a_policy_part_it_does_not_read_refused(self, installed):
+        schema = {
+            "formatVersion": "2.0",
+            "name": "s",
+            "extensions": [POSTCODE],
+            "fields": [{"name": "pc", "type": "ext_postcode", "policy": {"rules": {"zone": "Europe/London"}}}],
+        }
+        with pytest.raises(ValueError, match=r"`pc` is `ext_postcode`, which does not read `zone`.*policy-conflict"):
+            qd.SchemaDefinition(source=schema)
+
+    def test_a_type_of_no_base_refused(self, installed):
+        with pytest.raises(ValueError, match=r"does not subclass `BaseExtensionType`.*\[whyqd:extension-interface\]"):
+            installed.load(declaration=ExtensionModel(**declaration(name="ext_unbased", kind="type")))

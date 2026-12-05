@@ -8,7 +8,7 @@ from packaging.version import Version
 from pydantic import BaseModel
 
 from whyqd.dtypes import ExtensionKind
-from whyqd.models import CrosswalkModel, ExtensionModel, SchemaModel, UsedExtensionModel
+from whyqd.models import CrosswalkModel, ExtensionModel, FindingModel, SchemaModel, UsedExtensionModel
 
 
 class ExtensionParser:
@@ -123,25 +123,25 @@ class ExtensionParser:
           The class its entry point names.
 
         Raises:
-          ValueError: If its package does not provide it, or an action subclasses none of whyqd's action bases or
-            names itself otherwise than its entry point.
+          ValueError: If its package does not provide it; if an action subclasses none of whyqd's action bases or
+            names itself otherwise than its entry point; or if a type does not subclass `BaseExtensionType`.
         """
-        # The action bases import whyqd's parsers, so they are found once those have loaded
+        # Imported here, since the action bases import whyqd's parsers, and the type's base the engine
         from whyqd.crosswalk.base import BaseCategoryAction, BaseMorphAction, BaseSchemaAction
+        from whyqd.reading.extension import BaseExtensionType
 
         point = self.entry_point(declaration=declaration)
         extension = point.load()
-        if declaration.kind != ExtensionKind.ACTION.value:
-            return extension
-        if not (
-            isinstance(extension, type)
-            and issubclass(extension, (BaseSchemaAction, BaseMorphAction, BaseCategoryAction))
-        ):
+        action = declaration.kind == ExtensionKind.ACTION.value
+        bases = (BaseSchemaAction, BaseMorphAction, BaseCategoryAction) if action else (BaseExtensionType,)
+        if not (isinstance(extension, type) and issubclass(extension, bases)):
+            named = FindingModel.listed([f"`{base.__name__}`" for base in bases], limit=None)
             raise ValueError(
-                f"`{point.value}`, the action `{declaration.name}` in `{declaration.distribution}`, subclasses none of "
-                "`BaseSchemaAction`, `BaseMorphAction`, or `BaseCategoryAction`. Its package must subclass one. "
-                "[whyqd:extension-interface]"
+                f"`{point.value}`, the {declaration.kind} `{declaration.name}` in `{declaration.distribution}`, does "
+                f"not subclass {'any of ' if action else ''}{named}. Its package must. [whyqd:extension-interface]"
             )
+        if not action:
+            return extension
         if (named := extension().name) != declaration.name:
             raise ValueError(
                 f"The action `{declaration.name}` in `{declaration.distribution}` names itself `{named}`. Its package "
