@@ -5,37 +5,86 @@ from pathlib import Path
 import pytest
 
 import whyqd as qd
+from whyqd.crosswalk.actions import actions
+from whyqd.dtypes import FieldType
+from whyqd.models import ExtensionModel
 from whyqd.parsers.extension import ExtensionParser
 
 DIRECTORY = Path(__file__).resolve().parent / "data"
 CROSSWALK = DIRECTORY / "test_crosswalk.crosswalk"
 SCHEMA = DIRECTORY / "test_schema.schema"
 
+MODULE = '''
+from whyqd.crosswalk.base import BaseSchemaAction
+from whyqd.models import FieldModel
 
-def install(root: Path, distribution: str, version: str, entry_points: dict[str, list[str]]) -> None:
-    """A package as importlib.metadata finds one installed: its `.dist-info` folder, with its entry points."""
-    info = root / f"{distribution.replace('-', '_')}-{version}.dist-info"
+
+class Action(BaseSchemaAction):
+    def __init__(self, name="EXT_NORMALISE_ADDRESS"):
+        super().__init__()
+        self.name = name
+        self.title = "Normalise address"
+        self.description = "Take a source field's address in one form as a destination field's."
+        self.structure = [FieldModel]
+
+
+class Misnamed(Action):
+    def __init__(self):
+        super().__init__(name="NORMALISE_ADDRESS")
+
+
+class Unbased:
+    name = "EXT_UNBASED"
+
+
+class Extension:
+    """A type, whose interface is not yet checked."""
+'''
+
+
+def install(root: Path, distribution: str, version: str, entry_points: dict[str, dict[str, str]]) -> None:
+    """A package as importlib.metadata finds one installed: its `.dist-info` folder, with its entry points, each
+    naming a class of its module."""
+    package = distribution.replace("-", "_")
+    info = root / f"{package}-{version}.dist-info"
     info.mkdir()
     (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {distribution}\nVersion: {version}\n")
     groups = [
-        f"[{group}]\n" + "".join(f"{name} = {distribution.replace('-', '_')}:Extension\n" for name in names)
+        f"[{group}]\n" + "".join(f"{name} = {package}:{target}\n" for name, target in names.items())
         for group, names in entry_points.items()
     ]
     (info / "entry_points.txt").write_text("\n".join(groups))
+    (root / f"{package}.py").write_text(MODULE)
 
 
 @pytest.fixture
 def installed(tmp_path, monkeypatch):
-    install(tmp_path, "whyqd-postal", "1.4.0", {"whyqd.actions": ["NORMALISE_ADDRESS"], "whyqd.types": ["postcode"]})
-    install(tmp_path, "whyqd-geo", "2.0.0rc1", {"whyqd.actions": ["GEOCODE", "NORMALISE_ADDRESS"]})
+    install(
+        tmp_path,
+        "whyqd-postal",
+        "1.4.0",
+        {
+            "whyqd.actions": {"EXT_NORMALISE_ADDRESS": "Action", "EXT_MISNAMED": "Misnamed", "EXT_UNBASED": "Unbased"},
+            "whyqd.types": {"ext_postcode": "Extension"},
+        },
+    )
+    install(
+        tmp_path,
+        "whyqd-geo",
+        "2.0.0rc1",
+        {"whyqd.actions": {"EXT_GEOCODE": "Action", "EXT_NORMALISE_ADDRESS": "Action"}},
+    )
     monkeypatch.syspath_prepend(str(tmp_path))
     return ExtensionParser()
 
 
 def declaration(**changes) -> dict:
-    return {"name": "NORMALISE_ADDRESS", "kind": "action", "distribution": "whyqd-postal", "version": ">=1.4,<2"} | (
-        changes
-    )
+    return {
+        "name": "EXT_NORMALISE_ADDRESS",
+        "kind": "action",
+        "distribution": "whyqd-postal",
+        "version": ">=1.4,<2",
+    } | changes
 
 
 def crosswalk(*extensions: dict) -> dict:
@@ -46,18 +95,22 @@ def crosswalk(*extensions: dict) -> dict:
 
 class TestDeclare:
     def test_fills_its_range(self, installed):
-        declared = installed.declare(name="postcode", kind="type")
+        declared = installed.declare(name="ext_postcode", kind="type")
         assert (declared.distribution, declared.version) == ("whyqd-postal", ">=1.4.0,<2")
 
     def test_two_providers_need_naming(self, installed):
         with pytest.raises(ValueError, match="whyqd-postal.*whyqd-geo|whyqd-geo.*whyqd-postal"):
-            installed.declare(name="NORMALISE_ADDRESS", kind="action")
-        assert installed.declare(name="NORMALISE_ADDRESS", kind="action", distribution="whyqd-geo").version == (
+            installed.declare(name="EXT_NORMALISE_ADDRESS", kind="action")
+        assert installed.declare(name="EXT_NORMALISE_ADDRESS", kind="action", distribution="whyqd-geo").version == (
             ">=2.0.0rc1,<3"
         )
 
     def test_missing_refused(self, installed):
-        with pytest.raises(ValueError, match=r"`TRANSLATE`.*\[whyqd:extension-not-provided\]"):
+        with pytest.raises(ValueError, match=r"`EXT_TRANSLATE`.*\[whyqd:extension-not-provided\]"):
+            installed.declare(name="EXT_TRANSLATE", kind="action")
+
+    def test_unprefixed_refused_before_searching(self, installed):
+        with pytest.raises(ValueError, match=r"`TRANSLATE`.*`ext_TRANSLATE`.*\[whyqd:extension-prefix\]"):
             installed.declare(name="TRANSLATE", kind="action")
 
 
@@ -68,8 +121,8 @@ class TestCheck:
 
     def test_type_on_a_schema_reads(self, installed):
         model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
-        model["extensions"] = [declaration(name="postcode", kind="type")]
-        assert qd.SchemaDefinition(source=model).get.extensions[0].name == "postcode"
+        model["extensions"] = [declaration(name="ext_postcode", kind="type")]
+        assert qd.SchemaDefinition(source=model).get.extensions[0].name == "ext_postcode"
 
     def test_installed_pre_release_in_range(self, installed):
         qd.CrosswalkDefinition(crosswalk=crosswalk(declaration(distribution="whyqd-geo", version=">=1,<3")))
@@ -83,12 +136,24 @@ class TestCheck:
                 [declaration(), declaration(distribution="whyqd-geo", version=">=2.0.0rc1")],
                 r"declared 2 times.*\[whyqd:extension-repeated\]",
             ),
-            ([declaration(name="RENAME")], r"`RENAME`.*\[whyqd:extension-builtin\]"),
-            ([declaration(name="string", kind="type")], r"`string`.*\[whyqd:extension-builtin\]"),
-            ([declaration(name="GEOCODE")], r"`GEOCODE`.*\[whyqd:extension-not-provided\]"),
+            ([declaration(name="RENAME")], r"`RENAME`.*\[whyqd:extension-prefix\]"),
+            ([declaration(name="rename")], r"`rename`.*\[whyqd:extension-prefix\]"),
+            ([declaration(name="string", kind="type")], r"`string`.*\[whyqd:extension-prefix\]"),
+            ([declaration(name="String", kind="type")], r"`String`.*\[whyqd:extension-prefix\]"),
+            ([declaration(name="EXT_GEOCODE")], r"`EXT_GEOCODE`.*\[whyqd:extension-not-provided\]"),
             ([declaration(version="1.4")], r"\[whyqd:extension-specifier\]"),
         ],
-        ids=["missing", "outside range", "twice", "built-in action", "built-in type", "not provided", "bad range"],
+        ids=[
+            "missing",
+            "outside range",
+            "twice",
+            "built-in action",
+            "built-in action, other case",
+            "built-in type",
+            "built-in type, other case",
+            "not provided",
+            "bad range",
+        ],
     )
     def test_refused(self, installed, extensions, refusal):
         with pytest.raises(ValueError, match=refusal):
@@ -109,3 +174,37 @@ class TestCheck:
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
         with pytest.raises(ValueError, match=r"`extensions`.*1\.x cannot hold it"):
             definition.get_json(format="1.x")
+
+
+class TestPrefix:
+    def test_no_builtin_carries_it(self):
+        names = {name.lower() for name in actions} | {t.value for t in FieldType}
+        assert not [name for name in names if name.startswith(ExtensionModel.PREFIX)]
+
+    def test_any_case(self):
+        assert ExtensionModel(**declaration(name="Ext_Normalise_Address")).name == "Ext_Normalise_Address"
+
+
+class TestLoad:
+    def test_loads_an_action(self, installed):
+        action = installed.load(declaration=ExtensionModel(**declaration()))
+        assert action().settings.name == "EXT_NORMALISE_ADDRESS"
+
+    def test_loads_from_the_declared_package(self, installed):
+        action = installed.load(
+            declaration=ExtensionModel(**declaration(distribution="whyqd-geo", version=">=2.0.0rc1"))
+        )
+        assert action.__module__ == "whyqd_geo"
+
+    @pytest.mark.parametrize(
+        "name, refusal",
+        [
+            ("EXT_UNBASED", r"`whyqd_postal:Unbased`.*subclasses none of.*\[whyqd:extension-interface\]"),
+            ("EXT_MISNAMED", r"`EXT_MISNAMED`.*names itself `NORMALISE_ADDRESS`.*\[whyqd:extension-name\]"),
+            ("EXT_GEOCODE", r"\[whyqd:extension-not-provided\]"),
+        ],
+        ids=["no base", "misnamed", "not provided"],
+    )
+    def test_refused(self, installed, name, refusal):
+        with pytest.raises(ValueError, match=refusal):
+            installed.load(declaration=ExtensionModel(**declaration(name=name)))

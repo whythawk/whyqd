@@ -340,10 +340,10 @@
       "type": "string"
     },
     "ExtensionModel": {
-      "description": "An action or type a definition uses that whyqd does not include, from the package that provides it.\n\nAn extension is known by its package and its name together, since one name in two packages need not do the same\nthing. Its version is a range in the Python packaging standard's\n[version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/) syntax, such as\n`>=1.2.3,<2`; a transform records the exact version it ran, as `==1.2.3`.",
+      "description": "An action or type a definition uses that whyqd does not include, from the package that provides it.\n\nAn extension is known by its package and its name together, since one name in two packages need not do the same\nthing. Its name begins with `ext_`, in any case (`ext_postcode`, `EXT_NORMALISE_ADDRESS`), which none of whyqd's\nown names do, so an extension can never be taken for one of whyqd's, nor meet one whyqd adds later. Its version is\na range in the Python packaging standard's\n[version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/) syntax, such as\n`>=1.2.3,<2`; a transform records the exact version it ran, as `==1.2.3`.",
       "properties": {
         "name": {
-          "description": "The action's or type's name, as a definition writes it.",
+          "description": "The action's or type's name, as a definition writes it, beginning `ext_`.",
           "title": "Name",
           "type": "string"
         },
