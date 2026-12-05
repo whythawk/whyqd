@@ -5,10 +5,18 @@ from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
-from whyqd.dtypes import FieldType
-from whyqd.models import ActionScriptModel, CategoryStepModel, FieldModel, MorphStepModel, SchemaStepModel
+from whyqd.dtypes import ExtensionKind, FieldType, TextOutput
+from whyqd.models import (
+    ActionScriptModel,
+    CategoryStepModel,
+    ExtensionModel,
+    FieldModel,
+    MorphStepModel,
+    SchemaStepModel,
+)
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
+from whyqd.parsers.extension import ExtensionParser
 from whyqd.parsers.morph import MorphParser
 from whyqd.parsers.script import SchemaPairParser, ScriptParser
 from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategoryAction
@@ -93,7 +101,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         if isinstance(term, (dict, ActionScriptModel)):
             if isinstance(term, dict):
                 term = ActionScriptModel(**term)
-            parsed = self.parse(script=term.script)
+            parsed = self.parse(script=term)
             self.multi.append(term)
         else:
             parsed = self.parse(script=term)
@@ -140,7 +148,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
 
         Raises:
-          ValueError: If the script term is not valid, or if the schemas are not set.
+          ValueError: If the script term is not valid, or if the schemas are not set; for a step, if its `policy` or
+            `correspondence` does not suit its action.
 
         Returns:
           The step, its kind the action's: a `SchemaStepModel`, `MorphStepModel`, or `CategoryStepModel`.
@@ -153,9 +162,55 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           ```
         """
         if isinstance(script, ActionScriptModel):
+            self.fits(step=script)
             script = script.script
         action = self.get_action(script=script)
         return self.get_action_parser(script=script, action=action).parse(script=script, action=action)
+
+    def fits(self, *, step: ActionScriptModel) -> None:
+        """Refuse a step whose `policy` or `correspondence` does not suit its action: a policy only on an action
+        building text, one per destination field where it builds several, and a correspondence only where the action
+        maps by one.
+
+        Raises:
+          ValueError: Naming what to move or change.
+        """
+        action = self.get_action(script=step.script)
+        if step.policy is not None:
+            if action.outputs is TextOutput.NONE:
+                raise ValueError(
+                    f"`{action.name}` builds no text, so a format goes on the source field it reads. Move the "
+                    "`policy` there. [whyqd:policy-on-action]"
+                )
+            per_field = action.outputs is TextOutput.PER_FIELD
+            if isinstance(step.policy, dict) != per_field:
+                raise ValueError(
+                    f"`{action.name}` needs {'one policy per destination field' if per_field else 'one policy'}, "
+                    "as it writes that many outputs. Change its `policy`. [whyqd:policy-on-action]"
+                )
+        if step.correspondence and not action.cites_correspondence:
+            raise ValueError(
+                f"Step `{step.script}` cites a correspondence, which only a `CATEGORISE` step maps by. Remove its "
+                "`correspondence`. [whyqd:correspondence-not-categorise]"
+            )
+
+    def extend(self, *, extensions: list[ExtensionModel]) -> None:
+        """Let the steps' scripts name the extension actions a crosswalk declares, and no others.
+
+        Parameters:
+          extensions: The crosswalk's declarations; any type among them is the schemas' to read.
+
+        Raises:
+          ValueError: If a declared action cannot be loaded, as `ExtensionParser.load` says.
+        """
+        loader = ExtensionParser()
+        self.parser.extend(
+            actions=[
+                loader.load(declaration=declared)
+                for declared in extensions
+                if declared.kind == ExtensionKind.ACTION.value
+            ]
+        )
 
     def validate(self, *, required: bool = False) -> list[FieldModel]:
         """Return the list of destination schema fields which are still to be crosswalked.
@@ -335,19 +390,18 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           action: The action model type conforming to the requirements for a script.
 
         Raises:
-          ValueError: If the script can't be parsed.
+          ValueError: If the script names no action this crosswalk knows.
 
         Returns:
-          An `ActionParser`, `MorphParser`, or `CategoryParser`, as [TransformDefinition](transform.md) and
-          [CrosswalkDefinition](crosswalk.md) use it.
+          An `ActionParser`, `MorphParser`, or `CategoryParser`, sharing this crosswalk's actions, as
+          [TransformDefinition](transform.md) and [CrosswalkDefinition](crosswalk.md) use it.
         """
         if not action:
             action = self.get_action(script=script)
+        # Every action, an extension's too, subclasses one of these, which loading an extension ensures
         parsers = {BaseSchemaAction: ActionParser, BaseMorphAction: MorphParser, BaseCategoryAction: CategoryParser}
-        kind = next((parser for base, parser in parsers.items() if isinstance(action, base)), None)
-        if kind is None:
-            raise ValueError(f"Script cannot be parsed ({script}).")
-        parser = kind()
+        kind = next(parser for base, parser in parsers.items() if isinstance(action, base))
+        parser = kind(parser=self.parser)
         parser.set_schema(schema_source=self.schema_source, schema_destination=self.schema_destination)
         return parser
 
