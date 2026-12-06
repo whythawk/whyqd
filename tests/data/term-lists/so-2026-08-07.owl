@@ -1,0 +1,159 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rdf:RDF xmlns:obo="http://purl.obolibrary.org/obo/" xmlns:oboInOwl="http://www.geneontology.org/formats/oboInOwl#" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xml:base="http://purl.obolibrary.org/obo/so.owl">
+    <owl:Ontology rdf:about="http://purl.obolibrary.org/obo/so.owl">
+        <owl:versionIRI rdf:resource="http://purl.obolibrary.org/obo/so/2026-08-07/so.owl" />
+        <obo:IAO_0000700 rdf:resource="http://purl.obolibrary.org/obo/SO_0000110" />
+        <obo:IAO_0000700 rdf:resource="http://purl.obolibrary.org/obo/SO_0000400" />
+        <obo:IAO_0000700 rdf:resource="http://purl.obolibrary.org/obo/SO_0001060" />
+        <obo:IAO_0000700 rdf:resource="http://purl.obolibrary.org/obo/SO_0001260" />
+        <oboInOwl:date>08:07:2026 18:22</oboInOwl:date>
+        <oboInOwl:default-namespace>sequence</oboInOwl:default-namespace>
+        <oboInOwl:hasOBOFormatVersion>1.2</oboInOwl:hasOBOFormatVersion>
+        <oboInOwl:saved-by>Evan Christensen</oboInOwl:saved-by>
+    </owl:Ontology>
+    
+
+
+    
+
+    
+
+
+    
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0000147">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0000833" />
+        <obo:IAO_0000115>A region of the transcript sequence within a gene which is not removed from the primary RNA transcript by RNA splicing.</obo:IAO_0000115>
+        <oboInOwl:hasDbXref>http://en.wikipedia.org/wiki/Exon</oboInOwl:hasDbXref>
+        <oboInOwl:hasExactSynonym>INSDC_feature:exon</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0000147</oboInOwl:id>
+        <oboInOwl:inSubset rdf:resource="http://purl.obolibrary.org/obo/so#SOFA" />
+        <rdfs:comment>This term is mapped to MGED. Do not obsolete without consulting MGED ontology.</rdfs:comment>
+        <rdfs:label>exon</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0000167">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0000842" />
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0001055" />
+        <obo:IAO_0000115>A regulatory_region composed of the TSS(s) and binding sites for TF_complexes of the core transcription machinery. A region (DNA) to which RNA polymerase binds, to begin transcription.</obo:IAO_0000115>
+        <oboInOwl:hasBroadSynonym>INSDC_feature:regulatory</oboInOwl:hasBroadSynonym>
+        <oboInOwl:hasDbXref>http://en.wikipedia.org/wiki/Promoter</oboInOwl:hasDbXref>
+        <oboInOwl:hasExactSynonym>INSDC_qualifier:promoter</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>promoter sequence</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0000167</oboInOwl:id>
+        <oboInOwl:inSubset rdf:resource="http://purl.obolibrary.org/obo/so#SOFA" />
+        <rdfs:comment>This term is mapped to MGED. Do not obsolete without consulting MGED ontology. The region on a DNA molecule involved in RNA polymerase binding to initiate transcription. Moved from is_a: SO:0001055 transcriptional_cis_regulatory_region as per request from GREEKC initiative in August 2020. Merged with RNA_polymerase_promoter (SO:0001203) Aug 2020. Moved up one level from is_a CRM (SO:0000727) to is_a transcriptional_cis_regulatory_region (SO:0001055) as part of the GREEKC work January 2021. Pascale Gaudet from Gene Ontology pointed out that CRM can be located upstream of the promoter and therefore cannot include the promoter.</rdfs:comment>
+        <rdfs:label>promoter</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0000234">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0000233" />
+        <obo:IAO_0000115>Messenger RNA is the intermediate molecule between DNA and protein. It includes UTR and coding sequences. It does not contain introns.</obo:IAO_0000115>
+        <oboInOwl:hasDbXref>http://en.wikipedia.org/wiki/MRNA</oboInOwl:hasDbXref>
+        <oboInOwl:hasDbXref>http://www.gencodegenes.org/gencode_biotypes.html</oboInOwl:hasDbXref>
+        <oboInOwl:hasExactSynonym>INSDC_feature:mRNA</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>messenger RNA</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>protein_coding_transcript</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0000234</oboInOwl:id>
+        <oboInOwl:inSubset rdf:resource="http://purl.obolibrary.org/obo/so#SOFA" />
+        <rdfs:comment>An mRNA does not contain introns as it is a processed_transcript. The equivalent kind of primary_transcript is protein_coding_primary_transcript (SO:0000120) which may contain introns. This term is mapped to MGED. Do not obsolete without consulting MGED ontology.</rdfs:comment>
+        <rdfs:label>mRNA</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0000316">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0000836" />
+        <obo:IAO_0000115>A contiguous sequence which begins with, and includes, a start codon and ends with, and includes, a stop codon.</obo:IAO_0000115>
+        <oboInOwl:hasExactSynonym>INSDC_feature:CDS</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>coding sequence</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>coding_sequence</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0000316</oboInOwl:id>
+        <oboInOwl:inSubset rdf:resource="http://purl.obolibrary.org/obo/so#SOFA" />
+        <rdfs:label>CDS</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0000657">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0001411" />
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://purl.obolibrary.org/obo/so#has_part" />
+                <owl:someValuesFrom rdf:resource="http://purl.obolibrary.org/obo/SO_0000726" />
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <obo:IAO_0000115>A region of sequence containing one or more repeat units.</obo:IAO_0000115>
+        <oboInOwl:hasBroadSynonym>INSDC_feature:repeat_region</oboInOwl:hasBroadSynonym>
+        <oboInOwl:hasExactSynonym>INSDC_qualifier:other</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>repeat region</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0000657</oboInOwl:id>
+        <oboInOwl:inSubset rdf:resource="http://purl.obolibrary.org/obo/so#SOFA" />
+        <rdfs:label>repeat_region</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0000704">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0001411" />
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://purl.obolibrary.org/obo/so#member_of" />
+                <owl:someValuesFrom rdf:resource="http://purl.obolibrary.org/obo/SO_0005855" />
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <obo:IAO_0000115>A region (or regions) that includes all of the sequence elements necessary to encode a functional transcript. A gene may include regulatory regions, transcribed regions and/or other functional sequence regions.</obo:IAO_0000115>
+        <oboInOwl:hasDbXref>http://en.wikipedia.org/wiki/Gene</oboInOwl:hasDbXref>
+        <oboInOwl:hasExactSynonym>INSDC_feature:gene</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0000704</oboInOwl:id>
+        <oboInOwl:inSubset rdf:resource="http://purl.obolibrary.org/obo/so#SOFA" />
+        <rdfs:comment>This term is mapped to MGED. Do not obsolete without consulting MGED ontology. A gene may be considered as a unit of inheritance.</rdfs:comment>
+        <rdfs:label>gene</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0001203">
+        <obo:IAO_0000115>A region (DNA) to which RNA polymerase binds, to begin transcription.</obo:IAO_0000115>
+        <obo:IAO_0100001 rdf:resource="http://purl.obolibrary.org/obo/SO_0000167" />
+        <oboInOwl:hasExactSynonym>RNA polymerase promoter</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0001203</oboInOwl:id>
+        <rdfs:comment>Term merged with promoter SO:0000167 in August 2020 as part of GREEKC initiative. See GitHub Issue 492 (https://github.com/The-Sequence-Ontology/SO-Ontologies/issues/492)</rdfs:comment>
+        <rdfs:label>RNA_polymerase_promoter</rdfs:label>
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+    </owl:Class>
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_0001217">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://purl.obolibrary.org/obo/SO_0000704" />
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://purl.obolibrary.org/obo/so#has_quality" />
+                        <owl:someValuesFrom rdf:resource="http://purl.obolibrary.org/obo/SO_0000010" />
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/SO_0000704" />
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://purl.obolibrary.org/obo/so#has_quality" />
+                <owl:someValuesFrom rdf:resource="http://purl.obolibrary.org/obo/SO_0000010" />
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <obo:IAO_0000115>A gene that codes for an RNA that can be translated into a protein.</obo:IAO_0000115>
+        <oboInOwl:hasExactSynonym>protein coding gene</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasOBONamespace>sequence</oboInOwl:hasOBONamespace>
+        <oboInOwl:id>SO:0001217</oboInOwl:id>
+        <oboInOwl:inSubset rdf:resource="http://purl.obolibrary.org/obo/so#Alliance_of_Genome_Resources" />
+        <rdfs:label>protein_coding_gene</rdfs:label>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/SO_1000033">
+        <obo:IAO_0000231 rdf:resource="http://purl.obolibrary.org/obo/IAO_0000227" />
+        <obo:IAO_0100001 rdf:resource="http://purl.obolibrary.org/obo/SO_0000159" />
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+    </owl:Class>
+    
+
+
+    
+
+    </rdf:RDF>

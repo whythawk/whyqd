@@ -231,7 +231,7 @@
       "type": "object"
     },
     "TermModel": {
-      "description": "One term of a term list, as [SKOS](https://www.w3.org/TR/skos-reference/) describes a concept: its IRI, its\ncode (`skos:notation`), its label (`skos:prefLabel`), and its definition (`skos:definition`), with whether its\npublisher has retired it, and the terms that replace it or that a wrangler should consider instead.",
+      "description": "One term of a term list, as [SKOS](https://www.w3.org/TR/skos-reference/) describes a concept: its IRI, its\ncode (`skos:notation`), its label (`skos:prefLabel`), and its definition (`skos:definition`), with whether its\npublisher has retired it, and the terms that replace it or that a wrangler should consider instead.\n\nA retired term may have no label, since a publisher may strip it on retiring the term: it stays as a forwarding\naddress, so data or a script naming its IRI or code is offered what replaced it.",
       "properties": {
         "iri": {
           "anyOf": [
@@ -260,9 +260,17 @@
           "title": "Code"
         },
         "label": {
-          "description": "The term's preferred label.",
-          "title": "Label",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's preferred label; absent only on a retired term.",
+          "title": "Label"
         },
         "description": {
           "anyOf": [
@@ -302,9 +310,6 @@
           "type": "array"
         }
       },
-      "required": [
-        "label"
-      ],
       "title": "TermModel",
       "type": "object"
     },

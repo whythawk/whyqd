@@ -2036,6 +2036,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pyparsing"
+version = "3.3.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e4/11/b213bebff182584360cb8d17c72c1677fec5c5c228de439e63bcf8ab1c8f/pyparsing-3.3.3.tar.gz", hash = "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36", size = 1050487, upload-time = "2026-09-20T20:59:05.609Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/38/bb/d215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5/pyparsing-3.3.3-py3-none-any.whl", hash = "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4", size = 126420, upload-time = "2026-09-20T20:59:04.025Z" },
+]
+
+[[package]]
 name = "pypdfium2"
 version = "5.14.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2335,6 +2344,18 @@ dependencies = [
     { name = "fire" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/e8/c2/525e9e9b458c3ca493d9bd0871f3ed9b51446d26fe82d462494de188f848/randomname-0.2.1.tar.gz", hash = "sha256:b79b98302ba4479164b0a4f87995b7bebbd1d91012aeda483341e3e58ace520e", size = 64242, upload-time = "2023-01-29T02:42:26.469Z" }
+
+[[package]]
+name = "rdflib"
+version = "7.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyparsing" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/98/f5/18bb77b7af9526add0c727a3b2048959847dc5fb030913e2918bf384fec3/rdflib-7.6.0.tar.gz", hash = "sha256:6c831288d5e4a5a7ece85d0ccde9877d512a3d0f02d7c06455d00d6d0ea379df", size = 4943826, upload-time = "2026-02-13T07:15:55.938Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/10/c2/6604a71269e0c1bd75656d5a001432d16f2cc5b8c057140ec797155c295e/rdflib-7.6.0-py3-none-any.whl", hash = "sha256:30c0a3ebf4c0e09215f066be7246794b6492e054e782d7ac2a34c9f70a15e0dd", size = 615416, upload-time = "2026-02-13T07:15:46.487Z" },
+]
 
 [[package]]
 name = "referencing"
@@ -2807,6 +2828,9 @@ pandas = [
 pdf = [
     { name = "pdfplumber" },
 ]
+rdf = [
+    { name = "rdflib" },
+]
 verify-1x = [
     { name = "numpy" },
     { name = "openpyxl" },
@@ -2854,11 +2878,12 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.14.1,<3" },
     { name = "python-calamine", specifier = ">=0.9.0,<0.10" },
     { name = "randomname", specifier = ">=0.2.1,<0.3" },
+    { name = "rdflib", marker = "extra == 'rdf'", specifier = ">=7.6,<8" },
     { name = "rfc8785", specifier = ">=0.1.4,<0.2" },
     { name = "xlrd", marker = "extra == 'verify-1x'", specifier = ">=2.0.2,<3" },
     { name = "xlsxwriter", marker = "extra == 'excel'", specifier = ">=3.3.5,<4" },
 ]
-provides-extras = ["diagnose", "excel", "pandas", "pdf", "verify-1x"]
+provides-extras = ["diagnose", "excel", "pandas", "pdf", "rdf", "verify-1x"]
 
 [package.metadata.requires-dev]
 dev = [
