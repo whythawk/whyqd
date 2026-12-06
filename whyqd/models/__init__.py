@@ -5,6 +5,7 @@ from .reference import ReferenceModel, UsedReferenceModel
 from .reason import ReasonModel
 from .citation import CitationModel
 from .category import CategoryModel
+from .term import TermModel
 from .dialect import DialectModel
 from .profile import ProfileModel
 from .report import CrosswalkReportModel, FindingModel, ProposalModel, ReportModel, SettingModel
@@ -25,3 +26,4 @@ from .datasource import DataSourceModel, DataSourceAttributeModel
 from .schema import SchemaModel
 from .crosswalk import CrosswalkModel
 from .transform import TransformModel
+from .termlist import OriginModel, TermListModel
