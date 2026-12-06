@@ -5,6 +5,7 @@ from pathlib import Path
 from whyqd.core.base import BaseDefinition
 from whyqd.models import ChecksumModel, ReferenceModel, TermListModel
 from whyqd.parsers.termlist import TermListParser
+from whyqd.sources.ontology import OntologyParser
 
 
 class TermListDefinition(BaseDefinition):
@@ -45,6 +46,49 @@ class TermListDefinition(BaseDefinition):
           term_list: A dictionary, or path to a saved term list, conforming to the TermListModel.
         """
         self.model = self.definitions.build(kind=TermListModel, source=term_list)
+
+    def derive_model(
+        self,
+        *,
+        source: Path | str,
+        mimetype: str | None = None,
+        release: str | None = None,
+        roots: list[str] | None = None,
+        iri: str | None = None,
+        name: str | None = None,
+        language: str = OntologyParser.LANGUAGE,
+    ) -> None:
+        """Import the term list a publisher's file holds, an OWL ontology or a SKOS concept scheme, with the `rdf` extra.
+
+        Parameters:
+          source: The file's path, or a URI, downloaded first.
+          mimetype: The file's media type, where its suffix does not say it: `application/rdf+xml`, `text/turtle`,
+            `application/ld+json`, or `application/n-triples`.
+          release: The list's version, where the file states none.
+          roots: The terms, by IRI, whose branches to cut the list to, such as a format field's formats; the whole
+            list where none. A retired term stays where its replacement, or a term to consider, is in the cut.
+          iri: The ontology or concept scheme to read, where the file holds several.
+          name: The list's machine-readable name; its title, or its IRI's last part, where none.
+          language: The language of the labels to read, by its tag, `en` by default; a label with no tag is read where
+            none is in it.
+
+        Raises:
+          ImportError: If the `rdf` extra is not installed.
+          ValueError: If the file cannot be read as a list, states no version where none is declared, or another, or a
+            root is not one of its terms.
+
+        Examples:
+          ```python
+          import whyqd as qd
+
+          formats = qd.TermListDefinition()
+          formats.derive_model(source="EDAM_1.25.owl", roots=["http://edamontology.org/format_1915"])
+          formats.save()
+          ```
+        """
+        self.model = OntologyParser().read(
+            source=source, mimetype=mimetype, release=release, roots=roots, iri=iri, name=name, language=language
+        )
 
     @property
     def checksum(self) -> ChecksumModel:

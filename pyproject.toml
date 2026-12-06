@@ -54,6 +54,9 @@ pandas = [
     "pandas>=3.0.6,<4",
     "pyarrow>=24,<27",
 ]
+rdf = [
+    "rdflib>=7.6,<8",
+]
 
 [project.urls]
 Homepage = "https://whyqd.com"

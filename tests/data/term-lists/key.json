@@ -1,0 +1,77 @@
+{
+  "columns": {
+    "track_feature": "feature",
+    "experiment_technique": "method",
+    "track_file_format": "format",
+    "study_topic": "topic"
+  },
+  "terms": {
+    "track_feature": {
+      "gene": "http://purl.obolibrary.org/obo/SO_0000704",
+      "protein coding gene": "http://purl.obolibrary.org/obo/SO_0001217",
+      "mRNA": "http://purl.obolibrary.org/obo/SO_0000234",
+      "exon": "http://purl.obolibrary.org/obo/SO_0000147",
+      "CDS": "http://purl.obolibrary.org/obo/SO_0000316",
+      "repeat region": "http://purl.obolibrary.org/obo/SO_0000657",
+      "promoter (pol)": "http://purl.obolibrary.org/obo/SO_0001203"
+    },
+    "experiment_technique": {
+      "genome annotation": "http://edamontology.org/operation_0362",
+      "phylogenetic tree construction": "http://edamontology.org/operation_0323"
+    },
+    "track_file_format": {
+      "GFF3": "http://edamontology.org/format_1975",
+      "GTF": "http://edamontology.org/format_2306",
+      "BED": "http://edamontology.org/format_3003",
+      "tabix index": "http://edamontology.org/format_3700"
+    },
+    "study_topic": {
+      "data acquisition": "http://edamontology.org/topic_3077",
+      "lab techniques": "http://edamontology.org/topic_3361",
+      "data security": "http://edamontology.org/topic_3263"
+    }
+  },
+  "changes": {
+    "edam-1.24 to edam-1.25": [
+      {
+        "term": "http://edamontology.org/operation_0323",
+        "change": "relabelled",
+        "from": "Phylogenetic tree construction",
+        "to": "Phylogenetic inference"
+      }
+    ],
+    "edam-1.25 to edam-live": [
+      {
+        "term": "http://edamontology.org/format_3700",
+        "change": "deprecated",
+        "replacedBy": [
+          "http://edamontology.org/format_3616"
+        ]
+      },
+      {
+        "term": "http://edamontology.org/topic_3361",
+        "change": "deprecated",
+        "replacedBy": [
+          "http://edamontology.org/topic_3077"
+        ]
+      },
+      {
+        "term": "http://edamontology.org/topic_3263",
+        "change": "deprecated",
+        "consider": [
+          "http://edamontology.org/topic_4044",
+          "http://edamontology.org/topic_4045"
+        ]
+      }
+    ],
+    "so-2026-08-07, within": [
+      {
+        "term": "http://purl.obolibrary.org/obo/SO_0001203",
+        "change": "obsolete",
+        "replacedBy": [
+          "http://purl.obolibrary.org/obo/SO_0000167"
+        ]
+      }
+    ]
+  }
+}
