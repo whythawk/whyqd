@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import Optional
+from typing import ClassVar, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from whyqd.models.checksum import ChecksumModel
@@ -31,6 +31,9 @@ class TermListModel(BaseModel):
     identified by their codes. `release` is the publisher's version, which a field's `termList` names beside the
     checksum of the copy it relies on.
     """
+
+    # A wrangler's bookkeeping, left out of the checksum a citation pins, so two copies of one list carry one checksum
+    BOOKKEEPING: ClassVar[tuple[str, ...]] = ("uuid", "name", "version")
 
     uuid: Identifier = Field(description="Automatically generated unique identity for the term list.")
     name: DefinitionName = Field(
