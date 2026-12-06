@@ -139,6 +139,7 @@ class FormatParser:
         written = model.model_dump(mode="json", by_alias=True, exclude_defaults=True)
         if hide_uuid:
             written = self.drop_uuid(written)
+        written = self.drop_listed_terms(written)
         if version == settings.FORMAT_1X:
             if kind := next((k for k in self.CURRENT_ONLY if isinstance(model, self.KINDS[k])), None):
                 raise ValueError(f"A `{kind}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}")
@@ -286,6 +287,20 @@ class FormatParser:
         checksum whatever its keys' order."""
         value = hashlib.blake2b(rfc8785.dumps(content)).hexdigest()
         return self.checksum(value=value, content=ChecksumContent.DEFINITION)
+
+    def drop_listed_terms(self, value):
+        """Leave out the categories of a field citing a term list, which come from the list as the schema loads, so a
+        saved definition says the list once, by its citation."""
+
+        def drop(field: dict) -> dict:
+            if "termList" in field and isinstance(field.get("constraints"), dict):
+                constraints = {k: v for k, v in field["constraints"].items() if k != "enum"}
+                field = {k: v for k, v in field.items() if k != "constraints"} | (
+                    {"constraints": constraints} if constraints else {}
+                )
+            return field
+
+        return self.walk(value, drop)
 
     def drop_empty_attributes(self, value):
         """Leave out a data source's empty `attributes`, which 1.x always wrote."""

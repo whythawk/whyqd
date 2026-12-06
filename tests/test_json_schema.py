@@ -10,6 +10,7 @@ from whyqd.config.settings import settings
 from whyqd.parsers.format import FormatParser
 
 from tests import test_definition_slots as slots
+from tests.test_definition_slots import held_reliefs  # noqa: F401 (a fixture, found by its name)
 
 DIRECTORY = Path(__file__).resolve().parent / "data"
 FORMATS = FormatParser()
@@ -142,7 +143,7 @@ class TestStoredDefinitions:
         transform.process()
         assert errors("transform", json.loads(transform.get_json())) == []
 
-    def test_every_new_part_as_2_0(self):
+    def test_every_new_part_as_2_0(self, held_reliefs):
         source = slots.data_source(dialect=slots.DIALECT, profile=slots.PROFILE)
         assert errors("datasource", json.loads(qd.DataSourceDefinition(source=source).get_json())) == []
         steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: {"correspondence": slots.REFERENCE}}

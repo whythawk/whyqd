@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from collections.abc import Iterable
 from pathlib import Path
 
 from whyqd.config.patterns import PythonPatterns
@@ -13,8 +14,10 @@ from whyqd.models import (
     FindingModel,
     ProposalModel,
     SchemaModel,
+    TermListModel,
 )
 from whyqd.core import SchemaDefinition
+from whyqd.core.termlist import TermListDefinition
 from whyqd.crud import CRUDAction
 from whyqd.core.base import BaseDefinition
 
@@ -48,12 +51,20 @@ class CrosswalkDefinition(BaseDefinition):
         crosswalk: CrosswalkModel | dict | Path | str | None = None,
         schema_source: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         schema_destination: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> None:
         super().__init__(model_name="crosswalk")
         self.crud = CRUDAction()
         self.schema_source = SchemaDefinition()
         self.schema_destination = SchemaDefinition()
-        self.set(crosswalk=crosswalk, schema_source=schema_source, schema_destination=schema_destination)
+        self.set(
+            crosswalk=crosswalk,
+            schema_source=schema_source,
+            schema_destination=schema_destination,
+            term_lists=term_lists,
+            fetch=fetch,
+        )
 
     def _refresh_model_terms(self) -> None:
         """Refreshes the list of terms and connects them to the Form Model"""
@@ -84,6 +95,8 @@ class CrosswalkDefinition(BaseDefinition):
         schema_source: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         schema_destination: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         drop: list[int] | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> None:
         """Update or create the crosswalk.
 
@@ -93,26 +106,29 @@ class CrosswalkDefinition(BaseDefinition):
           schema_destination: Path to a saved schema, or a dictionary conforming to one, or a definition.
           drop: The steps of `crosswalk` to leave out, by their place among its steps, from 0, as `diagnose`
             proposes for a step that would be refused. Save the crosswalk to keep it without them.
+          term_lists: Term lists either schema's fields may cite, looked among before the held copies.
+          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
         """
         self.model = self.definitions.build(kind=CrosswalkModel, source=crosswalk, model=self.model)
         self.crud.extend(extensions=self.model.extensions)
         if drop:
             self.model.actions = [step for place, step in enumerate(self.model.actions or []) if place not in drop]
+        lists = {"term_lists": term_lists, "fetch": fetch}
         if self.model.schemaSource and not schema_source:
-            self.schema_source.set(schema=self.model.schemaSource)
+            self.schema_source.set(schema=self.model.schemaSource, **lists)
         elif schema_source:
             if isinstance(schema_source, SchemaDefinition):
                 self.schema_source = schema_source
             else:
-                self.schema_source.set(schema=schema_source)
+                self.schema_source.set(schema=schema_source, **lists)
             self.model.schemaSource = self.schema_source.get
         if self.model.schemaDestination and not schema_destination:
-            self.schema_destination.set(schema=self.model.schemaDestination)
+            self.schema_destination.set(schema=self.model.schemaDestination, **lists)
         elif schema_destination:
             if isinstance(schema_destination, SchemaDefinition):
                 self.schema_destination = schema_destination
             else:
-                self.schema_destination.set(schema=schema_destination)
+                self.schema_destination.set(schema=schema_destination, **lists)
             self.model.schemaDestination = self.schema_destination.get
         if self.model.schemaSource and self.model.schemaDestination:
             self.crud.set_schema(schema_source=self.schema_source, schema_destination=self.schema_destination)
@@ -192,6 +208,8 @@ class CrosswalkDefinition(BaseDefinition):
         schema_destination: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
         propose: bool = False,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> CrosswalkReportModel:
         """Every fault of a crosswalk, found without refusing and without running it: each step that does not parse,
         each step reading a field an earlier step melted into rows, each required destination field no step builds,
@@ -205,6 +223,8 @@ class CrosswalkDefinition(BaseDefinition):
           schema_destination: The destination schema, where the crosswalk does not hold it.
           data_source: The data source the crosswalk will run on, so the rows its steps name are checked.
           propose: Also propose, for each step that does not parse, leaving it out.
+          term_lists: Term lists a saved crosswalk's schemas may cite; this crosswalk's own are already read.
+          fetch: Fetch a list a saved crosswalk's schemas cite, neither given nor held.
 
         Returns:
           The report, its findings in the order of the steps, an unbuilt field's last.
@@ -222,11 +242,17 @@ class CrosswalkDefinition(BaseDefinition):
           ```
         """
         model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
+        if crosswalk is None:
+            # Its schemas have read the term lists they cite, so they are checked against as they stand
+            schema_source = schema_source or self.schema_source
+            schema_destination = schema_destination or self.schema_destination
         checked = CrosswalkDefinition()
         checked.set(
             crosswalk=model.model_copy(update={"actions": []}),
             schema_source=schema_source,
             schema_destination=schema_destination,
+            term_lists=term_lists,
+            fetch=fetch,
         )
         report = CrosswalkReportModel(name=model.name)
         places = []

@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from whyqd.dtypes import ExtensionKind
-from whyqd.models import FieldModel, FindingModel, SchemaModel, DataSourceModel
+from whyqd.models import FieldModel, FindingModel, SchemaModel, DataSourceModel, TermListModel
 from whyqd.crud.field import CRUDField
 from whyqd.core.base import BaseDefinition
+from whyqd.core.termlist import TermListDefinition
+from whyqd.parsers.termlist import TermListParser
 
 if TYPE_CHECKING:
     from whyqd.reading.extension import BaseExtensionType
@@ -38,10 +41,18 @@ class SchemaDefinition(BaseDefinition):
       ```
     """
 
-    def __init__(self, *, source: Path | str | SchemaModel | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        source: Path | str | SchemaModel | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
+    ) -> None:
         super().__init__(model_name="schema")
         self.crud = CRUDField(FieldModel)
-        self.set(schema=source)
+        self.lists = TermListParser()
+        self.term_lists: dict[str, TermListModel] = {}
+        self.set(schema=source, term_lists=term_lists, fetch=fetch)
 
     def _refresh_model_terms(self) -> None:
         """Refreshes the list of terms and connects them to the Form Model"""
@@ -73,13 +84,27 @@ class SchemaDefinition(BaseDefinition):
         self._refresh_model_terms()
         return self.model
 
-    def set(self, *, schema: Path | str | SchemaModel | None = None) -> None:
-        """Update or create the schema.
+    def set(
+        self,
+        *,
+        schema: Path | str | SchemaModel | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
+    ) -> None:
+        """Update or create the schema. A field citing a term list (`termList`) takes the list's terms as its
+        categories: the list given, else the copy held, else, with `fetch`, the one fetched.
 
         Parameters:
           schema: A dictionary, or path to a dictionary or json file, conforming to the SchemaModel.
+          term_lists: Term lists its fields may cite, looked among before the held copies.
+          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
+
+        Raises:
+          ValueError: If a cited list is neither given nor held, and not fetched, or differs from the copy cited.
         """
         self.model = self.definitions.build(kind=SchemaModel, source=schema, model=self.model)
+        given = [t.get if isinstance(t, TermListDefinition) else t for t in term_lists]
+        self.term_lists = self.lists.resolve(fields=self.model.fields, given=given, fetch=fetch)
         self._refresh_model_fields()
         if self.model.extensions:
             self.types()
