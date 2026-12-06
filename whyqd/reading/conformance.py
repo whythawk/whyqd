@@ -61,6 +61,7 @@ class ConformanceParser:
         "converted on opening; check them against the file's owner",
         ConformanceFinding.SEVERAL_CURRENCIES.value: "the amounts are in several currencies, and read as one number; "
         "split them with a crosswalk action before summing",
+        ConformanceFinding.TERM_DEPRECATED.value: "assign the term that replaces it, or cite the version you mean",
         "currency-read": "a currency mark was read past; declare it in `rules.currency` to confirm",
         "sign-read": "a negative form such as `(x)` was read as negative; declare it in `rules.negative` to confirm",
         "percent-read": "a percent read as a fraction, `5%` as 0.05; declare `rules.percent` to confirm",

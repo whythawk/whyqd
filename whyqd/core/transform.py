@@ -2,13 +2,14 @@
 from __future__ import annotations
 import tempfile
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
 
-from whyqd.dtypes import ChecksumContent, ExtensionKind, FieldType, FindingKind, MimeType
+from whyqd.dtypes import ChecksumContent, ConformanceFinding, ExtensionKind, FieldType, FindingKind, MimeType
 from whyqd.models import (
     ActionScriptModel,
+    CategoryStepModel,
     CrosswalkModel,
     DataSourceModel,
     FieldModel,
@@ -16,11 +17,13 @@ from whyqd.models import (
     PreviewModel,
     PreviewStepModel,
     ReportModel,
+    TermListModel,
     TransformModel,
     UsedExtensionModel,
 )
 from whyqd.models.utc import UtcParser
 from whyqd.core import CrosswalkDefinition
+from whyqd.core.termlist import TermListDefinition
 from whyqd.core.base import BaseDefinition
 from whyqd.config.settings import settings
 
@@ -69,6 +72,8 @@ class TransformDefinition(BaseDefinition):
         transform: TransformModel | dict | Path | str | None = None,
         crosswalk: CrosswalkDefinition | CrosswalkModel | dict | Path | str | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> None:
         super().__init__(model_name="transform")
         self.data_source = None
@@ -76,7 +81,7 @@ class TransformDefinition(BaseDefinition):
         self.report = None
         self.crosswalk = CrosswalkDefinition()
         self.utc = UtcParser()
-        self.set(transform=transform, crosswalk=crosswalk, data_source=data_source)
+        self.set(transform=transform, crosswalk=crosswalk, data_source=data_source, term_lists=term_lists, fetch=fetch)
         self.destination_mimetype = settings.WHYQD_DEFAULT_MIMETYPE
         self.destination_path = Path(settings.WHYQD_DIRECTORY)
 
@@ -95,6 +100,8 @@ class TransformDefinition(BaseDefinition):
         transform: TransformModel | dict | Path | str | None = None,
         crosswalk: CrosswalkDefinition | CrosswalkModel | dict | Path | str | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> None:
         """Update or create the transform.
 
@@ -102,6 +109,8 @@ class TransformDefinition(BaseDefinition):
           transform: Path to a transform definition, or a dictionary conforming to a transform model.
           crosswalk: A definition, or a dictionary conforming to the CrosswalkModel, or a path to a saved definition.
           data_source: Path to a tabular data source, or a dictionary conforming to a data source model.
+          term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
+          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
         """
         self.model = self.definitions.build(kind=TransformModel, source=transform, model=self.model)
         # And update the original data
@@ -115,12 +124,12 @@ class TransformDefinition(BaseDefinition):
                 self.data_source = self.definitions.build(kind=DataSourceModel, source=data_source)
             self.model.dataSource = self.data_source
         if self.model.crosswalk and not crosswalk:
-            self.crosswalk.set(crosswalk=self.model.crosswalk)
+            self.crosswalk.set(crosswalk=self.model.crosswalk, term_lists=term_lists, fetch=fetch)
         elif crosswalk:
             if isinstance(crosswalk, CrosswalkDefinition):
                 self.crosswalk = crosswalk
             else:
-                self.crosswalk.set(crosswalk=crosswalk)
+                self.crosswalk.set(crosswalk=crosswalk, term_lists=term_lists, fetch=fetch)
             self.model.crosswalk = self.crosswalk.get
 
     def process(self, *, strict: bool = False) -> None:
@@ -377,6 +386,7 @@ class TransformDefinition(BaseDefinition):
         origin, destination = self.crosswalk.schema_source, self.crosswalk.schema_destination
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
+        self.warn_retired(conformance=conformance)
         table, types = self.reader.typed_table(source=source)
         df = conformance.source(
             table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
@@ -415,6 +425,32 @@ class TransformDefinition(BaseDefinition):
                 stacklevel=2,
             )
         return df.select(names)
+
+    def warn_retired(self, *, conformance) -> None:
+        """Warn where a step assigns a term its field's list has retired, naming what replaces it or what to consider
+        instead; a fault under `strict`. The version cited holds the term, so assigning it is not wrong, only dated."""
+        destination = self.crosswalk.schema_destination
+        for script in self.crosswalk.crud.get_all():
+            step = self.crosswalk.crud.parse(script=script)
+            if not isinstance(step, CategoryStepModel) or step.category is None:
+                continue
+            term_list = destination.term_lists.get(step.destination.name)
+            term = destination.lists.term(model=term_list, category=step.category) if term_list else None
+            if term is None or not term.deprecated:
+                continue
+            if term.replacedBy:
+                instead = f"replaced by {FindingModel.listed([f'`{i}`' for i in term.replacedBy])}"
+            elif term.consider:
+                instead = f"with {FindingModel.listed([f'`{i}`' for i in term.consider])} to consider"
+            else:
+                instead = "with nothing named to replace it"
+            conformance.warn(
+                code=ConformanceFinding.TERM_DEPRECATED.value,
+                field=step.destination.name,
+                says=f"assigns `{step.category.name}`, retired in `{term_list.name}` {term_list.release}, {instead}",
+                count=0,
+                first=None,
+            )
 
     def reads(self, *, conformance, destination_fields: list) -> tuple[dict, dict, set, dict]:
         """What the crosswalk's actions read: the policy each destination field's text is built under, the undeclared

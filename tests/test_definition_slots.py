@@ -257,7 +257,36 @@ class TestActionPolicy:
 
 CROSSWALK = DIRECTORY / "test_crosswalk.crosswalk"
 REFERENCE = {"source": "https://example.org/reliefs", "version": "2026-04"}
-PINNED = REFERENCE | {"checksum": {"algorithm": "BLAKE2b-512", "checksumValue": "ab" * 64, "content": "definition"}}
+# The relief categories `test_crosswalk.crosswalk` assigns, as a published list its field cites
+RELIEF_TERMS = [
+    "small_business",
+    "rural",
+    "charity",
+    "enterprise_zone",
+    "vacancy",
+    "hardship",
+    "retail",
+    "discretionary",
+    "exempt",
+    "transitional",
+    "other",
+]
+RELIEFS = qd.TermListDefinition(
+    source={
+        "name": "reliefs",
+        "iri": REFERENCE["source"],
+        "release": REFERENCE["version"],
+        "terms": [{"iri": f"{REFERENCE['source']}/{t}", "code": t.upper(), "label": t} for t in RELIEF_TERMS],
+    }
+)
+PINNED = RELIEFS.cite().model_dump(mode="json", exclude_none=True)
+
+
+@pytest.fixture
+def held_reliefs(tmp_path, monkeypatch):
+    """The relief list held, so a crosswalk citing it loads."""
+    monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(tmp_path))
+    RELIEFS.hold()
 REASON = {
     "justification": "semapv:MappingReview",
     "comment": "Codes per the 2026 relief schedule",
@@ -269,6 +298,7 @@ REASON = {
 }
 CATEGORISE = 5
 RENAME = 1
+LISTED = 7
 
 
 def crosswalk(**parts) -> dict:
@@ -276,10 +306,9 @@ def crosswalk(**parts) -> dict:
     model = json.loads(qd.CrosswalkDefinition(crosswalk=CROSSWALK).get_json())
     for index, part in parts.get("steps", {}).items():
         model["actions"][index] |= part
-    if "termList" in parts:
-        model["schemaDestination"]["fields"][5]["termList"] = parts["termList"]
-    if "termValue" in parts:
-        model["schemaDestination"]["fields"][5]["termValue"] = parts["termValue"]
+    for key in ("termList", "termValue"):
+        if key in parts:
+            model["schemaDestination"]["fields"][LISTED][key] = parts[key]
     for key in ("code", "iri"):
         if key in parts:
             model["schemaDestination"]["fields"][5]["constraints"]["enum"][0][key] = parts[key]
@@ -317,14 +346,17 @@ class TestReasonsAndReferences:
         with pytest.raises(ValueError):
             qd.CrosswalkDefinition(crosswalk=crosswalk(termList={"source": REFERENCE["source"]}))
 
-    def test_term_list_code_and_iri_round_trip(self):
+    def test_term_list_round_trips_by_its_citation(self, held_reliefs):
+        written = round_trip_crosswalk(crosswalk(termList=PINNED, termValue="code"))
+        field = written["schemaDestination"]["fields"][LISTED]
+        assert (field["termList"], field["termValue"]) == (PINNED, "code")
+        assert "enum" not in field.get("constraints", {})
+
+    def test_code_and_iri_round_trip(self):
         iri = "https://example.org/reliefs/EPR"
-        written = round_trip_crosswalk(crosswalk(termList=PINNED, termValue="code", code="EPR", iri=iri))
-        field = written["schemaDestination"]["fields"][5]
-        assert field["termList"] == PINNED
-        assert field["termValue"] == "code"
-        assert field["constraints"]["enum"][0]["code"] == "EPR"
-        assert field["constraints"]["enum"][0]["iri"] == iri
+        written = round_trip_crosswalk(crosswalk(code="EPR", iri=iri))
+        category = written["schemaDestination"]["fields"][5]["constraints"]["enum"][0]
+        assert (category["code"], category["iri"]) == ("EPR", iri)
 
     def test_term_list_needs_its_checksum(self):
         with pytest.raises(ValueError, match="whyqd:term-list-unpinned"):
@@ -345,7 +377,7 @@ class TestReasonsAndReferences:
         ],
         ids=lambda p: p if isinstance(p, str) else "",
     )
-    def test_1x_save_refused(self, parts, key):
+    def test_1x_save_refused(self, parts, key, held_reliefs):
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(**parts))
         with pytest.raises(ValueError, match=rf"`{key}`.*1\.x cannot hold it"):
             definition.get_json(format="1.x")

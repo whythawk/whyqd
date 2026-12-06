@@ -5,7 +5,16 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from whyqd.config.settings import settings
-from whyqd.models import ChecksumModel, ReferenceModel, TermListModel
+from whyqd.models import (
+    CategoryModel,
+    ChecksumModel,
+    ConstraintsModel,
+    FieldModel,
+    ReferenceModel,
+    TermListModel,
+    TermModel,
+)
+from whyqd.models.identifier import IdentifierParser
 from whyqd.parsers.definition import DefinitionParser
 from whyqd.sources.location import LocationParser
 
@@ -134,6 +143,52 @@ class TermListParser:
             f"Term list `{reference.source}`, version `{reference.version}`, is neither given nor held. Give it, hold "
             "it, or fetch it with `fetch=True`. [whyqd:term-list-missing]"
         )
+
+    def resolve(
+        self, *, fields: Iterable[FieldModel], given: Iterable[TermListModel] = (), fetch: bool = False
+    ) -> dict[str, TermListModel]:
+        """Give each field citing a term list the list's terms as its categories, the one place a list's terms reach a
+        schema, so every reader of a field's categories reads them unchanged.
+
+        Parameters:
+          fields: A schema's fields, each citing a list given its categories in place.
+          given: Term lists to look among first, before the held copies.
+          fetch: Fetch a list where none given or held matches.
+
+        Returns:
+          The list each field cites, by the field's name.
+        """
+        given = list(given)
+        lists = {}
+        for field in fields:
+            if field.termList is None:
+                continue
+            model = self.find(reference=field.termList, given=given, fetch=fetch)
+            constraints = field.constraints or ConstraintsModel()
+            constraints.category = self.categories(model=model, source=field.termList.source)
+            field.constraints = constraints
+            lists[field.name] = model
+        return lists
+
+    def categories(self, *, model: TermListModel, source: str) -> list[CategoryModel]:
+        """A list's terms as a field's categories, each identified by a UUID from its IRI, so it is the same category at
+        every load; a private term, with no IRI, by its list's source and its code. A retired term with no label is
+        named by its IRI or code, so data or a script naming that still finds it."""
+        identifier = IdentifierParser()
+        return [
+            CategoryModel(
+                uuid=identifier.named(name=term.iri or f"{source}#{term.code}"),
+                name=term.label or term.identifier,
+                code=term.code,
+                iri=term.iri,
+                description=term.description,
+            )
+            for term in model.terms
+        ]
+
+    def term(self, *, model: TermListModel, category: CategoryModel) -> TermModel | None:
+        """The list's term a category stands for, by its IRI, else its code."""
+        return next((t for t in model.terms if t.identifier == (category.iri or category.code)), None)
 
     def load(self, *, path: Path) -> TermListModel:
         return self.definitions.build(kind=TermListModel, source=path)
