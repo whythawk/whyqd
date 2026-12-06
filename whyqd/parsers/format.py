@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from whyqd.config.settings import settings
 from whyqd.dtypes import ChecksumContent, FieldFamilies, FieldType
-from whyqd.models import CrosswalkModel, DataSourceModel, PolicyModel, SchemaModel, TransformModel
+from whyqd.models import CrosswalkModel, DataSourceModel, PolicyModel, SchemaModel, TermListModel, TransformModel
 
 
 class FormatParser:
@@ -53,6 +53,8 @@ class FormatParser:
         "extensions",
         "release",
         "zeroAsTrue",
+        "iri",
+        "termValue",
     )
     LENGTHS = {"minimum": "minLength", "maximum": "maxLength"}
     VALUES = {v: k for k, v in LENGTHS.items()}
@@ -61,7 +63,10 @@ class FormatParser:
         "crosswalk": CrosswalkModel,
         "datasource": DataSourceModel,
         "transform": TransformModel,
+        "termlist": TermListModel,
     }
+    # Kinds no 1.x definition can be, so neither saved as 1.x nor given a 1.x JSON Schema
+    CURRENT_ONLY = ("termlist",)
     JSON_SCHEMAS = Path(__file__).resolve().parents[1] / "formats"
     JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
     JSON_SCHEMA_ROOT = "https://w3id.org/whyqd/formats"
@@ -71,7 +76,7 @@ class FormatParser:
         """The JSON Schema a saved definition of `kind` follows in `format`, by default the current one.
 
         Parameters:
-          kind: `schema`, `crosswalk`, `datasource`, or `transform`.
+          kind: `schema`, `crosswalk`, `datasource`, `transform`, or `termlist`, the last in format 2.0 only.
           format: One of `settings.FORMAT_VERSIONS`.
         """
         version = format or settings.FORMAT_CURRENT
@@ -80,6 +85,8 @@ class FormatParser:
             raise ValueError(
                 f"`{kind}` is not a kind of definition. Name one of {', '.join(self.KINDS)}. [whyqd:definition-kind]"
             )
+        if version == settings.FORMAT_1X and kind in self.CURRENT_ONLY:
+            raise ValueError(f"A `{kind}` is new in 2.0, so 1.x has no JSON Schema for it. Name 2.0. {self.REFUSED_1X}")
         return json.loads((self.JSON_SCHEMAS / version / f"{kind}.json").read_text(encoding=settings.FILE_ENCODING))
 
     def generate_json_schema(self, *, kind: str) -> dict:
@@ -119,9 +126,9 @@ class FormatParser:
     def read(self, *, source: dict) -> dict:
         """Return a saved definition in the current format, refusing one newer than this whyqd knows."""
         source = dict(source)
-        version = source.pop(self.KEY, "1.x")
+        version = source.pop(self.KEY, settings.FORMAT_1X)
         self.check(version=version)
-        if version == "1.x":
+        if version == settings.FORMAT_1X:
             return self.upgrade(source)
         return source
 
@@ -132,7 +139,9 @@ class FormatParser:
         written = model.model_dump(mode="json", by_alias=True, exclude_defaults=True)
         if hide_uuid:
             written = self.drop_uuid(written)
-        if version == "1.x":
+        if version == settings.FORMAT_1X:
+            if kind := next((k for k in self.CURRENT_ONLY if isinstance(model, self.KINDS[k])), None):
+                raise ValueError(f"A `{kind}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}")
             return self.downgrade(written)
         return {self.KEY: version} | self.name_schemas(self.drop_empty_attributes(written))
 

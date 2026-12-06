@@ -16,8 +16,9 @@ class Settings(BaseSettings):
     WHYQD_DEFAULT_MIMETYPE: str = "application/vnd.apache.parquet"
     # Fixed by the code, so no environment variable reaches them: a whyqd told it reads a format it has no code for
     # would drop that format's keys, and a renamed algorithm would stop every stored checksum verifying
-    FORMAT_VERSIONS: ClassVar[tuple[str, ...]] = ("1.x", "2.0")
+    FORMAT_1X: ClassVar[str] = "1.x"
     FORMAT_CURRENT: ClassVar[str] = "2.0"
+    FORMAT_VERSIONS: ClassVar[tuple[str, ...]] = (FORMAT_1X, FORMAT_CURRENT)
     CHECKSUM_ALGORITHM: ClassVar[str] = "BLAKE2b-512"
     # ISO 8601's mark of a time in UTC, which whyqd's saved times carry and a cell's may
     UTC_DESIGNATOR: ClassVar[str] = "Z"

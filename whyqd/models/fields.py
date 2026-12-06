@@ -11,7 +11,7 @@ from whyqd.models.identifier import Identifier
 from whyqd.models.policy import PolicyModel
 from whyqd.models.reference import ReferenceModel
 from whyqd.models.report import FindingModel
-from whyqd.dtypes import FieldFamilies, FieldType
+from whyqd.dtypes import FieldFamilies, FieldType, TermValue
 
 ExtensionTypeName = Annotated[str, WithJsonSchema({"type": "string", "pattern": JsonSchemaPatterns.EXTENSION})]
 
@@ -44,7 +44,14 @@ class FieldModel(BaseModel):
     )
     policy: Optional[PolicyModel] = Field(None, description="How to read the field's text as its type.")
     termList: Optional[ReferenceModel] = Field(
-        None, description="The versioned term list the field's categories come from, taking precedence over `enum`."
+        None,
+        description="The versioned term list the field's categories come from, by the checksum of the copy relied on, "
+        "taking precedence over `enum`.",
+    )
+    termValue: Optional[TermValue] = Field(
+        None,
+        description="What a cell categorised from the field's `termList` holds: the term's `iri`, its `code`, or its "
+        "`label`; `iri` where none is given.",
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True, populate_by_name=True)
 
@@ -101,6 +108,20 @@ class FieldModel(BaseModel):
                 "`policy`, such as `MM/dd/yyyy`. [whyqd:usdate-deprecated]",
                 FutureWarning,
                 stacklevel=2,
+            )
+        return self
+
+    @model_validator(mode="after")
+    def term_list_fits(self) -> FieldModel:
+        if self.termList and self.termList.checksum is None:
+            raise ValueError(
+                f"Field `{self.name}` cites term list `{self.termList.source}` without the checksum of the copy it "
+                "relies on. Cite the list with its checksum. [whyqd:term-list-unpinned]"
+            )
+        if self.termValue and not self.termList:
+            raise ValueError(
+                f"Field `{self.name}` sets `termValue` with no `termList`, whose terms it would write. Remove it, or "
+                "cite a term list. [whyqd:term-value-no-list]"
             )
         return self
 

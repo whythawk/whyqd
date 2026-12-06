@@ -257,6 +257,7 @@ class TestActionPolicy:
 
 CROSSWALK = DIRECTORY / "test_crosswalk.crosswalk"
 REFERENCE = {"source": "https://example.org/reliefs", "version": "2026-04"}
+PINNED = REFERENCE | {"checksum": {"algorithm": "BLAKE2b-512", "checksumValue": "ab" * 64, "content": "definition"}}
 REASON = {
     "justification": "semapv:MappingReview",
     "comment": "Codes per the 2026 relief schedule",
@@ -277,8 +278,11 @@ def crosswalk(**parts) -> dict:
         model["actions"][index] |= part
     if "termList" in parts:
         model["schemaDestination"]["fields"][5]["termList"] = parts["termList"]
-    if "code" in parts:
-        model["schemaDestination"]["fields"][5]["constraints"]["enum"][0]["code"] = parts["code"]
+    if "termValue" in parts:
+        model["schemaDestination"]["fields"][5]["termValue"] = parts["termValue"]
+    for key in ("code", "iri"):
+        if key in parts:
+            model["schemaDestination"]["fields"][5]["constraints"]["enum"][0][key] = parts[key]
     return model
 
 
@@ -313,19 +317,31 @@ class TestReasonsAndReferences:
         with pytest.raises(ValueError):
             qd.CrosswalkDefinition(crosswalk=crosswalk(termList={"source": REFERENCE["source"]}))
 
-    def test_term_list_and_code_round_trip(self):
-        written = round_trip_crosswalk(crosswalk(termList=REFERENCE, code="EPR"))
+    def test_term_list_code_and_iri_round_trip(self):
+        iri = "https://example.org/reliefs/EPR"
+        written = round_trip_crosswalk(crosswalk(termList=PINNED, termValue="code", code="EPR", iri=iri))
         field = written["schemaDestination"]["fields"][5]
-        assert field["termList"] == REFERENCE
+        assert field["termList"] == PINNED
+        assert field["termValue"] == "code"
         assert field["constraints"]["enum"][0]["code"] == "EPR"
+        assert field["constraints"]["enum"][0]["iri"] == iri
+
+    def test_term_list_needs_its_checksum(self):
+        with pytest.raises(ValueError, match="whyqd:term-list-unpinned"):
+            qd.CrosswalkDefinition(crosswalk=crosswalk(termList=REFERENCE))
+
+    def test_term_value_needs_a_term_list(self):
+        with pytest.raises(ValueError, match="whyqd:term-value-no-list"):
+            qd.CrosswalkDefinition(crosswalk=crosswalk(termValue="iri"))
 
     @pytest.mark.parametrize(
         "parts, key",
         [
             ({"steps": {RENAME: {"reason": REASON}}}, "reason"),
             ({"steps": {CATEGORISE: {"correspondence": REFERENCE}}}, "correspondence"),
-            ({"termList": REFERENCE}, "termList"),
+            ({"termList": PINNED}, "termList"),
             ({"code": "EPR"}, "code"),
+            ({"iri": "https://example.org/reliefs/EPR"}, "iri"),
         ],
         ids=lambda p: p if isinstance(p, str) else "",
     )

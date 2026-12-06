@@ -68,7 +68,7 @@
       "type": "object"
     },
     "CategoryModel": {
-      "description": "One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its\ncode where it comes from a term list.",
+      "description": "One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its\ncode and IRI where it comes from a term list.",
       "properties": {
         "uuid": {
           "description": "Unique identity for the category. Automatically generated.",
@@ -113,6 +113,19 @@
           "default": null,
           "description": "The term's code in its list, which identifies it where its label may change.",
           "title": "Code"
+        },
+        "iri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's IRI, where it comes from a published term list.",
+          "title": "Iri"
         }
       },
       "required": [
@@ -1130,7 +1143,19 @@
             }
           ],
           "default": null,
-          "description": "The versioned term list the field's categories come from, taking precedence over `enum`."
+          "description": "The versioned term list the field's categories come from, by the checksum of the copy relied on, taking precedence over `enum`."
+        },
+        "termValue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TermValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What a cell categorised from the field's `termList` holds: the term's `iri`, its `code`, or its `label`; `iri` where none is given."
         }
       },
       "required": [
@@ -1435,7 +1460,7 @@
       "type": "object"
     },
     "ReferenceModel": {
-      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason cites.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version.",
+      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason cites.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a citation whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
       "properties": {
         "source": {
           "description": "The source's IRI, or its path where it is private.",
@@ -1446,6 +1471,18 @@
           "description": "The version relied on.",
           "title": "Version",
           "type": "string"
+        },
+        "checksum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChecksumModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The checksum of the copy relied on, its `definition` content; required on a `termList`."
         }
       },
       "required": [
@@ -1797,6 +1834,16 @@
       "title": "SerialDate",
       "type": "string"
     },
+    "TermValue": {
+      "description": "What a cell categorised from a term list holds: the term's IRI, its code, or its label.",
+      "enum": [
+        "iri",
+        "code",
+        "label"
+      ],
+      "title": "TermValue",
+      "type": "string"
+    },
     "UsedExtensionModel": {
       "description": "An extension as a transform ran it: its exact version (`==1.2.3`), and what it ran with apart from its code,\nsince a package's data, such as a trained model, can change while its version does not.",
       "properties": {
@@ -1867,6 +1914,18 @@
           "description": "The version relied on.",
           "title": "Version",
           "type": "string"
+        },
+        "checksum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChecksumModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The checksum of the copy relied on, its `definition` content; required on a `termList`."
         },
         "checksums": {
           "default": [],

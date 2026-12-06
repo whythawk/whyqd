@@ -8,7 +8,7 @@ from whyqd.models.identifier import Identifier
 
 class CategoryModel(BaseModel):
     """One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its
-    code where it comes from a term list."""
+    code and IRI where it comes from a term list."""
 
     uuid: Identifier = Field(description="Unique identity for the category. Automatically generated.")
     # Little gotcha ... if bool is 2nd, then any bools are automatically coerced to string ... order is priority.
@@ -18,3 +18,4 @@ class CategoryModel(BaseModel):
     code: Optional[str] = Field(
         None, description="The term's code in its list, which identifies it where its label may change."
     )
+    iri: Optional[str] = Field(None, description="The term's IRI, where it comes from a published term list.")
