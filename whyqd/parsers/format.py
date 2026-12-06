@@ -277,9 +277,15 @@ class FormatParser:
             schema = value.get(key)
             if isinstance(schema, dict):
                 content = {k: v for k, v in schema.items() if k not in {"version", "checksums", "release"}}
-                digest = hashlib.blake2b(rfc8785.dumps(content)).hexdigest()
-                schema["checksums"] = [self.checksum(value=digest, content=ChecksumContent.DEFINITION)]
+                schema["checksums"] = [self.digest(content=content)]
         return value
+
+    def digest(self, *, content: dict) -> dict:
+        """The `definition` checksum of a definition's content: its JSON canonicalised by the
+        [JSON Canonicalization Scheme](https://www.rfc-editor.org/rfc/rfc8785) and hashed, so equal content gives one
+        checksum whatever its keys' order."""
+        value = hashlib.blake2b(rfc8785.dumps(content)).hexdigest()
+        return self.checksum(value=value, content=ChecksumContent.DEFINITION)
 
     def drop_empty_attributes(self, value):
         """Leave out a data source's empty `attributes`, which 1.x always wrote."""
