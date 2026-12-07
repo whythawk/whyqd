@@ -71,6 +71,11 @@ class CorrespondenceDefinition(BaseDefinition):
         `uncovered` asks; the correspondence checked again whole. Its checksum changes with its mappings, so a step
         citing it is cited again: give it a new `release` here or with `set`.
 
+        A label meaningless for the list, or with no term in it, maps to `sssom:NoTermFound`, its `reason.comment`
+        saying why, so a considered "nothing" stays apart from one never looked at; a lossy match maps to the nearer
+        term with a broader `predicate`, such as `skos:broadMatch`, and a `confidence` where it helps. No mapping stands
+        for every label not otherwise named, as such a rule would let a new label pass unseen.
+
         Parameters:
           mappings: The mappings to add, each a `MappingModel` or a dictionary conforming to one.
           release: The correspondence's new version; its own kept where none is given.
@@ -81,7 +86,8 @@ class CorrespondenceDefinition(BaseDefinition):
         Examples:
           ```python
           left = crosswalk.uncovered(data_source=DATASOURCE)[3]  # {"operon": 4}
-          features.add(mappings=[{"subjectLabel": "operon", "objectId": "sssom:NoTermFound"}], release="2027-01")
+          unmapped = {"objectId": "sssom:NoTermFound", "reason": {"comment": "no term for an operon in this list"}}
+          features.add(mappings=[{"subjectLabel": label} | unmapped for label in left], release="2027-01")
           ```
         """
         added = [m if isinstance(m, MappingModel) else MappingModel(**m) for m in mappings]
