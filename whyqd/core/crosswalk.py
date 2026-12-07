@@ -4,9 +4,11 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from whyqd.config.patterns import PythonPatterns
-from whyqd.dtypes import FindingKind
+from whyqd.dtypes import FindingKind, TermChange
 from whyqd.models import (
+    ActionScriptModel,
     CatalogueModel,
+    CategoryStepModel,
     CrosswalkModel,
     CrosswalkReportModel,
     DataSourceModel,
@@ -189,9 +191,10 @@ class CrosswalkDefinition(BaseDefinition):
           A boolean `True` if the crosswalk is sound.
         """
         report = self.diagnose(data_source=data_source)
-        if not report.findings:
+        faults = [finding for finding in report.findings if finding.kind == FindingKind.FAULT.value]
+        if not faults:
             return True
-        first, count = report.findings[0], len(report.findings)
+        first, count = faults[0], len(faults)
         if count == 1:
             raise ValueError(str(first))
         where = "" if first.step is None else f", at step {first.step}"
@@ -210,6 +213,7 @@ class CrosswalkDefinition(BaseDefinition):
         propose: bool = False,
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
         fetch: bool = False,
+        moving_to: dict[str, TermListModel | TermListDefinition] | None = None,
     ) -> CrosswalkReportModel:
         """Every fault of a crosswalk, found without refusing and without running it: each step that does not parse,
         each step reading a field an earlier step melted into rows, each required destination field no step builds,
@@ -217,20 +221,28 @@ class CrosswalkDefinition(BaseDefinition):
         an unbuilt field, which has none. Nothing is applied, and this definition does not change: correct the steps,
         or load a saved crosswalk with `set`'s `drop`, naming the steps to leave out.
 
+        A step naming a term its field's list retires is warned of, as a run warns. Given `moving_to`, another version
+        of a list its fields cite, each step and default naming a term is read in that version: a term it removes, or
+        a label it changes where a step names the term by its label, is a fault; a term it retires, a warning. Nothing
+        is moved: the wrangler cites the version and changes the steps.
+
         Parameters:
           crosswalk: A saved crosswalk, by path, dictionary, or model; without one, this crosswalk.
           schema_source: The source schema, where the crosswalk does not hold it.
           schema_destination: The destination schema, where the crosswalk does not hold it.
           data_source: The data source the crosswalk will run on, so the rows its steps name are checked.
-          propose: Also propose, for each step that does not parse, leaving it out.
+          propose: Also propose, for each step that does not parse, leaving it out; for each step naming a retired term
+            with one replacement, that replacement; and for each step naming a term by a label that changes, its IRI.
           term_lists: Term lists a saved crosswalk's schemas may cite; this crosswalk's own are already read.
           fetch: Fetch a list a saved crosswalk's schemas cite, neither given nor held.
+          moving_to: Another version of a list the schemas' fields cite, by the `source` of their citation.
 
         Returns:
           The report, its findings in the order of the steps, an unbuilt field's last.
 
         Raises:
-          ValueError: Where a step's refusal carries no code, which is a fault in whyqd, not in the crosswalk.
+          ValueError: Where a step's refusal carries no code, which is a fault in whyqd, not in the crosswalk; or a list
+            in `moving_to` is not another version of the one its `source` names.
 
         Examples:
           ```python
@@ -239,6 +251,13 @@ class CrosswalkDefinition(BaseDefinition):
           report = qd.CrosswalkDefinition().diagnose(crosswalk=CROSSWALK_PATH, data_source=DATASOURCE, propose=True)
           crosswalk = qd.CrosswalkDefinition()
           crosswalk.set(crosswalk=CROSSWALK_PATH, drop=[proposal.value for proposal in report.proposals])
+          ```
+
+          Before citing a list's next version:
+
+          ```python
+          edam = qd.TermListDefinition(source="edam-1.26.termlist")
+          report = crosswalk.diagnose(moving_to={edam.get.iri: edam}, propose=True)
           ```
         """
         model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
@@ -271,8 +290,83 @@ class CrosswalkDefinition(BaseDefinition):
                         ProposalModel(setting="drop", value=place, evidence=f"`{step.script}`: {message}")
                     )
         report.findings += checked.whole(places=places, data_source=data_source)
+        findings, proposals = checked.terms_named(places=places, moving_to=moving_to or {})
+        report.findings += findings
+        if propose:
+            report.proposals += proposals
         report.findings.sort(key=lambda finding: (finding.step is None, finding.step or 0))
         return report
+
+    def terms_named(
+        self, *, places: list[int], moving_to: dict[str, TermListModel | TermListDefinition]
+    ) -> tuple[list[FindingModel], list[ProposalModel]]:
+        """Each term a category step or a field's default names, from a field citing a list, read in that list, or in
+        the version `moving_to` gives for its `source`: removed, named by a label that changes, or retired. Each step
+        by the place `places` gives it.
+
+        Raises:
+          ValueError: If a list in `moving_to` is cited by no field, or is not another version of the one cited.
+        """
+        from whyqd.reading.conformance import ConformanceParser
+
+        moving = {s: m.get if isinstance(m, TermListDefinition) else m for s, m in moving_to.items()}
+        schemas = (self.schema_source, self.schema_destination)
+        cited = {f.termList.source for schema in schemas for f in schema.fields.get_all() if f.termList is not None}
+        for source, model in moving.items():
+            if source not in cited or (model.iri is not None and model.iri != source):
+                raise ValueError(
+                    f"`moving_to` gives `{model.name}` for `{source}`, which no field cites, or which is another list. "
+                    "Give it under the `source` its fields cite. [whyqd:term-list-unmatched]"
+                )
+        actions = {
+            TermChange.REMOVED: "Name another of its terms, or keep the version cited",
+            TermChange.RELABELLED: "Name it by its IRI or code",
+            TermChange.DEPRECATED: ConformanceParser.WARNINGS[TermChange.DEPRECATED.value].capitalize(),
+        }
+        kinds = {
+            TermChange.REMOVED: FindingKind.FAULT,
+            TermChange.RELABELLED: FindingKind.FAULT,
+            TermChange.DEPRECATED: FindingKind.WARNING,
+        }
+        findings, proposals = [], []
+        for schema, field, category, text, place in self.listed_terms(places=places):
+            model = moving.get(field.termList.source, schema.term_lists[field.name])
+            where = f"Step {place}" if place is not None else f"The default of field `{field.name}`"
+            for change, says, instead in schema.lists.named(category=category, named=text, model=model):
+                message = f"{where} names `{text}` of field `{field.name}` {says}. {actions[change]}."
+                findings.append(
+                    FindingModel(code=change.value, kind=kinds[change], message=message, field=field.name, step=place)
+                )
+                if instead is not None:
+                    proposals.append(
+                        ProposalModel(setting="term", field=field.name, step=place, value=instead, evidence=message)
+                    )
+        return findings, proposals
+
+    def listed_terms(self, *, places: list[int]) -> list[tuple]:
+        """Each term named from a field citing a list, as `(schema, field, category, as named, step)`: a category
+        step's destination term, its source terms where its source cites a list, and each such field's default, whose
+        step is `None`. Each step by the place `places` gives it."""
+        found = []
+        for place, script in zip(places, self.crud.get_all(), strict=True):
+            step = self.crud.parse(script=script)
+            if not isinstance(step, CategoryStepModel) or step.category is None:
+                continue
+            written = script.script if isinstance(script, ActionScriptModel) else script
+            action = self.crud.get_action(script=written)
+            terms = action.parse(script=written)
+            if step.destination.termList is not None:
+                named = self.crud.parser.get_literal(text=terms.category)
+                found.append((self.schema_destination, step.destination, step.category, named, place))
+            if step.assigned and step.source.termList is not None:
+                parser = self.crud.get_action_parser(script=written, action=action)
+                literals = parser.get_assigned_uniques(text=terms.source_category, action=action.name)
+                found += [(self.schema_source, step.source, c, n, place) for c, n in zip(step.assigned, literals, strict=True)]
+        for schema in (self.schema_source, self.schema_destination):
+            for field in schema.fields.get_all():
+                if field.termList is not None and field.constraints and field.constraints.default:
+                    found.append((schema, field, field.constraints.default, field.constraints.default.name, None))
+        return found
 
     def whole(
         self, *, places: list[int], data_source: DataSourceModel | dict | Path | str | None

@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from whyqd.core.base import BaseDefinition
-from whyqd.models import ChecksumModel, ReferenceModel, TermListModel
+from whyqd.models import ChecksumModel, FindingModel, ReferenceModel, TermListModel
 from whyqd.parsers.termlist import TermListParser
 from whyqd.sources.ontology import OntologyParser
 
@@ -119,3 +119,22 @@ class TermListDefinition(BaseDefinition):
           The held copy's path.
         """
         return self.lists.hold(model=self.model, directory=directory)
+
+    def changes(self, *, to: TermListDefinition | TermListModel) -> list[FindingModel]:
+        """Each term that differs in another version of this list, each a fact: retired, with what replaces it or what
+        to consider; removed; relabelled; or added. A term is matched across versions by its IRI, or its code in a
+        private list, so a relabel is a change to one term, never a removal and an addition.
+
+        Parameters:
+          to: The other version.
+
+        Examples:
+          ```python
+          import whyqd as qd
+
+          was = qd.TermListDefinition(source="edam-1.25.termlist")
+          for finding in was.changes(to=qd.TermListDefinition(source="edam-1.26.termlist")):
+              print(finding.code, finding.message)
+          ```
+        """
+        return self.lists.changes(was=self.model, now=to.get if isinstance(to, TermListDefinition) else to)

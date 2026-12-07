@@ -5,12 +5,13 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from whyqd.config.settings import settings
-from whyqd.dtypes import TermValue
+from whyqd.dtypes import FindingKind, TermChange, TermValue
 from whyqd.models import (
     CategoryModel,
     ChecksumModel,
     ConstraintsModel,
     FieldModel,
+    FindingModel,
     ReferenceModel,
     TermListModel,
     TermModel,
@@ -228,6 +229,64 @@ class TermListParser:
     def term(self, *, model: TermListModel, category: CategoryModel) -> TermModel | None:
         """The list's term a category stands for, by its IRI, else its code."""
         return next((t for t in model.terms if t.identifier == (category.iri or category.code)), None)
+
+    def instead(self, *, term: TermModel) -> str:
+        """What a retired term's list names in its place, as a message says it."""
+        if term.replacedBy:
+            return f"replaced by {FindingModel.listed([f'`{i}`' for i in term.replacedBy])}"
+        if term.consider:
+            return f"with {FindingModel.listed([f'`{i}`' for i in term.consider])} to consider"
+        return "with nothing named to replace it"
+
+    def changes(self, *, was: TermListModel, now: TermListModel) -> list[FindingModel]:
+        """Each term that differs from one version of a list to another, each a fact: retired, removed, relabelled, or
+        added, by its IRI, or its code in a private list."""
+        before = {term.identifier: term for term in was.terms}
+        after = {term.identifier: term for term in now.terms}
+        found = []
+
+        def fact(change: TermChange, identifier: str, says: str) -> None:
+            message = f"From `{was.name}` {was.release} to {now.release}, `{identifier}` {says}."
+            found.append(FindingModel(code=change.value, kind=FindingKind.FACT, message=message))
+
+        for identifier, term in before.items():
+            later = after.get(identifier)
+            if later is None:
+                fact(TermChange.REMOVED, identifier, "is removed")
+                continue
+            if later.deprecated and not term.deprecated:
+                fact(TermChange.DEPRECATED, identifier, f"is retired, {self.instead(term=later)}")
+            if term.label and later.label and term.label != later.label:
+                fact(TermChange.RELABELLED, identifier, f"is relabelled from `{term.label}` to `{later.label}`")
+        for identifier in after:
+            if identifier not in before:
+                fact(TermChange.ADDED, identifier, "is added")
+        return found
+
+    def named(
+        self, *, category: CategoryModel, named: bool | str, model: TermListModel
+    ) -> list[tuple[TermChange, str, str | None]]:
+        """How a category a definition names reads in `model`, the list its field cites or moves to: removed, named by
+        a label the list changes, or retired. Each is its change, what a message says of it, and the term to name
+        instead, where there is one.
+
+        Parameters:
+          category: The category, as the list its field cites gives it.
+          named: How the definition names it: its label, code, or IRI.
+          model: The list to read it in.
+        """
+        term = self.term(model=model, category=category)
+        version = f"`{model.name}` {model.release}"
+        if term is None:
+            return [(TermChange.REMOVED, f"which {version} does not hold", None)]
+        found = []
+        if named == category.name and named not in (category.iri, category.code) and term.label != named:
+            label = f"changes to `{term.label}`" if term.label else "no longer gives"
+            found.append((TermChange.RELABELLED, f"by a label {version} {label}", category.iri or category.code))
+        if term.deprecated:
+            replacement = term.replacedBy[0] if len(term.replacedBy) == 1 else None
+            found.append((TermChange.DEPRECATED, f"retired in {version}, {self.instead(term=term)}", replacement))
+        return found
 
     def load(self, *, path: Path) -> TermListModel:
         return self.definitions.build(kind=TermListModel, source=path)

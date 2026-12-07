@@ -451,12 +451,7 @@ class TransformDefinition(BaseDefinition):
             term = destination.lists.term(model=term_list, category=step.category) if term_list else None
             if term is None or not term.deprecated:
                 continue
-            if term.replacedBy:
-                instead = f"replaced by {FindingModel.listed([f'`{i}`' for i in term.replacedBy])}"
-            elif term.consider:
-                instead = f"with {FindingModel.listed([f'`{i}`' for i in term.consider])} to consider"
-            else:
-                instead = "with nothing named to replace it"
+            instead = destination.lists.instead(term=term)
             conformance.warn(
                 code=ConformanceFinding.TERM_DEPRECATED.value,
                 field=step.destination.name,
