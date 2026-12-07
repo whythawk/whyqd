@@ -31,7 +31,10 @@ FORMATS = {
 PRIVATE = {
     "name": "Relief types",
     "release": "2026-04",
-    "terms": [{"code": "EPR", "label": "Empty property relief"}, {"code": "SBR", "label": "Small business rate relief"}],
+    "terms": [
+        {"code": "EPR", "label": "Empty property relief"},
+        {"code": "SBR", "label": "Small business rate relief"},
+    ],
 }
 
 
@@ -70,7 +73,7 @@ class TestCite:
 
     def test_private_needs_its_source(self):
         private = qd.TermListDefinition(source=PRIVATE)
-        with pytest.raises(ValueError, match="whyqd:term-list-source"):
+        with pytest.raises(ValueError, match="whyqd:cited-source"):
             private.cite()
         assert private.cite(source="lists/reliefs.termlist").source == "lists/reliefs.termlist"
 
@@ -84,14 +87,14 @@ class TestHeld:
         assert found.terms == formats.get.terms
 
     def test_held_in_the_settings_folder(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(tmp_path))
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(tmp_path))
         formats = qd.TermListDefinition(source=FORMATS)
         formats.hold()
         assert TermListParser().find(reference=formats.cite()).release == FORMATS["release"]
 
     def test_no_folder_refused(self, monkeypatch):
-        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", "")
-        with pytest.raises(ValueError, match="whyqd:term-list-folder"):
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", "")
+        with pytest.raises(ValueError, match="whyqd:cited-folder"):
             qd.TermListDefinition(source=FORMATS).hold()
 
     def test_given_found_first(self, tmp_path):
@@ -102,13 +105,13 @@ class TestHeld:
         formats = qd.TermListDefinition(source=FORMATS)
         path = formats.hold(directory=tmp_path)
         path.write_text(path.read_text(encoding="utf-8").replace("GTF", "GTF2"), encoding="utf-8")
-        with pytest.raises(ValueError, match="whyqd:term-list-changed"):
+        with pytest.raises(ValueError, match="whyqd:cited-changed"):
             TermListParser().find(reference=formats.cite(), directory=tmp_path)
 
     def test_given_of_another_content_refused(self, tmp_path):
         reference = qd.TermListDefinition(source=FORMATS).cite()
         other = TermListModel(**FORMATS | {"terms": FORMATS["terms"][:2]})
-        with pytest.raises(ValueError, match="whyqd:term-list-changed"):
+        with pytest.raises(ValueError, match="whyqd:cited-changed"):
             TermListParser().find(reference=reference, given=[other], directory=tmp_path)
 
     def test_missing_refused_without_fetching(self, tmp_path, monkeypatch):
@@ -116,7 +119,7 @@ class TestHeld:
             raise AssertionError("fetched unasked")
 
         monkeypatch.setattr(LocationParser, "download", lambda self, **kwargs: never(**kwargs))
-        with pytest.raises(ValueError, match="whyqd:term-list-missing"):
+        with pytest.raises(ValueError, match="whyqd:cited-missing"):
             TermListParser().find(reference=qd.TermListDefinition(source=FORMATS).cite(), directory=tmp_path)
 
 
@@ -136,8 +139,10 @@ class TestFetched:
         qd.TermListDefinition(source=FORMATS | {"terms": FORMATS["terms"][:2]}).save(
             directory=served, filename="formats.termlist"
         )
-        reference = qd.TermListDefinition(source=FORMATS).cite().model_copy(update={"source": f"{url}/formats.termlist"})
-        with pytest.raises(ValueError, match="whyqd:term-list-changed"):
+        reference = (
+            qd.TermListDefinition(source=FORMATS).cite().model_copy(update={"source": f"{url}/formats.termlist"})
+        )
+        with pytest.raises(ValueError, match="whyqd:cited-changed"):
             TermListParser().find(reference=reference, directory=tmp_path, fetch=True)
 
 

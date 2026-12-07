@@ -13,8 +13,9 @@ class Encoding(NamedTuple):
 
 class Settings(BaseSettings):
     WHYQD_DIRECTORY: str = ""
-    # Where held copies of term lists are kept, each under its checksum; none where empty
-    WHYQD_TERM_LISTS: str = ""
+    # Where held copies of cited definitions, term lists and correspondences, are kept, each under its checksum; none
+    # where empty
+    WHYQD_HELD: str = ""
     WHYQD_DEFAULT_MIMETYPE: str = "application/vnd.apache.parquet"
     # Fixed by the code, so no environment variable reaches them: a whyqd told it reads a format it has no code for
     # would drop that format's keys, and a renamed algorithm would stop every stored checksum verifying
