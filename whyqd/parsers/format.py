@@ -10,7 +10,15 @@ from pydantic import BaseModel
 
 from whyqd.config.settings import settings
 from whyqd.dtypes import ChecksumContent, FieldFamilies, FieldType
-from whyqd.models import CrosswalkModel, DataSourceModel, PolicyModel, SchemaModel, TermListModel, TransformModel
+from whyqd.models import (
+    CategoryModel,
+    CrosswalkModel,
+    DataSourceModel,
+    PolicyModel,
+    SchemaModel,
+    TermListModel,
+    TransformModel,
+)
 
 
 class FormatParser:
@@ -37,6 +45,8 @@ class FormatParser:
 
     KEY = "formatVersion"
     SCHEMAS = ("schemaSource", "schemaDestination")
+    # An embedded schema's keys its checksum leaves out: its edit history, its release, and the checksums themselves
+    UNHASHED = ("version", "checksums", "release")
     NEW = (
         "dialect",
         "hidden",
@@ -277,7 +287,7 @@ class FormatParser:
         for key in self.SCHEMAS:
             schema = value.get(key)
             if isinstance(schema, dict):
-                content = {k: v for k, v in schema.items() if k not in {"version", "checksums", "release"}}
+                content = {k: v for k, v in schema.items() if k not in self.UNHASHED}
                 schema["checksums"] = [self.digest(content=content)]
         return value
 
@@ -297,7 +307,8 @@ class FormatParser:
             if "termList" in field and isinstance(field.get("constraints"), dict):
                 constraints = {k: v for k, v in field["constraints"].items() if k != "enum"}
                 if isinstance(constraints.get("default"), dict):
-                    constraints["default"] = {k: v for k, v in constraints["default"].items() if k in ("uuid", "name")}
+                    default = constraints["default"]
+                    constraints["default"] = {k: v for k, v in default.items() if k in CategoryModel.IDENTITY}
                 field = {k: v for k, v in field.items() if k != "constraints"} | (
                     {"constraints": constraints} if constraints else {}
                 )

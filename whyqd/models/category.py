@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import Union, Optional
+from typing import ClassVar, Union, Optional
 from pydantic import BaseModel, Field, StrictBool
 
 from whyqd.models.identifier import Identifier
@@ -9,6 +9,9 @@ from whyqd.models.identifier import Identifier
 class CategoryModel(BaseModel):
     """One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its
     code and IRI where it comes from a term list."""
+
+    # What a saved schema keeps of a default from a term list, by which the list's term is found again
+    IDENTITY: ClassVar[tuple[str, ...]] = ("uuid", "name")
 
     uuid: Identifier = Field(description="Unique identity for the category. Automatically generated.")
     # Little gotcha ... if bool is 2nd, then any bools are automatically coerced to string ... order is priority.
