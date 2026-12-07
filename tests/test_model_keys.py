@@ -11,7 +11,15 @@ from pydantic import BaseModel
 
 import whyqd
 import whyqd.models
-from whyqd.models import CategoryModel, ConstraintsModel, CrosswalkModel, DialectModel, RulesModel, SchemaModel
+from whyqd.models import (
+    CategoryModel,
+    ConstraintsModel,
+    CorrespondenceModel,
+    CrosswalkModel,
+    DialectModel,
+    RulesModel,
+    SchemaModel,
+)
 from whyqd.parsers.format import FormatParser
 from whyqd.sources.csv import CsvParser
 from whyqd.sources.diagnosis import DiagnosisParser
@@ -41,6 +49,7 @@ def every_key() -> set[str]:
         pytest.param(FormatParser.LENGTHS.keys(), ConstraintsModel, id="FormatParser.LENGTHS keys"),
         pytest.param(FormatParser.LENGTHS.values(), ConstraintsModel, id="FormatParser.LENGTHS values"),
         pytest.param(CategoryModel.IDENTITY, CategoryModel, id="CategoryModel.IDENTITY"),
+        pytest.param(CorrespondenceModel.BOOKKEEPING, CorrespondenceModel, id="CorrespondenceModel.BOOKKEEPING"),
         pytest.param(RulesModel.NUMBER, RulesModel, id="RulesModel.NUMBER"),
         pytest.param(RulesModel.UNWHOLE, RulesModel, id="RulesModel.UNWHOLE"),
         pytest.param(RulesModel.TEMPORAL, RulesModel, id="RulesModel.TEMPORAL"),

@@ -287,6 +287,8 @@ def held_reliefs(tmp_path, monkeypatch):
     """The relief list held, so a crosswalk citing it loads."""
     monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(tmp_path))
     RELIEFS.hold()
+
+
 REASON = {
     "justification": "semapv:MappingReview",
     "comment": "Codes per the 2026 relief schedule",
@@ -335,12 +337,16 @@ class TestReasonsAndReferences:
             qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"reason": {"confidence": 1.5}}}))
 
     def test_correspondence_round_trips(self):
-        written = round_trip_crosswalk(crosswalk(steps={CATEGORISE: {"correspondence": REFERENCE}}))
-        assert written["actions"][CATEGORISE]["correspondence"] == REFERENCE
+        written = round_trip_crosswalk(crosswalk(steps={CATEGORISE: {"correspondence": PINNED}}))
+        assert written["actions"][CATEGORISE]["correspondence"] == PINNED
 
     def test_correspondence_only_categorises(self):
         with pytest.raises(ValueError, match="whyqd:correspondence-not-categorise"):
-            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"correspondence": REFERENCE}}))
+            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"correspondence": PINNED}}))
+
+    def test_correspondence_needs_its_checksum(self):
+        with pytest.raises(ValueError, match="whyqd:correspondence-unpinned"):
+            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={CATEGORISE: {"correspondence": REFERENCE}}))
 
     def test_reference_needs_its_version(self):
         with pytest.raises(ValueError):
@@ -370,7 +376,7 @@ class TestReasonsAndReferences:
         "parts, key",
         [
             ({"steps": {RENAME: {"reason": REASON}}}, "reason"),
-            ({"steps": {CATEGORISE: {"correspondence": REFERENCE}}}, "correspondence"),
+            ({"steps": {CATEGORISE: {"correspondence": PINNED}}}, "correspondence"),
             ({"termList": PINNED}, "termList"),
             ({"code": "EPR"}, "code"),
             ({"iri": "https://example.org/reliefs/EPR"}, "iri"),

@@ -13,6 +13,7 @@ from whyqd.crud.action import CRUDAction
 from whyqd.sources.row_key import RowKeyParser
 from whyqd.models import (
     ActionScriptModel,
+    ChecksumModel,
     FieldModel,
     PolicyModel,
     ReasonModel,
@@ -271,7 +272,9 @@ class TestUpdate:
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
         crosswalk.actions.add(term=GOOD)
-        step = self.updated(crosswalk, correspondence=ReferenceModel(source="https://example.org/kinds", version="1"))
+        pinned = ChecksumModel(algorithm="BLAKE2b-512", checksumValue="ab" * 64, content="definition")
+        cited = ReferenceModel(source="https://example.org/kinds", version="1", checksum=pinned)
+        step = self.updated(crosswalk, correspondence=cited)
         assert step.correspondence.version == "1"
         with pytest.raises(ValueError, match=r"\[whyqd:correspondence-not-categorise\]"):
             self.updated(crosswalk, script="RENAME > 'group' < ['kind']")
