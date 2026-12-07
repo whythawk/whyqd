@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.core.base import BaseDefinition
+from whyqd.dtypes import FindingKind, LabelGap
 from whyqd.models import ChecksumModel, CorrespondenceModel, FindingModel, ReferenceModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 
@@ -31,6 +33,19 @@ class CorrespondenceDefinition(BaseDefinition):
       step["correspondence"] = features.cite(source="correspondences/lab-features.correspondence")
       ```
     """
+
+    # Each gap's kind of finding, and what its message says, its labels and cells filled in
+    GAPS: ClassVar[dict[LabelGap, tuple[FindingKind, str]]] = {
+        LabelGap.UNCOVERED: (
+            FindingKind.WARNING,
+            "maps no subject for {names}{held}. Map each, to `sssom:NoTermFound` where it has no term.",
+        ),
+        LabelGap.UNMAPPED: (FindingKind.FACT, "maps {names}{held} to `sssom:NoTermFound`, as unmapped on purpose."),
+        LabelGap.SEVERAL: (
+            FindingKind.FAULT,
+            "maps {names}{held} each to several objects, which no run can apply. Keep one object for each.",
+        ),
+    }
 
     def __init__(self, *, source: Path | str | CorrespondenceModel | dict | None = None) -> None:
         super().__init__(model_name=CorrespondenceParser.SUFFIX)
@@ -84,6 +99,34 @@ class CorrespondenceDefinition(BaseDefinition):
         """
         self.model, left = self.correspondences.derive(crosswalk=crosswalk, release=release, field=field)
         return left
+
+    def gaps(self, *, labels: dict[bool | str, int] | Iterable[bool | str]) -> list[FindingModel]:
+        """Where a source's labels fall short of this correspondence, one finding a kind of gap, its labels listed:
+        a label it does not cover, a warning, since a run citing it would halt; one it maps to `sssom:NoTermFound`, a
+        fact, unmapped on purpose; and one mapped to several objects, a fault, since no run can apply it.
+
+        Parameters:
+          labels: A source's labels, with their counts as `FieldsCRUD.labels` gives them, or without.
+
+        Examples:
+          ```python
+          labels = schema.fields.labels(name="Feature type", terms=df)
+          for finding in features.gaps(labels=labels):
+              print(finding.code, finding.message)
+          ```
+        """
+        counts = labels if isinstance(labels, dict) else {}
+        found = []
+        for gap, gapped in self.correspondences.gaps(model=self.model, labels=labels).items():
+            if not gapped:
+                continue
+            kind, says = self.GAPS[gap]
+            names = FindingModel.listed([f"`{label}`" for label in gapped])
+            cells = sum(n for label, n in counts.items() if str(label) in gapped) if counts else None
+            held = f", in {cells} cells" if cells else ""
+            message = f"Correspondence `{self.model.name}` {says.format(names=names, held=held)}"
+            found.append(FindingModel(code=gap.value, kind=kind, message=message, count=cells))
+        return found
 
     @property
     def checksum(self) -> ChecksumModel:

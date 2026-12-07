@@ -19,3 +19,12 @@ class TermChange(str, Enum):
     REMOVED = "term-removed"
     RELABELLED = "term-relabelled"
     ADDED = "term-added"
+
+
+class LabelGap(str, Enum):
+    """How a source's label falls short of a correspondence, each the code of the finding that reports it: no mapping
+    names it; it is mapped only to `sssom:NoTermFound`; or it is mapped to several objects, which no run can apply."""
+
+    UNCOVERED = "label-uncovered"
+    UNMAPPED = "label-unmapped"
+    SEVERAL = "label-several"

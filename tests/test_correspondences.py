@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 import whyqd as qd
+from whyqd.dtypes import LabelGap
 from whyqd.models import CorrespondenceModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.termlist import TermListParser
@@ -149,6 +150,59 @@ class TestLabels:
         before = schema.get_json()
         schema.fields.labels(name="feature", terms=DataSourceParser().get(source=data_source()))
         assert schema.get_json() == before
+
+
+def b_labels(column: str) -> dict:
+    """Source b's labels in one column, with their counts, by whyqd's own read."""
+    definition = source_b()
+    schema = qd.SchemaDefinition()
+    schema.derive_model(data=definition.get)
+    return schema.fields.labels(name=column, terms=DataSourceParser().get(source=definition.get))
+
+
+def curated(column: str) -> qd.CorrespondenceDefinition:
+    """The curator's correspondence for one of source b's columns, by hand in the key."""
+    mappings = [
+        {"subjectLabel": m["label"], "objectId": m["object"], "predicate": m["predicate"]}
+        for m in KEY["curated"]
+        if m["column"] == column
+    ]
+    return qd.CorrespondenceDefinition(source=FEATURES | {"name": f"curated {column}", "mappings": mappings})
+
+
+class TestGaps:
+    def test_against_the_curated_correspondence(self):
+        found = CorrespondenceParser().gaps(model=curated("Feature type").get, labels=b_labels("Feature type"))
+        assert list(found[LabelGap.UNCOVERED]) == KEY["gaps"]["uncovered"]
+        assert list(found[LabelGap.UNMAPPED]) == KEY["gaps"]["unmapped"]
+        assert found[LabelGap.SEVERAL] == KEY["gaps"]["several"]
+
+    def test_against_the_derived_correspondence(self, lists):  # noqa: F811
+        derived = qd.CorrespondenceDefinition()
+        derived.derive_model(
+            crosswalk=crosswalk(lists, by_label("label", "track_feature", "feature")),
+            release="2026-12",
+            field="track_feature",
+        )
+        found = CorrespondenceParser().gaps(model=derived.get, labels=b_labels("Feature type"))
+        assert list(found[LabelGap.UNCOVERED]) == KEY["gaps_derived"]["uncovered"]
+
+    def test_reported_one_finding_a_kind(self):
+        findings = curated("Feature type").gaps(labels=b_labels("Feature type"))
+        assert [(f.code, f.kind, f.count) for f in findings] == [
+            ("label-unmapped", "fact", 1),
+            ("label-several", "fault", 1),
+        ]
+        assert "`gene/transcript`" in findings[1].message
+
+    def test_uncovered_a_warning_with_its_cells(self):
+        (finding,) = curated("Feature type").gaps(labels={"gene": 2, "Gene": 1, "operon": 4})
+        assert (finding.code, finding.kind, finding.count) == ("label-uncovered", "warning", 6)
+        assert "`gene` and `operon`" in finding.message
+
+    def test_labels_without_counts(self):
+        (finding,) = curated("Feature type").gaps(labels=["operon"])
+        assert finding.count is None and "cells" not in finding.message
 
 
 class TestDerived:

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from whyqd.dtypes import FindingKind
+from whyqd.dtypes import FindingKind, LabelGap
 from whyqd.models import (
     ActionScriptModel,
     CategoryStepModel,
@@ -84,6 +85,24 @@ class CorrespondenceParser(CitedParser):
         name = f"{crosswalk.get.name} {field or 'columns'}"
         model = CorrespondenceModel(name=name, release=release, object=cited, mappings=list(mappings.values()))
         return model, left
+
+    def gaps(self, *, model: CorrespondenceModel, labels: Iterable[bool | str]) -> dict[LabelGap, dict[str, list[str]]]:
+        """A source's labels read against a correspondence's subjects, as written, each gap's labels in the order they
+        come, each with the objects it is mapped to: none, where uncovered; `sssom:NoTermFound` alone, where unmapped;
+        and more than one, where several."""
+        objects = {}
+        for mapping in model.mappings:
+            objects.setdefault(mapping.subject, []).append(mapping.target)
+        found = {gap: {} for gap in LabelGap}
+        for label in dict.fromkeys(str(label) for label in labels):
+            targets = list(dict.fromkeys(objects.get(label, [])))
+            if not targets:
+                found[LabelGap.UNCOVERED][label] = targets
+            elif targets == [MappingModel.NO_TERM]:
+                found[LabelGap.UNMAPPED][label] = targets
+            elif len(targets) > 1:
+                found[LabelGap.SEVERAL][label] = targets
+        return found
 
     def mapped(
         self,
