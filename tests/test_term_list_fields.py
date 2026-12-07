@@ -26,16 +26,23 @@ def lists() -> dict[str, qd.TermListDefinition]:
     return {"so": imported("so-2026-08-07.owl"), "formats": imported("edam-live.owl", roots=FORMATS)}
 
 
-def destination(lists: dict) -> dict:
+def destination(lists: dict, feature: dict | None = None, file_format: dict | None = None) -> dict:
+    """The example's destination, `feature` and `file_format` adding to its two fields citing a list."""
     return {
         "name": "annotation tracks",
         "fields": [
             {"name": "track", "type": "string"},
-            {"name": "track_feature", "type": "string", "termList": lists["so"].cite().model_dump(exclude_none=True)},
+            {
+                "name": "track_feature",
+                "type": "string",
+                "termList": lists["so"].cite().model_dump(exclude_none=True),
+                **(feature or {}),
+            },
             {
                 "name": "track_file_format",
                 "type": "string",
                 "termList": lists["formats"].cite().model_dump(exclude_none=True),
+                **(file_format or {}),
             },
         ],
     }
@@ -48,14 +55,17 @@ def data_source():
     return definition.get
 
 
-def crosswalk(lists: dict, scripts: list[str]) -> qd.CrosswalkDefinition:
+def crosswalk(lists: dict, scripts: list[str], **fields) -> qd.CrosswalkDefinition:
     source = qd.SchemaDefinition()
     source.derive_model(data=data_source())
     df = DataSourceParser().get(source=data_source())
     for name in ("feature", "format"):
         source.fields.set_categories(name=name, terms=df)
     built = qd.CrosswalkDefinition()
-    built.set(schema_source=source, schema_destination=qd.SchemaDefinition(source=destination(lists), term_lists=lists.values()))
+    built.set(
+        schema_source=source,
+        schema_destination=qd.SchemaDefinition(source=destination(lists, **fields), term_lists=lists.values()),
+    )
     built.actions.add_multi(terms=["RENAME > 'track' < ['track']", *scripts])
     return built
 
@@ -134,6 +144,69 @@ class TestCrosswalk:
         assert "constraints" not in saved["schemaDestination"]["fields"][1]
         again = qd.CrosswalkDefinition(crosswalk=saved, term_lists=lists.values())
         assert again.validate()
+
+
+def output(built: qd.CrosswalkDefinition) -> qd.TransformDefinition:
+    transform = qd.TransformDefinition(crosswalk=built, data_source=data_source())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        transform.process()
+    return transform
+
+
+def expected(part: str) -> list[str]:
+    """Each source row's feature as the key's term, by the part named."""
+    features = DataSourceParser().get(source=data_source())["feature"].to_list()
+    return [getattr(TERMS[KEY["terms"]["track_feature"][label]], part) for label in features]
+
+
+class TestWritten:
+    @pytest.mark.parametrize("form", [None, "iri", "code", "label"])
+    def test_a_cell_holds_its_fields_term_value(self, lists, form):
+        feature = {"termValue": form} if form else {}
+        built = crosswalk(lists, by_label("label", "track_feature", "feature"), feature=feature)
+        written = output(built).data["track_feature"].to_list()
+        assert written == expected(form or "iri")
+
+    def test_a_code_the_term_lacks_refused_as_the_crosswalk_loads(self, lists):
+        script = f"CATEGORISE > 'track_file_format'::'{EDAM}format_1975' < 'format'::['GFF3']"
+        with pytest.raises(ValueError, match="whyqd:term-value-missing"):
+            crosswalk(lists, [script], file_format={"termValue": "code"})
+
+    def test_a_default_is_the_lists_term(self, lists):
+        built = crosswalk(
+            lists,
+            by_label("label", "track_feature", "feature")[:1],
+            feature={"constraints": {"default": {"name": "SO:0000147"}}},
+        )
+        written = output(built).data["track_feature"].to_list()
+        assert set(written) == {f"{OBO}SO_0000704", f"{OBO}SO_0000147"}
+
+    def test_a_default_saved_by_name_and_reloaded(self, lists):
+        schema = qd.SchemaDefinition(
+            source=destination(lists, feature={"constraints": {"default": {"name": f"{OBO}SO_0000147"}}}),
+            term_lists=lists.values(),
+        )
+        saved = json.loads(schema.get_json())["fields"][1]["constraints"]["default"]
+        assert set(saved) == {"uuid", "name"} and saved["name"] == "exon"
+        again = qd.SchemaDefinition(source=json.loads(schema.get_json()), term_lists=lists.values())
+        assert again.get.fields[1].constraints.default.iri == f"{OBO}SO_0000147"
+
+    def test_a_default_the_list_lacks_refused(self, lists):
+        with pytest.raises(ValueError, match="whyqd:default-unknown"):
+            qd.SchemaDefinition(
+                source=destination(lists, feature={"constraints": {"default": {"name": "exxon"}}}),
+                term_lists=lists.values(),
+            )
+
+    def test_a_default_without_the_code_asked_refused(self, lists):
+        with pytest.raises(ValueError, match="whyqd:term-value-missing"):
+            qd.SchemaDefinition(
+                source=destination(
+                    lists, file_format={"termValue": "code", "constraints": {"default": {"name": "GFF3"}}}
+                ),
+                term_lists=lists.values(),
+            )
 
 
 class TestRetired:

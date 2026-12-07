@@ -290,11 +290,14 @@ class FormatParser:
 
     def drop_listed_terms(self, value):
         """Leave out the categories of a field citing a term list, which come from the list as the schema loads, so a
-        saved definition says the list once, by its citation."""
+        saved definition says the list once, by its citation; its default keeps only its identity and name, by which
+        the list's term is found again."""
 
         def drop(field: dict) -> dict:
             if "termList" in field and isinstance(field.get("constraints"), dict):
                 constraints = {k: v for k, v in field["constraints"].items() if k != "enum"}
+                if isinstance(constraints.get("default"), dict):
+                    constraints["default"] = {k: v for k, v in constraints["default"].items() if k in ("uuid", "name")}
                 field = {k: v for k, v in field.items() if k != "constraints"} | (
                     {"constraints": constraints} if constraints else {}
                 )

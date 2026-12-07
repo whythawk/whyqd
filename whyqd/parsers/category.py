@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.parsers.script import SchemaPairParser
+from whyqd.parsers.termlist import TermListParser
 from whyqd.models import CategoryModel, CategoryStepModel, FindingModel
 
 if TYPE_CHECKING:
@@ -29,8 +30,8 @@ class CategoryParser(SchemaPairParser):
           left, or, for a pivot, the header rows.
 
         Raises:
-          ValueError: If a field or term is not in its schema, or a source field the action needs to hold categories
-            holds none.
+          ValueError: If a field or term is not in its schema, a source field the action needs to hold categories
+            holds none, or the destination writes a code its term lacks.
         """
         if not self.schema_source or not self.schema_destination:
             raise ValueError(self.SCHEMAS_MISSING)
@@ -76,6 +77,7 @@ class CategoryParser(SchemaPairParser):
             category = self.get_schema_field_category(field=destination, term=parsed_category, is_source=False)
             if category is None:
                 raise ValueError(self.unknown_term(term=parsed_category, field=destination, is_source=False))
+            TermListParser().written(field=destination, category=category)
         return CategoryStepModel(
             action=action.settings,
             destination=destination,
