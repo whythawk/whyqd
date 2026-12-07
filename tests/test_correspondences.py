@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 import json
+import warnings
 from pathlib import Path
 
 import pytest
@@ -240,6 +241,138 @@ class TestDerived:
         built = crosswalk(lists, [])
         with pytest.raises(ValueError, match="whyqd:correspondence-unlisted"):
             qd.CorrespondenceDefinition().derive_model(crosswalk=built, release="2026-12", field="track")
+
+
+FEATURE_KEY = json.loads((DIRECTORY.parent / "term-lists" / "key.json").read_text(encoding="utf-8"))
+CITING = "CATEGORISE > 'track_feature' < 'feature'"
+
+
+def features(known: dict, mappings: list[dict] | None = None) -> qd.CorrespondenceDefinition:
+    """Source a's features to SO, as derived from the term-lists example's own crosswalk, or with `mappings` instead;
+    `known` the term lists, as the `lists` fixture gives them."""
+    derived = qd.CorrespondenceDefinition()
+    derived.derive_model(
+        crosswalk=crosswalk(known, by_label("label", "track_feature", "feature")),
+        release="2026-12",
+        field="track_feature",
+    )
+    if mappings is not None:
+        derived.set(
+            correspondence=derived.get.model_copy(update={"mappings": [qd.models.MappingModel(**m) for m in mappings]})
+        )
+    return derived
+
+
+def citing(known: dict, correspondence: qd.CorrespondenceDefinition, held, monkeypatch) -> qd.CrosswalkDefinition:
+    """Source a's crosswalk categorising its features by `correspondence`, held under `held`."""
+    monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(held))
+    correspondence.hold()
+    step = {"script": CITING, "correspondence": correspondence.cite(source="correspondences/features.correspondence")}
+    return crosswalk(known, [step])
+
+
+def run(built: qd.CrosswalkDefinition) -> qd.TransformDefinition:
+    transform = qd.TransformDefinition(crosswalk=built, data_source=data_source())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        transform.process()
+    return transform
+
+
+class TestCiting:
+    def test_a_run_writes_as_steps_written_out(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        transform = run(citing(lists, features(lists), tmp_path, monkeypatch))
+        rows = DataSourceParser().get(source=data_source())["feature"].to_list()
+        assert transform.data["track_feature"].to_list() == [FEATURE_KEY["terms"]["track_feature"][r] for r in rows]
+
+    def test_recorded_and_saved_as_one_step(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        cited = features(lists)
+        built = citing(lists, cited, tmp_path, monkeypatch)
+        assert run(built).get.references[-1].checksum == cited.checksum
+        saved = json.loads(built.get_json())["actions"]
+        assert [s["script"] for s in saved][1:] == [CITING]
+
+    def test_an_uncovered_label_halts(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        mappings = [m.model_dump() for m in features(lists).get.mappings if m.subjectLabel != "CDS"]
+        built = citing(lists, features(lists, mappings), tmp_path, monkeypatch)
+        with pytest.raises(ValueError, match=r"Step 1 reads `CDS` in field `feature`, 1 cells.*whyqd:label-uncovered"):
+            run(built)
+
+    def test_no_term_found_writes_nothing(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        mappings = [
+            m.model_dump() | ({"objectId": "sssom:NoTermFound"} if m.subjectLabel == "CDS" else {})
+            for m in features(lists).get.mappings
+        ]
+        transform = run(citing(lists, features(lists, mappings), tmp_path, monkeypatch))
+        rows = DataSourceParser().get(source=data_source())["feature"].to_list()
+        assert transform.data["track_feature"].to_list()[rows.index("CDS")] is None
+
+    def test_a_label_to_several_terms_refused(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        mappings = [m.model_dump() for m in features(lists).get.mappings]
+        mappings.append({"subjectLabel": "gene", "objectId": f"{SO}SO_0000234"})
+        with pytest.raises(ValueError, match="whyqd:correspondence-several"):
+            citing(lists, features(lists, mappings), tmp_path, monkeypatch)
+
+    def test_another_list_refused(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        other = features(lists)
+        other.set(correspondence=other.get.model_copy(update={"object": lists["formats"].cite()}))
+        with pytest.raises(ValueError, match="whyqd:correspondence-mismatched"):
+            citing(lists, other, tmp_path, monkeypatch)
+
+    def test_none_of_the_labels_refused(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        none = features(lists, [{"subjectLabel": "operon", "objectId": f"{SO}SO_0000704"}])
+        with pytest.raises(ValueError, match="whyqd:correspondence-mismatched"):
+            citing(lists, none, tmp_path, monkeypatch)
+
+    def test_given_rather_than_held(self, lists):  # noqa: F811
+        cited = features(lists)
+        built = crosswalk(lists, [])
+        reference = cited.cite(source="correspondences/features.correspondence")
+        again = qd.CrosswalkDefinition(
+            crosswalk=json.loads(built.get_json()), term_lists=lists.values(), correspondences=[cited]
+        )
+        again.actions.add(term={"script": CITING, "correspondence": reference.model_dump(mode="json")})
+        assert again.validate()
+
+
+class TestResolved:
+    def without_cds(self, lists):  # noqa: F811
+        mappings = [m.model_dump() for m in features(lists).get.mappings if m.subjectLabel != "CDS"]
+        return features(lists, mappings)
+
+    def test_uncovered_labels_as_data(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        built = citing(lists, self.without_cds(lists), tmp_path, monkeypatch)
+        assert built.uncovered(data_source=data_source()) == {1: {"CDS": 1}}
+
+    def test_diagnose_reports_them_before_a_run(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        built = citing(lists, self.without_cds(lists), tmp_path, monkeypatch)
+        (found,) = [f for f in built.diagnose(data_source=data_source()).findings if f.code == "label-uncovered"]
+        assert (found.kind, found.step) == ("fault", 1)
+        assert "`CrosswalkDefinition.uncovered`" in found.message
+
+    def test_mapped_cited_again_and_run(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        missing = self.without_cds(lists)
+        built = citing(lists, missing, tmp_path, monkeypatch)
+        (label,) = built.uncovered(data_source=data_source())[1]
+        missing.add(mappings=[{"subjectLabel": label, "objectId": f"{SO}SO_0000316"}], release="2026-12-b")
+        missing.hold()
+        (step,) = [s for s in built.actions.get_all() if s.correspondence]
+        cited = missing.cite(source="correspondences/features.correspondence")
+        built.actions.update(term=step.model_copy(update={"correspondence": cited}))
+        assert built.uncovered(data_source=data_source()) == {}
+        rows = DataSourceParser().get(source=data_source())["feature"].to_list()
+        assert run(built).data["track_feature"].to_list() == [FEATURE_KEY["terms"]["track_feature"][r] for r in rows]
+
+    def test_add_refuses_a_mapping_missing_a_side(self, lists):  # noqa: F811
+        with pytest.raises(ValueError, match="whyqd:correspondence-unidentified"):
+            features(lists).add(mappings=[{"subjectLabel": "operon"}])
+
+    def test_add_holds_one_label_to_two_terms_a_step_refuses(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        two = features(lists)
+        two.add(mappings=[{"subjectLabel": "gene", "objectId": f"{SO}SO_0000234"}])
+        assert len(two.get.mappings) == len(features(lists).get.mappings) + 1
+        with pytest.raises(ValueError, match="whyqd:correspondence-several"):
+            citing(lists, two, tmp_path, monkeypatch)
 
 
 class TestSaved:

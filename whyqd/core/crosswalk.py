@@ -9,6 +9,7 @@ from whyqd.models import (
     ActionScriptModel,
     CatalogueModel,
     CategoryStepModel,
+    CorrespondenceModel,
     CrosswalkModel,
     CrosswalkReportModel,
     DataSourceModel,
@@ -20,6 +21,7 @@ from whyqd.models import (
 )
 from whyqd.core import SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
+from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.crud import CRUDAction
 from whyqd.core.base import BaseDefinition
 
@@ -54,6 +56,7 @@ class CrosswalkDefinition(BaseDefinition):
         schema_source: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         schema_destination: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
     ) -> None:
         super().__init__(model_name="crosswalk")
@@ -65,6 +68,7 @@ class CrosswalkDefinition(BaseDefinition):
             schema_source=schema_source,
             schema_destination=schema_destination,
             term_lists=term_lists,
+            correspondences=correspondences,
             fetch=fetch,
         )
 
@@ -98,6 +102,7 @@ class CrosswalkDefinition(BaseDefinition):
         schema_destination: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
         drop: list[int] | None = None,
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
     ) -> None:
         """Update or create the crosswalk.
@@ -109,10 +114,14 @@ class CrosswalkDefinition(BaseDefinition):
           drop: The steps of `crosswalk` to leave out, by their place among its steps, from 0, as `diagnose`
             proposes for a step that would be refused. Save the crosswalk to keep it without them.
           term_lists: Term lists either schema's fields may cite, looked among before the held copies.
-          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
+          correspondences: Correspondences its `CATEGORISE` steps may cite, looked among before the held copies.
+          fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
         """
         self.model = self.definitions.build(kind=CrosswalkModel, source=crosswalk, model=self.model)
         self.crud.extend(extensions=self.model.extensions)
+        self.crud.cite(
+            given=[c.get if isinstance(c, CorrespondenceDefinition) else c for c in correspondences], fetch=fetch
+        )
         if drop:
             self.model.actions = [step for place, step in enumerate(self.model.actions or []) if place not in drop]
         lists = {"term_lists": term_lists, "fetch": fetch}
@@ -135,6 +144,37 @@ class CrosswalkDefinition(BaseDefinition):
         if self.model.schemaSource and self.model.schemaDestination:
             self.crud.set_schema(schema_source=self.schema_source, schema_destination=self.schema_destination)
             self._refresh_model_fields()
+
+    def uncovered(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[int, dict[str, int]]:
+        """Each label a step citing a correspondence reads from its source column, in `data_source`, that the
+        correspondence does not cover, with the cells holding it, by the step's place among the steps, from 0: what a
+        run halts on, as data, nothing cut short. Map each in the correspondence, to a term or to `sssom:NoTermFound`
+        where it has none, give the correspondence a new release, and cite that release on the step, whose checksum
+        has changed with its mappings.
+
+        Parameters:
+          data_source: The data source the crosswalk runs on.
+
+        Returns:
+          The uncovered labels with their cells, by step; empty where every cited correspondence covers its column.
+
+        Examples:
+          ```python
+          crosswalk.uncovered(data_source=DATASOURCE)  # {3: {"operon": 4, " ": 2}}
+          ```
+        """
+        return self.crud.uncovered(df=self.source_table(data_source=data_source))
+
+    def source_table(self, *, data_source: DataSourceModel | dict | Path | str):
+        """The data source's table, as whyqd reads it for a source schema."""
+        from whyqd.sources.datasource import DataSourceParser
+
+        source = (
+            data_source
+            if isinstance(data_source, DataSourceModel)
+            else self.definitions.build(kind=DataSourceModel, source=data_source)
+        )
+        return DataSourceParser().get(source=source)
 
     @property
     def actions(self) -> CRUDAction:
@@ -213,6 +253,7 @@ class CrosswalkDefinition(BaseDefinition):
         data_source: DataSourceModel | dict | Path | str | None = None,
         propose: bool = False,
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
         moving_to: dict[str, TermListModel | TermListDefinition] | None = None,
     ) -> CrosswalkReportModel:
@@ -235,7 +276,8 @@ class CrosswalkDefinition(BaseDefinition):
           propose: Also propose, for each step that does not parse, leaving it out; for each step naming a retired term
             with one replacement, that replacement; and for each step naming a term by a label that changes, its IRI.
           term_lists: Term lists a saved crosswalk's schemas may cite; this crosswalk's own are already read.
-          fetch: Fetch a list a saved crosswalk's schemas cite, neither given nor held.
+          correspondences: Correspondences a saved crosswalk's steps may cite; this crosswalk's own are already found.
+          fetch: Fetch a list or correspondence a saved crosswalk cites, neither given nor held.
           moving_to: Another version of a list the schemas' fields cite, by the `source` of their citation.
 
         Returns:
@@ -266,12 +308,14 @@ class CrosswalkDefinition(BaseDefinition):
             # Its schemas have read the term lists they cite, so they are checked against as they stand
             schema_source = schema_source or self.schema_source
             schema_destination = schema_destination or self.schema_destination
+            correspondences = [*self.crud.given, *self.crud.correspondences.values()]
         checked = CrosswalkDefinition()
         checked.set(
             crosswalk=model.model_copy(update={"actions": []}),
             schema_source=schema_source,
             schema_destination=schema_destination,
             term_lists=term_lists,
+            correspondences=correspondences,
             fetch=fetch,
         )
         report = CrosswalkReportModel(name=model.name)
@@ -291,6 +335,9 @@ class CrosswalkDefinition(BaseDefinition):
                         ProposalModel(setting="drop", value=place, evidence=f"`{step.script}`: {message}")
                     )
         report.findings += checked.whole(places=places, data_source=data_source)
+        if data_source is not None and any(step.correspondence for step in checked.crud.get_all()):
+            table = checked.source_table(data_source=data_source)
+            report.findings += checked.crud.uncovered_findings(df=table, places=places)
         findings, proposals = checked.terms_named(places=places, moving_to=moving_to or {})
         report.findings += findings
         if propose:
@@ -343,7 +390,8 @@ class CrosswalkDefinition(BaseDefinition):
         step's destination term, its source terms where its source cites a list, and each such field's default, whose
         step is `None`. Each step by the place `places` gives it."""
         found = []
-        for place, script in zip(places, self.crud.get_all(), strict=True):
+        for index, _, script in self.crud.steps():
+            place = places[index]
             step = self.crud.parse(script=script)
             if not isinstance(step, CategoryStepModel) or step.category is None:
                 continue

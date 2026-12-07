@@ -6,7 +6,7 @@ from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.core.base import BaseDefinition
 from whyqd.dtypes import FindingKind, LabelGap
-from whyqd.models import ChecksumModel, CorrespondenceModel, FindingModel, ReferenceModel
+from whyqd.models import ChecksumModel, CorrespondenceModel, FindingModel, MappingModel, ReferenceModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 
 if TYPE_CHECKING:
@@ -65,6 +65,28 @@ class CorrespondenceDefinition(BaseDefinition):
           correspondence: A dictionary, or path to a saved correspondence, conforming to the CorrespondenceModel.
         """
         self.model = self.definitions.build(kind=CorrespondenceModel, source=correspondence)
+
+    def add(self, *, mappings: Iterable[MappingModel | dict], release: str | None = None) -> None:
+        """Add mappings, each a label to a term, or to `sssom:NoTermFound` where it has none, as a crosswalk's
+        `uncovered` asks; the correspondence checked again whole. Its checksum changes with its mappings, so a step
+        citing it is cited again: give it a new `release` here or with `set`.
+
+        Parameters:
+          mappings: The mappings to add, each a `MappingModel` or a dictionary conforming to one.
+          release: The correspondence's new version; its own kept where none is given.
+
+        Raises:
+          ValueError: If a mapping has no subject or no object.
+
+        Examples:
+          ```python
+          left = crosswalk.uncovered(data_source=DATASOURCE)[3]  # {"operon": 4}
+          features.add(mappings=[{"subjectLabel": "operon", "objectId": "sssom:NoTermFound"}], release="2027-01")
+          ```
+        """
+        added = [m if isinstance(m, MappingModel) else MappingModel(**m) for m in mappings]
+        written = self.model.model_dump() | {"mappings": [*self.model.mappings, *added]}
+        self.model = CorrespondenceModel(**(written | ({"release": release} if release else {})))
 
     def derive_model(
         self, *, crosswalk: CrosswalkDefinition, release: str, field: str | None = None
