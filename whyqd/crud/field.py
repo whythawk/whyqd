@@ -167,6 +167,33 @@ class CRUDField(CRUDBase[FieldModel]):
                 terms = list(dict.fromkeys(items))
             field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]
 
+    def labels(self, *, name: str, terms: pl.DataFrame | pl.Series | list) -> dict[bool | str, int]:
+        """Each label a field's column holds, with how many cells hold it, in the order each first appears, the labels
+        `set_categories` would set. Stored nowhere: counts are the data's, not the schema's, and a schema holding them
+        would change its checksum with every file.
+
+        Parameters:
+          name: A field already in the schema.
+          terms: A Polars table holding the field's column, as `get_data` gives it, or that column, or a list of its
+            cells; a list field's items are counted one by one.
+
+        Examples:
+          ```python
+          schema.fields.labels(name="feature", terms=df)  # {"gene": 3, "protein coding gene": 1, ...}
+          ```
+        """
+        import polars as pl
+
+        field = self.get(name=name)
+        if isinstance(terms, pl.DataFrame):
+            column = terms[name]
+        else:
+            column = terms if isinstance(terms, pl.Series) else pl.Series(name, terms)
+        if field.dtype == FieldType.LIST:
+            column = column.explode()
+        counts = column.drop_nulls().to_frame().group_by(column.name, maintain_order=True).len()
+        return dict(counts.iter_rows())
+
     def get_category(self, *, name: str, category: bool | str) -> CategoryModel | None:
         """Get a specific field from the list of fields defining this schema, called by a unique `name`.
 

@@ -1,13 +1,20 @@
 # SPDX-License-Identifier: BSD-3-Clause
+import json
+from pathlib import Path
+
 import pytest
 
 import whyqd as qd
 from whyqd.models import CorrespondenceModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.termlist import TermListParser
+from whyqd.sources.datasource import DataSourceParser
 from whyqd.sources.location import LocationParser
 from tests.test_term_lists import FORMATS, server  # noqa: F401 (a fixture, found by its name)
+from tests.test_term_list_fields import by_label, crosswalk, data_source, lists  # noqa: F401 (a fixture)
 
+DIRECTORY = Path(__file__).resolve().parent / "data" / "correspondences"
+KEY = json.loads((DIRECTORY / "key.json").read_text(encoding="utf-8"))
 SO = "http://purl.obolibrary.org/obo/"
 CITED = {
     "source": "http://purl.obolibrary.org/obo/so.owl",
@@ -116,6 +123,69 @@ class TestFetched:
         found = CorrespondenceParser().find(reference=reference, directory=held, fetch=True)
         assert found.mappings == features.get.mappings
         assert (held / f"{features.checksum.checksumValue}.correspondence").exists()
+
+
+def source_b() -> qd.DataSourceDefinition:
+    definition = qd.DataSourceDefinition()
+    definition.derive_model(source=DIRECTORY / "source-b.csv", mimetype="csv")
+    return definition
+
+
+class TestLabels:
+    @pytest.mark.parametrize(
+        "source, column", [("a", "feature"), ("a", "method"), ("b", "Feature type"), ("b", "Method")]
+    )
+    def test_each_label_counted_in_first_seen_order(self, source, column):
+        definition = qd.DataSourceDefinition(source=data_source()) if source == "a" else source_b()
+        schema = qd.SchemaDefinition()
+        schema.derive_model(data=definition.get)
+        labels = schema.fields.labels(name=column, terms=DataSourceParser().get(source=definition.get))
+        expected = KEY["counts"][source][column]
+        assert labels == expected and list(labels) == list(expected)
+
+    def test_labels_stored_nowhere(self):
+        schema = qd.SchemaDefinition()
+        schema.derive_model(data=data_source())
+        before = schema.get_json()
+        schema.fields.labels(name="feature", terms=DataSourceParser().get(source=data_source()))
+        assert schema.get_json() == before
+
+
+class TestDerived:
+    def test_a_fields_terms_from_its_categorise_steps(self, lists):  # noqa: F811
+        built = crosswalk(lists, by_label("label", "track_feature", "feature"))
+        derived = qd.CorrespondenceDefinition()
+        left = derived.derive_model(crosswalk=built, release="2026-12", field="track_feature")
+        found = {m.subjectLabel: m.objectId for m in derived.get.mappings}
+        assert found == KEY["derived"]["terms"]["feature"] and left == []
+        assert derived.get.object == lists["so"].cite()
+        assert all(m.reason.justification == "semapv:ManualMappingCuration" for m in derived.get.mappings)
+
+    def test_columns_from_rename_and_categorise(self, lists):  # noqa: F811
+        built = crosswalk(lists, by_label("label", "track_feature", "feature"))
+        derived = qd.CorrespondenceDefinition()
+        derived.derive_model(crosswalk=built, release="2026-12")
+        assert {m.subjectLabel: m.objectLabel for m in derived.get.mappings} == KEY["derived"]["columns"]
+        saved = json.loads(built.get_json())["schemaDestination"]["checksums"][0]
+        assert derived.get.object.checksum.model_dump() == saved
+
+    def test_a_step_reading_columns_together_left_out(self, lists):  # noqa: F811
+        built = crosswalk(lists, ["UNITE > 'track_file_format' < ' '::['format', 'method']"])
+        derived = qd.CorrespondenceDefinition()
+        (left,) = derived.derive_model(crosswalk=built, release="2026-12")
+        assert (left.code, left.kind, left.step) == ("correspondence-left-out", "fact", 1)
+        assert {m.subjectLabel for m in derived.get.mappings} == {"track"}
+
+    def test_a_step_by_presence_left_out(self, lists):  # noqa: F811
+        built = crosswalk(lists, ["CATEGORISE > 'track_feature'::'gene' < 'feature'::[True]"])
+        derived = qd.CorrespondenceDefinition()
+        (left,) = derived.derive_model(crosswalk=built, release="2026-12", field="track_feature")
+        assert "present" in left.message and derived.get.mappings == []
+
+    def test_a_field_with_no_list_refused(self, lists):  # noqa: F811
+        built = crosswalk(lists, [])
+        with pytest.raises(ValueError, match="whyqd:correspondence-unlisted"):
+            qd.CorrespondenceDefinition().derive_model(crosswalk=built, release="2026-12", field="track")
 
 
 class TestSaved:

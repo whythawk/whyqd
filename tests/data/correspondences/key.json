@@ -1,0 +1,172 @@
+{
+  "sources": {
+    "a": "tests/data/term-lists/source.csv",
+    "b": "example/source-b.csv"
+  },
+  "lists": {
+    "track_feature": "so-2026-08-07.owl",
+    "experiment_technique": "edam-live.owl"
+  },
+  "counts": {
+    "a": {
+      "feature": {
+        "gene": 3,
+        "protein coding gene": 1,
+        "mRNA": 1,
+        "exon": 1,
+        "CDS": 1,
+        "repeat region": 1,
+        "promoter (pol)": 1
+      },
+      "method": {
+        "genome annotation": 8,
+        "phylogenetic tree construction": 1
+      }
+    },
+    "b": {
+      "Feature type": {
+        "Gene": 1,
+        "Protein-coding gene": 1,
+        "mRNA": 1,
+        "exon": 1,
+        "gene/transcript": 1,
+        "assembly gap": 1,
+        "repeat region": 1
+      },
+      "Method": {
+        "BRAKER2 prediction": 3,
+        "genome annotation": 4
+      }
+    }
+  },
+  "derived": {
+    "terms": {
+      "feature": {
+        "gene": "http://purl.obolibrary.org/obo/SO_0000704",
+        "protein coding gene": "http://purl.obolibrary.org/obo/SO_0001217",
+        "mRNA": "http://purl.obolibrary.org/obo/SO_0000234",
+        "exon": "http://purl.obolibrary.org/obo/SO_0000147",
+        "CDS": "http://purl.obolibrary.org/obo/SO_0000316",
+        "repeat region": "http://purl.obolibrary.org/obo/SO_0000657",
+        "promoter (pol)": "http://purl.obolibrary.org/obo/SO_0001203"
+      }
+    },
+    "columns": {
+      "track": "track",
+      "feature": "track_feature"
+    }
+  },
+  "curated": [
+    {
+      "label": "Gene",
+      "column": "Feature type",
+      "object": "http://purl.obolibrary.org/obo/SO_0000704",
+      "predicate": "skos:exactMatch"
+    },
+    {
+      "label": "Protein-coding gene",
+      "column": "Feature type",
+      "object": "http://purl.obolibrary.org/obo/SO_0001217",
+      "predicate": "skos:exactMatch"
+    },
+    {
+      "label": "mRNA",
+      "column": "Feature type",
+      "object": "http://purl.obolibrary.org/obo/SO_0000234",
+      "predicate": "skos:exactMatch"
+    },
+    {
+      "label": "exon",
+      "column": "Feature type",
+      "object": "http://purl.obolibrary.org/obo/SO_0000147",
+      "predicate": "skos:exactMatch"
+    },
+    {
+      "label": "gene/transcript",
+      "column": "Feature type",
+      "object": "http://purl.obolibrary.org/obo/SO_0000704",
+      "predicate": "skos:broadMatch"
+    },
+    {
+      "label": "gene/transcript",
+      "column": "Feature type",
+      "object": "http://purl.obolibrary.org/obo/SO_0000234",
+      "predicate": "skos:broadMatch"
+    },
+    {
+      "label": "assembly gap",
+      "column": "Feature type",
+      "object": "sssom:NoTermFound",
+      "predicate": "skos:exactMatch"
+    },
+    {
+      "label": "repeat region",
+      "column": "Feature type",
+      "object": "http://purl.obolibrary.org/obo/SO_0000657",
+      "predicate": "skos:exactMatch"
+    },
+    {
+      "label": "BRAKER2 prediction",
+      "column": "Method",
+      "object": "http://edamontology.org/operation_0362",
+      "predicate": "skos:broadMatch"
+    },
+    {
+      "label": "genome annotation",
+      "column": "Method",
+      "object": "http://edamontology.org/operation_0362",
+      "predicate": "skos:exactMatch"
+    }
+  ],
+  "proposals": {
+    "Gene": {
+      "term": "http://purl.obolibrary.org/obo/SO_0000704",
+      "matches": "case"
+    },
+    "Protein-coding gene": {
+      "term": "http://purl.obolibrary.org/obo/SO_0001217",
+      "matches": "punctuation"
+    },
+    "mRNA": {
+      "term": "http://purl.obolibrary.org/obo/SO_0000234",
+      "matches": "exact"
+    },
+    "exon": {
+      "term": "http://purl.obolibrary.org/obo/SO_0000147",
+      "matches": "exact"
+    },
+    "repeat region": {
+      "term": "http://purl.obolibrary.org/obo/SO_0000657",
+      "matches": "exact"
+    },
+    "gene/transcript": null,
+    "assembly gap": null
+  },
+  "gaps": {
+    "uncovered": [],
+    "unmapped": [
+      "assembly gap"
+    ],
+    "several": {
+      "gene/transcript": [
+        "http://purl.obolibrary.org/obo/SO_0000704",
+        "http://purl.obolibrary.org/obo/SO_0000234"
+      ]
+    }
+  },
+  "gaps_derived": {
+    "uncovered": [
+      "Gene",
+      "Protein-coding gene",
+      "gene/transcript",
+      "assembly gap"
+    ]
+  },
+  "column_proposals": {
+    "Track name": null,
+    "Feature type": null,
+    "Method": null,
+    "File format": null,
+    "Topic": null
+  }
+}

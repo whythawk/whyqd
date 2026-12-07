@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from whyqd.core.base import BaseDefinition
-from whyqd.models import ChecksumModel, CorrespondenceModel, ReferenceModel
+from whyqd.models import ChecksumModel, CorrespondenceModel, FindingModel, ReferenceModel
 from whyqd.parsers.correspondence import CorrespondenceParser
+
+if TYPE_CHECKING:
+    from whyqd.core.crosswalk import CrosswalkDefinition
 
 
 class CorrespondenceDefinition(BaseDefinition):
@@ -46,6 +50,40 @@ class CorrespondenceDefinition(BaseDefinition):
           correspondence: A dictionary, or path to a saved correspondence, conforming to the CorrespondenceModel.
         """
         self.model = self.definitions.build(kind=CorrespondenceModel, source=correspondence)
+
+    def derive_model(
+        self, *, crosswalk: CrosswalkDefinition, release: str, field: str | None = None
+    ) -> list[FindingModel]:
+        """Derive a correspondence from a crosswalk's own steps, so a stored crosswalk seeds one.
+
+        Given a destination `field` citing a term list, each source label the crosswalk's `CATEGORISE` steps assign to
+        one of the list's terms; without one, each source column a step maps to one destination field, as `RENAME`
+        does, or a `CATEGORISE` from its source column, the destination schema the object. Each mapping keeps its
+        step's reason. A step reading several columns together maps no one column, and is left out.
+
+        Parameters:
+          crosswalk: The crosswalk, its schemas read.
+          release: The correspondence's version, which a citation names.
+          field: A destination field citing a term list, for its terms; its columns where none.
+
+        Raises:
+          ValueError: If `field` is not a destination field citing a term list.
+
+        Returns:
+          Each step left out, as a fact naming its place and why.
+
+        Examples:
+          ```python
+          import whyqd as qd
+
+          features = qd.CorrespondenceDefinition()
+          left = features.derive_model(crosswalk=crosswalk, release="2026-12", field="track_feature")
+          columns = qd.CorrespondenceDefinition()
+          columns.derive_model(crosswalk=crosswalk, release="2026-12")
+          ```
+        """
+        self.model, left = self.correspondences.derive(crosswalk=crosswalk, release=release, field=field)
+        return left
 
     @property
     def checksum(self) -> ChecksumModel:
