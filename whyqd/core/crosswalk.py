@@ -152,6 +152,10 @@ class CrosswalkDefinition(BaseDefinition):
         where it has none, give the correspondence a new release, and cite that release on the step, whose checksum
         has changed with its mappings.
 
+        Covering a label is saying what it is, not finding it a term: a label that is meaningless for the list, or has
+        no term in it, is covered by `sssom:NoTermFound` with its reason, and its rows take the destination's default,
+        or nothing; a lossy match maps to the nearer term with a broader predicate, such as `skos:broadMatch`.
+
         Parameters:
           data_source: The data source the crosswalk runs on.
 
