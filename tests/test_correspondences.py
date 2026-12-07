@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: BSD-3-Clause
+import pytest
+
+import whyqd as qd
+from whyqd.models import CorrespondenceModel
+from whyqd.parsers.correspondence import CorrespondenceParser
+from whyqd.parsers.termlist import TermListParser
+from whyqd.sources.location import LocationParser
+from tests.test_term_lists import FORMATS, server  # noqa: F401 (a fixture, found by its name)
+
+SO = "http://purl.obolibrary.org/obo/"
+CITED = {
+    "source": "http://purl.obolibrary.org/obo/so.owl",
+    "version": "2026-08-07",
+    "checksum": {"algorithm": "BLAKE2b-512", "checksumValue": "ab" * 64, "content": "definition"},
+}
+FEATURES = {
+    "name": "lab features to SO",
+    "iri": "https://example.org/correspondences/lab-features",
+    "release": "2026-12",
+    "object": CITED,
+    "mappings": [
+        {"subjectLabel": "gene", "objectId": f"{SO}SO_0000704"},
+        {"subjectLabel": "protein coding gene", "objectId": f"{SO}SO_0001217"},
+        {"subjectLabel": "assembly gap", "objectId": "sssom:NoTermFound"},
+    ],
+}
+PRIVATE = FEATURES | {"iri": None}
+
+
+class TestChecksum:
+    def test_bookkeeping_names_the_models_fields(self):
+        assert set(CorrespondenceModel.BOOKKEEPING) <= set(CorrespondenceModel.model_fields)
+
+    def test_one_correspondence_one_checksum_however_named(self):
+        renamed = qd.CorrespondenceDefinition(source=FEATURES | {"name": "features"})
+        assert renamed.checksum == qd.CorrespondenceDefinition(source=FEATURES).checksum
+
+    def test_a_changed_mapping_changes_it(self):
+        changed = FEATURES | {"mappings": [FEATURES["mappings"][0] | {"objectId": f"{SO}SO_0000234"}]}
+        assert (
+            qd.CorrespondenceDefinition(source=changed).checksum
+            != qd.CorrespondenceDefinition(source=FEATURES).checksum
+        )
+
+
+class TestCite:
+    def test_published_by_its_iri(self):
+        features = qd.CorrespondenceDefinition(source=FEATURES)
+        reference = features.cite()
+        assert (reference.source, reference.version, reference.checksum) == (
+            FEATURES["iri"],
+            FEATURES["release"],
+            features.checksum,
+        )
+
+    def test_private_needs_its_source(self):
+        private = qd.CorrespondenceDefinition(source=PRIVATE)
+        with pytest.raises(ValueError, match=r"Correspondence `lab_features_to_so`.*whyqd:cited-source"):
+            private.cite()
+        assert private.cite(source="correspondences/features.correspondence").source.endswith(".correspondence")
+
+
+class TestHeld:
+    def test_held_under_its_checksum_and_found(self, tmp_path):
+        features = qd.CorrespondenceDefinition(source=FEATURES)
+        path = features.hold(directory=tmp_path)
+        assert path.name == f"{features.checksum.checksumValue}.correspondence"
+        assert (
+            CorrespondenceParser().find(reference=features.cite(), directory=tmp_path).mappings == features.get.mappings
+        )
+
+    def test_held_in_the_settings_folder_beside_a_term_list(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(tmp_path))
+        features, formats = qd.CorrespondenceDefinition(source=FEATURES), qd.TermListDefinition(source=FORMATS)
+        features.hold()
+        formats.hold()
+        assert sorted(p.suffix for p in tmp_path.iterdir()) == [".correspondence", ".termlist"]
+        assert CorrespondenceParser().find(reference=features.cite()).release == FEATURES["release"]
+        assert TermListParser().find(reference=formats.cite()).release == FORMATS["release"]
+
+    def test_no_folder_refused(self, monkeypatch):
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", "")
+        with pytest.raises(ValueError, match=r"hold correspondence `lab_features_to_so`.*whyqd:cited-folder"):
+            qd.CorrespondenceDefinition(source=FEATURES).hold()
+
+    def test_given_found_first(self, tmp_path):
+        features = qd.CorrespondenceDefinition(source=FEATURES)
+        found = CorrespondenceParser().find(reference=features.cite(), given=[features.get], directory=tmp_path)
+        assert found is features.get
+
+    def test_held_copy_edited_refused(self, tmp_path):
+        features = qd.CorrespondenceDefinition(source=FEATURES)
+        path = features.hold(directory=tmp_path)
+        path.write_text(path.read_text(encoding="utf-8").replace("SO_0000704", "SO_0000234"), encoding="utf-8")
+        with pytest.raises(ValueError, match=r"Correspondence .*whyqd:cited-changed"):
+            CorrespondenceParser().find(reference=features.cite(), directory=tmp_path)
+
+    def test_missing_refused_without_fetching(self, tmp_path, monkeypatch):
+        def never(**_):
+            raise AssertionError("fetched unasked")
+
+        monkeypatch.setattr(LocationParser, "download", lambda self, **kwargs: never(**kwargs))
+        reference = qd.CorrespondenceDefinition(source=FEATURES).cite()
+        with pytest.raises(ValueError, match=r"Correspondence .*whyqd:cited-missing"):
+            CorrespondenceParser().find(reference=reference, directory=tmp_path)
+
+
+class TestFetched:
+    def test_fetched_when_asked_and_held(self, tmp_path, server):  # noqa: F811
+        served, url = server
+        features = qd.CorrespondenceDefinition(source=FEATURES)
+        features.save(directory=served, filename="features.correspondence")
+        reference = features.cite().model_copy(update={"source": f"{url}/features.correspondence"})
+        held = tmp_path / "held"
+        found = CorrespondenceParser().find(reference=reference, directory=held, fetch=True)
+        assert found.mappings == features.get.mappings
+        assert (held / f"{features.checksum.checksumValue}.correspondence").exists()
+
+
+class TestSaved:
+    def test_round_trips(self, tmp_path):
+        features = qd.CorrespondenceDefinition(source=FEATURES)
+        features.save(directory=tmp_path)
+        again = qd.CorrespondenceDefinition(source=tmp_path / "lab_features_to_so.correspondence")
+        assert again.checksum == features.checksum
+        assert again.get.mappings[2].objectId == "sssom:NoTermFound"

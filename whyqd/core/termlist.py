@@ -110,10 +110,10 @@ class TermListDefinition(BaseDefinition):
         """Save a copy among the held copies, under its checksum, so a citation of it is found there.
 
         Parameters:
-          directory: The folder of held copies, where it is not `settings.WHYQD_TERM_LISTS`.
+          directory: The folder of held copies, where it is not `settings.WHYQD_HELD`.
 
         Raises:
-          ValueError: If no folder is given and `settings.WHYQD_TERM_LISTS` names none.
+          ValueError: If no folder is given and `settings.WHYQD_HELD` names none.
 
         Returns:
           The held copy's path.

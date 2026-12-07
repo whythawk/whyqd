@@ -285,7 +285,7 @@ PINNED = RELIEFS.cite().model_dump(mode="json", exclude_none=True)
 @pytest.fixture
 def held_reliefs(tmp_path, monkeypatch):
     """The relief list held, so a crosswalk citing it loads."""
-    monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(tmp_path))
+    monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(tmp_path))
     RELIEFS.hold()
 
 
