@@ -209,6 +209,60 @@ class TestWritten:
             )
 
 
+class TestRecorded:
+    @pytest.fixture
+    def saved(self, lists, tmp_path, monkeypatch) -> dict:
+        """A transform over the example saved, its lists held in a folder of their own."""
+        held = tmp_path / "held"
+        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(held))
+        paths = {name: term_list.hold() for name, term_list in lists.items()}
+        transform = output(crosswalk(lists, by_label("iri", "track_feature", "feature")))
+        transform.save(directory=tmp_path, mimetype="parquet")
+        return {
+            "paths": paths,
+            "transform": tmp_path / f"{transform.get.name}.transform",
+            "output": transform.get.dataDestination.path,
+            "references": transform.get.references,
+        }
+
+    def validate(self, saved: dict, **kwargs) -> bool:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return qd.TransformDefinition().validate(
+                transform=saved["transform"], data_destination=saved["output"], **kwargs
+            )
+
+    def test_a_run_records_each_list_cited(self, lists, saved):
+        assert saved["references"] == [lists["so"].cite(), lists["formats"].cite()]
+
+    def test_validated_by_its_held_lists(self, saved):
+        assert self.validate(saved)
+
+    def test_validated_by_its_lists_given(self, lists, saved, monkeypatch):
+        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", "")
+        assert self.validate(saved, term_lists=lists.values())
+
+    def test_a_held_copy_changed_refused(self, saved):
+        path = saved["paths"]["so"]
+        changed = json.loads(path.read_text(encoding="utf-8"))
+        changed["terms"][0]["label"] = "relabelled"
+        path.write_text(json.dumps(changed), encoding="utf-8")
+        with pytest.raises(ValueError, match="whyqd:term-list-changed"):
+            self.validate(saved)
+
+    def test_a_held_copy_gone_refused(self, saved):
+        saved["paths"]["formats"].unlink()
+        with pytest.raises(ValueError, match="whyqd:term-list-missing"):
+            self.validate(saved)
+
+    def test_a_record_edited_refused(self, saved):
+        written = json.loads(saved["transform"].read_text(encoding="utf-8"))
+        written["references"] = written["references"][:1]
+        saved["transform"].write_text(json.dumps(written), encoding="utf-8")
+        with pytest.raises(ValueError, match="whyqd:references-unrecorded"):
+            self.validate(saved)
+
+
 class TestRetired:
     def run(self, lists, *, strict: bool = False) -> qd.TransformDefinition:
         built = crosswalk(lists, by_label("iri", "track_feature", "feature"))

@@ -432,9 +432,8 @@ class TestTransformRecord:
         assert not {"started", "ended", "whyqd", "references"} & written.keys()
 
     def test_references_round_trip(self, transform):
-        used = REFERENCE | {"checksums": [{"algorithm": "BLAKE2b-512", "checksumValue": "ab12", "content": "bytes"}]}
-        written = json.loads(transform.get_json()) | {"references": [used]}
-        assert json.loads(qd.TransformDefinition(transform=written).get_json())["references"] == [used]
+        written = json.loads(transform.get_json()) | {"references": [PINNED]}
+        assert json.loads(qd.TransformDefinition(transform=written).get_json())["references"] == [PINNED]
 
     def test_1x_save_refused(self, transform):
         with pytest.raises(ValueError, match=r"`started`.*1\.x cannot hold it"):

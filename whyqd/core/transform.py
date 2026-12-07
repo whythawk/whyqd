@@ -16,6 +16,7 @@ from whyqd.models import (
     FindingModel,
     PreviewModel,
     PreviewStepModel,
+    ReferenceModel,
     ReportModel,
     TermListModel,
     TransformModel,
@@ -153,11 +154,23 @@ class TransformDefinition(BaseDefinition):
         self.model.ended = None
         self.model.whyqd = whyqd.__version__
         self.model.extensions = []
+        self.model.references = []
         self.crosswalk.validate(data_source=self.model.dataSource)
         self.data = None
         self.data = self.conform(source=self.model.dataSource, strict=strict)
         self.model.extensions = self.ran()
+        self.model.references = self.cited()
         self.model.ended = self.utc.now()
+
+    def cited(self) -> list[ReferenceModel]:
+        """Each term list a field of either schema cites, once, in the order the fields name them: the lists a run
+        reads, each pinned by its checksum."""
+        fields = [*self.crosswalk.schema_source.fields.get_all(), *self.crosswalk.schema_destination.fields.get_all()]
+        citations = {}
+        for field in fields:
+            if field.termList is not None:
+                citations.setdefault(field.termList.checksum.checksumValue, field.termList)
+        return list(citations.values())
 
     def ran(self) -> list[UsedExtensionModel]:
         """Each extension the run used, at its installed version exact, with what it runs with apart from its code:
@@ -502,9 +515,12 @@ class TransformDefinition(BaseDefinition):
         mimetype_destination: str | MimeType | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
         mimetype_source: str | MimeType | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> bool:
-        """Verify a transform: its source is the file it was built from, its output is the file it saved, and running
-        its crosswalk again on the source builds that output.
+        """Verify a transform: the term lists it records are those its crosswalk cites, its source is the file it was
+        built from, its output is the file it saved, and running its crosswalk again on the source builds that output.
+        Each list is found by the checksum cited, so a held copy changed or gone is refused as the transform loads.
 
         The output is the file saved by its byte hash, or, for CSV and XLSX, by its cells (`fp0`), with a warning. Run
         again, the output is written in the same format and compared: Parquet and Feather by their typed values, CSV and
@@ -518,16 +534,25 @@ class TransformDefinition(BaseDefinition):
           data_source: The source, where it is not the one the transform names: a data source, a dictionary of one,
             or the path of the same file elsewhere.
           mimetype_source: For a source given by path, its format, where it differs from the stored one.
+          term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
+          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
 
         Raises:
           ImportError: For an output saved by 1.x, if the `verify-1x` extra is not installed.
-          ValueError: If the source or the output is not the file the transform used or saved, or the run builds
-            another output.
+          ValueError: If a cited list is not found, or differs from the copy cited; the lists recorded are not those
+            cited; the source or the output is not the file the transform used or saved; or the run builds another
+            output.
 
         Returns:
           A boolean `True` on successful validation.
         """
-        self.set(transform=transform)
+        self.set(transform=transform, term_lists=term_lists, fetch=fetch)
+        listed = {reference.model_dump_json() for reference in self.model.references}
+        if listed != {reference.model_dump_json() for reference in self.cited()}:
+            raise ValueError(
+                f"Transform `{self.model.name}` records term lists other than those its crosswalk cites, so its record "
+                "has been edited. Run `process` again, then `save`. [whyqd:references-unrecorded]"
+            )
         # Validate source
         model = self.model.dataSource
         if isinstance(data_source, DataSourceModel):
