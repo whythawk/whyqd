@@ -117,6 +117,56 @@ class TestTermList:
         assert qd.models.TermListModel(**private).terms[0].identifier == "EPR"
 
 
+class TestCorrespondence:
+    SO = "http://purl.obolibrary.org/obo/"
+    PINNED = {
+        "source": "http://purl.obolibrary.org/obo/so.owl",
+        "version": "2026-08-07",
+        "checksum": {"algorithm": "BLAKE2b-512", "checksumValue": "ab" * 64, "content": "definition"},
+    }
+    CORRESPONDENCE = {
+        "name": "lab features to SO",
+        "release": "2026-12",
+        "object": PINNED,
+        "mappings": [
+            {"subjectLabel": "protein coding gene", "objectId": f"{SO}SO_0001217"},
+            {
+                "subjectLabel": "BRAKER2 prediction",
+                "predicate": "skos:broadMatch",
+                "objectId": f"{SO}SO_0000704",
+                "reason": {"comment": "A gene predictor's output", "confidence": 0.8},
+            },
+            {"subjectLabel": "assembly gap", "objectId": "sssom:NoTermFound"},
+        ],
+    }
+
+    def test_saved_as_2_0(self):
+        written = FORMATS.write(model=qd.models.CorrespondenceModel(**self.CORRESPONDENCE))
+        assert errors("correspondence", written) == []
+        assert written["mappings"][2]["objectId"] == qd.models.MappingModel.NO_TERM
+
+    def test_a_mapping_is_exact_and_curated_by_default(self):
+        mapping = qd.models.CorrespondenceModel(**self.CORRESPONDENCE).mappings[0]
+        assert (mapping.predicate, mapping.reason.justification) == ("skos:exactMatch", "semapv:ManualMappingCuration")
+
+    def test_1x_save_refused(self):
+        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+            FORMATS.write(model=qd.models.CorrespondenceModel(**self.CORRESPONDENCE), format="1.x")
+
+    def test_has_no_1x_schema(self):
+        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+            FORMATS.json_schema(kind="correspondence", format="1.x")
+
+    @pytest.mark.parametrize("mapping", [{"objectId": f"{SO}SO_0000704"}, {"subjectLabel": "gene"}])
+    def test_a_mapping_names_both_sides(self, mapping):
+        with pytest.raises(ValueError, match="whyqd:correspondence-unidentified"):
+            qd.models.CorrespondenceModel(**self.CORRESPONDENCE | {"mappings": [mapping]})
+
+    def test_a_field_as_object_by_its_name(self):
+        columns = self.CORRESPONDENCE | {"mappings": [{"subjectLabel": "Feature type", "objectLabel": "track_feature"}]}
+        assert qd.models.CorrespondenceModel(**columns).mappings[0].target == "track_feature"
+
+
 class TestStoredDefinitions:
     @pytest.mark.parametrize("path", DEFINITIONS, ids=lambda p: p.name)
     def test_1x_as_stored(self, path):
@@ -146,7 +196,7 @@ class TestStoredDefinitions:
     def test_every_new_part_as_2_0(self, held_reliefs):
         source = slots.data_source(dialect=slots.DIALECT, profile=slots.PROFILE)
         assert errors("datasource", json.loads(qd.DataSourceDefinition(source=source).get_json())) == []
-        steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: {"correspondence": slots.REFERENCE}}
+        steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: {"correspondence": slots.PINNED}}
         crosswalk = slots.crosswalk(steps=steps, termList=slots.PINNED, termValue="code", code="EPR")
         crosswalk["schemaSource"]["fields"][0] |= {"type": "number", "policy": slots.POLICIES[0]}
         assert errors("crosswalk", json.loads(qd.CrosswalkDefinition(crosswalk=crosswalk).get_json())) == []
