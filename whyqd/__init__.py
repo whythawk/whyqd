@@ -6,6 +6,7 @@ from whyqd.core.schema import SchemaDefinition
 from whyqd.core.datasource import DataSourceDefinition
 from whyqd.core.crosswalk import CrosswalkDefinition
 from whyqd.core.transform import ConformanceError, TransformDefinition
+from whyqd.core.termlist import TermListDefinition
 
 __version__ = (Path(__file__).resolve().parent / "VERSION").read_text(encoding=settings.FILE_ENCODING)
 del Path, settings
@@ -15,6 +16,7 @@ __all__ = [
     "CrosswalkDefinition",
     "DataSourceDefinition",
     "SchemaDefinition",
+    "TermListDefinition",
     "TransformDefinition",
     "__version__",
 ]

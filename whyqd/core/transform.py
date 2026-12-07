@@ -2,25 +2,29 @@
 from __future__ import annotations
 import tempfile
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
 
-from whyqd.dtypes import ChecksumContent, ExtensionKind, FieldType, FindingKind, MimeType
+from whyqd.dtypes import ChecksumContent, ConformanceFinding, ExtensionKind, FieldType, FindingKind, MimeType
 from whyqd.models import (
     ActionScriptModel,
+    CategoryStepModel,
     CrosswalkModel,
     DataSourceModel,
     FieldModel,
     FindingModel,
     PreviewModel,
     PreviewStepModel,
+    ReferenceModel,
     ReportModel,
+    TermListModel,
     TransformModel,
     UsedExtensionModel,
 )
 from whyqd.models.utc import UtcParser
 from whyqd.core import CrosswalkDefinition
+from whyqd.core.termlist import TermListDefinition
 from whyqd.core.base import BaseDefinition
 from whyqd.config.settings import settings
 
@@ -69,6 +73,8 @@ class TransformDefinition(BaseDefinition):
         transform: TransformModel | dict | Path | str | None = None,
         crosswalk: CrosswalkDefinition | CrosswalkModel | dict | Path | str | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> None:
         super().__init__(model_name="transform")
         self.data_source = None
@@ -76,7 +82,7 @@ class TransformDefinition(BaseDefinition):
         self.report = None
         self.crosswalk = CrosswalkDefinition()
         self.utc = UtcParser()
-        self.set(transform=transform, crosswalk=crosswalk, data_source=data_source)
+        self.set(transform=transform, crosswalk=crosswalk, data_source=data_source, term_lists=term_lists, fetch=fetch)
         self.destination_mimetype = settings.WHYQD_DEFAULT_MIMETYPE
         self.destination_path = Path(settings.WHYQD_DIRECTORY)
 
@@ -95,6 +101,8 @@ class TransformDefinition(BaseDefinition):
         transform: TransformModel | dict | Path | str | None = None,
         crosswalk: CrosswalkDefinition | CrosswalkModel | dict | Path | str | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> None:
         """Update or create the transform.
 
@@ -102,6 +110,8 @@ class TransformDefinition(BaseDefinition):
           transform: Path to a transform definition, or a dictionary conforming to a transform model.
           crosswalk: A definition, or a dictionary conforming to the CrosswalkModel, or a path to a saved definition.
           data_source: Path to a tabular data source, or a dictionary conforming to a data source model.
+          term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
+          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
         """
         self.model = self.definitions.build(kind=TransformModel, source=transform, model=self.model)
         # And update the original data
@@ -115,12 +125,12 @@ class TransformDefinition(BaseDefinition):
                 self.data_source = self.definitions.build(kind=DataSourceModel, source=data_source)
             self.model.dataSource = self.data_source
         if self.model.crosswalk and not crosswalk:
-            self.crosswalk.set(crosswalk=self.model.crosswalk)
+            self.crosswalk.set(crosswalk=self.model.crosswalk, term_lists=term_lists, fetch=fetch)
         elif crosswalk:
             if isinstance(crosswalk, CrosswalkDefinition):
                 self.crosswalk = crosswalk
             else:
-                self.crosswalk.set(crosswalk=crosswalk)
+                self.crosswalk.set(crosswalk=crosswalk, term_lists=term_lists, fetch=fetch)
             self.model.crosswalk = self.crosswalk.get
 
     def process(self, *, strict: bool = False) -> None:
@@ -144,11 +154,23 @@ class TransformDefinition(BaseDefinition):
         self.model.ended = None
         self.model.whyqd = whyqd.__version__
         self.model.extensions = []
+        self.model.references = []
         self.crosswalk.validate(data_source=self.model.dataSource)
         self.data = None
         self.data = self.conform(source=self.model.dataSource, strict=strict)
         self.model.extensions = self.ran()
+        self.model.references = self.cited()
         self.model.ended = self.utc.now()
+
+    def cited(self) -> list[ReferenceModel]:
+        """Each term list a field of either schema cites, once, in the order the fields name them: the lists a run
+        reads, each pinned by its checksum."""
+        fields = [*self.crosswalk.schema_source.fields.get_all(), *self.crosswalk.schema_destination.fields.get_all()]
+        citations = {}
+        for field in fields:
+            if field.termList is not None:
+                citations.setdefault(field.termList.checksum.checksumValue, field.termList)
+        return list(citations.values())
 
     def ran(self) -> list[UsedExtensionModel]:
         """Each extension the run used, at its installed version exact, with what it runs with apart from its code:
@@ -377,6 +399,7 @@ class TransformDefinition(BaseDefinition):
         origin, destination = self.crosswalk.schema_source, self.crosswalk.schema_destination
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
+        self.warn_retired(conformance=conformance)
         table, types = self.reader.typed_table(source=source)
         df = conformance.source(
             table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
@@ -415,6 +438,27 @@ class TransformDefinition(BaseDefinition):
                 stacklevel=2,
             )
         return df.select(names)
+
+    def warn_retired(self, *, conformance) -> None:
+        """Warn where a step assigns a term its field's list has retired, naming what replaces it or what to consider
+        instead; a fault under `strict`. The version cited holds the term, so assigning it is not wrong, only dated."""
+        destination = self.crosswalk.schema_destination
+        for script in self.crosswalk.crud.get_all():
+            step = self.crosswalk.crud.parse(script=script)
+            if not isinstance(step, CategoryStepModel) or step.category is None:
+                continue
+            term_list = destination.term_lists.get(step.destination.name)
+            term = destination.lists.term(model=term_list, category=step.category) if term_list else None
+            if term is None or not term.deprecated:
+                continue
+            instead = destination.lists.instead(term=term)
+            conformance.warn(
+                code=ConformanceFinding.TERM_DEPRECATED.value,
+                field=step.destination.name,
+                says=f"assigns `{step.category.name}`, retired in `{term_list.name}` {term_list.release}, {instead}",
+                count=0,
+                first=None,
+            )
 
     def reads(self, *, conformance, destination_fields: list) -> tuple[dict, dict, set, dict]:
         """What the crosswalk's actions read: the policy each destination field's text is built under, the undeclared
@@ -466,9 +510,12 @@ class TransformDefinition(BaseDefinition):
         mimetype_destination: str | MimeType | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
         mimetype_source: str | MimeType | None = None,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        fetch: bool = False,
     ) -> bool:
-        """Verify a transform: its source is the file it was built from, its output is the file it saved, and running
-        its crosswalk again on the source builds that output.
+        """Verify a transform: the term lists it records are those its crosswalk cites, its source is the file it was
+        built from, its output is the file it saved, and running its crosswalk again on the source builds that output.
+        Each list is found by the checksum cited, so a held copy changed or gone is refused as the transform loads.
 
         The output is the file saved by its byte hash, or, for CSV and XLSX, by its cells (`fp0`), with a warning. Run
         again, the output is written in the same format and compared: Parquet and Feather by their typed values, CSV and
@@ -482,16 +529,25 @@ class TransformDefinition(BaseDefinition):
           data_source: The source, where it is not the one the transform names: a data source, a dictionary of one,
             or the path of the same file elsewhere.
           mimetype_source: For a source given by path, its format, where it differs from the stored one.
+          term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
+          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
 
         Raises:
           ImportError: For an output saved by 1.x, if the `verify-1x` extra is not installed.
-          ValueError: If the source or the output is not the file the transform used or saved, or the run builds
-            another output.
+          ValueError: If a cited list is not found, or differs from the copy cited; the lists recorded are not those
+            cited; the source or the output is not the file the transform used or saved; or the run builds another
+            output.
 
         Returns:
           A boolean `True` on successful validation.
         """
-        self.set(transform=transform)
+        self.set(transform=transform, term_lists=term_lists, fetch=fetch)
+        listed = {reference.model_dump_json() for reference in self.model.references}
+        if listed != {reference.model_dump_json() for reference in self.cited()}:
+            raise ValueError(
+                f"Transform `{self.model.name}` records term lists other than those its crosswalk cites, so its record "
+                "has been edited. Run `process` again, then `save`. [whyqd:references-unrecorded]"
+            )
         # Validate source
         model = self.model.dataSource
         if isinstance(data_source, DataSourceModel):

@@ -145,6 +145,11 @@ class CRUDField(CRUDBase[FieldModel]):
         import polars as pl
 
         field = self.get(name=name)
+        if field.termList:
+            raise ValueError(
+                f"Field `{name}` takes its categories from term list `{field.termList.source}`, so none are set here. "
+                "Cite another list, or remove its `termList`. [whyqd:categories-from-list]"
+            )
         if not field.constraints:
             field.constraints = ConstraintsModel()
         if as_bool:
@@ -167,7 +172,7 @@ class CRUDField(CRUDBase[FieldModel]):
 
         Parameters:
           name:  Field names must be unique, so a valid `name` in the field list will have no collisions.
-          category:  Category name for a destination category term from the schema.
+          category:  A category term of the field: its name, hex, or, for a term from a list, its IRI or code.
 
         Raises:
           ValueError: If `FieldModel` has not `category` in `ConstraintModel`.
@@ -192,6 +197,5 @@ class CRUDField(CRUDBase[FieldModel]):
                     f"Field `{name}` has no categories. Set them with `set_categories` first. "
                     "[whyqd:field-no-categories]"
                 )
-            # https://stackoverflow.com/a/31988734/295606
-            return next((f for f in field_categories if f.name == category or f.uuid.hex == category), None)
+            return next((f for f in field_categories if category in (f.name, f.uuid.hex, f.iri, f.code)), None)
         return None

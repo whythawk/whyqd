@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from .checksum import ChecksumModel
 from .extension import ExtensionModel, UsedExtensionModel
-from .reference import ReferenceModel, UsedReferenceModel
+from .reference import ReferenceModel
 from .reason import ReasonModel
 from .citation import CitationModel
 from .category import CategoryModel
+from .term import TermModel
 from .dialect import DialectModel
 from .profile import ProfileModel
 from .report import CrosswalkReportModel, FindingModel, ProposalModel, ReportModel, SettingModel
@@ -25,3 +26,4 @@ from .datasource import DataSourceModel, DataSourceAttributeModel
 from .schema import SchemaModel
 from .crosswalk import CrosswalkModel
 from .transform import TransformModel
+from .termlist import OriginModel, TermListModel

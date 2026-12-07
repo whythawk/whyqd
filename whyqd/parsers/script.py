@@ -178,13 +178,18 @@ class ScriptParser:
         return text
 
     def get_hexed_script(self, *, script: str, fields: list[CategoryModel | FieldModel]) -> str:
-        """The script with each quoted name of `fields` as its hex, so a name holding the grammar's own characters
-        cannot break a split."""
+        """The script with each quoted name of `fields`, and a term's IRI or code, as its hex, so a name holding the
+        grammar's own characters cannot break a split."""
         # Longest first, so a name inside another is not replaced within it; a boolean category's name is not text
-        for f in sorted(fields, key=lambda f: len(str(f.name)), reverse=True):
-            if f"'{f.name}'" in script:
-                script = script.replace(f"'{f.name}'", f"'{f.uuid.hex}'")
+        named = [(str(n), f.uuid.hex) for f in fields for n in (f.name, *self.term_names(field=f)) if n is not None]
+        for name, hexed in sorted(named, key=lambda n: len(n[0]), reverse=True):
+            if f"'{name}'" in script:
+                script = script.replace(f"'{name}'", f"'{hexed}'")
         return script
+
+    def term_names(self, *, field: CategoryModel | FieldModel) -> tuple[str | None, ...]:
+        """The other names a category from a term list goes by, its IRI and code; a field has none."""
+        return (getattr(field, "iri", None), getattr(field, "code", None))
 
 
 class SchemaPairParser:
@@ -214,10 +219,15 @@ class SchemaPairParser:
 
     @property
     def names(self) -> list[str]:
-        """Every field's name in both schemas, and every category's written as text, for `ScriptParser.masked`."""
+        """Every field's name in both schemas, and every category's written as text, a term's IRI and code among them,
+        for `ScriptParser.masked`."""
         fields = [field for schema in self.schemas for field in schema.fields.get_all()]
         categories = [
-            c.name for f in fields if f.constraints and f.constraints.category for c in f.constraints.category
+            name
+            for f in fields
+            if f.constraints and f.constraints.category
+            for c in f.constraints.category
+            for name in (c.name, *self.parser.term_names(field=c))
         ]
         return [f.name for f in fields] + [name for name in categories if isinstance(name, str)]
 

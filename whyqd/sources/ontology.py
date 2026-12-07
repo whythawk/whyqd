@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: BSD-3-Clause
+from __future__ import annotations
+import posixpath
+from pathlib import Path
+from typing import TYPE_CHECKING, ClassVar
+from urllib.parse import urlsplit
+
+from whyqd.config.settings import settings
+from whyqd.dtypes import ChecksumContent
+from whyqd.models import ChecksumModel, FindingModel, OriginModel, TermListModel, TermModel
+from whyqd.sources.fingerprint import FingerprintParser
+from whyqd.sources.location import LocationParser
+
+if TYPE_CHECKING:
+    from rdflib import Graph, URIRef
+
+
+class OntologyParser:
+    """Read a publisher's list of terms, an OWL ontology or a SKOS concept scheme, into a term list, through
+    [rdflib](https://rdflib.readthedocs.io/), which the `rdf` extra installs.
+
+    Each named class of an ontology, or each concept of a scheme, is a term: its IRI, its code (`skos:notation`, or
+    oboInOwl's `id`), its label in the language asked for, else one with none, its definition, and, where its publisher
+    has retired it (`owl:deprecated`), the terms replacing it or to consider instead. A retired term keeps its place
+    even without a label, as a forwarding address. The list's version is read from the file (`owl:versionInfo`, DOAP's
+    `Version`, then `owl:versionIRI`) or declared, and refused if neither says one.
+
+    A list may be cut to the branches under named roots, by `rdfs:subClassOf` or `skos:broader`. Publishers move a
+    retired term out of its branch, so a cut keeps one whose replacement, or a term to consider, is in it.
+
+    Terms are written in the order of their IRIs, so one file read twice gives one list, and one checksum.
+
+    Examples:
+      ```python
+      from whyqd.sources.ontology import OntologyParser
+
+      formats = OntologyParser().read(source="EDAM_1.25.owl", roots=["http://edamontology.org/format_1915"])
+      ```
+    """
+
+    MIMES: ClassVar[dict[str, str]] = {
+        "application/rdf+xml": "xml",
+        "text/turtle": "turtle",
+        "application/ld+json": "json-ld",
+        "application/n-triples": "nt",
+    }
+    SUFFIXES: ClassVar[dict[str, str]] = {
+        ".owl": "application/rdf+xml",
+        ".rdf": "application/rdf+xml",
+        ".xml": "application/rdf+xml",
+        ".ttl": "text/turtle",
+        ".jsonld": "application/ld+json",
+        ".nt": "application/n-triples",
+    }
+    # The vocabularies' own IRIs, each predicate read in this order
+    OWL: ClassVar[str] = "http://www.w3.org/2002/07/owl#"
+    RDFS: ClassVar[str] = "http://www.w3.org/2000/01/rdf-schema#"
+    SKOS: ClassVar[str] = "http://www.w3.org/2004/02/skos/core#"
+    DCTERMS: ClassVar[str] = "http://purl.org/dc/terms/"
+    DC: ClassVar[str] = "http://purl.org/dc/elements/1.1/"
+    OBO: ClassVar[str] = "http://purl.obolibrary.org/obo/"
+    OBO_IN_OWL: ClassVar[str] = "http://www.geneontology.org/formats/oboInOwl#"
+    VERSION: ClassVar[tuple[str, ...]] = (f"{OWL}versionInfo", "http://usefulinc.com/ns/doap#Version", f"{OWL}versionIRI")
+    TITLE: ClassVar[tuple[str, ...]] = (f"{DCTERMS}title", f"{DC}title", f"{SKOS}prefLabel", f"{RDFS}label")
+    DESCRIPTION: ClassVar[tuple[str, ...]] = (
+        f"{DCTERMS}description",
+        f"{DC}description",
+        f"{SKOS}definition",
+        f"{RDFS}comment",
+    )
+    LABEL: ClassVar[tuple[str, ...]] = (f"{SKOS}prefLabel", f"{RDFS}label")
+    CODE: ClassVar[tuple[str, ...]] = (f"{SKOS}notation", f"{OBO_IN_OWL}id")
+    # IAO's "definition" and "term replaced by", which OBO ontologies use
+    DEFINITION: ClassVar[tuple[str, ...]] = (f"{SKOS}definition", f"{OBO}IAO_0000115", f"{OBO_IN_OWL}hasDefinition")
+    REPLACED_BY: ClassVar[tuple[str, ...]] = (f"{OBO}IAO_0100001", f"{OBO_IN_OWL}replacedBy", f"{DCTERMS}isReplacedBy")
+    CONSIDER: ClassVar[tuple[str, ...]] = (f"{OBO_IN_OWL}consider",)
+    LANGUAGE: ClassVar[str] = "en"
+
+    def __init__(self) -> None:
+        self.location = LocationParser()
+        self.fingerprint = FingerprintParser()
+
+    def rdflib(self):
+        try:
+            import rdflib
+        except ImportError as e:
+            raise ImportError("Importing a term list needs the extra: pip install whyqd[rdf] [whyqd:rdf-extra]") from e
+        return rdflib
+
+    def read(
+        self,
+        *,
+        source: str | Path,
+        mimetype: str | None = None,
+        release: str | None = None,
+        roots: list[str] | None = None,
+        iri: str | None = None,
+        name: str | None = None,
+        language: str = LANGUAGE,
+    ) -> TermListModel:
+        """The term list a publisher's file holds.
+
+        Parameters:
+          source: The file's path, or a URI, downloaded first.
+          mimetype: The file's media type, where its suffix does not say it.
+          release: The list's version, where the file states none.
+          roots: The terms, by IRI, whose branches to cut the list to; the whole list where none.
+          iri: The ontology or concept scheme to read, where the file holds several.
+          name: The list's machine-readable name; its title, or its IRI's last part, where none.
+          language: The language of the labels to read, by its tag; a label with none is read where none is in it.
+
+        Raises:
+          ImportError: If the `rdf` extra is not installed.
+          ValueError: If the file's format is unknown or unreadable, it holds no list or several, it states no version
+            and none is declared or another, a root is not one of its terms, or a live term has no label.
+        """
+        rdflib = self.rdflib()
+        path = self.location.locate(source=source)
+        mime = mimetype or self.SUFFIXES.get(path.suffix.lower())
+        if mime not in self.MIMES:
+            known = FindingModel.listed([f"`{m}`" for m in self.MIMES], limit=None)
+            raise ValueError(
+                f"`{path.name}` is not in a format whyqd reads a term list from, by its `mimetype` or its suffix. Give "
+                f"its `mimetype`: {known}. [whyqd:term-list-format]"
+            )
+        graph = rdflib.Graph()
+        try:
+            graph.parse(str(path), format=self.MIMES[mime])
+        except Exception as e:
+            raise ValueError(
+                f"`{path.name}` cannot be read as `{mime}`: {e}. Check its format, or give its `mimetype`. "
+                "[whyqd:term-list-unreadable]"
+            ) from e
+        is_skos = (None, rdflib.RDF.type, rdflib.URIRef(f"{self.SKOS}Concept")) in graph
+        scheme = self.scheme(graph=graph, is_skos=is_skos, iri=iri, filename=path.name)
+        terms = self.terms(graph=graph, is_skos=is_skos, scheme=scheme, language=language)
+        if roots:
+            terms = self.cut(graph=graph, is_skos=is_skos, terms=terms, roots=roots, filename=path.name)
+        title = self.first(graph=graph, subject=scheme, predicates=self.TITLE, language=language)
+        checksum = ChecksumModel(
+            algorithm=settings.CHECKSUM_ALGORITHM,
+            checksumValue=self.fingerprint.byte_hash(source=path),
+            content=ChecksumContent.BYTES,
+        )
+        return TermListModel(
+            name=name or title or posixpath.basename(urlsplit(str(scheme)).path) or str(scheme),
+            iri=str(scheme),
+            title=title,
+            description=self.first(graph=graph, subject=scheme, predicates=self.DESCRIPTION, language=language),
+            release=self.release(graph=graph, scheme=scheme, declared=release, filename=path.name),
+            origin=OriginModel(location=str(source), mime=mime, checksums=[checksum]),
+            roots=list(roots or []),
+            terms=[terms[key] for key in sorted(terms)],
+        )
+
+    def scheme(self, *, graph: Graph, is_skos: bool, iri: str | None, filename: str) -> URIRef:
+        """The ontology or concept scheme the file states, or the one named."""
+        from rdflib import RDF, URIRef
+
+        kind = URIRef(f"{self.SKOS}ConceptScheme" if is_skos else f"{self.OWL}Ontology")
+        found = sorted(str(s) for s in graph.subjects(RDF.type, kind) if isinstance(s, URIRef))
+        if iri:
+            return URIRef(iri)
+        if len(found) != 1:
+            kinds = "concept schemes" if is_skos else "ontologies"
+            states = f"{len(found)} {kinds}, {FindingModel.listed([f'`{f}`' for f in found])}" if found else f"no {kinds}"
+            raise ValueError(
+                f"`{filename}` states {states}, so which list it holds is unsaid. Name it by `iri`. "
+                "[whyqd:term-list-scheme]"
+            )
+        return URIRef(found[0])
+
+    def release(self, *, graph: Graph, scheme: URIRef, declared: str | None, filename: str) -> str:
+        """The list's version, as the file states it, else as declared."""
+        stated = self.first(graph=graph, subject=scheme, predicates=self.VERSION, language=None)
+        if stated and declared and stated != declared:
+            raise ValueError(
+                f"`{filename}` states version `{stated}`, and `{declared}` is declared. Declare none, or the one the "
+                "file states. [whyqd:term-list-version]"
+            )
+        if not (stated or declared):
+            raise ValueError(
+                f"`{filename}` states no version of its list, so a citation could not pin one. Declare its `release`. "
+                "[whyqd:term-list-version]"
+            )
+        return stated or declared
+
+    def terms(self, *, graph: Graph, is_skos: bool, scheme: URIRef, language: str) -> dict[str, TermModel]:
+        """Each term of the list, by its IRI: a named class not of OWL's own, or a concept in the scheme."""
+        from rdflib import RDF, Literal, URIRef
+
+        if is_skos:
+            concepts = {s for s in graph.subjects(RDF.type, URIRef(f"{self.SKOS}Concept")) if isinstance(s, URIRef)}
+            placed = {URIRef(f"{self.SKOS}inScheme"), URIRef(f"{self.SKOS}topConceptOf")}
+            if any((None, p, None) in graph for p in placed):
+                concepts = {c for c in concepts if any((c, p, scheme) in graph for p in placed)}
+        else:
+            concepts = {
+                s
+                for s in graph.subjects(RDF.type, URIRef(f"{self.OWL}Class"))
+                if isinstance(s, URIRef) and not str(s).startswith(self.OWL)
+            }
+        terms = {}
+        for concept in concepts:
+            terms[str(concept)] = TermModel(
+                iri=str(concept),
+                code=self.first(graph=graph, subject=concept, predicates=self.CODE, language=None),
+                label=self.first(graph=graph, subject=concept, predicates=self.LABEL, language=language),
+                description=self.first(graph=graph, subject=concept, predicates=self.DEFINITION, language=language),
+                deprecated=(concept, URIRef(f"{self.OWL}deprecated"), Literal(True)) in graph,
+                replacedBy=self.all(graph=graph, subject=concept, predicates=self.REPLACED_BY),
+                consider=self.all(graph=graph, subject=concept, predicates=self.CONSIDER),
+            )
+        return terms
+
+    def cut(
+        self, *, graph: Graph, is_skos: bool, terms: dict[str, TermModel], roots: list[str], filename: str
+    ) -> dict[str, TermModel]:
+        """The terms under the roots, and each retired term whose replacement, or a term to consider, is among them."""
+        from rdflib import RDFS, URIRef
+
+        if missing := [root for root in roots if (None, None, URIRef(root)) not in graph and root not in terms]:
+            raise ValueError(
+                f"`{filename}` names no {FindingModel.listed([f'`{m}`' for m in missing])} to cut its list to. Name "
+                "roots among its classes or concepts. [whyqd:term-list-root]"
+            )
+        broader = URIRef(f"{self.SKOS}broader") if is_skos else RDFS.subClassOf
+        kept = {str(s) for root in roots for s in graph.transitive_subjects(broader, URIRef(root)) if str(s) in terms}
+        while forwarded := {
+            iri
+            for iri, term in terms.items()
+            if iri not in kept and term.deprecated and kept.intersection(term.replacedBy + term.consider)
+        }:
+            kept |= forwarded
+        return {iri: terms[iri] for iri in kept}
+
+    def first(self, *, graph: Graph, subject: URIRef, predicates: tuple[str, ...], language: str | None) -> str | None:
+        """The first value the predicates give, in their order: a literal in `language`, else one with none."""
+        from rdflib import Literal, URIRef
+
+        for predicate in predicates:
+            values = list(graph.objects(subject, URIRef(predicate)))
+            if language is not None:
+                tagged = [v for v in values if isinstance(v, Literal) and v.language == language]
+                values = tagged or [v for v in values if not (isinstance(v, Literal) and v.language)]
+            if values:
+                return str(sorted(values)[0])
+        return None
+
+    def all(self, *, graph: Graph, subject: URIRef, predicates: tuple[str, ...]) -> list[str]:
+        """Every value the predicates give, as text, in order."""
+        from rdflib import URIRef
+
+        return sorted({str(v) for predicate in predicates for v in graph.objects(subject, URIRef(predicate))})
