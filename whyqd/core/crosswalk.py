@@ -179,7 +179,8 @@ class CrosswalkDefinition(BaseDefinition):
     def validate(self, *, data_source: DataSourceModel | dict | Path | str | None = None) -> bool:
         """Refuse the crosswalk unless it is sound: every step parses, every required destination field is built, no
         step reads a field an earlier step melted into rows, and, given a data source, every row a step names is in
-        its file. The refusal is `diagnose`'s first finding, saying how many it found.
+        its file. The refusal is `diagnose`'s first fault, saying how many it found; a warning, such as a step assigning
+        a retired term, never refuses.
 
         Parameters:
           data_source: The data source the crosswalk will run on, so the rows its steps name are checked.
