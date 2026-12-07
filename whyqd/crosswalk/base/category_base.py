@@ -93,7 +93,8 @@ class BaseCategoryAction(BaseAction):
     def transform(self, *, df: pl.DataFrame, step: CategoryStepModel) -> pl.DataFrame:
         """The table with the destination's term set wherever the source holds an assigned term, or, where the one
         assigned term is a boolean, wherever the source holds a value or not; elsewhere the destination's default, or
-        what the column already held. A destination of type `list` gains the term, or nothing, in each row's list.
+        what the column already held. A destination of type `list` gains the term, or nothing, in each row's list. A
+        term from a list is written as its field's `termValue` names: its IRI, code, or label.
 
         Parameters:
           df: The table.
@@ -104,11 +105,14 @@ class BaseCategoryAction(BaseAction):
         """
         import polars as pl
 
+        from whyqd.parsers.termlist import TermListParser
+
         destination, source, category, assigned = step.destination, step.source, step.category, step.assigned
+        written = TermListParser().written
         listed = destination.dtype == FieldType.LIST.value
         held = destination.name in df.columns
         default = (
-            destination.constraints.default.name
+            written(field=destination, category=destination.constraints.default)
             if destination.constraints and destination.constraints.default
             else None
         )
@@ -118,7 +122,7 @@ class BaseCategoryAction(BaseAction):
             matched = matched if assigned[0].name else ~matched
         else:
             matched = self.text(df[source.name], source).is_in([term.name for term in assigned])
-        term = pl.when(matched).then(pl.lit(category.name)).otherwise(otherwise)
+        term = pl.when(matched).then(pl.lit(written(field=destination, category=category))).otherwise(otherwise)
         if listed:
             term = pl.concat_list([pl.col(destination.name), term] if held else [term])
         return df.with_columns(term.alias(destination.name))

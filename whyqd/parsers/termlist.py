@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from whyqd.config.settings import settings
+from whyqd.dtypes import TermValue
 from whyqd.models import (
     CategoryModel,
     ChecksumModel,
@@ -166,6 +167,8 @@ class TermListParser:
             model = self.find(reference=field.termList, given=given, fetch=fetch)
             constraints = field.constraints or ConstraintsModel()
             constraints.category = self.categories(model=model, source=field.termList.source)
+            if constraints.default is not None:
+                constraints.default = self.default(field=field, categories=constraints.category)
             field.constraints = constraints
             lists[field.name] = model
         return lists
@@ -185,6 +188,42 @@ class TermListParser:
             )
             for term in model.terms
         ]
+
+    def default(self, *, field: FieldModel, categories: list[CategoryModel]) -> CategoryModel:
+        """A field's default as the list's own category, found by its label, code, or IRI, so it is written as every
+        term of the list is.
+
+        Raises:
+          ValueError: If the list has no such term, or the field writes a code the term lacks.
+        """
+        given = field.constraints.default.name
+        category = next((c for c in categories if given in (c.name, c.code, c.iri)), None)
+        if category is None:
+            raise ValueError(
+                f"Field `{field.name}` defaults to `{given}`, which its term list `{field.termList.source}` lacks. Name "
+                "one of its terms by label, code, or IRI. [whyqd:default-unknown]"
+            )
+        self.written(field=field, category=category)
+        return category
+
+    def written(self, *, field: FieldModel, category: CategoryModel) -> bool | str:
+        """What a cell of `field` categorised as `category` holds: for a field citing a term list, the term's part its
+        `termValue` names, its IRI where none is named and a private term's code in place of one; otherwise the
+        category's name.
+
+        Raises:
+          ValueError: If the field writes codes and the term has none.
+        """
+        if field.termList is None or field.termValue == TermValue.LABEL:
+            return category.name
+        if field.termValue == TermValue.CODE:
+            if category.code is None:
+                raise ValueError(
+                    f"Field `{field.name}` writes each term's code, but `{category.name}` has none in its term list. "
+                    "Set its `termValue` to `iri` or `label`. [whyqd:term-value-missing]"
+                )
+            return category.code
+        return category.iri or category.code
 
     def term(self, *, model: TermListModel, category: CategoryModel) -> TermModel | None:
         """The list's term a category stands for, by its IRI, else its code."""
