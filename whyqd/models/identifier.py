@@ -2,7 +2,7 @@
 import os
 import time
 from typing import Annotated, ClassVar
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import AfterValidator, Field, StringConstraints
 
@@ -41,6 +41,12 @@ class IdentifierParser:
         value = value & ~(0xF << self._VERSION_AT) | self._VERSION
         value = value & ~(0b11 << self._VARIANT_AT) | self._VARIANT
         return UUID(int=value)
+
+    def named(self, *, name: str) -> UUID:
+        """The UUIDv5 of a name in the URL namespace, the same for that name every time
+        ([RFC 9562, section 5.5](https://www.rfc-editor.org/rfc/rfc9562#section-5.5)): a term's identity from its
+        IRI."""
+        return uuid5(NAMESPACE_URL, name)
 
 
 Identifier = Annotated[UUID, Field(default_factory=IdentifierParser().new)]

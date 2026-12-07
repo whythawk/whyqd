@@ -8,7 +8,7 @@ from whyqd.models.crosswalk import CrosswalkModel
 from whyqd.models.datasource import DataSourceModel
 from whyqd.models.extension import UsedExtensionModel
 from whyqd.models.identifier import DefinitionName, Identifier
-from whyqd.models.reference import UsedReferenceModel
+from whyqd.models.reference import ReferenceModel
 from whyqd.models.utc import UtcTime
 from whyqd.models.version import VersionModel
 
@@ -43,8 +43,8 @@ class TransformModel(BaseModel):
     started: Optional[UtcTime] = Field(None, description="When the transform last ran, in UTC.")
     ended: Optional[UtcTime] = Field(None, description="When that run ended, in UTC.")
     whyqd: Optional[str] = Field(None, description="The version of whyqd that ran it.")
-    references: list[UsedReferenceModel] = Field(
-        [], description="The versioned sources the run used, such as term lists, with checksums of their content."
+    references: list[ReferenceModel] = Field(
+        [], description="The term lists the run read, each as its schemas cite it, by the checksum of its content."
     )
     extensions: list[UsedExtensionModel] = Field(
         [],

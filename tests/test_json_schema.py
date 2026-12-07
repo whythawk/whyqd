@@ -10,6 +10,7 @@ from whyqd.config.settings import settings
 from whyqd.parsers.format import FormatParser
 
 from tests import test_definition_slots as slots
+from tests.test_definition_slots import held_reliefs  # noqa: F401 (a fixture, found by its name)
 
 DIRECTORY = Path(__file__).resolve().parent / "data"
 FORMATS = FormatParser()
@@ -41,8 +42,15 @@ class TestJsonSchemas:
             "The models changed: regenerate with `FormatParser().save_json_schemas()` and review the difference."
         )
 
-    @pytest.mark.parametrize("format", settings.FORMAT_VERSIONS)
-    @pytest.mark.parametrize("kind", list(FORMATS.KINDS))
+    @pytest.mark.parametrize(
+        "kind, format",
+        [
+            (kind, format)
+            for format in settings.FORMAT_VERSIONS
+            for kind in FORMATS.KINDS
+            if not (format == "1.x" and kind in FORMATS.CURRENT_ONLY)
+        ],
+    )
     def test_valid_and_identified(self, kind, format):
         schema = FORMATS.json_schema(kind=kind, format=format)
         Draft202012Validator.check_schema(schema)
@@ -56,6 +64,57 @@ class TestJsonSchemas:
     def test_unknown_format_refused(self):
         with pytest.raises(ValueError, match="`1.5`"):
             FORMATS.json_schema(kind="schema", format="1.5")
+
+    def test_term_list_has_no_1x_schema(self):
+        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+            FORMATS.json_schema(kind="termlist", format="1.x")
+
+
+class TestTermList:
+    LIST = {
+        "name": "EDAM formats",
+        "iri": "http://edamontology.org",
+        "release": "1.25-20260626T1230Z",
+        "origin": {
+            "location": "http://edamontology.org/EDAM_1.25.owl",
+            "mime": "application/rdf+xml",
+            "checksums": [{"algorithm": "BLAKE2b-512", "checksumValue": "cd" * 64, "content": "bytes"}],
+        },
+        "roots": ["http://edamontology.org/format_1915"],
+        "terms": [
+            {"iri": "http://edamontology.org/format_1975", "code": "format_1975", "label": "GFF3"},
+            {
+                "iri": "http://edamontology.org/format_3700",
+                "label": "Tabix index file format",
+                "deprecated": True,
+                "replacedBy": ["http://edamontology.org/format_3616"],
+            },
+        ],
+    }
+
+    def test_saved_as_2_0(self):
+        written = FORMATS.write(model=qd.models.TermListModel(**self.LIST))
+        assert errors("termlist", written) == []
+        assert written["terms"][1]["replacedBy"] == ["http://edamontology.org/format_3616"]
+
+    def test_1x_save_refused(self):
+        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+            FORMATS.write(model=qd.models.TermListModel(**self.LIST), format="1.x")
+
+    @pytest.mark.parametrize(
+        "terms, code",
+        [
+            ([{"label": "GFF3", "code": "format_1975"}], "term-list-unidentified"),
+            ([{"iri": "http://edamontology.org/format_1975", "label": "GFF3"}] * 2, "term-list-repeated"),
+        ],
+    )
+    def test_terms_identified_once(self, terms, code):
+        with pytest.raises(ValueError, match=f"whyqd:{code}"):
+            qd.models.TermListModel(**self.LIST | {"terms": terms})
+
+    def test_private_terms_by_code(self):
+        private = self.LIST | {"iri": None, "terms": [{"code": "EPR", "label": "Empty property relief"}]}
+        assert qd.models.TermListModel(**private).terms[0].identifier == "EPR"
 
 
 class TestStoredDefinitions:
@@ -84,11 +143,11 @@ class TestStoredDefinitions:
         transform.process()
         assert errors("transform", json.loads(transform.get_json())) == []
 
-    def test_every_new_part_as_2_0(self):
+    def test_every_new_part_as_2_0(self, held_reliefs):
         source = slots.data_source(dialect=slots.DIALECT, profile=slots.PROFILE)
         assert errors("datasource", json.loads(qd.DataSourceDefinition(source=source).get_json())) == []
         steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: {"correspondence": slots.REFERENCE}}
-        crosswalk = slots.crosswalk(steps=steps, termList=slots.REFERENCE, code="EPR")
+        crosswalk = slots.crosswalk(steps=steps, termList=slots.PINNED, termValue="code", code="EPR")
         crosswalk["schemaSource"]["fields"][0] |= {"type": "number", "policy": slots.POLICIES[0]}
         assert errors("crosswalk", json.loads(qd.CrosswalkDefinition(crosswalk=crosswalk).get_json())) == []
 

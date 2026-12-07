@@ -64,12 +64,18 @@ class ProposalModel(BaseModel):
 
     setting: str = Field(
         ...,
-        description="The setting's name in the dialect, `policy` for a field's whole policy, or `drop` for a crosswalk "
-        "step to leave out.",
+        description="The setting's name in the dialect, `policy` for a field's whole policy, `drop` for a crosswalk "
+        "step to leave out, or `term` for the term a step should name.",
     )
     field: Optional[str] = Field(None, description="The schema field the setting is for, if it is not the dialect's.")
+    step: Optional[int] = Field(
+        None,
+        ge=0,
+        description="The crosswalk step the setting is for, by its place among the crosswalk's steps, from 0.",
+    )
     value: SettingValue | PolicyModel = Field(
-        None, description="The value proposed: a setting's value, or the policy the field was read under."
+        None,
+        description="The value proposed: a setting's value, a term for a step, or the policy the field was read under.",
     )
     evidence: str = Field(..., description="What in the file supports it.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

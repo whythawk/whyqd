@@ -1,0 +1,344 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rdf:RDF xmlns="http://edamontology.org/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:doap="http://usefulinc.com/ns/doap#" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:oboInOwl="http://www.geneontology.org/formats/oboInOwl#" xmlns:oboLegacy="http://purl.obolibrary.org/obo/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xml:base="http://edamontology.org/">
+    <owl:Ontology rdf:about="http://edamontology.org">
+        <next_id>4076</next_id>
+        <oboLegacy:date>15.06.2025 18:40 UTC</oboLegacy:date>
+        <oboLegacy:idspace>EDAM http://edamontology.org/ "EDAM relations, concept properties, and subsets"</oboLegacy:idspace>
+        <oboLegacy:idspace>EDAM_data http://edamontology.org/data_ "EDAM types of data"</oboLegacy:idspace>
+        <oboLegacy:idspace>EDAM_format http://edamontology.org/format_ "EDAM data formats"</oboLegacy:idspace>
+        <oboLegacy:idspace>EDAM_operation http://edamontology.org/operation_ "EDAM operations"</oboLegacy:idspace>
+        <oboLegacy:idspace>EDAM_topic http://edamontology.org/topic_ "EDAM topics"</oboLegacy:idspace>
+        <oboLegacy:remark>EDAM is particularly suitable for semantic annotations and categorisation of diverse resources related to data analysis and management: e.g. tools, workflows, learning materials, or standards. EDAM is also useful in data management itself, for recording provenance metadata of processed data.</oboLegacy:remark>
+        <oboLegacy:remark>EDAM is a community project and its development can be followed and contributed to at https://github.com/edamontology/edamontology.</oboLegacy:remark>
+        <dc:contributor>https://github.com/edamontology/edamontology/graphs/contributors and many more!</dc:contributor>
+        <dc:contributor>Claudia Blankenburg</dc:contributor>
+        <dc:contributor>Helge Hecht</dc:contributor>
+        <dc:creator>Federico Bianchini</dc:creator>
+        <dc:creator>Hervé Ménager</dc:creator>
+        <dc:creator>Jon Ison</dc:creator>
+        <dc:creator>Jonathan Hunter</dc:creator>
+        <dc:creator>Matúš Kalaš</dc:creator>
+        <dc:creator>Claire Rioualen</dc:creator>
+        <dc:format>application/rdf+xml</dc:format>
+        <dcterms:format rdf:resource="http://www.iana.org/assignments/media-types/application/rdf+xml" />
+        <has_format rdf:resource="http://edamontology.org/format_3261" />
+        <has_format rdf:resource="http://edamontology.org/format_2197" />
+        <dc:title>EDAM - The ontology of data analysis and management</dc:title>
+        <dc:description>EDAM is a domain ontology of data analysis and data management in bio- and other sciences, and science-based applications. It comprises concepts related to analysis, modelling, optimisation, and data life cycle. Targetting usability by diverse users, the structure of EDAM is relatively simple, divided into 4 main sections: Topic, Operation, Data (incl. Identifier), and Format.</dc:description>
+        <doap:Version>1.25-20260626T1230Z</doap:Version>
+        <dcterms:license rdf:resource="https://creativecommons.org/licenses/by-sa/4.0" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/properties" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/data" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/events" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/obsolete" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/formats" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/identifiers" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/operations" />
+        <oboInOwl:hasSubset rdf:resource="http://edamontology.org/topics" />
+        <owl:priorVersion rdf:resource="http://edamontology.org/EDAM_1.25" />
+        <owl:versionIRI rdf:resource="http://edamontology.org/EDAM_1.25-20260626T1230Z" />
+        <owl:versionInfo>1.25-20260626T1230Z</owl:versionInfo>
+        <rdfs:isDefinedBy rdf:resource="http://edamontology.org/EDAM.owl" />
+        <foaf:page rdf:resource="http://edamontology.org/page" />
+        <foaf:logo rdf:resource="https://raw.githubusercontent.com/edamontology/edamontology/main/EDAM-logo-square.svg" />
+        <repository rdf:resource="https://github.com/edamontology/edamontology" />
+        <citation rdf:resource="https://doi.org/10.7490/f1000research.1118900.1" />
+    </owl:Ontology>
+    
+
+
+    
+
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/format_1975">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/format_2305" />
+        <created_in>beta12orEarlier</created_in>
+        <documentation rdf:resource="https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md" />
+	<file_extension>gff</file_extension>
+	<file_extension>gff.gz</file_extension>
+	<file_extension>gff3</file_extension>
+	<file_extension>gff3.gz</file_extension>
+        <ontology_used rdf:resource="http://www.sequenceontology.org/" />
+        <oboInOwl:hasDbXref rdf:resource="https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md" />
+        <oboInOwl:hasDefinition>Generic Feature Format version 3 (GFF3) of sequence features.</oboInOwl:hasDefinition>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/formats" />
+        <rdfs:label>GFF3</rdfs:label>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/format_2306">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/format_2305" />
+        <created_in>beta12orEarlier</created_in>
+        <documentation rdf:resource="http://mblab.wustl.edu/GTF22.html" />
+	<file_extension>gtf</file_extension>
+	<file_extension>gtf.gz</file_extension>
+        <oboInOwl:hasDbXref rdf:resource="http://genome.ucsc.edu/FAQ/FAQformat#format4" />
+        <oboInOwl:hasDbXref rdf:resource="http://mblab.wustl.edu/GTF22.html" />
+        <oboInOwl:hasDefinition>Gene Transfer Format (GTF), a restricted version of GFF.</oboInOwl:hasDefinition>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/formats" />
+        <rdfs:label>GTF</rdfs:label>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/format_3003">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/format_2330" />
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/format_2919" />
+        <created_in>beta12orEarlier</created_in>
+        <documentation rdf:resource="http://genome.ucsc.edu/FAQ/FAQformat#format1" />
+	<file_extension>bed</file_extension>
+	<file_extension>bed.gz</file_extension>
+        <oboInOwl:hasDbXref rdf:resource="http://genome.ucsc.edu/FAQ/FAQformat#format1" />
+        <oboInOwl:hasDefinition>Browser Extensible Data (BED) format of sequence annotation track, typically to be displayed in a genome browser.</oboInOwl:hasDefinition>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/formats" />
+        <rdfs:comment>BED detail format includes 2 additional columns (http://genome.ucsc.edu/FAQ/FAQformat#format1.7) and BED 15 includes 3 additional columns for experiment scores (http://genomewiki.ucsc.edu/index.php/Microarray_track).</rdfs:comment>
+        <rdfs:label>BED</rdfs:label>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/format_3616">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/format_2333" />
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/format_3326" />
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://edamontology.org/is_format_of" />
+                <owl:someValuesFrom rdf:resource="http://edamontology.org/data_0955" />
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <created_in>1.11</created_in>
+        <documentation rdf:resource="http://www.htslib.org/doc/tabix.html" />
+        <documentation rdf:resource="http://samtools.github.io/hts-specs/tabix.pdf" />
+        <oboInOwl:hasDefinition>TAB-delimited genome position file index format.</oboInOwl:hasDefinition>
+        <oboInOwl:hasExactSynonym>Tabix index file</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>tbi</oboInOwl:hasExactSynonym>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/formats" />
+        <rdfs:label>tabix</rdfs:label>
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Tabix" />
+        <skos:relatedMatch rdf:resource="https://www.wikidata.org/wiki/Q105424896" />
+    </owl:Class>
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/format_3700">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#DeprecatedClass" />
+        <created_in>1.13</created_in>
+        <deprecation_comment>This concept was a duplicate of format tabix (see replacedBy attribute).</deprecation_comment>
+        <obsolete_since>1.26</obsolete_since>
+        <oldParent rdf:resource="http://edamontology.org/format_2333" />
+        <oldParent rdf:resource="http://edamontology.org/format_3326" />
+        <oboInOwl:hasDefinition>Index file format used by the samtools package to index TAB-delimited genome position files.</oboInOwl:hasDefinition>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/obsolete" />
+        <oboInOwl:replacedBy rdf:resource="http://edamontology.org/format_3616" />
+        <rdfs:label>Tabix index file format</rdfs:label>
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/operation_0323">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/operation_0324" />
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/operation_3429" />
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://edamontology.org/has_output" />
+                <owl:someValuesFrom rdf:resource="http://edamontology.org/data_0872" />
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://edamontology.org/has_topic" />
+                <owl:someValuesFrom rdf:resource="http://edamontology.org/topic_0080" />
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <created_in>beta12orEarlier</created_in>
+        <oboInOwl:hasDefinition>Construct a phylogenetic tree.</oboInOwl:hasDefinition>
+        <oboInOwl:hasExactSynonym>Phlyogenetic tree construction</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>Phylogenetic reconstruction</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>Phylogenetic tree generation</oboInOwl:hasExactSynonym>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/operations" />
+        <rdfs:comment>Phylogenetic trees are usually constructed from a set of sequences from which an alignment (or data matrix) is calculated.</rdfs:comment>
+        <rdfs:label>Phylogenetic inference</rdfs:label>
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Computational_phylogenetics" />
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/operation_0362">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/operation_0361" />
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/operation_3918" />
+        <created_in>beta12orEarlier</created_in>
+        <oboInOwl:hasDefinition>Annotate a genome sequence with terms from a controlled vocabulary.</oboInOwl:hasDefinition>
+        <oboInOwl:hasNarrowSynonym>Functional genome annotation</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Metagenome annotation</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Structural genome annotation</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/operations" />
+        <rdfs:label>Genome annotation</rdfs:label>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/topic_3077">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/topic_0003" />
+        <created_in>beta13</created_in>
+        <oboInOwl:hasDefinition>The acquisition of data, typically measurements of physical systems using any type of sampling system, or by another other means.</oboInOwl:hasDefinition>
+        <oboInOwl:hasExactSynonym>Data collecting</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>Data collection</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>Data gathering</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasNarrowSynonym>Experimental techniques</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Experiments</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Lab method</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Lab techniques</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Laboratory experiments</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Laboratory method</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Laboratory techniques</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/topics" />
+        <rdfs:label>Data acquisition</rdfs:label>
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Data_acquisition" />
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Data_collection" />
+        <skos:exactMatch rdf:resource="https://www.wikidata.org/wiki/Q1172399" />
+        <skos:exactMatch rdf:resource="https://www.wikidata.org/wiki/Q4929239" />
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/topic_3263">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#DeprecatedClass" />
+        <created_in>1.3</created_in>
+        <obsolete rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</obsolete>
+        <obsolete_since>1.26</obsolete_since>
+        <oldParent rdf:resource="http://edamontology.org/topic_3071" />
+        <oboInOwl:consider rdf:resource="http://edamontology.org/topic_4044" />
+        <oboInOwl:consider rdf:resource="http://edamontology.org/topic_4045" />
+        <oboInOwl:hasDefinition>The protection of data, such as patient health data, from damage or unwanted access from unauthorised users.</oboInOwl:hasDefinition>
+        <oboInOwl:hasExactSynonym>Data privacy</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasHumanReadableId>Data_security</oboInOwl:hasHumanReadableId>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/obsolete" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/topics" />
+        <rdfs:comment>The concept of data security was ambiguous, and therefore replaced by two distinct concepts: data protection (incl. sensitive data etc.), and cybersecurity.</rdfs:comment>
+        <rdfs:label>Data security</rdfs:label>
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Data_security" />
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/topic_3361">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#DeprecatedClass" />
+        <created_in>1.4</created_in>
+        <deprecation_comment>This was merged into Data acquisition.</deprecation_comment>
+        <hasHumanReadableId>Laboratory_techniques</hasHumanReadableId>
+        <obsolete_since>1.26</obsolete_since>
+        <oldParent rdf:resource="http://edamontology.org/topic_0003" />
+        <oboInOwl:hasDefinition>The procedures used to conduct an experiment.</oboInOwl:hasDefinition>
+        <oboInOwl:hasExactSynonym>Experimental techniques</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>Lab method</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>Lab techniques</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasExactSynonym>Laboratory method</oboInOwl:hasExactSynonym>
+        <oboInOwl:hasNarrowSynonym>Experiments</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Laboratory experiments</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/events" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/obsolete" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/topics" />
+        <oboInOwl:replacedBy rdf:resource="http://edamontology.org/topic_3077" />
+        <rdfs:label>Laboratory techniques</rdfs:label>
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Laboratory" />
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/topic_4044">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/topic_3071" />
+        <created_in>1.26</created_in>
+        <related_term>Classified information</related_term>
+        <related_term>Confidential information</related_term>
+        <related_term>Data privacy</related_term>
+        <related_term>Information privacy</related_term>
+        <related_term>Information sensitivity</related_term>
+        <related_term>Personal data</related_term>
+        <related_term>Private data</related_term>
+        <related_term>Sensitive data</related_term>
+        <related_term>Sensitive human data</related_term>
+        <related_term>Sensitive information</related_term>
+        <related_term>Special category data</related_term>
+        <oboInOwl:hasDefinition>Data protection is a topic concerning data that should be protected from disclosure, damage, or unauthorised access, due to its sensitive nature.</oboInOwl:hasDefinition>
+		<oboInOwl:hasRelatedSynonym>Management of sensitive data</oboInOwl:hasRelatedSynonym>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/topics" />
+        <rdfs:comment>Sensitive data includes not only personal and commercial data, but also information about e.g. localisation of endangered biological species that could be exploited.</rdfs:comment>
+        <rdfs:comment>Note that the term information security (https://en.wikipedia.org/wiki/Information_security) covers both the data management aspect for protected data (this topic_4044), and the technical aspect of cybersecurity (topic_4045).</rdfs:comment>
+        <rdfs:label>Data protection</rdfs:label>
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/General_Data_Protection_Regulation" />
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Information_privacy" />
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Information_sensitivity" />
+        <skos:closeMatch rdf:resource="https://www.wikidata.org/wiki/Q2587068" />
+        <skos:closeMatch rdf:resource="https://www.wikidata.org/wiki/Q456632" />
+        <skos:relatedMatch rdf:resource="https://www.wikidata.org/wiki/Q1172506" />
+    </owl:Class>
+    
+
+
+    
+
+    <owl:Class rdf:about="http://edamontology.org/topic_4045">
+        <rdfs:subClassOf rdf:resource="http://edamontology.org/topic_0605" />
+        <created_in>1.26</created_in>
+        <oboInOwl:hasDefinition>Cybersecurity is a topic comprising the approaches and technologies that enable the protection of computer systems, networks and programs from digital attacks. It ensures the availability, integrity, and confidentiality of processed and stored information.</oboInOwl:hasDefinition>
+        <oboInOwl:hasBroadSynonym>Cryptography</oboInOwl:hasBroadSynonym>
+        <oboInOwl:hasBroadSynonym>Cryptology</oboInOwl:hasBroadSynonym>
+        <oboInOwl:hasBroadSynonym>IT security</oboInOwl:hasBroadSynonym>
+        <oboInOwl:hasBroadSynonym>System security</oboInOwl:hasBroadSynonym>
+        <oboInOwl:hasNarrowSynonym>Data security</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:hasNarrowSynonym>Computer security</oboInOwl:hasNarrowSynonym>
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/bio" />
+        <oboInOwl:inSubset rdf:resource="http://edamontology.org/topics" />
+        <rdfs:comment>Note that the term information security (https://en.wikipedia.org/wiki/Information_security) covers both the technical aspect of security (this topic_4045), and the data management aspect for protected data (topic_4044).</rdfs:comment>
+        <rdfs:label>Cybersecurity</rdfs:label>
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Computer_security" />
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Data_security" />
+        <rdfs:seeAlso rdf:resource="https://en.wikipedia.org/wiki/Information_security" />
+        <skos:narrowMatch rdf:resource="https://www.wikidata.org/wiki/Q3510521" />
+        <skos:narrowMatch rdf:resource="https://www.wikidata.org/wiki/Q899388" />
+        <skos:relatedMatch rdf:resource="https://www.wikidata.org/wiki/Q189900" />
+    </owl:Class>
+    
+
+
+    
+
+    </rdf:RDF>
