@@ -307,8 +307,6 @@ class CrosswalkDefinition(BaseDefinition):
         Raises:
           ValueError: If a list in `moving_to` is cited by no field, or is not another version of the one cited.
         """
-        from whyqd.reading.conformance import ConformanceParser
-
         moving = {s: m.get if isinstance(m, TermListDefinition) else m for s, m in moving_to.items()}
         schemas = (self.schema_source, self.schema_destination)
         cited = {f.termList.source for schema in schemas for f in schema.fields.get_all() if f.termList is not None}
@@ -318,11 +316,6 @@ class CrosswalkDefinition(BaseDefinition):
                     f"`moving_to` gives `{model.name}` for `{source}`, which no field cites, or which is another list. "
                     "Give it under the `source` its fields cite. [whyqd:term-list-unmatched]"
                 )
-        actions = {
-            TermChange.REMOVED: "Name another of its terms, or keep the version cited",
-            TermChange.RELABELLED: "Name it by its IRI or code",
-            TermChange.DEPRECATED: ConformanceParser.WARNINGS[TermChange.DEPRECATED.value].capitalize(),
-        }
         kinds = {
             TermChange.REMOVED: FindingKind.FAULT,
             TermChange.RELABELLED: FindingKind.FAULT,
@@ -333,7 +326,8 @@ class CrosswalkDefinition(BaseDefinition):
             model = moving.get(field.termList.source, schema.term_lists[field.name])
             where = f"Step {place}" if place is not None else f"The default of field `{field.name}`"
             for change, says, instead in schema.lists.named(category=category, named=text, model=model):
-                message = f"{where} names `{text}` of field `{field.name}` {says}. {actions[change]}."
+                action = schema.lists.ACTIONS[change]
+                message = f"{where} names `{text}` of field `{field.name}` {says}. {action[0].upper()}{action[1:]}."
                 findings.append(
                     FindingModel(code=change.value, kind=kinds[change], message=message, field=field.name, step=place)
                 )
@@ -361,7 +355,9 @@ class CrosswalkDefinition(BaseDefinition):
             if step.assigned and step.source.termList is not None:
                 parser = self.crud.get_action_parser(script=written, action=action)
                 literals = parser.get_assigned_uniques(text=terms.source_category, action=action.name)
-                found += [(self.schema_source, step.source, c, n, place) for c, n in zip(step.assigned, literals, strict=True)]
+                found += [
+                    (self.schema_source, step.source, c, n, place) for c, n in zip(step.assigned, literals, strict=True)
+                ]
         for schema in (self.schema_source, self.schema_destination):
             for field in schema.fields.get_all():
                 if field.termList is not None and field.constraints and field.constraints.default:

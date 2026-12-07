@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
+from typing import ClassVar
 
 from whyqd.config.settings import settings
 from whyqd.dtypes import FindingKind, TermChange, TermValue
@@ -41,6 +42,12 @@ class TermListParser:
     """
 
     SUFFIX = "termlist"
+    # What a wrangler does about each change to a term a definition names, as a message ends
+    ACTIONS: ClassVar[dict[TermChange, str]] = {
+        TermChange.REMOVED: "name another of its terms, or keep the version cited",
+        TermChange.RELABELLED: "name it by its IRI or code",
+        TermChange.DEPRECATED: "assign the term that replaces it, or cite the version you mean",
+    }
 
     def __init__(self) -> None:
         self.definitions = DefinitionParser()
