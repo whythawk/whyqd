@@ -23,10 +23,3 @@ class ReferenceModel(BaseModel):
         None, description="The checksum of the copy relied on, its `definition` content; required on a `termList`."
     )
     model_config = ConfigDict(validate_assignment=True)
-
-
-class UsedReferenceModel(ReferenceModel):
-    """A versioned source as a transform used it, with checksums of its content, since a public list can change
-    under one address and version."""
-
-    checksums: list[ChecksumModel] = Field([], description="Checksums of the source's content, as used.")

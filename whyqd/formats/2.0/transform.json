@@ -1902,48 +1902,6 @@
       "title": "UsedExtensionModel",
       "type": "object"
     },
-    "UsedReferenceModel": {
-      "description": "A versioned source as a transform used it, with checksums of its content, since a public list can change\nunder one address and version.",
-      "properties": {
-        "source": {
-          "description": "The source's IRI, or its path where it is private.",
-          "title": "Source",
-          "type": "string"
-        },
-        "version": {
-          "description": "The version relied on.",
-          "title": "Version",
-          "type": "string"
-        },
-        "checksum": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ChecksumModel"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The checksum of the copy relied on, its `definition` content; required on a `termList`."
-        },
-        "checksums": {
-          "default": [],
-          "description": "Checksums of the source's content, as used.",
-          "items": {
-            "$ref": "#/$defs/ChecksumModel"
-          },
-          "title": "Checksums",
-          "type": "array"
-        }
-      },
-      "required": [
-        "source",
-        "version"
-      ],
-      "title": "UsedReferenceModel",
-      "type": "object"
-    },
     "VersionModel": {
       "description": "One entry in a definition's history: who changed it, what they did, and when.",
       "properties": {
@@ -2123,9 +2081,9 @@
     },
     "references": {
       "default": [],
-      "description": "The versioned sources the run used, such as term lists, with checksums of their content.",
+      "description": "The term lists the run read, each as its schemas cite it, by the checksum of its content.",
       "items": {
-        "$ref": "#/$defs/UsedReferenceModel"
+        "$ref": "#/$defs/ReferenceModel"
       },
       "title": "References",
       "type": "array"

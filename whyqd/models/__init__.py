@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from .checksum import ChecksumModel
 from .extension import ExtensionModel, UsedExtensionModel
-from .reference import ReferenceModel, UsedReferenceModel
+from .reference import ReferenceModel
 from .reason import ReasonModel
 from .citation import CitationModel
 from .category import CategoryModel
