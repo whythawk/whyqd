@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 
 from whyqd.dtypes import FindingKind, LabelGap
 from whyqd.models import (
-    ActionScriptModel,
     CategoryStepModel,
     ChecksumModel,
     CorrespondenceModel,
@@ -66,9 +65,9 @@ class CorrespondenceParser(CitedParser):
         else:
             cited = self.schema(crosswalk=crosswalk)
         mappings, left = {}, []
-        for place, script in enumerate(crosswalk.crud.get_all()):
+        for place, written, script in crosswalk.crud.steps():
             step = crosswalk.crud.parse(script=script)
-            reason = script.reason if isinstance(script, ActionScriptModel) and script.reason else ReasonModel()
+            reason = written.reason or ReasonModel()
             found, why = self.mapped(crosswalk=crosswalk, step=step, field=field)
             for subject, target in found:
                 key = (subject, target)

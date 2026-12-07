@@ -196,7 +196,7 @@ class TestStoredDefinitions:
     def test_every_new_part_as_2_0(self, held_reliefs):
         source = slots.data_source(dialect=slots.DIALECT, profile=slots.PROFILE)
         assert errors("datasource", json.loads(qd.DataSourceDefinition(source=source).get_json())) == []
-        steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: {"correspondence": slots.PINNED}}
+        steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: slots.CITING}
         crosswalk = slots.crosswalk(steps=steps, termList=slots.PINNED, termValue="code", code="EPR")
         crosswalk["schemaSource"]["fields"][0] |= {"type": "number", "policy": slots.POLICIES[0]}
         assert errors("crosswalk", json.loads(qd.CrosswalkDefinition(crosswalk=crosswalk).get_json())) == []
