@@ -189,6 +189,8 @@ class PythonPatterns:
     ROW_PART: ClassVar[str] = r"^{row}(\d*)$"
     # A refusal or warning, its text and its code: `Something was found. [whyqd:a-code]`
     MESSAGE: ClassVar[re.Pattern] = re.compile(r"^(.*) \[whyqd:([a-z0-9-]+)\]$", re.DOTALL)
+    # A word of a label, letters and digits, so punctuation and blanks part words, the underscore of `track_feature` too
+    WORD: ClassVar[re.Pattern] = re.compile(r"[^\W_]+")
 
 
 class JsonSchemaPatterns:

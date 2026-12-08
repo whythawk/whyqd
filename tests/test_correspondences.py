@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import whyqd as qd
-from whyqd.dtypes import LabelGap
+from whyqd.dtypes import LabelGap, LabelMatch
 from whyqd.models import CorrespondenceModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.termlist import TermListParser
@@ -241,6 +241,133 @@ class TestDerived:
         built = crosswalk(lists, [])
         with pytest.raises(ValueError, match="whyqd:correspondence-unlisted"):
             qd.CorrespondenceDefinition().derive_model(crosswalk=built, release="2026-12", field="track")
+
+
+KEPT = "correspondences/derived.correspondence"
+
+
+def derived(known: dict, field: str | None = "track_feature") -> qd.CorrespondenceDefinition:
+    """Source a's crosswalk as a correspondence: its feature labels' terms, or its columns where no field is named."""
+    correspondence = qd.CorrespondenceDefinition()
+    correspondence.derive_model(
+        crosswalk=crosswalk(known, by_label("label", "track_feature", "feature")), release="2026-12", field=field
+    )
+    return correspondence
+
+
+def level(mapping) -> str:
+    """The level a proposed mapping matched at, read back from its preprocessing."""
+    return next(match.value for match in LabelMatch if match.preprocessing == mapping.preprocessing)
+
+
+class TestProposed:
+    def test_each_label_at_the_level_its_key_names(self, lists):  # noqa: F811
+        proposal = qd.CorrespondenceDefinition()
+        proposal.propose_model(
+            correspondence=derived(lists),
+            labels=b_labels("Feature type"),
+            release="2027-01",
+            match="punctuation",
+            source=KEPT,
+        )
+        found = {m.subjectLabel: {"term": m.objectId, "matches": level(m)} for m in proposal.get.mappings}
+        assert found == {label: kept for label, kept in KEY["proposals"].items() if kept}
+
+    @pytest.mark.parametrize("match", list(LabelMatch))
+    def test_no_level_beyond_the_one_declared(self, lists, match):  # noqa: F811
+        proposal = qd.CorrespondenceDefinition()
+        proposal.propose_model(
+            correspondence=derived(lists), labels=b_labels("Feature type"), release="2027-01", match=match, source=KEPT
+        )
+        allowed = list(LabelMatch)[: list(LabelMatch).index(match) + 1]
+        expected = {
+            label for label, kept in KEY["proposals"].items() if kept and LabelMatch(kept["matches"]) in allowed
+        }
+        assert {m.subjectLabel for m in proposal.get.mappings} == expected
+
+    def test_a_lexical_match_citing_what_it_matched(self, lists):  # noqa: F811
+        given = derived(lists)
+        proposal = qd.CorrespondenceDefinition()
+        proposal.propose_model(correspondence=given, labels=["Gene"], release="2027-01", match="case", source=KEPT)
+        (mapping,) = proposal.get.mappings
+        assert (mapping.matchString, mapping.preprocessing) == ("gene", ["semapv:CaseNormalization"])
+        assert mapping.reason.justification == "semapv:LexicalMatching"
+        assert mapping.reason.reference == given.cite(source=KEPT)
+        assert proposal.get.object == given.get.object and proposal.get.subject is None
+
+    def test_each_mapping_its_own_reason(self, lists):  # noqa: F811
+        proposal = qd.CorrespondenceDefinition()
+        proposal.propose_model(correspondence=derived(lists), labels=["mRNA", "exon"], release="2027-01", source=KEPT)
+        taken, other = proposal.get.mappings
+        taken.reason.justification = "semapv:ManualMappingCuration"
+        assert other.reason.justification == "semapv:LexicalMatching"
+
+    def test_left_out_reported_with_their_cells(self, lists):  # noqa: F811
+        proposal = qd.CorrespondenceDefinition()
+        labels = b_labels("Feature type")
+        (finding,) = proposal.propose_model(
+            correspondence=derived(lists), labels=labels, release="2027-01", match="punctuation", source=KEPT
+        )
+        left = [label for label, kept in KEY["proposals"].items() if kept is None]
+        assert (finding.code, finding.kind, finding.count) == (
+            "label-unmatched",
+            "fact",
+            sum(labels[label] for label in left),
+        )
+        assert all(f"`{label}`" in finding.message for label in left)
+
+    def test_mixed_evidence_proposes_none(self):
+        mixed = FEATURES | {
+            "mappings": [*FEATURES["mappings"], {"subjectLabel": "Gene", "objectId": f"{SO}SO_0000234"}]
+        }
+        proposal = qd.CorrespondenceDefinition()
+        (finding,) = proposal.propose_model(
+            correspondence=qd.CorrespondenceDefinition(source=mixed),
+            labels=["GENE", "Gene"],
+            release="2027-01",
+            match="case",
+        )
+        assert (finding.code, finding.kind) == ("label-mixed", "warning") and "`GENE`" in finding.message
+        assert [(m.subjectLabel, m.objectId) for m in proposal.get.mappings] == [("Gene", f"{SO}SO_0000234")]
+
+    def test_no_term_found_proposed_as_it_is_mapped(self):
+        proposal = qd.CorrespondenceDefinition()
+        proposal.propose_model(
+            correspondence=qd.CorrespondenceDefinition(source=FEATURES),
+            labels=["Assembly gap"],
+            release="2027-01",
+            match="case",
+        )
+        assert [m.objectId for m in proposal.get.mappings] == ["sssom:NoTermFound"]
+
+    def test_columns_across_the_two_releases_none(self, lists):  # noqa: F811
+        proposal = qd.CorrespondenceDefinition()
+        definition = source_b()
+        schema = qd.SchemaDefinition()
+        schema.derive_model(data=definition.get)
+        headers = [field.name for field in schema.fields.get_all()]
+        (finding,) = proposal.propose_model(
+            correspondence=derived(lists, field=None),
+            labels=headers,
+            release="2027-01",
+            match="punctuation",
+            source=KEPT,
+        )
+        assert proposal.get.mappings == [] and finding.code == "label-unmatched"
+        assert set(headers) == set(KEY["column_proposals"])
+
+    def test_a_column_by_its_field_name_after_punctuation(self, lists):  # noqa: F811
+        given = derived(lists, field=None)
+        proposal = qd.CorrespondenceDefinition()
+        proposal.propose_model(
+            correspondence=given, labels=["Track_"], release="2027-01", match="punctuation", source=KEPT
+        )
+        (mapping,) = proposal.get.mappings
+        assert (mapping.objectLabel, mapping.matchString) == ("track", "track")
+
+    def test_private_needs_its_source(self, lists):  # noqa: F811
+        with pytest.raises(ValueError, match="whyqd:cited-source"):
+            qd.CorrespondenceDefinition().propose_model(correspondence=derived(lists), labels=["gene"], release="1")
 
 
 FEATURE_KEY = json.loads((DIRECTORY.parent / "term-lists" / "key.json").read_text(encoding="utf-8"))

@@ -6,7 +6,7 @@ from .cell import CellType, FormatClass, SerialDate
 from .checksum import ChecksumContent
 from .encoding import EncodingStep
 from .extension import ExtensionKind
-from .term import LabelGap, TermChange, TermValue
+from .term import LabelGap, LabelMatch, LabelUnproposed, TermChange, TermValue
 from .report import (
     ConformanceFinding,
     FindingKind,

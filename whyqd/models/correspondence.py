@@ -22,6 +22,8 @@ class MappingModel(BaseModel):
     # SSSOM's value for a subject with no term in the object's list
     NO_TERM: ClassVar[str] = "sssom:NoTermFound"
     EXACT: ClassVar[str] = "skos:exactMatch"
+    # The justification of a mapping a proposal makes, by matching text
+    LEXICAL: ClassVar[str] = "semapv:LexicalMatching"
 
     subjectLabel: Optional[str] = Field(
         None, description="The subject's label, a source's own where it has no identifier."
@@ -37,6 +39,9 @@ class MappingModel(BaseModel):
         None, description="The object's label; a destination field's name, as its object."
     )
     matchString: Optional[str] = Field(None, description="The text a lexical match was made on, after preprocessing.")
+    preprocessing: list[str] = Field(
+        [], description="How the subject's text was normalised before a lexical match, by SEMAPV term, for a proposal."
+    )
     reason: ReasonModel = Field(default_factory=ReasonModel, description="Why the mapping holds, by whom, and when.")
     model_config = ConfigDict(validate_assignment=True)
 
@@ -78,9 +83,6 @@ class CorrespondenceModel(BaseModel):
     )
     object: ReferenceModel = Field(
         ..., description="The term list, or destination schema, the subjects are mapped onto."
-    )
-    preprocessing: list[str] = Field(
-        [], description="How the subjects' text was normalised before a lexical match, by SEMAPV term, for a proposal."
     )
     mappings: list[MappingModel] = Field(..., description="The mappings, and no others.")
     citation: Optional[CitationModel] = Field(None, description="Optional full citation for the correspondence.")

@@ -40,7 +40,9 @@ class TermListModel(BaseModel):
         ...,
         description="Machine-readable term to address this list: trimmed, lower case, its spaces underscores.",
     )
-    iri: Optional[str] = Field(None, description="The list's IRI, its concept scheme's or ontology's; absent if private.")
+    iri: Optional[str] = Field(
+        None, description="The list's IRI, its concept scheme's or ontology's; absent if private."
+    )
     title: Optional[str] = Field(None, description="A human-readable name for the list.")
     description: Optional[str] = Field(None, description="What the list holds, and for what.")
     release: str = Field(
