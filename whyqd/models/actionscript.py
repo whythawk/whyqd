@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from typing import Optional, Union
-from pydantic import ConfigDict, BaseModel, Field
+from pydantic import ConfigDict, BaseModel, Field, model_validator
 
 from whyqd.models.identifier import Identifier
 from whyqd.models.policy import PolicyModel
@@ -26,3 +26,12 @@ class ActionScriptModel(BaseModel):
         "per destination field it writes.",
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
+
+    @model_validator(mode="after")
+    def correspondence_pinned(self) -> ActionScriptModel:
+        if self.correspondence and self.correspondence.checksum is None:
+            raise ValueError(
+                f"Step `{self.script}` cites correspondence `{self.correspondence.source}` without the checksum of the "
+                "copy it relies on. Cite the correspondence with its checksum. [whyqd:correspondence-unpinned]"
+            )
+        return self

@@ -13,6 +13,7 @@ from whyqd.crud.action import CRUDAction
 from whyqd.sources.row_key import RowKeyParser
 from whyqd.models import (
     ActionScriptModel,
+    ChecksumModel,
     FieldModel,
     PolicyModel,
     ReasonModel,
@@ -266,15 +267,17 @@ class TestUpdate:
         step = self.updated(self.dated(), reason=ReasonModel(comment="Day and year joined"))
         assert step.reason.comment == "Day and year joined"
 
-    def test_an_update_keeps_a_new_correspondence(self):
+    def test_an_update_checks_a_new_correspondence(self):
         source, destination = categories()
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
         crosswalk.actions.add(term=GOOD)
-        step = self.updated(crosswalk, correspondence=ReferenceModel(source="https://example.org/kinds", version="1"))
-        assert step.correspondence.version == "1"
+        pinned = ChecksumModel(algorithm="BLAKE2b-512", checksumValue="ab" * 64, content="definition")
+        cited = ReferenceModel(source="https://example.org/kinds", version="1", checksum=pinned)
+        with pytest.raises(ValueError, match=r"\[whyqd:correspondence-and-terms\]"):
+            self.updated(crosswalk, correspondence=cited)
         with pytest.raises(ValueError, match=r"\[whyqd:correspondence-not-categorise\]"):
-            self.updated(crosswalk, script="RENAME > 'group' < ['kind']")
+            self.updated(crosswalk, script="RENAME > 'group' < ['kind']", correspondence=cited)
 
 
 class TestNestedScripts:

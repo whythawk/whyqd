@@ -280,13 +280,32 @@ RELIEFS = qd.TermListDefinition(
     }
 )
 PINNED = RELIEFS.cite().model_dump(mode="json", exclude_none=True)
+# Two of `Current Relief Type`'s labels mapped onto the relief list, for a step citing a correspondence
+RELIEF_LABELS = qd.CorrespondenceDefinition(
+    source={
+        "name": "relief labels",
+        "iri": "https://example.org/correspondences/reliefs",
+        "release": REFERENCE["version"],
+        "object": PINNED,
+        "mappings": [
+            {"subjectLabel": "Retail Discount", "objectId": f"{REFERENCE['source']}/retail"},
+            {"subjectLabel": "Mandatory", "objectId": f"{REFERENCE['source']}/charity"},
+        ],
+    }
+)
+CITED = RELIEF_LABELS.cite().model_dump(mode="json", exclude_none=True)
+CITING = {"script": "CATEGORISE > 'occupation_state_reliefs' < 'Current Relief Type'", "correspondence": CITED}
 
 
 @pytest.fixture
 def held_reliefs(tmp_path, monkeypatch):
-    """The relief list held, so a crosswalk citing it loads."""
-    monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(tmp_path))
+    """The relief list held, so a crosswalk citing it loads, and the correspondence onto it, so a step citing that
+    loads too."""
+    monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(tmp_path))
     RELIEFS.hold()
+    RELIEF_LABELS.hold()
+
+
 REASON = {
     "justification": "semapv:MappingReview",
     "comment": "Codes per the 2026 relief schedule",
@@ -334,13 +353,21 @@ class TestReasonsAndReferences:
         with pytest.raises(ValueError):
             qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"reason": {"confidence": 1.5}}}))
 
-    def test_correspondence_round_trips(self):
-        written = round_trip_crosswalk(crosswalk(steps={CATEGORISE: {"correspondence": REFERENCE}}))
-        assert written["actions"][CATEGORISE]["correspondence"] == REFERENCE
+    def test_correspondence_round_trips(self, held_reliefs):
+        written = round_trip_crosswalk(crosswalk(steps={CATEGORISE: CITING}, termList=PINNED))
+        assert written["actions"][CATEGORISE] | {"uuid": None} == CITING | {"uuid": None}
+
+    def test_correspondence_beside_terms_refused(self, held_reliefs):
+        with pytest.raises(ValueError, match="whyqd:correspondence-and-terms"):
+            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={CATEGORISE: {"correspondence": CITED}}, termList=PINNED))
 
     def test_correspondence_only_categorises(self):
         with pytest.raises(ValueError, match="whyqd:correspondence-not-categorise"):
-            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"correspondence": REFERENCE}}))
+            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"correspondence": PINNED}}))
+
+    def test_correspondence_needs_its_checksum(self):
+        with pytest.raises(ValueError, match="whyqd:correspondence-unpinned"):
+            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={CATEGORISE: {"correspondence": REFERENCE}}))
 
     def test_reference_needs_its_version(self):
         with pytest.raises(ValueError):
@@ -370,7 +397,8 @@ class TestReasonsAndReferences:
         "parts, key",
         [
             ({"steps": {RENAME: {"reason": REASON}}}, "reason"),
-            ({"steps": {CATEGORISE: {"correspondence": REFERENCE}}}, "correspondence"),
+            # A step citing a correspondence needs its field to cite a list, either refused first
+            ({"steps": {CATEGORISE: CITING}, "termList": PINNED}, "(?:correspondence|termList)"),
             ({"termList": PINNED}, "termList"),
             ({"code": "EPR"}, "code"),
             ({"iri": "https://example.org/reliefs/EPR"}, "iri"),

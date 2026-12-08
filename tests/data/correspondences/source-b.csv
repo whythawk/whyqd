@@ -1,0 +1,8 @@
+Track name,Feature type,Method,File format,Topic
+Gene models v2,Gene,BRAKER2 prediction,gff3,Data acquisition
+Coding genes v2,Protein-coding gene,BRAKER2 prediction,gff3,Data acquisition
+Transcripts v2,mRNA,BRAKER2 prediction,GTF,Data acquisition
+Exons v2,exon,genome annotation,GTF,Data acquisition
+Gene and transcript,gene/transcript,genome annotation,GFF3,Data acquisition
+Assembly gaps,assembly gap,genome annotation,BED,Data acquisition
+Repeats v2,repeat region,genome annotation,BED,Data acquisition

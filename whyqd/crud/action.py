@@ -1,21 +1,26 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
-from whyqd.dtypes import ExtensionKind, FieldType, TextOutput
+from whyqd.dtypes import ExtensionKind, FieldType, FindingKind, LabelGap, TextOutput
 from whyqd.models import (
     ActionScriptModel,
     CategoryStepModel,
+    CorrespondenceModel,
     ExtensionModel,
     FieldModel,
+    FindingModel,
+    MappingModel,
     MorphStepModel,
+    ReferenceModel,
     SchemaStepModel,
 )
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
+from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.extension import ExtensionParser
 from whyqd.parsers.morph import MorphParser
 from whyqd.parsers.script import SchemaPairParser, ScriptParser
@@ -66,9 +71,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
     ):
         super().__init__(ActionScriptModel)
         self.parser = ScriptParser()
+        self.cited = CorrespondenceParser()
         self.schema_source = None
         self.schema_destination = None
         self.uncrossed = set()
+        self.correspondences: dict[str, CorrespondenceModel] = {}
+        self.given: list[CorrespondenceModel] = []
+        self.fetch = False
         if schema_source and schema_destination:
             self.set_schema(schema_source=schema_source, schema_destination=schema_destination)
 
@@ -163,9 +172,152 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         """
         if isinstance(script, ActionScriptModel):
             self.fits(step=script)
-            script = script.script
+            steps = [self.parse(script=each) for each in self.expand(script=script)]
+            return steps[0]
         action = self.get_action(script=script)
         return self.get_action_parser(script=script, action=action).parse(script=script, action=action)
+
+    def cite(self, *, given: Iterable[CorrespondenceModel] = (), fetch: bool = False) -> None:
+        """The correspondences the steps may cite, looked among before the held copies, and whether to fetch one
+        neither given nor held."""
+        self.given = list(given)
+        self.fetch = fetch
+
+    def correspondence(self, *, reference: ReferenceModel) -> CorrespondenceModel:
+        """The correspondence a step cites, found once by its checksum, as `CorrespondenceParser.find` finds it."""
+        key = reference.checksum.checksumValue
+        if key not in self.correspondences:
+            self.correspondences[key] = self.cited.find(reference=reference, given=self.given, fetch=self.fetch)
+        return self.correspondences[key]
+
+    def steps(self) -> list[tuple[int, ActionScriptModel, str]]:
+        """Each step as it runs, by its place among the steps, from 0, with the step itself: its own script, or a
+        `CATEGORISE` citing a correspondence as the scripts `expand` gives it, each beside the cited step."""
+        return [
+            (place, script, each) for place, script in enumerate(self.get_all()) for each in self.expand(script=script)
+        ]
+
+    def expand(self, *, script: str | ActionScriptModel) -> list[str]:
+        """A step's scripts as it runs: itself, or, for a `CATEGORISE` citing a correspondence, one script for each
+        term the correspondence maps the source field's labels to, naming the term by its identifier and the labels
+        mapped to it. A label mapped to `sssom:NoTermFound` assigns nothing, so its rows take the destination's default,
+        or nothing; a label it does not cover halts the run (`TransformDefinition.conform`).
+
+        Raises:
+          ValueError: If the step writes terms beside its correspondence, the correspondence maps onto another list or
+            none of the source field's labels, or it maps one of them to several terms.
+        """
+        if not isinstance(script, ActionScriptModel):
+            return [script]
+        if script.correspondence is None:
+            return [script.script]
+        destination, source = self.cited_fields(script=script.script)
+        model = self.correspondence(reference=script.correspondence)
+        cited = script.correspondence.source
+        if destination.termList is None or model.object.checksum != destination.termList.checksum:
+            raise ValueError(
+                f"Step `{script.script}` cites correspondence `{cited}`, which maps onto another list than the one field "
+                f"`{destination.name}` cites. Cite one mapping onto that list. [whyqd:correspondence-mismatched]"
+            )
+        labels = [str(c.name) for c in (source.constraints.category if source.constraints else None) or []]
+        several = self.cited.gaps(model=model, labels=labels)[LabelGap.SEVERAL]
+        if several:
+            names = FindingModel.listed([f"`{label}`" for label in several])
+            raise ValueError(
+                f"Correspondence `{cited}` maps {names} of field `{source.name}` each to several terms, which no run "
+                f"can apply. Keep one term for each. [whyqd:correspondence-several]"
+            )
+        terms = {}
+        for mapping in model.mappings:
+            if mapping.subject in labels and mapping.target != MappingModel.NO_TERM:
+                terms.setdefault(mapping.target, []).append(mapping.subject)
+        if not any(mapping.subject in labels for mapping in model.mappings):
+            raise ValueError(
+                f"Correspondence `{cited}` maps none of the labels of field `{source.name}`, so step `{script.script}` "
+                "assigns nothing. Cite one mapping that field's labels. [whyqd:correspondence-mismatched]"
+            )
+        q, action = self.parser.QUOTE, self.get_action(script=script.script).name
+        return [
+            f"{action} {self.parser.DESTINATION} {q}{destination.name}{q}{self.parser.PARAMETER}{q}{term}{q} "
+            f"{self.parser.SOURCE} {q}{source.name}{q}{self.parser.PARAMETER}"
+            f"{self.parser.OPEN}{', '.join(f'{q}{label}{q}' for label in subjects)}{self.parser.CLOSE}"
+            for term, subjects in terms.items()
+        ]
+
+    def uncovered(self, *, df: pl.DataFrame) -> dict[int, dict[str, int]]:
+        """Each label a step citing a correspondence reads from its source column that the correspondence does not
+        cover, with the cells holding it, by the step's place among the steps, from 0; a step with none left out. A
+        label mapped to `sssom:NoTermFound` is covered, unmapped on purpose.
+
+        Parameters:
+          df: The source table, as a run reads it before any step.
+        """
+        found = {}
+        for place, script in enumerate(self.get_all()):
+            if script.correspondence is None:
+                continue
+            _, source = self.cited_fields(script=script.script)
+            labels = self.schema_source.fields.labels(name=source.name, terms=df)
+            model = self.correspondence(reference=script.correspondence)
+            if gapped := self.cited.gaps(model=model, labels=labels)[LabelGap.UNCOVERED]:
+                found[place] = {str(label): n for label, n in labels.items() if str(label) in gapped}
+        return found
+
+    def uncovered_findings(self, *, df: pl.DataFrame, places: list[int] | None = None) -> list[FindingModel]:
+        """A fault for each step citing a correspondence whose source column holds a label it does not cover, as
+        `uncovered` finds them: a run halts on one, as it cannot say what such a label is. Each step by the place
+        `places` gives it, where these steps are a copy's; by its own place otherwise."""
+        findings = []
+        for index, labels in self.uncovered(df=df).items():
+            place = places[index] if places else index
+            script = self.get_all()[index]
+            _, source = self.cited_fields(script=script.script)
+            names = FindingModel.listed([f"`{label}`" for label in labels])
+            cells = sum(labels.values())
+            findings.append(
+                FindingModel(
+                    code=LabelGap.UNCOVERED.value,
+                    kind=FindingKind.FAULT,
+                    message=f"Step {place} reads {names} in field `{source.name}`, {cells} cells, which correspondence "
+                    f"`{script.correspondence.source}` does not cover. Map each, as `CrosswalkDefinition.uncovered` lists "
+                    "them.",
+                    field=source.name,
+                    count=cells,
+                    step=place,
+                )
+            )
+        return findings
+
+    def cited_fields(self, *, script: str) -> tuple[FieldModel, FieldModel]:
+        """The destination and source fields a `CATEGORISE` citing a correspondence names, `> 'destination' <
+        'source'`, its names masked so one holding the grammar's marks cannot break the split.
+
+        Raises:
+          ValueError: If it writes a term or source terms beside its correspondence, or names a field its schema lacks.
+        """
+        action = self.get_action(script=script)
+        parser = self.get_action_parser(script=script, action=action)
+        masked, names = self.parser.masked(script=script, names=parser.names)
+        if self.parser.PARAMETER in masked:
+            raise ValueError(
+                f"Step `{script}` writes terms beside the correspondence it cites, which holds its terms. Write it as "
+                "`CATEGORISE > 'destination' < 'source'`. [whyqd:correspondence-and-terms]"
+            )
+        root = self.parser.get_split_terms(script=masked, by=self.parser.SOURCE)
+        head = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
+        if len(root) != 2 or len(head) != 2:
+            raise ValueError(
+                f"`{action.name}` citing a correspondence names its destination and source. Write it as "
+                "`CATEGORISE > 'destination' < 'source'`. [whyqd:script-form]"
+            )
+        literal = self.parser.get_literal
+        destination = parser.get_category_field(
+            term=literal(text=self.parser.unmasked(text=head[1], names=names)), is_source=False
+        )
+        source = parser.get_category_field(
+            term=literal(text=self.parser.unmasked(text=root[1], names=names)), is_source=True
+        )
+        return destination, source
 
     def fits(self, *, step: ActionScriptModel) -> None:
         """Refuse a step whose `policy` or `correspondence` does not suit its action: a policy only on an action
@@ -355,7 +507,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           The table.
         """
         for place, script in enumerate(self.get_all()):
-            df = self.transform(df=df, script=script)
+            for step in self.expand(script=script):
+                df = self.transform(df=df, script=step)
             if each:
                 each(place, script, df)
         return df

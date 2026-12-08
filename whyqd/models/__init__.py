@@ -27,3 +27,4 @@ from .schema import SchemaModel
 from .crosswalk import CrosswalkModel
 from .transform import TransformModel
 from .termlist import OriginModel, TermListModel
+from .correspondence import CorrespondenceModel, MappingModel
