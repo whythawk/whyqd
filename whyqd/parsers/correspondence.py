@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from whyqd.dtypes import FindingKind, LabelGap
+from whyqd.config.patterns import PythonPatterns
+from whyqd.dtypes import FindingKind, LabelGap, LabelMatch, LabelUnproposed
 from whyqd.models import (
     CategoryStepModel,
     ChecksumModel,
@@ -14,6 +15,7 @@ from whyqd.models import (
     MorphStepModel,
     ReasonModel,
     ReferenceModel,
+    RulesModel,
     SchemaStepModel,
 )
 from whyqd.parsers.cited import CitedParser
@@ -102,6 +104,63 @@ class CorrespondenceParser(CitedParser):
             elif len(targets) > 1:
                 found[LabelGap.SEVERAL][label] = targets
         return found
+
+    def propose(
+        self,
+        *,
+        model: CorrespondenceModel,
+        reference: ReferenceModel,
+        labels: Iterable[bool | str],
+        release: str,
+        match: LabelMatch,
+    ) -> tuple[CorrespondenceModel, dict[LabelUnproposed, list[str]]]:
+        """A proposal: a source's labels matched against a correspondence's subject labels, each at the first level of
+        normalisation, up to `match`, at which any subject matches it, and given that subject's predicate and object;
+        with the labels given none, by why. A mapping cites the correspondence by `reference` in its reason."""
+        levels = list(LabelMatch)[: list(LabelMatch).index(match) + 1]
+        subjects = {level: {} for level in levels}
+        for mapping in model.mappings:
+            if mapping.subjectLabel is None:
+                continue
+            for level in levels:
+                subjects[level].setdefault(self.normal(text=mapping.subjectLabel, match=level), []).append(mapping)
+        mappings, left = [], {why: [] for why in LabelUnproposed}
+        for label in dict.fromkeys(str(label) for label in labels):
+            for level in levels:
+                text = self.normal(text=label, match=level)
+                if found := subjects[level].get(text, []):
+                    break
+            objects = {(m.predicate, m.objectId, m.objectLabel): m for m in found}
+            if not objects:
+                left[LabelUnproposed.UNMATCHED].append(label)
+            elif len(objects) > 1:
+                left[LabelUnproposed.MIXED].append(label)
+            else:
+                matched = next(iter(objects.values()))
+                mappings.append(
+                    MappingModel(
+                        subjectLabel=label,
+                        predicate=matched.predicate,
+                        objectId=matched.objectId,
+                        objectLabel=matched.objectLabel,
+                        matchString=text,
+                        preprocessing=level.preprocessing,
+                        reason=ReasonModel(justification=MappingModel.LEXICAL, reference=reference),
+                    )
+                )
+        proposal = CorrespondenceModel(
+            name=f"{model.name} proposed", release=release, object=model.object, mappings=mappings
+        )
+        return proposal, left
+
+    def normal(self, *, text: str, match: LabelMatch) -> str:
+        """A label's text at a level of normalisation, as `LabelMatch` describes each."""
+        if match is LabelMatch.EXACT:
+            return text
+        text = RulesModel.normalised(text).casefold()
+        if match is LabelMatch.CASE:
+            return text
+        return " ".join(PythonPatterns.WORD.findall(text))
 
     def mapped(
         self,

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.core.base import BaseDefinition
-from whyqd.dtypes import FindingKind, LabelGap
+from whyqd.dtypes import FindingKind, LabelGap, LabelMatch, LabelUnproposed
 from whyqd.models import ChecksumModel, CorrespondenceModel, FindingModel, MappingModel, ReferenceModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 
@@ -44,6 +44,17 @@ class CorrespondenceDefinition(BaseDefinition):
         LabelGap.SEVERAL: (
             FindingKind.FAULT,
             "maps {names}{held} each to several objects, which no run can apply. Keep one object for each.",
+        ),
+    }
+    # Each kind of label a proposal gives no mapping, and what its message says, its labels and cells filled in
+    UNPROPOSED: ClassVar[dict[LabelUnproposed, tuple[FindingKind, str]]] = {
+        LabelUnproposed.UNMATCHED: (
+            FindingKind.FACT,
+            "has no subject matching {names}{held}, so none is proposed. Map each by hand.",
+        ),
+        LabelUnproposed.MIXED: (
+            FindingKind.WARNING,
+            "has subjects matching {names}{held} mapped to different objects, so none is proposed. Map each by hand.",
         ),
     }
 
@@ -143,18 +154,92 @@ class CorrespondenceDefinition(BaseDefinition):
               print(finding.code, finding.message)
           ```
         """
+        return self.findings(
+            name=self.model.name,
+            found=self.correspondences.gaps(model=self.model, labels=labels),
+            says=self.GAPS,
+            labels=labels,
+        )
+
+    def propose_model(
+        self,
+        *,
+        correspondence: CorrespondenceDefinition,
+        labels: dict[bool | str, int] | Iterable[bool | str],
+        release: str,
+        match: LabelMatch | str = LabelMatch.EXACT,
+        source: str | None = None,
+    ) -> list[FindingModel]:
+        """Propose mappings for a source's labels, or a schema's column names, from a correspondence given: each label
+        matched against its subject labels, as written, then case-folded, then by its words alone, punctuation and
+        blanks parting them, up to the level `match` declares, the first level at which any subject matches deciding. A matched label takes
+        that subject's predicate and object, `sssom:NoTermFound` among them, as a `semapv:LexicalMatching` mapping with
+        the text it matched on and the steps that text needed; a label whose matching subjects are mapped to different
+        objects is given none.
+
+        A proposal is evidence, never applied. Each mapping cites the correspondence given in `reason.reference`, which
+        a step categorising by a mapping taken from it cites too; a mapping taken is the wrangler's curation, its
+        `reason.justification` changed to say so.
+
+        Parameters:
+          correspondence: The correspondence to propose from, whose object the proposal maps onto.
+          labels: A source's labels, with their counts as `FieldsCRUD.labels` gives them, or without; or column names.
+          release: The proposal's version.
+          match: How far a label may be normalised to match, a `LabelMatch` or its value: `exact`, the default,
+            `case`, or `punctuation`.
+          source: Where the correspondence given is kept, where it is private, for its citation.
+
+        Raises:
+          ValueError: If the correspondence given has no IRI and no `source` is given.
+
+        Returns:
+          For each kind of label given no mapping, a finding listing them: one matching no subject, a fact; one whose
+          subjects disagree, a warning.
+
+        Examples:
+          ```python
+          import whyqd as qd
+
+          features = qd.CorrespondenceDefinition(source="lab-features-2026-12.correspondence")
+          labels = schema.fields.labels(name="Feature type", terms=df)
+          proposal = qd.CorrespondenceDefinition()
+          left = proposal.propose_model(
+              correspondence=features, labels=labels, release="2027-01", match="punctuation",
+              source="correspondences/lab-features.correspondence",
+          )
+          columns = proposal.propose_model(
+              correspondence=columns_before, labels=[field.name for field in schema.fields.get_all()], release="2027-01"
+          )
+          ```
+        """
+        given = correspondence.get
+        reference = self.correspondences.cite(model=given, source=source)
+        self.model, left = self.correspondences.propose(
+            model=given, reference=reference, labels=labels, release=release, match=LabelMatch(match)
+        )
+        return self.findings(name=given.name, found=left, says=self.UNPROPOSED, labels=labels)
+
+    def findings(
+        self,
+        *,
+        name: str,
+        found: dict[LabelGap | LabelUnproposed, Iterable[str]],
+        says: dict[LabelGap | LabelUnproposed, tuple[FindingKind, str]],
+        labels: dict[bool | str, int] | Iterable[bool | str],
+    ) -> list[FindingModel]:
+        """One finding for each kind of label found, its labels listed and, where `labels` has counts, their cells."""
         counts = labels if isinstance(labels, dict) else {}
-        found = []
-        for gap, gapped in self.correspondences.gaps(model=self.model, labels=labels).items():
-            if not gapped:
+        listed = []
+        for why, named in found.items():
+            if not named:
                 continue
-            kind, says = self.GAPS[gap]
-            names = FindingModel.listed([f"`{label}`" for label in gapped])
-            cells = sum(n for label, n in counts.items() if str(label) in gapped) if counts else None
+            kind, message = says[why]
+            names = FindingModel.listed([f"`{label}`" for label in named])
+            cells = sum(n for label, n in counts.items() if str(label) in named) if counts else None
             held = f", in {cells} cells" if cells else ""
-            message = f"Correspondence `{self.model.name}` {says.format(names=names, held=held)}"
-            found.append(FindingModel(code=gap.value, kind=kind, message=message, count=cells))
-        return found
+            message = f"Correspondence `{name}` {message.format(names=names, held=held)}"
+            listed.append(FindingModel(code=why.value, kind=kind, message=message, count=cells))
+        return listed
 
     @property
     def checksum(self) -> ChecksumModel:

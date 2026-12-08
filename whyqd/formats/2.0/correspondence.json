@@ -241,6 +241,15 @@
           "description": "The text a lexical match was made on, after preprocessing.",
           "title": "Matchstring"
         },
+        "preprocessing": {
+          "default": [],
+          "description": "How the subject's text was normalised before a lexical match, by SEMAPV term, for a proposal.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Preprocessing",
+          "type": "array"
+        },
         "reason": {
           "$ref": "#/$defs/ReasonModel",
           "description": "Why the mapping holds, by whom, and when."
@@ -488,15 +497,6 @@
     "object": {
       "$ref": "#/$defs/ReferenceModel",
       "description": "The term list, or destination schema, the subjects are mapped onto."
-    },
-    "preprocessing": {
-      "default": [],
-      "description": "How the subjects' text was normalised before a lexical match, by SEMAPV term, for a proposal.",
-      "items": {
-        "type": "string"
-      },
-      "title": "Preprocessing",
-      "type": "array"
     },
     "mappings": {
       "description": "The mappings, and no others.",
