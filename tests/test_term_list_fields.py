@@ -115,15 +115,15 @@ class TestResolved:
         assert written["fields"][1]["termList"]["checksum"] == lists["so"].checksum.model_dump()
 
     def test_held_copy_found_without_being_given(self, lists, tmp_path, monkeypatch):
-        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(tmp_path))
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(tmp_path))
         for term_list in lists.values():
             term_list.hold()
         schema = qd.SchemaDefinition(source=destination(lists))
         assert len(schema.get.fields[2].constraints.category) == len(lists["formats"].get.terms)
 
     def test_missing_list_refused(self, lists, monkeypatch):
-        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", "")
-        with pytest.raises(ValueError, match="whyqd:term-list-missing"):
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", "")
+        with pytest.raises(ValueError, match="whyqd:cited-missing"):
             qd.SchemaDefinition(source=destination(lists))
 
     def test_inline_categories_refused(self, lists):
@@ -214,7 +214,7 @@ class TestRecorded:
     def saved(self, lists, tmp_path, monkeypatch) -> dict:
         """A transform over the example saved, its lists held in a folder of their own."""
         held = tmp_path / "held"
-        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", str(held))
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(held))
         paths = {name: term_list.hold() for name, term_list in lists.items()}
         transform = output(crosswalk(lists, by_label("iri", "track_feature", "feature")))
         transform.save(directory=tmp_path, mimetype="parquet")
@@ -239,7 +239,7 @@ class TestRecorded:
         assert self.validate(saved)
 
     def test_validated_by_its_lists_given(self, lists, saved, monkeypatch):
-        monkeypatch.setattr("whyqd.parsers.termlist.settings.WHYQD_TERM_LISTS", "")
+        monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", "")
         assert self.validate(saved, term_lists=lists.values())
 
     def test_a_held_copy_changed_refused(self, saved):
@@ -247,12 +247,12 @@ class TestRecorded:
         changed = json.loads(path.read_text(encoding="utf-8"))
         changed["terms"][0]["label"] = "relabelled"
         path.write_text(json.dumps(changed), encoding="utf-8")
-        with pytest.raises(ValueError, match="whyqd:term-list-changed"):
+        with pytest.raises(ValueError, match="whyqd:cited-changed"):
             self.validate(saved)
 
     def test_a_held_copy_gone_refused(self, saved):
         saved["paths"]["formats"].unlink()
-        with pytest.raises(ValueError, match="whyqd:term-list-missing"):
+        with pytest.raises(ValueError, match="whyqd:cited-missing"):
             self.validate(saved)
 
     def test_a_record_edited_refused(self, saved):

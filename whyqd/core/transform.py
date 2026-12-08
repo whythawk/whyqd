@@ -6,10 +6,18 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
 
-from whyqd.dtypes import ChecksumContent, ConformanceFinding, ExtensionKind, FieldType, FindingKind, MimeType
+from whyqd.dtypes import (
+    ChecksumContent,
+    ConformanceFinding,
+    ExtensionKind,
+    FieldType,
+    FindingKind,
+    MimeType,
+)
 from whyqd.models import (
     ActionScriptModel,
     CategoryStepModel,
+    CorrespondenceModel,
     CrosswalkModel,
     DataSourceModel,
     FieldModel,
@@ -25,6 +33,7 @@ from whyqd.models import (
 from whyqd.models.utc import UtcParser
 from whyqd.core import CrosswalkDefinition
 from whyqd.core.termlist import TermListDefinition
+from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.base import BaseDefinition
 from whyqd.config.settings import settings
 
@@ -74,6 +83,7 @@ class TransformDefinition(BaseDefinition):
         crosswalk: CrosswalkDefinition | CrosswalkModel | dict | Path | str | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
     ) -> None:
         super().__init__(model_name="transform")
@@ -82,7 +92,14 @@ class TransformDefinition(BaseDefinition):
         self.report = None
         self.crosswalk = CrosswalkDefinition()
         self.utc = UtcParser()
-        self.set(transform=transform, crosswalk=crosswalk, data_source=data_source, term_lists=term_lists, fetch=fetch)
+        self.set(
+            transform=transform,
+            crosswalk=crosswalk,
+            data_source=data_source,
+            term_lists=term_lists,
+            correspondences=correspondences,
+            fetch=fetch,
+        )
         self.destination_mimetype = settings.WHYQD_DEFAULT_MIMETYPE
         self.destination_path = Path(settings.WHYQD_DIRECTORY)
 
@@ -102,6 +119,7 @@ class TransformDefinition(BaseDefinition):
         crosswalk: CrosswalkDefinition | CrosswalkModel | dict | Path | str | None = None,
         data_source: DataSourceModel | dict | Path | str | None = None,
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
     ) -> None:
         """Update or create the transform.
@@ -111,8 +129,10 @@ class TransformDefinition(BaseDefinition):
           crosswalk: A definition, or a dictionary conforming to the CrosswalkModel, or a path to a saved definition.
           data_source: Path to a tabular data source, or a dictionary conforming to a data source model.
           term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
-          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
+          correspondences: Correspondences the crosswalk's steps may cite, looked among before the held copies.
+          fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
         """
+        cited = {"term_lists": term_lists, "correspondences": correspondences, "fetch": fetch}
         self.model = self.definitions.build(kind=TransformModel, source=transform, model=self.model)
         # And update the original data
         # https://fastapi.tiangolo.com/tutorial/body-updates/#partial-updates-with-patch
@@ -125,12 +145,12 @@ class TransformDefinition(BaseDefinition):
                 self.data_source = self.definitions.build(kind=DataSourceModel, source=data_source)
             self.model.dataSource = self.data_source
         if self.model.crosswalk and not crosswalk:
-            self.crosswalk.set(crosswalk=self.model.crosswalk, term_lists=term_lists, fetch=fetch)
+            self.crosswalk.set(crosswalk=self.model.crosswalk, **cited)
         elif crosswalk:
             if isinstance(crosswalk, CrosswalkDefinition):
                 self.crosswalk = crosswalk
             else:
-                self.crosswalk.set(crosswalk=crosswalk, term_lists=term_lists, fetch=fetch)
+                self.crosswalk.set(crosswalk=crosswalk, **cited)
             self.model.crosswalk = self.crosswalk.get
 
     def process(self, *, strict: bool = False) -> None:
@@ -163,13 +183,14 @@ class TransformDefinition(BaseDefinition):
         self.model.ended = self.utc.now()
 
     def cited(self) -> list[ReferenceModel]:
-        """Each term list a field of either schema cites, once, in the order the fields name them: the lists a run
-        reads, each pinned by its checksum."""
+        """Each term list a field of either schema cites, once, in the order the fields name them, then each
+        correspondence a step cites, in the order of the steps: what a run reads, each pinned by its checksum."""
         fields = [*self.crosswalk.schema_source.fields.get_all(), *self.crosswalk.schema_destination.fields.get_all()]
+        cited = [field.termList for field in fields if field.termList is not None]
+        cited += [step.correspondence for step in self.crosswalk.crud.get_all() if step.correspondence is not None]
         citations = {}
-        for field in fields:
-            if field.termList is not None:
-                citations.setdefault(field.termList.checksum.checksumValue, field.termList)
+        for reference in cited:
+            citations.setdefault(reference.checksum.checksumValue, reference)
         return list(citations.values())
 
     def ran(self) -> list[UsedExtensionModel]:
@@ -443,7 +464,7 @@ class TransformDefinition(BaseDefinition):
         """Warn where a step assigns a term its field's list has retired, naming what replaces it or what to consider
         instead; a fault under `strict`. The version cited holds the term, so assigning it is not wrong, only dated."""
         destination = self.crosswalk.schema_destination
-        for script in self.crosswalk.crud.get_all():
+        for _, _, script in self.crosswalk.crud.steps():
             step = self.crosswalk.crud.parse(script=script)
             if not isinstance(step, CategoryStepModel) or step.category is None:
                 continue
@@ -511,11 +532,13 @@ class TransformDefinition(BaseDefinition):
         data_source: DataSourceModel | dict | Path | str | None = None,
         mimetype_source: str | MimeType | None = None,
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
     ) -> bool:
-        """Verify a transform: the term lists it records are those its crosswalk cites, its source is the file it was
-        built from, its output is the file it saved, and running its crosswalk again on the source builds that output.
-        Each list is found by the checksum cited, so a held copy changed or gone is refused as the transform loads.
+        """Verify a transform: the term lists and correspondences it records are those its crosswalk cites, its source
+        is the file it was built from, its output is the file it saved, and running its crosswalk again on the source
+        builds that output. Each is found by the checksum cited, so a held copy changed or gone is refused as the
+        transform loads.
 
         The output is the file saved by its byte hash, or, for CSV and XLSX, by its cells (`fp0`), with a warning. Run
         again, the output is written in the same format and compared: Parquet and Feather by their typed values, CSV and
@@ -530,18 +553,19 @@ class TransformDefinition(BaseDefinition):
             or the path of the same file elsewhere.
           mimetype_source: For a source given by path, its format, where it differs from the stored one.
           term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
-          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
+          correspondences: Correspondences the crosswalk's steps may cite, looked among before the held copies.
+          fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
 
         Raises:
           ImportError: For an output saved by 1.x, if the `verify-1x` extra is not installed.
-          ValueError: If a cited list is not found, or differs from the copy cited; the lists recorded are not those
-            cited; the source or the output is not the file the transform used or saved; or the run builds another
-            output.
+          ValueError: If a cited list or correspondence is not found, or differs from the copy cited; those recorded
+            are not those cited; the source or the output is not the file the transform used or saved; or the run
+            builds another output.
 
         Returns:
           A boolean `True` on successful validation.
         """
-        self.set(transform=transform, term_lists=term_lists, fetch=fetch)
+        self.set(transform=transform, term_lists=term_lists, correspondences=correspondences, fetch=fetch)
         listed = {reference.model_dump_json() for reference in self.model.references}
         if listed != {reference.model_dump_json() for reference in self.cited()}:
             raise ValueError(

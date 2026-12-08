@@ -60,7 +60,11 @@ class OntologyParser:
     DC: ClassVar[str] = "http://purl.org/dc/elements/1.1/"
     OBO: ClassVar[str] = "http://purl.obolibrary.org/obo/"
     OBO_IN_OWL: ClassVar[str] = "http://www.geneontology.org/formats/oboInOwl#"
-    VERSION: ClassVar[tuple[str, ...]] = (f"{OWL}versionInfo", "http://usefulinc.com/ns/doap#Version", f"{OWL}versionIRI")
+    VERSION: ClassVar[tuple[str, ...]] = (
+        f"{OWL}versionInfo",
+        "http://usefulinc.com/ns/doap#Version",
+        f"{OWL}versionIRI",
+    )
     TITLE: ClassVar[tuple[str, ...]] = (f"{DCTERMS}title", f"{DC}title", f"{SKOS}prefLabel", f"{RDFS}label")
     DESCRIPTION: ClassVar[tuple[str, ...]] = (
         f"{DCTERMS}description",
@@ -163,7 +167,9 @@ class OntologyParser:
             return URIRef(iri)
         if len(found) != 1:
             kinds = "concept schemes" if is_skos else "ontologies"
-            states = f"{len(found)} {kinds}, {FindingModel.listed([f'`{f}`' for f in found])}" if found else f"no {kinds}"
+            states = (
+                f"{len(found)} {kinds}, {FindingModel.listed([f'`{f}`' for f in found])}" if found else f"no {kinds}"
+            )
             raise ValueError(
                 f"`{filename}` states {states}, so which list it holds is unsaid. Name it by `iri`. "
                 "[whyqd:term-list-scheme]"

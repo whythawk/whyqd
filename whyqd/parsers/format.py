@@ -12,6 +12,7 @@ from whyqd.config.settings import settings
 from whyqd.dtypes import ChecksumContent, FieldFamilies, FieldType
 from whyqd.models import (
     CategoryModel,
+    CorrespondenceModel,
     CrosswalkModel,
     DataSourceModel,
     PolicyModel,
@@ -74,9 +75,10 @@ class FormatParser:
         "datasource": DataSourceModel,
         "transform": TransformModel,
         "termlist": TermListModel,
+        "correspondence": CorrespondenceModel,
     }
     # Kinds no 1.x definition can be, so neither saved as 1.x nor given a 1.x JSON Schema
-    CURRENT_ONLY = ("termlist",)
+    CURRENT_ONLY = ("termlist", "correspondence")
     JSON_SCHEMAS = Path(__file__).resolve().parents[1] / "formats"
     JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
     JSON_SCHEMA_ROOT = "https://w3id.org/whyqd/formats"
@@ -152,7 +154,9 @@ class FormatParser:
         written = self.drop_listed_terms(written)
         if version == settings.FORMAT_1X:
             if kind := next((k for k in self.CURRENT_ONLY if isinstance(model, self.KINDS[k])), None):
-                raise ValueError(f"A `{kind}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}")
+                raise ValueError(
+                    f"A `{kind}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}"
+                )
             return self.downgrade(written)
         return {self.KEY: version} | self.name_schemas(self.drop_empty_attributes(written))
 

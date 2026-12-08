@@ -52,6 +52,8 @@ nav:
   - CrosswalkDefinition: api/crosswalk.md
   - CRUDAction: api/action.md
   - TransformDefinition: api/transform.md
+  - TermListDefinition: api/termlist.md
+  - CorrespondenceDefinition: api/correspondence.md
   - BaseDefinition: api/base.md
   - CRUDBase: api/basecrud.md
 - Actions API:
