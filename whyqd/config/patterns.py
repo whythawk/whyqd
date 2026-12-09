@@ -212,5 +212,7 @@ class JsonSchemaPatterns:
 
     # An extension type's name, beginning `ext_` in any case, as `ExtensionModel.PREFIX` sets it
     EXTENSION: ClassVar[str] = "^[eE][xX][tT]_"
+    # A currency's code in ISO 4217's shape, three capital letters; whyqd checks the code against its list
+    CURRENCY: ClassVar[str] = "^[A-Z]{3}$"
     # A language tag, as `PythonPatterns.LANGUAGE_TAG` reads one; the grammar needs no flag, so both engines read it alike
     LANGUAGE_TAG: ClassVar[str] = PythonPatterns.LANGUAGE_TAG.pattern

@@ -4,6 +4,7 @@ import warnings
 from pydantic import ConfigDict, BaseModel, Field, ValidationInfo, WithJsonSchema, field_validator, model_validator
 from typing import Annotated, Optional, Union
 
+from whyqd.config.currencies import CurrencyCodes
 from whyqd.config.patterns import JsonSchemaPatterns
 from whyqd.models.constraints import ConstraintsModel
 from whyqd.models.extension import ExtensionModel
@@ -15,6 +16,7 @@ from whyqd.models.text import Text
 from whyqd.dtypes import FieldFamilies, FieldType, TermValue
 
 ExtensionTypeName = Annotated[str, WithJsonSchema({"type": "string", "pattern": JsonSchemaPatterns.EXTENSION})]
+CurrencyCode = Annotated[str, WithJsonSchema({"type": "string", "pattern": JsonSchemaPatterns.CURRENCY})]
 
 
 class FieldModel(BaseModel):
@@ -40,6 +42,11 @@ class FieldModel(BaseModel):
         "`time`; `string` where none is given.",
     )
     example: Optional[str] = Field(None, description="An example value, as a string, for the field.")
+    currency: Optional[CurrencyCode] = Field(
+        None,
+        description="The currency the field's amounts are in, by its ISO 4217 code, such as `GBP`, on a `number` or "
+        "`integer` field or a `list` of either. It says what the values mean, and converts or reads nothing.",
+    )
     constraints: Optional[ConstraintsModel] = Field(
         None, description="A set of optional constraints to define the field."
     )
@@ -123,6 +130,24 @@ class FieldModel(BaseModel):
             raise ValueError(
                 f"Field `{self.name}` sets `termValue` with no `termList`, whose terms it would write. Remove it, or "
                 "cite a term list. [whyqd:term-value-no-list]"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def currency_fits(self) -> FieldModel:
+        if self.currency is None:
+            return self
+        if self.currency not in CurrencyCodes.codes():
+            raise ValueError(
+                f"Field `{self.name}` states the currency `{self.currency}`, which is not an ISO 4217 code. Write one "
+                "such as `GBP` or `EUR`. [whyqd:currency-unknown]"
+            )
+        amounts = self.itemType if self.dtype == FieldType.LIST.value else self.dtype
+        if amounts not in FieldFamilies.NUMBERS:
+            raise ValueError(
+                f"Field `{self.name}` is `{self.dtype}`, which holds no amount for `currency` to name. Remove it, or "
+                f"make the field a `{FieldType.NUMBER.value}`, an `{FieldType.INTEGER.value}`, or a "
+                f"`{FieldType.LIST.value}` of either. [whyqd:currency-type]"
             )
         return self
 

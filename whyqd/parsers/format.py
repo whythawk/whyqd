@@ -256,7 +256,8 @@ class FormatParser:
 
     def downgrade_field(self, field: dict) -> None:
         """Write a field's type and bounds as 1.x names them, refusing a time of day, which 1.x's `time` is not, a list
-        of anything but text, a length on anything but a string, and a category with a `title`, which 1.x's lack."""
+        of anything but text, a length on anything but a string, a category with a `title`, and a field's `currency`,
+        which 1.x's lack."""
         name, kind = field.get("name"), field.get("type")
         constraints = field.get("constraints") or {}
         categories = constraints.get("enum", []) + [d for d in [constraints.get("default")] if isinstance(d, dict)]
@@ -264,6 +265,10 @@ class FormatParser:
             raise ValueError(
                 f"Category `{titled}` of field `{name}` has a `title`, which 1.x cannot hold. Save in format 2.0. "
                 f"{self.REFUSED_1X}"
+            )
+        if "currency" in field:
+            raise ValueError(
+                f"Field `{name}` states its `currency`, which 1.x cannot hold. Save in format 2.0. {self.REFUSED_1X}"
             )
         if kind == FieldType.LIST.value:
             if field.pop("itemType", FieldType.STRING.value) != FieldType.STRING.value:

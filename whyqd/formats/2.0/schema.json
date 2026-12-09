@@ -565,6 +565,20 @@
           "description": "An example value, as a string, for the field.",
           "title": "Example"
         },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The currency the field's amounts are in, by its ISO 4217 code, such as `GBP`, on a `number` or `integer` field or a `list` of either. It says what the values mean, and converts or reads nothing.",
+          "title": "Currency"
+        },
         "constraints": {
           "anyOf": [
             {

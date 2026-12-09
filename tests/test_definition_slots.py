@@ -487,6 +487,36 @@ class TestText:
         assert "Test Schema" in qd.SchemaDefinition(source=SCHEMA).get_json(format="1.x")
 
 
+def with_currency(currency: str, **typed) -> dict:
+    """The stored schema with its first field typed as `typed` and stating `currency`."""
+    model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
+    model["fields"][0] |= {"type": "number"} | typed | {"currency": currency}
+    return model
+
+
+class TestCurrency:
+    @pytest.mark.parametrize(
+        "typed", [{"type": "number"}, {"type": "integer"}, {"type": "list", "itemType": "number"}]
+    )
+    def test_round_trips_on_amounts(self, typed):
+        written = round_trip(qd.SchemaDefinition, with_currency("GBP", **typed))
+        assert written["fields"][0]["currency"] == "GBP"
+
+    @pytest.mark.parametrize("code", ["GPB", "gbp", "£", "POUND"])
+    def test_unlisted_code_refused(self, code):
+        with pytest.raises(ValueError, match=r"\[whyqd:currency-unknown\]"):
+            qd.SchemaDefinition(source=with_currency(code))
+
+    @pytest.mark.parametrize("typed", [{"type": "string"}, {"type": "date"}, {"type": "list", "itemType": "string"}])
+    def test_a_field_of_no_amounts_refused(self, typed):
+        with pytest.raises(ValueError, match=r"\[whyqd:currency-type\]"):
+            qd.SchemaDefinition(source=with_currency("GBP", **typed))
+
+    def test_1x_save_refused(self):
+        with pytest.raises(ValueError, match=r"states its `currency`.*1\.x cannot hold"):
+            qd.SchemaDefinition(source=with_currency("EUR")).get_json(format="1.x")
+
+
 @pytest.fixture(scope="module")
 def transform() -> qd.TransformDefinition:
     before = datetime.now(timezone.utc)

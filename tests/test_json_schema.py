@@ -203,6 +203,12 @@ class TestStoredDefinitions:
         crosswalk["schemaDestination"]["fields"][slots.CATEGORY]["constraints"]["enum"][0]["title"] = slots.TITLES
         assert errors("crosswalk", json.loads(qd.CrosswalkDefinition(crosswalk=crosswalk).get_json())) == []
 
+    def test_a_currency_valid(self):
+        written = json.loads(qd.SchemaDefinition(source=slots.with_currency("GBP")).get_json())
+        assert errors("schema", written) == []
+        written["fields"][0]["currency"] = "gbp"
+        assert errors("schema", written)
+
     def test_a_malformed_language_tag_fails(self):
         written = json.loads(qd.SchemaDefinition(source=DIRECTORY / "test_schema.schema").get_json())
         assert errors("schema", written | {"title": {"en_GB": "Rates"}})
