@@ -1045,6 +1045,19 @@
       "title": "Name",
       "type": "string"
     },
+    "iri": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The schema's IRI, where it is published; absent if private. Each field's IRI is the schema's, then `#` and the field's name.",
+      "title": "Iri"
+    },
     "title": {
       "anyOf": [
         {

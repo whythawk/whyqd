@@ -17,6 +17,7 @@ from whyqd.models import (
     CorrespondenceModel,
     CrosswalkModel,
     DialectModel,
+    MappingModel,
     RulesModel,
     SchemaModel,
 )
@@ -52,6 +53,8 @@ def every_key() -> set[str]:
         pytest.param(FormatParser.LENGTHS.values(), ConstraintsModel, id="FormatParser.LENGTHS values"),
         pytest.param(CategoryModel.IDENTITY, CategoryModel, id="CategoryModel.IDENTITY"),
         pytest.param(CorrespondenceModel.BOOKKEEPING, CorrespondenceModel, id="CorrespondenceModel.BOOKKEEPING"),
+        pytest.param(MappingModel.CODES.keys(), MappingModel, id="MappingModel.CODES keys"),
+        pytest.param(MappingModel.CODES.values(), MappingModel, id="MappingModel.CODES values"),
         pytest.param(RulesModel.NUMBER, RulesModel, id="RulesModel.NUMBER"),
         pytest.param(RulesModel.UNWHOLE, RulesModel, id="RulesModel.UNWHOLE"),
         pytest.param(RulesModel.TEMPORAL, RulesModel, id="RulesModel.TEMPORAL"),
