@@ -67,6 +67,8 @@ class FormatParser:
         "iri",
         "termValue",
     )
+    # Text for people, which 2.0 lets be written in several languages
+    TEXTS = ("title", "description")
     LENGTHS = {"minimum": "minLength", "maximum": "maxLength"}
     VALUES = {v: k for k, v in LENGTHS.items()}
     KINDS = {
@@ -206,11 +208,17 @@ class FormatParser:
         if value.get("type") == FieldType.DATE.value and value.get("policy") == PolicyModel.USDATE:
             value.pop("policy")
             value["type"] = FieldType.USDATE.value
+        where = value.get("name") or value.get("path") or "a field’s constraints"
         for key in self.NEW:
             if key in value:
-                where = value.get("name") or value.get("path") or "a field’s constraints"
                 raise ValueError(
                     f"`{key}` on `{where}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}"
+                )
+        for key in self.TEXTS:
+            if isinstance(value.get(key), dict):
+                raise ValueError(
+                    f"`{key}` on `{where}` is in several languages, which 1.x cannot hold. Save in format 2.0. "
+                    f"{self.REFUSED_1X}"
                 )
         if isinstance(value.get("updated"), str):
             value["updated"] = value["updated"].removesuffix(settings.UTC_DESIGNATOR)
@@ -248,8 +256,15 @@ class FormatParser:
 
     def downgrade_field(self, field: dict) -> None:
         """Write a field's type and bounds as 1.x names them, refusing a time of day, which 1.x's `time` is not, a list
-        of anything but text, and a length on anything but a string."""
+        of anything but text, a length on anything but a string, and a category with a `title`, which 1.x's lack."""
         name, kind = field.get("name"), field.get("type")
+        constraints = field.get("constraints") or {}
+        categories = constraints.get("enum", []) + [d for d in [constraints.get("default")] if isinstance(d, dict)]
+        if titled := next((c["name"] for c in categories if "title" in c), None):
+            raise ValueError(
+                f"Category `{titled}` of field `{name}` has a `title`, which 1.x cannot hold. Save in format 2.0. "
+                f"{self.REFUSED_1X}"
+            )
         if kind == FieldType.LIST.value:
             if field.pop("itemType", FieldType.STRING.value) != FieldType.STRING.value:
                 raise ValueError(
@@ -264,7 +279,6 @@ class FormatParser:
             )
         if kind == FieldType.DURATION.value:
             field["type"] = FieldType.TIME.value
-        constraints = field.get("constraints") or {}
         if not any(k in constraints for k in self.VALUES):
             return
         if kind != FieldType.STRING.value:

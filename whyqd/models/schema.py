@@ -9,6 +9,7 @@ from whyqd.models.extension import ExtensionModel
 from whyqd.models.fields import FieldModel
 from whyqd.models.identifier import DefinitionName, Identifier
 from whyqd.models.report import FindingModel
+from whyqd.models.text import Text
 from whyqd.models.version import VersionModel
 
 
@@ -21,13 +22,13 @@ class SchemaModel(BaseModel):
         ...,
         description="Machine-readable term to address this schema: trimmed, lower case, its spaces underscores.",
     )
-    title: Optional[str] = Field(None, description="A human-readable version of the schema name.")
+    title: Optional[Text] = Field(None, description="A human-readable version of the schema name.")
     release: Optional[str] = Field(
         None,
         description="A name for this copy of the schema, for people, such as `2026 relief categories`. It orders "
         "nothing: the edit history's latest `updated` says which copy came first.",
     )
-    description: Optional[str] = Field(
+    description: Optional[Text] = Field(
         None,
         description="A complete description of the schema. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
     )

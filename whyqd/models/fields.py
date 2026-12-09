@@ -11,6 +11,7 @@ from whyqd.models.identifier import Identifier
 from whyqd.models.policy import PolicyModel
 from whyqd.models.reference import ReferenceModel
 from whyqd.models.report import FindingModel
+from whyqd.models.text import Text
 from whyqd.dtypes import FieldFamilies, FieldType, TermValue
 
 ExtensionTypeName = Annotated[str, WithJsonSchema({"type": "string", "pattern": JsonSchemaPatterns.EXTENSION})]
@@ -26,8 +27,8 @@ class FieldModel(BaseModel):
         ...,
         description="Defined exactly as it appears in the source data. By convention, it should be a machine-readable term to uniquely address this field. Should not have spaces. CamelCase or snake_case for preference.",
     )
-    title: Optional[str] = Field(None, description="A human-readable version of the field name.")
-    description: Optional[str] = Field(None, description="A description for the field.")
+    title: Optional[Text] = Field(None, description="A human-readable version of the field name.")
+    description: Optional[Text] = Field(None, description="A description for the field.")
     dtype: Union[FieldType, ExtensionTypeName] = Field(
         ...,
         alias="type",
