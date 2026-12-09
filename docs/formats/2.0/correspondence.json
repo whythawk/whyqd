@@ -1,0 +1,590 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://w3id.org/whyqd/formats/2.0/correspondence.json",
+  "description": "A whyqd correspondence as whyqd saves it in format 2.0, generated from its models.",
+  "$defs": {
+    "ChecksumContent": {
+      "description": "What a checksum hashed. The algorithm is named beside it, as SPDX names it.",
+      "enum": [
+        "table-1x",
+        "fp0",
+        "bytes",
+        "definition"
+      ],
+      "title": "ChecksumContent",
+      "type": "string"
+    },
+    "ChecksumModel": {
+      "description": "A checksum in SPDX's shape, `algorithm` and `checksumValue`, with what it hashed.",
+      "properties": {
+        "algorithm": {
+          "description": "SPDX's name for the hash algorithm, such as `BLAKE2b-512`.",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "checksumValue": {
+          "description": "The digest, in lowercase hexadecimal.",
+          "title": "Checksumvalue",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/ChecksumContent",
+          "description": "What was hashed."
+        }
+      },
+      "required": [
+        "algorithm",
+        "checksumValue",
+        "content"
+      ],
+      "title": "ChecksumModel",
+      "type": "object"
+    },
+    "CitationModel": {
+      "description": "BibTeX model for citations.\n\nhttps://www.bibtex.com/format/\n\nIncludes some non-standard fields.",
+      "properties": {
+        "author": {
+          "description": "The name(s) of the author(s) (in the case of more than one author, separated by `and`).",
+          "title": "Author",
+          "type": "string"
+        },
+        "title": {
+          "description": "The title of the work.",
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field.",
+          "title": "Url"
+        },
+        "publisher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The publisher's name.",
+          "title": "Publisher"
+        },
+        "institution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The institution that was involved in the publishing, but not necessarily the publisher.",
+          "title": "Institution"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link.",
+          "title": "Doi"
+        },
+        "month": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation.",
+          "title": "Month"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The year of publication (or, if unpublished, the year of creation).",
+          "title": "Year"
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The terms under which the associated resource are licenced for reuse.",
+          "title": "Licence"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Miscellaneous extra information.",
+          "title": "Note"
+        }
+      },
+      "required": [
+        "author",
+        "title"
+      ],
+      "title": "CitationModel",
+      "type": "object"
+    },
+    "MappingModel": {
+      "description": "One mapping of a correspondence, as an [SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)\nmapping describes it, in whyqd's keys: its subject, a source's label or a term; how the two relate; its object, a\nterm, a destination field by name, or `sssom:NoTermFound` where the subject deliberately maps to nothing; and why.\n\nA source's raw label is SSSOM's literal mapping, its subject a label with no identifier. A term is named by its IRI\nwhere it has one (`subjectId`, `objectId`), and by its code where its list is private (`subjectCode`, `objectCode`),\nsince a code read as an identifier would be taken for a path by whoever reads the correspondence as linked data.\n**Each side is named once**, by one of the three, so a label never sits beside an identifier with a meaning only\nsome readers give it; a term's labels are in the term list the correspondence cites.",
+      "properties": {
+        "subjectLabel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subject's label, a source's own where it has no identifier.",
+          "title": "Subjectlabel"
+        },
+        "subjectId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subject's IRI.",
+          "title": "Subjectid"
+        },
+        "subjectCode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subject's code, where its list is private.",
+          "title": "Subjectcode"
+        },
+        "predicate": {
+          "default": "skos:exactMatch",
+          "description": "How the subject relates to the object, a SKOS mapping property or another.",
+          "title": "Predicate",
+          "type": "string"
+        },
+        "objectId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The object's IRI, a destination field's among them, or `sssom:NoTermFound` where it has none.",
+          "title": "Objectid"
+        },
+        "objectCode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The object's code, where its list is private.",
+          "title": "Objectcode"
+        },
+        "objectLabel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The object's label; a destination field's name, as its object, where its schema has no IRI.",
+          "title": "Objectlabel"
+        },
+        "matchString": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The text a lexical match was made on, after preprocessing.",
+          "title": "Matchstring"
+        },
+        "preprocessing": {
+          "default": [],
+          "description": "How the subject's text was normalised before a lexical match, by SEMAPV term, for a proposal.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Preprocessing",
+          "type": "array"
+        },
+        "reason": {
+          "$ref": "#/$defs/ReasonModel",
+          "description": "Why the mapping holds, by whom, and when."
+        }
+      },
+      "title": "MappingModel",
+      "type": "object"
+    },
+    "ReasonModel": {
+      "description": "Why a crosswalk step holds, in the terms of an SSSOM mapping's justification\n([SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nIt covers every mapping in its step.\n\nThe justification is a term from the\n[Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/), recording whether a\nperson or a tool made the judgement: `semapv:ManualMappingCuration` for a wrangler's own, `semapv:MappingReview`\nfor a check of someone else's.",
+      "properties": {
+        "justification": {
+          "default": "semapv:ManualMappingCuration",
+          "description": "How the mapping was justified.",
+          "title": "Justification",
+          "type": "string"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The reason, in words.",
+          "title": "Comment"
+        },
+        "author": {
+          "default": [],
+          "description": "Who made the mapping, by name or identifier.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Author",
+          "type": "array"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the mapping was made.",
+          "title": "Date"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How sure the author is, from 0 to 1.",
+          "title": "Confidence"
+        },
+        "seeAlso": {
+          "default": [],
+          "description": "Where more can be read, by URI.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Seealso",
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The versioned source the mapping relies on."
+        }
+      },
+      "title": "ReasonModel",
+      "type": "object"
+    },
+    "ReferenceModel": {
+      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason cites.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a citation whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
+      "properties": {
+        "source": {
+          "description": "The source's IRI, or its path where it is private.",
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version relied on.",
+          "title": "Version",
+          "type": "string"
+        },
+        "checksum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChecksumModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The checksum of the copy relied on, its `definition` content; required on a `termList`."
+        }
+      },
+      "required": [
+        "source",
+        "version"
+      ],
+      "title": "ReferenceModel",
+      "type": "object"
+    },
+    "VersionModel": {
+      "description": "One entry in a definition's history: who changed it, what they did, and when.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the person who modified the schema or method.",
+          "title": "Name"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what was done in this version.",
+          "title": "Description"
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When this version was made, in UTC.",
+          "title": "Updated"
+        }
+      },
+      "title": "VersionModel",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "@context": {
+      "const": "https://w3id.org/whyqd/formats/2.0/context.jsonld",
+      "description": "whyqd's JSON-LD context for the format."
+    },
+    "formatVersion": {
+      "const": "2.0"
+    },
+    "uuid": {
+      "description": "Automatically generated unique identity for the correspondence.",
+      "format": "uuid",
+      "title": "Uuid",
+      "type": "string"
+    },
+    "name": {
+      "description": "Machine-readable term to address this correspondence: trimmed, lower case, its spaces underscores.",
+      "title": "Name",
+      "type": "string"
+    },
+    "iri": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The correspondence's IRI, where it is published; absent if private.",
+      "title": "Iri"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A human-readable name for the correspondence.",
+      "title": "Title"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What the correspondence maps, and for what.",
+      "title": "Description"
+    },
+    "release": {
+      "description": "The correspondence's version, which a citation names, such as `2026-04`.",
+      "title": "Release",
+      "type": "string"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReferenceModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The list whose terms are mapped; absent where the subjects are a source's own labels."
+    },
+    "object": {
+      "$ref": "#/$defs/ReferenceModel",
+      "description": "The term list, or destination schema, the subjects are mapped onto."
+    },
+    "mappings": {
+      "description": "The mappings, and no others.",
+      "items": {
+        "$ref": "#/$defs/MappingModel"
+      },
+      "title": "Mappings",
+      "type": "array"
+    },
+    "citation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CitationModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optional full citation for the correspondence."
+    },
+    "version": {
+      "default": [],
+      "description": "Version and update history for the definition.",
+      "items": {
+        "$ref": "#/$defs/VersionModel"
+      },
+      "title": "Version",
+      "type": "array"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "name",
+    "release",
+    "object",
+    "mappings"
+  ],
+  "title": "CorrespondenceModel",
+  "type": "object"
+}
