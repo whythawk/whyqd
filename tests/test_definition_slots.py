@@ -455,7 +455,17 @@ class TestText:
 
     @pytest.mark.parametrize(
         "tag",
-        ["en", "EN-gb", "zh-Hant-TW", "es-419", "de-CH-1901", "sl-rozaj-biske", "en-US-x-twain", "x-local", "i-klingon"],
+        [
+            "en",
+            "EN-gb",
+            "zh-Hant-TW",
+            "es-419",
+            "de-CH-1901",
+            "sl-rozaj-biske",
+            "en-US-x-twain",
+            "x-local",
+            "i-klingon",
+        ],
     )
     def test_well_formed_tag_read(self, tag):
         assert TextParser().read({tag: "Rates"}) == {tag: "Rates"}
@@ -495,9 +505,7 @@ def with_currency(currency: str, **typed) -> dict:
 
 
 class TestCurrency:
-    @pytest.mark.parametrize(
-        "typed", [{"type": "number"}, {"type": "integer"}, {"type": "list", "itemType": "number"}]
-    )
+    @pytest.mark.parametrize("typed", [{"type": "number"}, {"type": "integer"}, {"type": "list", "itemType": "number"}])
     def test_round_trips_on_amounts(self, typed):
         written = round_trip(qd.SchemaDefinition, with_currency("GBP", **typed))
         assert written["fields"][0]["currency"] == "GBP"

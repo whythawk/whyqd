@@ -295,7 +295,9 @@ class TestIdentifiers:
         ],
     )
     def test_each_side_named_exactly_once(self, mapping):
-        with pytest.raises(ValueError, match=r"mappings 0, by place.*exactly one.*\[whyqd:correspondence-unidentified\]"):
+        with pytest.raises(
+            ValueError, match=r"mappings 0, by place.*exactly one.*\[whyqd:correspondence-unidentified\]"
+        ):
             qd.CorrespondenceDefinition(source=PRIVATE | {"mappings": [mapping]})
 
     def test_a_correspondence_of_codes_round_trips(self):
