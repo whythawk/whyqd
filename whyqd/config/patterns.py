@@ -191,6 +191,9 @@ class PythonPatterns:
     MESSAGE: ClassVar[re.Pattern] = re.compile(r"^(.*) \[whyqd:([a-z0-9-]+)\]$", re.DOTALL)
     # A word of a label, letters and digits, so punctuation and blanks part words, the underscore of `track_feature` too
     WORD: ClassVar[re.Pattern] = re.compile(r"[^\W_]+")
+    # An absolute IRI in the shapes a term or a schema is published under: a scheme then `//` (`https://…`), or a URN.
+    # A code such as `SO:0000147` is not one, though a reader of JSON-LD would take it for an IRI of the scheme `SO`
+    ABSOLUTE_IRI: ClassVar[re.Pattern] = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://\S+|[uU][rR][nN]:\S+)$")
     # A well-formed language tag, by the grammar of RFC 5646, section 2.1: a language, then an optional script, region,
     # variants, extensions, and private use (`de-CH-1901`, `zh-Hant-TW`); a private-use tag (`x-local`); or one of the
     # grammar's irregular grandfathered tags, which match in their registered case alone

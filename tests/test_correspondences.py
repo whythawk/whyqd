@@ -7,7 +7,7 @@ import pytest
 
 import whyqd as qd
 from whyqd.dtypes import LabelGap, LabelMatch
-from whyqd.models import CorrespondenceModel
+from whyqd.models import CorrespondenceModel, MappingModel, ReasonModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.termlist import TermListParser
 from whyqd.sources.datasource import DataSourceParser
@@ -241,6 +241,69 @@ class TestDerived:
         built = crosswalk(lists, [])
         with pytest.raises(ValueError, match="whyqd:correspondence-unlisted"):
             qd.CorrespondenceDefinition().derive_model(crosswalk=built, release="2026-12", field="track")
+
+    def test_columns_by_their_iris_where_the_schema_has_one(self, lists):  # noqa: F811
+        built = crosswalk(lists, by_label("label", "track_feature", "feature"))
+        built.get.schemaDestination.iri = TRACKS
+        derived = qd.CorrespondenceDefinition()
+        derived.derive_model(crosswalk=built, release="2026-12")
+        expected = {label: f"{TRACKS}#{name}" for label, name in KEY["derived"]["columns"].items()}
+        assert {m.subjectLabel: m.objectId for m in derived.get.mappings} == expected
+        assert all(m.objectLabel is None for m in derived.get.mappings)
+        assert derived.get.object.source == TRACKS
+
+    def test_a_private_lists_term_by_its_code(self, lists):  # noqa: F811
+        built = crosswalk(lists, [])
+        mapped = CorrespondenceParser().mapping(
+            subject="gene", target="SO:0000704", field="track_feature", schema=built.schema_destination, reason=REASON
+        )
+        assert (mapped.objectId, mapped.objectCode, mapped.target) == (None, "SO:0000704", "SO:0000704")
+
+
+TRACKS = "https://example.org/schemas/annotation-tracks"
+TRACK = {"name": "track", "type": "string"}
+REASON = ReasonModel()
+
+
+class TestIdentifiers:
+    @pytest.mark.parametrize("side", ["subjectId", "objectId"])
+    @pytest.mark.parametrize("value", ["R1", "SO:0000704", "features/gene", "sssom:Other"])
+    def test_a_code_as_an_iri_refused(self, side, value):
+        with pytest.raises(ValueError, match=rf"`{MappingModel.CODES[side]}`.*\[whyqd:iri-not-absolute\]"):
+            MappingModel(subjectLabel="gene", objectLabel="track", **{side: value})
+
+    def test_no_term_an_object_alone(self):
+        assert MappingModel(subjectLabel="assembly gap", objectId=MappingModel.NO_TERM).target == MappingModel.NO_TERM
+        with pytest.raises(ValueError, match=r"\[whyqd:iri-not-absolute\]"):
+            MappingModel(subjectId=MappingModel.NO_TERM, objectLabel="track")
+
+    @pytest.mark.parametrize("value", [f"{SO}SO_0000704", "urn:uuid:01a25b1a-8d04-718b-b825-808e937ad898"])
+    def test_an_absolute_iri_read(self, value):
+        assert MappingModel(subjectId=value, objectId=value).subject == value
+
+    def test_codes_name_each_side(self):
+        mapping = MappingModel(subjectCode="R01", objectCode="relief-retail")
+        assert (mapping.subject, mapping.target) == ("R01", "relief-retail")
+
+    def test_a_correspondence_of_codes_round_trips(self):
+        private = PRIVATE | {"mappings": [{"subjectCode": "R01", "objectCode": "relief-retail"}]}
+        saved = json.loads(qd.CorrespondenceDefinition(source=private).get_json())
+        assert saved["mappings"] == [{"subjectCode": "R01", "objectCode": "relief-retail"}]
+
+    def test_a_schemas_iri_names_its_fields(self):
+        schema = qd.SchemaDefinition(source={"name": "tracks", "iri": TRACKS, "fields": [TRACK]})
+        assert schema.field_iri(name="track") == f"{TRACKS}#track"
+        assert qd.SchemaDefinition(source={"name": "tracks", "fields": []}).field_iri(name="track") is None
+
+    @pytest.mark.parametrize("iri", [f"{TRACKS}#fields", "schemas/tracks", "tracks"])
+    def test_a_schemas_iri_absolute_without_a_fragment(self, iri):
+        with pytest.raises(ValueError, match=r"\[whyqd:iri-not-absolute\]"):
+            qd.SchemaDefinition(source={"name": "tracks", "iri": iri, "fields": []})
+
+    def test_a_schemas_iri_not_saved_as_1x(self):
+        schema = qd.SchemaDefinition(source={"name": "tracks", "iri": TRACKS, "fields": [TRACK]})
+        with pytest.raises(ValueError, match=r"`iri` on `tracks` is new in 2\.0"):
+            schema.get_json(format="1.x")
 
 
 KEPT = "correspondences/derived.correspondence"
