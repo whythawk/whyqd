@@ -199,7 +199,14 @@ class TestStoredDefinitions:
         steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: slots.CITING}
         crosswalk = slots.crosswalk(steps=steps, termList=slots.PINNED, termValue="code", code="EPR")
         crosswalk["schemaSource"]["fields"][0] |= {"type": "number", "policy": slots.POLICIES[0]}
+        crosswalk["schemaDestination"] |= {"title": slots.TITLES, "description": slots.TITLES}
+        crosswalk["schemaDestination"]["fields"][slots.CATEGORY]["constraints"]["enum"][0]["title"] = slots.TITLES
         assert errors("crosswalk", json.loads(qd.CrosswalkDefinition(crosswalk=crosswalk).get_json())) == []
+
+    def test_a_malformed_language_tag_fails(self):
+        written = json.loads(qd.SchemaDefinition(source=DIRECTORY / "test_schema.schema").get_json())
+        assert errors("schema", written | {"title": {"en_GB": "Rates"}})
+        assert errors("schema", written | {"title": {}})
 
     def test_wrong_format_version_fails(self):
         written = json.loads(qd.SchemaDefinition(source=DIRECTORY / "test_schema.schema").get_json())

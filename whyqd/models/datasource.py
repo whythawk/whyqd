@@ -10,6 +10,7 @@ from whyqd.models.citation import CitationModel
 from whyqd.models.column import ColumnModel
 from whyqd.models.dialect import DialectModel
 from whyqd.models.identifier import Identifier
+from whyqd.models.text import Text
 
 
 class DataSourceAttributeModel(RootModel):
@@ -30,8 +31,8 @@ class DataSourceModel(BaseModel):
     SHEET_JOIN: ClassVar[str] = "::"
 
     uuid: Identifier = Field(description="Automatically generated unique identity for the data source.")
-    title: Optional[str] = Field(None, description="A descriptive name for the data source.")
-    description: Optional[str] = Field(
+    title: Optional[Text] = Field(None, description="A descriptive name for the data source.")
+    description: Optional[Text] = Field(
         None,
         description="A complete description of the data source. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
     )

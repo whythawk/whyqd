@@ -8,6 +8,7 @@ from whyqd.models.identifier import DefinitionName, Identifier
 from whyqd.models.reason import ReasonModel
 from whyqd.models.reference import ReferenceModel
 from whyqd.models.report import FindingModel
+from whyqd.models.text import Text
 from whyqd.models.version import VersionModel
 
 
@@ -75,8 +76,8 @@ class CorrespondenceModel(BaseModel):
         description="Machine-readable term to address this correspondence: trimmed, lower case, its spaces underscores.",
     )
     iri: Optional[str] = Field(None, description="The correspondence's IRI, where it is published; absent if private.")
-    title: Optional[str] = Field(None, description="A human-readable name for the correspondence.")
-    description: Optional[str] = Field(None, description="What the correspondence maps, and for what.")
+    title: Optional[Text] = Field(None, description="A human-readable name for the correspondence.")
+    description: Optional[Text] = Field(None, description="What the correspondence maps, and for what.")
     release: str = Field(..., description="The correspondence's version, which a citation names, such as `2026-04`.")
     subject: Optional[ReferenceModel] = Field(
         None, description="The list whose terms are mapped; absent where the subjects are a source's own labels."

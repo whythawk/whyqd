@@ -46,6 +46,8 @@ def every_key() -> set[str]:
     "listed, model",
     [
         pytest.param(FormatParser.SCHEMAS, CrosswalkModel, id="FormatParser.SCHEMAS"),
+        pytest.param(FormatParser.TEXTS, SchemaModel, id="FormatParser.TEXTS"),
+        pytest.param(FormatParser.TEXTS, CategoryModel, id="FormatParser.TEXTS on a category"),
         pytest.param(FormatParser.LENGTHS.keys(), ConstraintsModel, id="FormatParser.LENGTHS keys"),
         pytest.param(FormatParser.LENGTHS.values(), ConstraintsModel, id="FormatParser.LENGTHS values"),
         pytest.param(CategoryModel.IDENTITY, CategoryModel, id="CategoryModel.IDENTITY"),
