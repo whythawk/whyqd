@@ -1,5 +1,0 @@
-{
-  "@context": {"rdfs": "http://www.w3.org/2000/01/rdf-schema#"},
-  "@id": "https://w3id.org/whyqd/ns#test",
-  "rdfs:label": "A placeholder, served to read its headers"
-}

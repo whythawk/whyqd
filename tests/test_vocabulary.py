@@ -142,6 +142,33 @@ class TestGenerated:
         assert (FILES / FormatParser.CONTEXT_FILE).exists()
 
 
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+SERVED = VOCABULARY.served(directory=DOCS)
+
+
+class TestServed:
+    @pytest.mark.parametrize("path", list(SERVED), ids=[str(p.relative_to(DOCS)) for p in SERVED])
+    def test_each_as_the_package_holds_it(self, path):
+        assert path.read_text(encoding="utf-8") == SERVED[path], (
+            f"`{path.relative_to(DOCS)}` differs from what the package serves. Write them again: "
+            "`VocabularyParser().serve(directory='docs')`, after `save()`."
+        )
+
+    def test_at_the_paths_their_iris_name(self):
+        named = {str(p.relative_to(DOCS)) for p in SERVED}
+        version = settings.FORMAT_CURRENT
+        assert f"ns/{VocabularyParser.TURTLE_FILE}" in named and f"ns/{version}/{VocabularyParser.JSONLD_FILE}" in named
+        assert {f"formats/{version}/{kind}.json" for kind in FormatParser.KINDS} <= named
+
+    def test_the_page_anchors_every_term_and_action(self):
+        page = VOCABULARY.page()
+        names = [*VOCABULARY.terms(), *(entry.name for entry in qd.CrosswalkDefinition.catalogue().actions)]
+        assert [name for name in names if f'<a id="{name}"></a>' not in page] == []
+
+    def test_the_page_in_the_navigation(self):
+        assert f"ns/{VocabularyParser.PAGE}" in (DOCS.parent / "mkdocs.yml").read_text(encoding="utf-8")
+
+
 class TestRead:
     @pytest.mark.parametrize("kind", KINDS)
     def test_every_key_mapped(self, examples, kind):

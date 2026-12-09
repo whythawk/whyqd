@@ -42,6 +42,9 @@ class VocabularyParser:
     SCHEME: ClassVar[str] = "actionScheme"
     # The table's scope naming each type a field's `type` may hold
     TYPED: ClassVar[str] = "typed"
+    PAGE: ClassVar[str] = "index.md"
+    # The rule under a three-column table's heading on the page, its terms' and its actions'
+    THREE_COLUMNS: ClassVar[str] = "|---|---|---|"
     TURTLE_FILE: ClassVar[str] = "vocabulary.ttl"
     JSONLD_FILE: ClassVar[str] = "vocabulary.jsonld"
     FILES: ClassVar[tuple[str, ...]] = (FormatParser.CONTEXT_FILE, TURTLE_FILE, JSONLD_FILE)
@@ -202,3 +205,72 @@ class VocabularyParser:
         directory = FormatParser.JSON_SCHEMAS / settings.FORMAT_CURRENT
         for name, text in self.written().items():
             (directory / name).write_text(text, encoding=settings.FILE_ENCODING)
+
+    def served(self, *, directory: Path) -> dict[Path, str]:
+        """Each file the documentation serves, by its path under `directory`, at the path its IRI names: the vocabulary
+        and its page under `ns/`, again under `ns/<version>/` for the version's IRI, and the format's context and JSON
+        Schemas under `formats/<version>/`, each as the package holds it."""
+        version = settings.FORMAT_CURRENT
+        held = FormatParser.JSON_SCHEMAS / version
+        vocabulary = directory / self.namespace.rpartition("/")[2]
+        formats = directory / FormatParser.JSON_SCHEMA_ROOT.rpartition("/")[2] / version
+        files = {vocabulary / self.PAGE: self.page()}
+        for name in (self.TURTLE_FILE, self.JSONLD_FILE):
+            text = (held / name).read_text(encoding=settings.FILE_ENCODING)
+            files |= {vocabulary / name: text, vocabulary / version / name: text}
+        for name in [FormatParser.CONTEXT_FILE, *(f"{kind}.json" for kind in FormatParser.KINDS)]:
+            files[formats / name] = (held / name).read_text(encoding=settings.FILE_ENCODING)
+        return files
+
+    def serve(self, *, directory: Path | str) -> list[Path]:
+        """Write the files the documentation serves into `directory`, the documentation's own, after `save`.
+
+        Returns:
+          The files written.
+        """
+        files = self.served(directory=Path(directory))
+        for path, text in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding=settings.FILE_ENCODING)
+        return list(files)
+
+    def page(self) -> str:
+        """The vocabulary's page: what it is, its files, and each term and action, each anchored by its name, as its
+        IRI's fragment names it."""
+        version = settings.FORMAT_CURRENT
+        formats = f"../{FormatParser.JSON_SCHEMA_ROOT.rpartition('/')[2]}/{version}"
+        lines = [
+            "# The whyqd vocabulary",
+            "",
+            f"Terms for whyqd's definitions where no standard has one, at `{self.namespace}{self.SCOPE}`, version "
+            f"{version}. Every other key of a definition takes a standard's term, as the JSON-LD context says. This "
+            "page is generated from whyqd's code, as are the files it links.",
+            "",
+            "## Files",
+            "",
+            "| File | Holds |",
+            "|---|---|",
+            f"| [`{self.TURTLE_FILE}`]({self.TURTLE_FILE}) | The vocabulary, as Turtle |",
+            f"| [`{self.JSONLD_FILE}`]({self.JSONLD_FILE}) | The vocabulary, as JSON-LD |",
+            f"| [`{FormatParser.CONTEXT_FILE}`]({formats}/{FormatParser.CONTEXT_FILE}) | The JSON-LD context a "
+            f"definition in format {version} names, mapping each of its keys to a term |",
+            *(
+                f"| [`{kind}.json`]({formats}/{kind}.json) | The JSON Schema of a `{kind}` definition, as format {version} "
+                "saves it |"
+                for kind in FormatParser.KINDS
+            ),
+            "",
+            "## Terms",
+            "",
+            "| Term | Is | Meaning |",
+            self.THREE_COLUMNS,
+        ]
+        for name, (kind, comment) in self.terms().items():
+            meaning = comment.replace("|", "\\|")
+            lines.append(f'| <a id="{name}"></a>`{self.WRITTEN}:{name}` | {kind.partition(":")[2]} | {meaning} |')
+        lines += ["", "## Actions", "", "| Action | Name | What it does |", self.THREE_COLUMNS]
+        for entry in CatalogueParser().build().actions:
+            lines.append(
+                f'| <a id="{entry.name}"></a>`{self.WRITTEN}:{entry.name}` | {entry.title} | {entry.description} |'
+            )
+        return "\n".join(lines) + "\n"
