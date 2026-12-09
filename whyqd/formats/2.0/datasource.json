@@ -511,6 +511,10 @@
     }
   },
   "properties": {
+    "@context": {
+      "const": "https://w3id.org/whyqd/formats/2.0/context.jsonld",
+      "description": "whyqd's JSON-LD context for the format."
+    },
     "formatVersion": {
       "const": "2.0"
     },
