@@ -53,7 +53,9 @@ def examples() -> dict[str, dict]:
 
 
 def graph(document: dict):
-    """The document's graph by whyqd's context, any key it leaves out landing under `UNMAPPED`."""
+    """The document's graph by whyqd's context, held in the package in place of the one the document names, so nothing
+    is fetched, any key it leaves out landing under `UNMAPPED`."""
+    document = {k: v for k, v in document.items() if k != FormatParser.CONTEXT}
     return rdflib.Graph().parse(
         data=json.dumps({"@context": [CONTEXT, {"@vocab": UNMAPPED}]} | document), format="json-ld"
     )
@@ -111,7 +113,7 @@ class TestGenerated:
 
     @pytest.mark.parametrize("kind", list(FormatParser.KINDS))
     def test_every_key_of_a_definition_mapped(self, kind):
-        declared = properties(FormatParser().json_schema(kind=kind), set())
+        declared = {k for k in properties(FormatParser().json_schema(kind=kind), set()) if not k.startswith("@")}
         assert declared - keys(CONTEXT, set()) == set()
 
     def test_turtle_and_json_ld_one_graph(self):
@@ -135,7 +137,9 @@ class TestGenerated:
         assert concepts == {entry.name for entry in qd.CrosswalkDefinition.catalogue().actions}
 
     def test_named_beside_the_json_schemas(self):
-        assert VOCABULARY.context_iri() == f"{FormatParser.JSON_SCHEMA_ROOT}/{settings.FORMAT_CURRENT}/context.jsonld"
+        named = FormatParser().context_iri(version=settings.FORMAT_CURRENT)
+        assert named == f"{FormatParser.JSON_SCHEMA_ROOT}/{settings.FORMAT_CURRENT}/{FormatParser.CONTEXT_FILE}"
+        assert (FILES / FormatParser.CONTEXT_FILE).exists()
 
 
 class TestRead:

@@ -219,3 +219,52 @@ class TestStoredDefinitions:
         assert errors("schema", written | {"formatVersion": "3.0"})
         written.pop("formatVersion")
         assert errors("schema", written)
+
+
+CONTEXT = FORMATS.context_iri(version=settings.FORMAT_CURRENT)
+SCHEMA = DIRECTORY / "test_schema.schema"
+
+
+class TestContext:
+    def test_saved_naming_its_context_first(self):
+        written = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
+        assert next(iter(written.items())) == (FormatParser.CONTEXT, CONTEXT)
+        assert errors("schema", written) == []
+
+    def test_saved_as_1x_naming_none(self):
+        assert FormatParser.CONTEXT not in json.loads(qd.SchemaDefinition(source=SCHEMA).get_json(format="1.x"))
+
+    def test_read_back_as_written(self):
+        written = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
+        assert json.loads(qd.SchemaDefinition(source=written).get_json()) == written
+
+    def test_read_without_one(self):
+        written = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
+        written.pop(FormatParser.CONTEXT)
+        assert qd.SchemaDefinition(source=written).get.name == "test_schema"
+
+    @pytest.mark.parametrize(
+        "context",
+        [
+            "https://example.org/context.jsonld",
+            f"{FormatParser.JSON_SCHEMA_ROOT}/1.x/{FormatParser.CONTEXT_FILE}",
+            [CONTEXT],
+            {"name": "http://schema.org/name"},
+        ],
+    )
+    def test_another_refused(self, context):
+        written = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json()) | {FormatParser.CONTEXT: context}
+        with pytest.raises(ValueError, match=r"\[whyqd:context-foreign\]"):
+            qd.SchemaDefinition(source=written)
+        assert errors("schema", written)
+
+    def test_any_on_a_1x_definition_refused(self):
+        stored = json.loads(SCHEMA.read_text(encoding="utf-8")) | {FormatParser.CONTEXT: CONTEXT}
+        with pytest.raises(ValueError, match=r"format, 1\.x, names none.*\[whyqd:context-foreign\]"):
+            qd.SchemaDefinition(source=stored)
+
+    @pytest.mark.parametrize("cited", [slots.RELIEFS, slots.RELIEF_LABELS], ids=["term list", "correspondence"])
+    def test_out_of_a_cited_definitions_checksum(self, cited):
+        saved = json.loads(cited.get_json())
+        assert saved[FormatParser.CONTEXT] == CONTEXT
+        assert type(cited)(source=saved).cite().checksum == cited.cite().checksum

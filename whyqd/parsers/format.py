@@ -84,6 +84,9 @@ class FormatParser:
     JSON_SCHEMAS = Path(__file__).resolve().parents[1] / "formats"
     JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
     JSON_SCHEMA_ROOT = "https://w3id.org/whyqd/formats"
+    # JSON-LD's key naming a document's context, and the file each format's context is published as
+    CONTEXT = "@context"
+    CONTEXT_FILE = "context.jsonld"
     REFUSED_1X = "[whyqd:format-1x-refused]"
 
     def json_schema(self, *, kind: str, format: str | None = None) -> dict:
@@ -107,7 +110,8 @@ class FormatParser:
         """The current format's JSON Schema for `kind`, generated from the models, in Pydantic's validation mode."""
         version = settings.FORMAT_CURRENT
         generated = self.KINDS[kind].model_json_schema(mode="validation", by_alias=True)
-        generated["properties"] = {self.KEY: {"const": version}} | generated["properties"]
+        context = {"const": self.context_iri(version=version), "description": "whyqd's JSON-LD context for the format."}
+        generated["properties"] = {self.CONTEXT: context, self.KEY: {"const": version}} | generated["properties"]
         generated["required"] = [self.KEY] + generated.get("required", [])
         return {
             "$schema": self.JSON_SCHEMA_DIALECT,
@@ -130,18 +134,34 @@ class FormatParser:
                 "a newer one needs a newer whyqd. [whyqd:format-version]"
             )
 
+    def context_iri(self, *, version: str) -> str:
+        """Where a format's JSON-LD context is published, beside its JSON Schemas."""
+        return f"{self.JSON_SCHEMA_ROOT}/{version}/{self.CONTEXT_FILE}"
+
     def dumps(self, written: dict) -> str:
-        """Serialise a written definition as compact JSON."""
+        """Serialise a written definition as compact JSON, naming its format's JSON-LD context where it names its
+        format, so it reads as linked data. The context is added here, as the definition becomes text, so no checksum,
+        each taken from what `write` returns, covers it; a 1.x definition names neither."""
+        if self.KEY in written:
+            written = {self.CONTEXT: self.context_iri(version=written[self.KEY])} | written
         return json.dumps(written, separators=(",", ":"), ensure_ascii=False)
 
     def checksum(self, *, value: str, content: ChecksumContent) -> dict:
         return {"algorithm": settings.CHECKSUM_ALGORITHM, "checksumValue": value, "content": content.value}
 
     def read(self, *, source: dict) -> dict:
-        """Return a saved definition in the current format, refusing one newer than this whyqd knows."""
+        """Return a saved definition in the current format, refusing one newer than this whyqd knows, and one naming
+        any JSON-LD context but whyqd's for its format, which could change what a key means to another reader."""
         source = dict(source)
         version = source.pop(self.KEY, settings.FORMAT_1X)
         self.check(version=version)
+        context = source.pop(self.CONTEXT, None)
+        if context is not None and (version == settings.FORMAT_1X or context != self.context_iri(version=version)):
+            expected = "none" if version == settings.FORMAT_1X else f"`{self.context_iri(version=version)}`"
+            raise ValueError(
+                f"The definition names the JSON-LD context `{context}`, where its format, {version}, names {expected}. "
+                f"Remove `{self.CONTEXT}`, or name whyqd's. [whyqd:context-foreign]"
+            )
         if version == settings.FORMAT_1X:
             return self.upgrade(source)
         return source

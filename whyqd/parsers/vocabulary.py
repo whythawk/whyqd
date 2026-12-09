@@ -42,10 +42,9 @@ class VocabularyParser:
     SCHEME: ClassVar[str] = "actionScheme"
     # The table's scope naming each type a field's `type` may hold
     TYPED: ClassVar[str] = "typed"
-    CONTEXT_FILE: ClassVar[str] = "context.jsonld"
     TURTLE_FILE: ClassVar[str] = "vocabulary.ttl"
     JSONLD_FILE: ClassVar[str] = "vocabulary.jsonld"
-    FILES: ClassVar[tuple[str, ...]] = (CONTEXT_FILE, TURTLE_FILE, JSONLD_FILE)
+    FILES: ClassVar[tuple[str, ...]] = (FormatParser.CONTEXT_FILE, TURTLE_FILE, JSONLD_FILE)
     # What a statement's object is: an IRI, or a literal's text
     IRI: ClassVar[str] = "iri"
     LITERAL: ClassVar[str] = "literal"
@@ -67,10 +66,6 @@ class VocabularyParser:
     def namespace(self) -> str:
         """The vocabulary's IRI, its terms' each that and `#` and the term."""
         return self.context()["@context"][self.PREFIX].removesuffix(self.SCOPE)
-
-    def context_iri(self, *, version: str | None = None) -> str:
-        """Where a format's context is published, beside its JSON Schemas."""
-        return f"{FormatParser.JSON_SCHEMA_ROOT}/{version or settings.FORMAT_CURRENT}/{self.CONTEXT_FILE}"
 
     def context(self) -> dict:
         """The JSON-LD context a definition names, its shared scopes written out where the table names them."""
@@ -197,7 +192,7 @@ class VocabularyParser:
     def written(self) -> dict[str, str]:
         """Each file's text, by its name, as `save` writes it."""
         return {
-            self.CONTEXT_FILE: json.dumps(self.context(), indent=2, ensure_ascii=False) + "\n",
+            FormatParser.CONTEXT_FILE: json.dumps(self.context(), indent=2, ensure_ascii=False) + "\n",
             self.TURTLE_FILE: self.turtle(),
             self.JSONLD_FILE: json.dumps(self.jsonld(), indent=2, ensure_ascii=False) + "\n",
         }
