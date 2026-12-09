@@ -285,6 +285,19 @@ class TestIdentifiers:
         mapping = MappingModel(subjectCode="R01", objectCode="relief-retail")
         assert (mapping.subject, mapping.target) == ("R01", "relief-retail")
 
+    @pytest.mark.parametrize(
+        "mapping",
+        [
+            {"subjectLabel": "gene", "subjectId": f"{SO}SO_0000704", "objectLabel": "track"},
+            {"subjectLabel": "gene", "objectId": f"{SO}SO_0000704", "objectCode": "SO:0000704"},
+            {"subjectLabel": "gene", "objectId": f"{SO}SO_0000704", "objectLabel": "gene"},
+            {"subjectLabel": "gene"},
+        ],
+    )
+    def test_each_side_named_exactly_once(self, mapping):
+        with pytest.raises(ValueError, match=r"mappings 0, by place.*exactly one.*\[whyqd:correspondence-unidentified\]"):
+            qd.CorrespondenceDefinition(source=PRIVATE | {"mappings": [mapping]})
+
     def test_a_correspondence_of_codes_round_trips(self):
         private = PRIVATE | {"mappings": [{"subjectCode": "R01", "objectCode": "relief-retail"}]}
         saved = json.loads(qd.CorrespondenceDefinition(source=private).get_json())
