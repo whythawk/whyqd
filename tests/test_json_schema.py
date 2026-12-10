@@ -44,12 +44,7 @@ class TestJsonSchemas:
 
     @pytest.mark.parametrize(
         "kind, format",
-        [
-            (kind, format)
-            for format in settings.FORMAT_VERSIONS
-            for kind in FORMATS.KINDS
-            if not (format == "1.x" and kind in FORMATS.CURRENT_ONLY)
-        ],
+        [(kind, format) for format in settings.FORMAT_VERSIONS for kind in FORMATS.kinds(version=format)],
     )
     def test_valid_and_identified(self, kind, format):
         schema = FORMATS.json_schema(kind=kind, format=format)

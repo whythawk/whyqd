@@ -158,7 +158,13 @@ class TestServed:
         named = {str(p.relative_to(DOCS)) for p in SERVED}
         version = settings.FORMAT_CURRENT
         assert f"ns/{VocabularyParser.TURTLE_FILE}" in named and f"ns/{version}/{VocabularyParser.JSONLD_FILE}" in named
-        assert {f"formats/{version}/{kind}.json" for kind in FormatParser.KINDS} <= named
+        root = FormatParser.JSON_SCHEMA_ROOT.rpartition("/")[0] + "/"
+        identified = {
+            FormatParser().json_schema(kind=kind, format=each)["$id"].removeprefix(root)
+            for each in settings.FORMAT_VERSIONS
+            for kind in FormatParser().kinds(version=each)
+        }
+        assert identified - named == set()
 
     def test_the_page_anchors_every_term_and_action(self):
         page = VOCABULARY.page()

@@ -208,18 +208,26 @@ class VocabularyParser:
 
     def served(self, *, directory: Path) -> dict[Path, str]:
         """Each file the documentation serves, by its path under `directory`, at the path its IRI names: the vocabulary
-        and its page under `ns/`, again under `ns/<version>/` for the version's IRI, and the format's context and JSON
-        Schemas under `formats/<version>/`, each as the package holds it."""
+        and its page under `ns/`, again under `ns/<version>/` for the version's IRI, the current format's context
+        under `formats/<version>/`, and every format's JSON Schemas beside it, 1.x's among them, each as the package
+        holds it."""
         version = settings.FORMAT_CURRENT
         held = FormatParser.JSON_SCHEMAS / version
         vocabulary = directory / self.namespace.rpartition("/")[2]
-        formats = directory / FormatParser.JSON_SCHEMA_ROOT.rpartition("/")[2] / version
+        formats = directory / FormatParser.JSON_SCHEMA_ROOT.rpartition("/")[2]
         files = {vocabulary / self.PAGE: self.page()}
         for name in (self.TURTLE_FILE, self.JSONLD_FILE):
             text = (held / name).read_text(encoding=settings.FILE_ENCODING)
             files |= {vocabulary / name: text, vocabulary / version / name: text}
-        for name in [FormatParser.CONTEXT_FILE, *(f"{kind}.json" for kind in FormatParser.KINDS)]:
-            files[formats / name] = (held / name).read_text(encoding=settings.FILE_ENCODING)
+        files[formats / version / FormatParser.CONTEXT_FILE] = (held / FormatParser.CONTEXT_FILE).read_text(
+            encoding=settings.FILE_ENCODING
+        )
+        for each in settings.FORMAT_VERSIONS:
+            for kind in FormatParser().kinds(version=each):
+                name = f"{kind}.json"
+                files[formats / each / name] = (FormatParser.JSON_SCHEMAS / each / name).read_text(
+                    encoding=settings.FILE_ENCODING
+                )
         return files
 
     def serve(self, *, directory: Path | str) -> list[Path]:
@@ -238,7 +246,7 @@ class VocabularyParser:
         """The vocabulary's page: what it is, its files, and each term and action, each anchored by its name, as its
         IRI's fragment names it."""
         version = settings.FORMAT_CURRENT
-        formats = f"../{FormatParser.JSON_SCHEMA_ROOT.rpartition('/')[2]}/{version}"
+        formats = f"../{FormatParser.JSON_SCHEMA_ROOT.rpartition('/')[2]}"
         lines = [
             "# The whyqd vocabulary",
             "",
@@ -252,12 +260,13 @@ class VocabularyParser:
             "|---|---|",
             f"| [`{self.TURTLE_FILE}`]({self.TURTLE_FILE}) | The vocabulary, as Turtle |",
             f"| [`{self.JSONLD_FILE}`]({self.JSONLD_FILE}) | The vocabulary, as JSON-LD |",
-            f"| [`{FormatParser.CONTEXT_FILE}`]({formats}/{FormatParser.CONTEXT_FILE}) | The JSON-LD context a "
-            f"definition in format {version} names, mapping each of its keys to a term |",
+            f"| [`{FormatParser.CONTEXT_FILE}`]({formats}/{version}/{FormatParser.CONTEXT_FILE}) | The JSON-LD context "
+            f"a definition in format {version} names, mapping each of its keys to a term |",
             *(
-                f"| [`{kind}.json`]({formats}/{kind}.json) | The JSON Schema of a `{kind}` definition, as format {version} "
-                "saves it |"
-                for kind in FormatParser.KINDS
+                f"| [`{each}/{kind}.json`]({formats}/{each}/{kind}.json) | The JSON Schema of a `{kind}` definition, as "
+                f"format {each} saves it |"
+                for each in reversed(settings.FORMAT_VERSIONS)
+                for kind in FormatParser().kinds(version=each)
             ),
             "",
             "## Terms",
