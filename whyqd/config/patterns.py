@@ -191,6 +191,21 @@ class PythonPatterns:
     MESSAGE: ClassVar[re.Pattern] = re.compile(r"^(.*) \[whyqd:([a-z0-9-]+)\]$", re.DOTALL)
     # A word of a label, letters and digits, so punctuation and blanks part words, the underscore of `track_feature` too
     WORD: ClassVar[re.Pattern] = re.compile(r"[^\W_]+")
+    # Where a camel-case name parts into words, between a lower-case letter and a capital: `rowsPerRecord`
+    CAMEL_BREAK: ClassVar[re.Pattern] = re.compile(r"(?<=[a-z])(?=[A-Z])")
+    # An absolute IRI in the shapes a term or a schema is published under: a scheme then `//` (`https://…`), or a URN.
+    # A code such as `SO:0000147` is not one, though a reader of JSON-LD would take it for an IRI of the scheme `SO`
+    ABSOLUTE_IRI: ClassVar[re.Pattern] = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://\S+|[uU][rR][nN]:\S+)$")
+    # A well-formed language tag, by the grammar of RFC 5646, section 2.1: a language, then an optional script, region,
+    # variants, extensions, and private use (`de-CH-1901`, `zh-Hant-TW`); a private-use tag (`x-local`); or one of the
+    # grammar's irregular grandfathered tags, which match in their registered case alone
+    LANGUAGE_TAG: ClassVar[re.Pattern] = re.compile(
+        r"^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?"
+        r"(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*"
+        r"(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?"
+        r"|[xX](?:-[A-Za-z0-9]{1,8})+"
+        r"|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$"
+    )
 
 
 class JsonSchemaPatterns:
@@ -199,3 +214,7 @@ class JsonSchemaPatterns:
 
     # An extension type's name, beginning `ext_` in any case, as `ExtensionModel.PREFIX` sets it
     EXTENSION: ClassVar[str] = "^[eE][xX][tT]_"
+    # A currency's code in ISO 4217's shape, three capital letters; whyqd checks the code against its list
+    CURRENCY: ClassVar[str] = "^[A-Z]{3}$"
+    # A language tag, as `PythonPatterns.LANGUAGE_TAG` reads one; the grammar needs no flag, so both engines read it alike
+    LANGUAGE_TAG: ClassVar[str] = PythonPatterns.LANGUAGE_TAG.pattern

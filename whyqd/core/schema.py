@@ -149,6 +149,21 @@ class SchemaDefinition(BaseDefinition):
         """
         return self.crud
 
+    def field_iri(self, *, name: str) -> str | None:
+        """A field's IRI: the schema's, then `#` and the field's name, as CSV on the Web's `propertyUrl` `{#_name}`
+        names a column ([Metadata Vocabulary for Tabular Data, section 5.6](https://www.w3.org/TR/tabular-metadata/#columns)).
+        Never stored, so it follows the field's name. `None` where the schema has no IRI.
+
+        Examples:
+          ```python
+          schema.set(schema={"name": "rates", "iri": "https://example.org/schemas/rates", "fields": [...]})
+          schema.field_iri(name="ratepayer")  # "https://example.org/schemas/rates#ratepayer"
+          ```
+        """
+        if self.model.iri is None:
+            return None
+        return f"{self.model.iri}{SchemaModel.FRAGMENT}{name}"
+
     def derive_model(self, *, data: DataSourceModel | dict) -> None:
         """Derive a schema model from a data source model, a field for each of its columns.
 

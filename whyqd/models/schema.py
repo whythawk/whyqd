@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from pydantic import field_validator, ConfigDict, BaseModel, Field, ValidationInfo, model_validator
-from typing import List, Optional, Union
+from typing import ClassVar, List, Optional, Union
 
+from whyqd.config.patterns import PythonPatterns
 from whyqd.dtypes import ExtensionKind, FieldType
 from whyqd.models.citation import CitationModel
 from whyqd.models.extension import ExtensionModel
 from whyqd.models.fields import FieldModel
 from whyqd.models.identifier import DefinitionName, Identifier
 from whyqd.models.report import FindingModel
+from whyqd.models.text import Text
 from whyqd.models.version import VersionModel
 
 
@@ -16,18 +18,26 @@ class SchemaModel(BaseModel):
     """A set of fields that tabular data conforms to, as a source or a destination, with the text a source writes for a
     missing value."""
 
+    # What joins the schema's IRI and a field's name in the field's IRI
+    FRAGMENT: ClassVar[str] = "#"
+
     uuid: Identifier = Field(description="Automatically generated unique identity for the schema.")
     name: DefinitionName = Field(
         ...,
         description="Machine-readable term to address this schema: trimmed, lower case, its spaces underscores.",
     )
-    title: Optional[str] = Field(None, description="A human-readable version of the schema name.")
+    iri: Optional[str] = Field(
+        None,
+        description="The schema's IRI, where it is published; absent if private. Each field's IRI is the schema's, then "
+        "`#` and the field's name.",
+    )
+    title: Optional[Text] = Field(None, description="A human-readable version of the schema name.")
     release: Optional[str] = Field(
         None,
         description="A name for this copy of the schema, for people, such as `2026 relief categories`. It orders "
         "nothing: the edit history's latest `updated` says which copy came first.",
     )
-    description: Optional[str] = Field(
+    description: Optional[Text] = Field(
         None,
         description="A complete description of the schema. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
     )
@@ -51,6 +61,16 @@ class SchemaModel(BaseModel):
     extensions: list[ExtensionModel] = Field([], description="The extension types the schema's fields use.")
     version: List[VersionModel] = Field(default=[], description="Version and update history for the schema.")
     model_config = ConfigDict(validate_assignment=True)
+
+    @field_validator("iri")
+    @classmethod
+    def absolute(cls, v: Optional[str], info: ValidationInfo) -> Optional[str]:
+        if v is not None and (not PythonPatterns.ABSOLUTE_IRI.fullmatch(v) or cls.FRAGMENT in v):
+            raise ValueError(
+                f"Schema `{info.data.get('name')}` has the IRI `{v}`, which is not an absolute IRI without a "
+                f"`{cls.FRAGMENT}`, as a field's IRI adds one. Write one such as `https://example.org/schemas/rates`. [whyqd:iri-not-absolute]"
+            )
+        return v
 
     @field_validator("fields")
     @classmethod

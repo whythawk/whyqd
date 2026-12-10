@@ -9,6 +9,7 @@ from whyqd.models.datasource import DataSourceModel
 from whyqd.models.extension import UsedExtensionModel
 from whyqd.models.identifier import DefinitionName, Identifier
 from whyqd.models.reference import ReferenceModel
+from whyqd.models.text import Text
 from whyqd.models.utc import UtcTime
 from whyqd.models.version import VersionModel
 
@@ -22,8 +23,8 @@ class TransformModel(BaseModel):
         ...,
         description="Machine-readable term to address this transform: trimmed, lower case, its spaces underscores.",
     )
-    title: Optional[str] = Field(None, description="A human-readable version of the method name.")
-    description: Optional[str] = Field(
+    title: Optional[Text] = Field(None, description="A human-readable version of the method name.")
+    description: Optional[Text] = Field(
         None,
         description="A complete description of the method. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
     )

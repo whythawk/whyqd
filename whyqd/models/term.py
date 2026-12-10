@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from whyqd.models.text import Text
+
 
 class TermModel(BaseModel):
     """One term of a term list, as [SKOS](https://www.w3.org/TR/skos-reference/) describes a concept: its IRI, its
@@ -16,7 +18,7 @@ class TermModel(BaseModel):
     iri: Optional[str] = Field(None, description="The term's IRI; absent only in a private list, whose codes identify.")
     code: Optional[str] = Field(None, description="The term's code in its list, such as `SO:0000704`.")
     label: Optional[str] = Field(None, description="The term's preferred label; absent only on a retired term.")
-    description: Optional[str] = Field(None, description="The term's definition.")
+    description: Optional[Text] = Field(None, description="The term's definition.")
     deprecated: bool = Field(False, description="Whether the list's publisher has retired the term.")
     replacedBy: list[str] = Field([], description="The terms that replace a retired one, by IRI, or code if private.")
     consider: list[str] = Field(
