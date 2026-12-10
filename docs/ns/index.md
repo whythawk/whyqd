@@ -9,12 +9,16 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | [`vocabulary.ttl`](vocabulary.ttl) | The vocabulary, as Turtle |
 | [`vocabulary.jsonld`](vocabulary.jsonld) | The vocabulary, as JSON-LD |
 | [`context.jsonld`](../formats/2.0/context.jsonld) | The JSON-LD context a definition in format 2.0 names, mapping each of its keys to a term |
-| [`schema.json`](../formats/2.0/schema.json) | The JSON Schema of a `schema` definition, as format 2.0 saves it |
-| [`crosswalk.json`](../formats/2.0/crosswalk.json) | The JSON Schema of a `crosswalk` definition, as format 2.0 saves it |
-| [`datasource.json`](../formats/2.0/datasource.json) | The JSON Schema of a `datasource` definition, as format 2.0 saves it |
-| [`transform.json`](../formats/2.0/transform.json) | The JSON Schema of a `transform` definition, as format 2.0 saves it |
-| [`termlist.json`](../formats/2.0/termlist.json) | The JSON Schema of a `termlist` definition, as format 2.0 saves it |
-| [`correspondence.json`](../formats/2.0/correspondence.json) | The JSON Schema of a `correspondence` definition, as format 2.0 saves it |
+| [`2.0/schema.json`](../formats/2.0/schema.json) | The JSON Schema of a `schema` definition, as format 2.0 saves it |
+| [`2.0/crosswalk.json`](../formats/2.0/crosswalk.json) | The JSON Schema of a `crosswalk` definition, as format 2.0 saves it |
+| [`2.0/datasource.json`](../formats/2.0/datasource.json) | The JSON Schema of a `datasource` definition, as format 2.0 saves it |
+| [`2.0/transform.json`](../formats/2.0/transform.json) | The JSON Schema of a `transform` definition, as format 2.0 saves it |
+| [`2.0/termlist.json`](../formats/2.0/termlist.json) | The JSON Schema of a `termlist` definition, as format 2.0 saves it |
+| [`2.0/correspondence.json`](../formats/2.0/correspondence.json) | The JSON Schema of a `correspondence` definition, as format 2.0 saves it |
+| [`1.x/schema.json`](../formats/1.x/schema.json) | The JSON Schema of a `schema` definition, as format 1.x saves it |
+| [`1.x/crosswalk.json`](../formats/1.x/crosswalk.json) | The JSON Schema of a `crosswalk` definition, as format 1.x saves it |
+| [`1.x/datasource.json`](../formats/1.x/datasource.json) | The JSON Schema of a `datasource` definition, as format 1.x saves it |
+| [`1.x/transform.json`](../formats/1.x/transform.json) | The JSON Schema of a `transform` definition, as format 1.x saves it |
 
 ## Terms
 

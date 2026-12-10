@@ -102,9 +102,13 @@ class FormatParser:
             raise ValueError(
                 f"`{kind}` is not a kind of definition. Name one of {', '.join(self.KINDS)}. [whyqd:definition-kind]"
             )
-        if version == settings.FORMAT_1X and kind in self.CURRENT_ONLY:
+        if kind not in self.kinds(version=version):
             raise ValueError(f"A `{kind}` is new in 2.0, so 1.x has no JSON Schema for it. Name 2.0. {self.REFUSED_1X}")
         return json.loads((self.JSON_SCHEMAS / version / f"{kind}.json").read_text(encoding=settings.FILE_ENCODING))
+
+    def kinds(self, *, version: str) -> list[str]:
+        """The kinds of definition `version` has a JSON Schema for."""
+        return [k for k in self.KINDS if not (version == settings.FORMAT_1X and k in self.CURRENT_ONLY)]
 
     def generate_json_schema(self, *, kind: str) -> dict:
         """The current format's JSON Schema for `kind`, generated from the models, in Pydantic's validation mode."""
