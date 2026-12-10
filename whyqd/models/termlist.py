@@ -9,6 +9,7 @@ from whyqd.models.identifier import DefinitionName, Identifier
 from whyqd.models.reference import ReferenceModel
 from whyqd.models.report import FindingModel
 from whyqd.models.term import TermModel
+from whyqd.models.text import Text
 from whyqd.models.version import VersionModel
 
 
@@ -43,8 +44,8 @@ class TermListModel(BaseModel):
     iri: Optional[str] = Field(
         None, description="The list's IRI, its concept scheme's or ontology's; absent if private."
     )
-    title: Optional[str] = Field(None, description="A human-readable name for the list.")
-    description: Optional[str] = Field(None, description="What the list holds, and for what.")
+    title: Optional[Text] = Field(None, description="A human-readable name for the list.")
+    description: Optional[Text] = Field(None, description="What the list holds, and for what.")
     release: str = Field(
         ..., description="The publisher's version of the list, which a citation names, such as `1.25-20260626T1230Z`."
     )

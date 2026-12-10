@@ -8,6 +8,7 @@ from whyqd.models.citation import CitationModel
 from whyqd.models.extension import ExtensionModel
 from whyqd.models.identifier import DefinitionName, Identifier
 from whyqd.models.schema import SchemaModel
+from whyqd.models.text import Text
 from whyqd.models.version import VersionModel
 
 
@@ -20,8 +21,8 @@ class CrosswalkModel(BaseModel):
         ...,
         description="Machine-readable term to address this crosswalk: trimmed, lower case, its spaces underscores.",
     )
-    title: Optional[str] = Field(None, description="A human-readable version of the crosswalk name.")
-    description: Optional[str] = Field(
+    title: Optional[Text] = Field(None, description="A human-readable version of the crosswalk name.")
+    description: Optional[Text] = Field(
         None,
         description="A complete description of the crosswalk. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
     )

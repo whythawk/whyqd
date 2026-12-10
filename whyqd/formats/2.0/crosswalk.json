@@ -68,7 +68,7 @@
       "type": "object"
     },
     "CategoryModel": {
-      "description": "One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its\ncode and IRI where it comes from a term list.",
+      "description": "One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its\ncode and IRI where it comes from a term list. Its `name` is the label as published, which a crosswalk names;\n`title` gives the label for people, in one language or several.",
       "properties": {
         "uuid": {
           "description": "Unique identity for the category. Automatically generated.",
@@ -88,10 +88,43 @@
           "description": "Unique category term.",
           "title": "Name"
         },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's label for people, in one language or several.",
+          "title": "Title"
+        },
         "description": {
           "anyOf": [
             {
               "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
             {
               "type": "null"
@@ -518,6 +551,16 @@
               "type": "string"
             },
             {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
               "type": "null"
             }
           ],
@@ -529,6 +572,16 @@
           "anyOf": [
             {
               "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
             {
               "type": "null"
@@ -575,6 +628,20 @@
           "default": null,
           "description": "An example value, as a string, for the field.",
           "title": "Example"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The currency the field's amounts are in, by its ISO 4217 code, such as `GBP`, on a `number` or `integer` field or a `list` of either. It says what the values mean, and converts or reads nothing.",
+          "title": "Currency"
         },
         "constraints": {
           "anyOf": [
@@ -1073,10 +1140,33 @@
           "title": "Name",
           "type": "string"
         },
+        "iri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The schema's IRI, where it is published; absent if private. Each field's IRI is the schema's, then `#` and the field's name.",
+          "title": "Iri"
+        },
         "title": {
           "anyOf": [
             {
               "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
             {
               "type": "null"
@@ -1103,6 +1193,16 @@
           "anyOf": [
             {
               "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
             {
               "type": "null"
@@ -1267,6 +1367,10 @@
     }
   },
   "properties": {
+    "@context": {
+      "const": "https://w3id.org/whyqd/formats/2.0/context.jsonld",
+      "description": "whyqd's JSON-LD context for the format."
+    },
     "formatVersion": {
       "const": "2.0"
     },
@@ -1287,6 +1391,16 @@
           "type": "string"
         },
         {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
           "type": "null"
         }
       ],
@@ -1298,6 +1412,16 @@
       "anyOf": [
         {
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
         },
         {
           "type": "null"

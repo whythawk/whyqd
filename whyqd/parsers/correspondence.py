@@ -23,6 +23,7 @@ from whyqd.parsers.format import FormatParser
 
 if TYPE_CHECKING:
     from whyqd.core.crosswalk import CrosswalkDefinition
+    from whyqd.core.schema import SchemaDefinition
 
 
 class CorrespondenceParser(CitedParser):
@@ -73,7 +74,8 @@ class CorrespondenceParser(CitedParser):
             found, why = self.mapped(crosswalk=crosswalk, step=step, field=field)
             for subject, target in found:
                 key = (subject, target)
-                mappings.setdefault(key, self.mapping(subject=subject, target=target, field=field, reason=reason))
+                mapping = self.mapping(subject=subject, target=target, field=field, schema=destination, reason=reason)
+                mappings.setdefault(key, mapping)
             if why:
                 left.append(
                     FindingModel(
@@ -130,7 +132,7 @@ class CorrespondenceParser(CitedParser):
                 text = self.normal(text=label, match=level)
                 if found := subjects[level].get(text, []):
                     break
-            objects = {(m.predicate, m.objectId, m.objectLabel): m for m in found}
+            objects = {(m.predicate, m.objectId, m.objectCode, m.objectLabel): m for m in found}
             if not objects:
                 left[LabelUnproposed.UNMATCHED].append(label)
             elif len(objects) > 1:
@@ -142,6 +144,7 @@ class CorrespondenceParser(CitedParser):
                         subjectLabel=label,
                         predicate=matched.predicate,
                         objectId=matched.objectId,
+                        objectCode=matched.objectCode,
                         objectLabel=matched.objectLabel,
                         matchString=text,
                         preprocessing=level.preprocessing,
@@ -193,17 +196,26 @@ class CorrespondenceParser(CitedParser):
         names = FindingModel.listed([f"`{s.name}`" for s in sources])
         return [], f"`{step.action.name}` reads {names} together, not one column into one field"
 
-    def mapping(self, *, subject: str, target: str, field: str | None, reason: ReasonModel) -> MappingModel:
-        """A derived mapping: a source's label or column as a literal subject; a list's term by its identifier, or a
-        destination field by its name."""
+    def mapping(
+        self, *, subject: str, target: str, field: str | None, schema: SchemaDefinition, reason: ReasonModel
+    ) -> MappingModel:
+        """A derived mapping: a source's label or column as a literal subject; a list's term by its IRI, or its code
+        where its list is private; a destination field by its IRI where its schema has one, else by its name."""
         if field is None:
+            if iri := schema.field_iri(name=target):
+                return MappingModel(subjectLabel=subject, objectId=iri, reason=reason)
             return MappingModel(subjectLabel=subject, objectLabel=target, reason=reason)
-        return MappingModel(subjectLabel=subject, objectId=target, reason=reason)
+        if PythonPatterns.ABSOLUTE_IRI.fullmatch(target):
+            return MappingModel(subjectLabel=subject, objectId=target, reason=reason)
+        return MappingModel(subjectLabel=subject, objectCode=target, reason=reason)
 
     def schema(self, *, crosswalk: CrosswalkDefinition) -> ReferenceModel:
-        """A citation of a crosswalk's destination schema, by its name and release, and the checksum its saved
-        crosswalk gives it; the checksum's value stands as its version where it has no release."""
+        """A citation of a crosswalk's destination schema, by its IRI where it has one, else its name, with its release
+        and the checksum its saved crosswalk gives it; the checksum's value stands as its version where it has no
+        release."""
         written = self.definitions.formats.write(model=crosswalk.get)
         checksum = ChecksumModel(**written[FormatParser.SCHEMAS[1]]["checksums"][0])
         schema = crosswalk.schema_destination.get
-        return ReferenceModel(source=schema.name, version=schema.release or checksum.checksumValue, checksum=checksum)
+        return ReferenceModel(
+            source=schema.iri or schema.name, version=schema.release or checksum.checksumValue, checksum=checksum
+        )

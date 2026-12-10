@@ -8,6 +8,7 @@ import pytest
 import whyqd as qd
 from whyqd.crud import CRUDAction
 from whyqd.models import ActionScriptModel
+from whyqd.models.text import TextParser
 from whyqd.parsers.format import FormatParser
 
 DIRECTORY = Path(__file__).resolve().parent / "data"
@@ -430,6 +431,98 @@ class TestRelease:
         model["schemaDestination"]["release"] = "2026 relief categories"
         with pytest.raises(ValueError, match=r"`release`.*1\.x cannot hold it"):
             qd.CrosswalkDefinition(crosswalk=model).get_json(format="1.x")
+
+
+TITLES = {"en": "Business rates", "cy": "Ardrethi busnes", "de-CH": "Geschäftssteuern"}
+CATEGORY = 5
+
+
+class TestText:
+    @pytest.mark.parametrize("text", [TITLES, "Business rates"])
+    def test_title_and_description_round_trip(self, text):
+        model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json()) | {"title": text, "description": text}
+        model["fields"][0] |= {"title": text, "description": text}
+        written = round_trip(qd.SchemaDefinition, model)
+        assert (written["title"], written["description"]) == (text, text)
+        assert (written["fields"][0]["title"], written["fields"][0]["description"]) == (text, text)
+
+    def test_a_category_titled_in_several_languages(self):
+        model = crosswalk()
+        category = model["schemaDestination"]["fields"][CATEGORY]["constraints"]["enum"][0]
+        category["title"] = TITLES
+        written = round_trip_crosswalk(model)["schemaDestination"]["fields"][CATEGORY]["constraints"]["enum"][0]
+        assert (written["name"], written["title"]) == (category["name"], TITLES)
+
+    @pytest.mark.parametrize(
+        "tag",
+        [
+            "en",
+            "EN-gb",
+            "zh-Hant-TW",
+            "es-419",
+            "de-CH-1901",
+            "sl-rozaj-biske",
+            "en-US-x-twain",
+            "x-local",
+            "i-klingon",
+        ],
+    )
+    def test_well_formed_tag_read(self, tag):
+        assert TextParser().read({tag: "Rates"}) == {tag: "Rates"}
+
+    @pytest.mark.parametrize("tag", ["", "e", "en_GB", "en-", "-en", "123", "en--GB", "x", "en-abcdefghi", "i-unknown"])
+    def test_malformed_tag_read_refused(self, tag):
+        with pytest.raises(ValueError, match=r"\[whyqd:language-tag\]"):
+            TextParser().read({tag: "Rates"})
+
+    @pytest.mark.parametrize("text", [{}, {"en_GB": "Rates"}, {"en-": "Rates"}, {"e": "Rates"}])
+    def test_malformed_tag_refused(self, text):
+        model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json()) | {"title": text}
+        with pytest.raises(ValueError, match=r"\[whyqd:language-tag\]"):
+            qd.SchemaDefinition(source=model)
+
+    def test_1x_save_of_a_map_refused(self):
+        model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
+        model["fields"][0]["description"] = TITLES
+        with pytest.raises(ValueError, match=r"`description`.*several languages.*1\.x cannot hold"):
+            qd.SchemaDefinition(source=model).get_json(format="1.x")
+
+    def test_1x_save_of_a_category_title_refused(self):
+        model = crosswalk()
+        model["schemaDestination"]["fields"][CATEGORY]["constraints"]["enum"][0]["title"] = "Present"
+        with pytest.raises(ValueError, match=r"Category `True` of field `occupation_state`.*`title`.*1\.x cannot hold"):
+            qd.CrosswalkDefinition(crosswalk=model).get_json(format="1.x")
+
+    def test_a_plain_string_saves_as_1x(self):
+        assert "Test Schema" in qd.SchemaDefinition(source=SCHEMA).get_json(format="1.x")
+
+
+def with_currency(currency: str, **typed) -> dict:
+    """The stored schema with its first field typed as `typed` and stating `currency`."""
+    model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
+    model["fields"][0] |= {"type": "number"} | typed | {"currency": currency}
+    return model
+
+
+class TestCurrency:
+    @pytest.mark.parametrize("typed", [{"type": "number"}, {"type": "integer"}, {"type": "list", "itemType": "number"}])
+    def test_round_trips_on_amounts(self, typed):
+        written = round_trip(qd.SchemaDefinition, with_currency("GBP", **typed))
+        assert written["fields"][0]["currency"] == "GBP"
+
+    @pytest.mark.parametrize("code", ["GPB", "gbp", "£", "POUND"])
+    def test_unlisted_code_refused(self, code):
+        with pytest.raises(ValueError, match=r"\[whyqd:currency-unknown\]"):
+            qd.SchemaDefinition(source=with_currency(code))
+
+    @pytest.mark.parametrize("typed", [{"type": "string"}, {"type": "date"}, {"type": "list", "itemType": "string"}])
+    def test_a_field_of_no_amounts_refused(self, typed):
+        with pytest.raises(ValueError, match=r"\[whyqd:currency-type\]"):
+            qd.SchemaDefinition(source=with_currency("GBP", **typed))
+
+    def test_1x_save_refused(self):
+        with pytest.raises(ValueError, match=r"states its `currency`.*1\.x cannot hold"):
+            qd.SchemaDefinition(source=with_currency("EUR")).get_json(format="1.x")
 
 
 @pytest.fixture(scope="module")

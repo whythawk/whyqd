@@ -56,6 +56,7 @@ nav:
   - CorrespondenceDefinition: api/correspondence.md
   - BaseDefinition: api/base.md
   - CRUDBase: api/basecrud.md
+- Vocabulary: ns/index.md
 - Actions API:
   - CALCULATE: actions/calculate.md
   - CATEGORISE: actions/categorise.md

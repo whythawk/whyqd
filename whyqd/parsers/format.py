@@ -67,6 +67,8 @@ class FormatParser:
         "iri",
         "termValue",
     )
+    # Text for people, which 2.0 lets be written in several languages
+    TEXTS = ("title", "description")
     LENGTHS = {"minimum": "minLength", "maximum": "maxLength"}
     VALUES = {v: k for k, v in LENGTHS.items()}
     KINDS = {
@@ -82,6 +84,9 @@ class FormatParser:
     JSON_SCHEMAS = Path(__file__).resolve().parents[1] / "formats"
     JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
     JSON_SCHEMA_ROOT = "https://w3id.org/whyqd/formats"
+    # JSON-LD's key naming a document's context, and the file each format's context is published as
+    CONTEXT = "@context"
+    CONTEXT_FILE = "context.jsonld"
     REFUSED_1X = "[whyqd:format-1x-refused]"
 
     def json_schema(self, *, kind: str, format: str | None = None) -> dict:
@@ -97,15 +102,20 @@ class FormatParser:
             raise ValueError(
                 f"`{kind}` is not a kind of definition. Name one of {', '.join(self.KINDS)}. [whyqd:definition-kind]"
             )
-        if version == settings.FORMAT_1X and kind in self.CURRENT_ONLY:
+        if kind not in self.kinds(version=version):
             raise ValueError(f"A `{kind}` is new in 2.0, so 1.x has no JSON Schema for it. Name 2.0. {self.REFUSED_1X}")
         return json.loads((self.JSON_SCHEMAS / version / f"{kind}.json").read_text(encoding=settings.FILE_ENCODING))
+
+    def kinds(self, *, version: str) -> list[str]:
+        """The kinds of definition `version` has a JSON Schema for."""
+        return [k for k in self.KINDS if not (version == settings.FORMAT_1X and k in self.CURRENT_ONLY)]
 
     def generate_json_schema(self, *, kind: str) -> dict:
         """The current format's JSON Schema for `kind`, generated from the models, in Pydantic's validation mode."""
         version = settings.FORMAT_CURRENT
         generated = self.KINDS[kind].model_json_schema(mode="validation", by_alias=True)
-        generated["properties"] = {self.KEY: {"const": version}} | generated["properties"]
+        context = {"const": self.context_iri(version=version), "description": "whyqd's JSON-LD context for the format."}
+        generated["properties"] = {self.CONTEXT: context, self.KEY: {"const": version}} | generated["properties"]
         generated["required"] = [self.KEY] + generated.get("required", [])
         return {
             "$schema": self.JSON_SCHEMA_DIALECT,
@@ -128,18 +138,34 @@ class FormatParser:
                 "a newer one needs a newer whyqd. [whyqd:format-version]"
             )
 
+    def context_iri(self, *, version: str) -> str:
+        """Where a format's JSON-LD context is published, beside its JSON Schemas."""
+        return f"{self.JSON_SCHEMA_ROOT}/{version}/{self.CONTEXT_FILE}"
+
     def dumps(self, written: dict) -> str:
-        """Serialise a written definition as compact JSON."""
+        """Serialise a written definition as compact JSON, naming its format's JSON-LD context where it names its
+        format, so it reads as linked data. The context is added here, as the definition becomes text, so no checksum,
+        each taken from what `write` returns, covers it; a 1.x definition names neither."""
+        if self.KEY in written:
+            written = {self.CONTEXT: self.context_iri(version=written[self.KEY])} | written
         return json.dumps(written, separators=(",", ":"), ensure_ascii=False)
 
     def checksum(self, *, value: str, content: ChecksumContent) -> dict:
         return {"algorithm": settings.CHECKSUM_ALGORITHM, "checksumValue": value, "content": content.value}
 
     def read(self, *, source: dict) -> dict:
-        """Return a saved definition in the current format, refusing one newer than this whyqd knows."""
+        """Return a saved definition in the current format, refusing one newer than this whyqd knows, and one naming
+        any JSON-LD context but whyqd's for its format, which could change what a key means to another reader."""
         source = dict(source)
         version = source.pop(self.KEY, settings.FORMAT_1X)
         self.check(version=version)
+        context = source.pop(self.CONTEXT, None)
+        if context is not None and (version == settings.FORMAT_1X or context != self.context_iri(version=version)):
+            expected = "none" if version == settings.FORMAT_1X else f"`{self.context_iri(version=version)}`"
+            raise ValueError(
+                f"The definition names the JSON-LD context `{context}`, where its format, {version}, names {expected}. "
+                f"Remove `{self.CONTEXT}`, or name whyqd's. [whyqd:context-foreign]"
+            )
         if version == settings.FORMAT_1X:
             return self.upgrade(source)
         return source
@@ -206,11 +232,17 @@ class FormatParser:
         if value.get("type") == FieldType.DATE.value and value.get("policy") == PolicyModel.USDATE:
             value.pop("policy")
             value["type"] = FieldType.USDATE.value
+        where = value.get("name") or value.get("path") or "a field’s constraints"
         for key in self.NEW:
             if key in value:
-                where = value.get("name") or value.get("path") or "a field’s constraints"
                 raise ValueError(
                     f"`{key}` on `{where}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}"
+                )
+        for key in self.TEXTS:
+            if isinstance(value.get(key), dict):
+                raise ValueError(
+                    f"`{key}` on `{where}` is in several languages, which 1.x cannot hold. Save in format 2.0. "
+                    f"{self.REFUSED_1X}"
                 )
         if isinstance(value.get("updated"), str):
             value["updated"] = value["updated"].removesuffix(settings.UTC_DESIGNATOR)
@@ -248,8 +280,20 @@ class FormatParser:
 
     def downgrade_field(self, field: dict) -> None:
         """Write a field's type and bounds as 1.x names them, refusing a time of day, which 1.x's `time` is not, a list
-        of anything but text, and a length on anything but a string."""
+        of anything but text, a length on anything but a string, a category with a `title`, and a field's `currency`,
+        which 1.x's lack."""
         name, kind = field.get("name"), field.get("type")
+        constraints = field.get("constraints") or {}
+        categories = constraints.get("enum", []) + [d for d in [constraints.get("default")] if isinstance(d, dict)]
+        if titled := next((c["name"] for c in categories if "title" in c), None):
+            raise ValueError(
+                f"Category `{titled}` of field `{name}` has a `title`, which 1.x cannot hold. Save in format 2.0. "
+                f"{self.REFUSED_1X}"
+            )
+        if "currency" in field:
+            raise ValueError(
+                f"Field `{name}` states its `currency`, which 1.x cannot hold. Save in format 2.0. {self.REFUSED_1X}"
+            )
         if kind == FieldType.LIST.value:
             if field.pop("itemType", FieldType.STRING.value) != FieldType.STRING.value:
                 raise ValueError(
@@ -264,7 +308,6 @@ class FormatParser:
             )
         if kind == FieldType.DURATION.value:
             field["type"] = FieldType.TIME.value
-        constraints = field.get("constraints") or {}
         if not any(k in constraints for k in self.VALUES):
             return
         if kind != FieldType.STRING.value:

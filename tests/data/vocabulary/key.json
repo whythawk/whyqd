@@ -1,0 +1,45 @@
+{
+  "_note": "Each kind's definition, as tests/test_vocabulary.py builds it from tests/data/term-lists/, read with whyqd's context, gives these statements, written by hand from the context's rulings: a predicate and an object, an object in <> an IRI, `*` any value, `*xsd:...` any value of that type, else a literal's text.",
+  "schema": [
+    ["whyqd:formatVersion", "2.0"],
+    ["whyqd:name", "annotation_tracks"],
+    ["dcterms:identifier", "*"],
+    ["csvw:name", "track_feature"],
+    ["csvw:datatype", "<xsd:string>"],
+    ["dcterms:source", "http://purl.obolibrary.org/obo/so.owl"],
+    ["owl:versionInfo", "http://purl.obolibrary.org/obo/so/2026-08-07/so.owl"],
+    ["spdx:algorithm", "BLAKE2b-512"],
+    ["whyqd:content", "definition"]
+  ],
+  "datasource": [
+    ["dcat:mediaType", "text/csv"],
+    ["whyqd:index", "9"],
+    ["whyqd:encodingStep", "utf-8"],
+    ["csvw:name", "track"],
+    ["whyqd:profile", "*"]
+  ],
+  "crosswalk": [
+    ["rdfs:label", "protein coding gene"],
+    ["whyqd:script", "CATEGORISE > 'track_feature'::'gene' < 'feature'::['gene']"],
+    ["csvw:name", "feature"],
+    ["sssom:object_source", "*"]
+  ],
+  "transform": [
+    ["prov:startedAtTime", "*xsd:dateTime"],
+    ["whyqd:whyqd", "*"],
+    ["owl:versionInfo", "1.25-20260626T1230Z"],
+    ["prov:hadPlan", "*"],
+    ["prov:used", "*"]
+  ],
+  "termlist": [
+    ["skos:prefLabel", "exon"],
+    ["skos:notation", "SO:0000147"],
+    ["owl:versionInfo", "http://purl.obolibrary.org/obo/so/2026-08-07/so.owl"],
+    ["dcat:downloadURL", "*"]
+  ],
+  "correspondence": [
+    ["sssom:subject_label", "protein coding gene"],
+    ["owl:annotatedTarget", "<http://purl.obolibrary.org/obo/SO_0001217>"],
+    ["sssom:object_source_version", "http://purl.obolibrary.org/obo/so/2026-08-07/so.owl"]
+  ]
+}
