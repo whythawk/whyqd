@@ -28,7 +28,7 @@
     ["prov:startedAtTime", "*xsd:dateTime"],
     ["whyqd:whyqd", "*"],
     ["owl:versionInfo", "1.25-20260626T1230Z"],
-    ["prov:hadPlan", "*"],
+    ["whyqd:crosswalk", "*"],
     ["prov:used", "*"]
   ],
   "termlist": [

@@ -65,6 +65,12 @@ whyqd:correspondence
     rdfs:comment "The versioned correspondence a `CATEGORISE` step cites for its mappings." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
+whyqd:crosswalk
+    rdf:type rdf:Property ;
+    rdfs:label "crosswalk" ;
+    rdfs:comment "A method defining the source schema to destination schema crosswalk to be applied to tabular source data." ;
+    rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
+
 whyqd:currencyMarks
     rdf:type rdf:Property ;
     rdfs:label "currency marks" ;
@@ -87,6 +93,12 @@ whyqd:doi
     rdf:type rdf:Property ;
     rdfs:label "doi" ;
     rdfs:comment "The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link." ;
+    rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
+
+whyqd:editor
+    rdf:type rdf:Property ;
+    rdfs:label "editor" ;
+    rdfs:comment "Name of the person who modified the schema or method." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:encodingStep
@@ -233,12 +245,6 @@ whyqd:reference
     rdfs:comment "The versioned source the mapping relies on." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
-whyqd:references
-    rdf:type rdf:Property ;
-    rdfs:label "references" ;
-    rdfs:comment "The term lists the run read, each as its schemas cite it, by the checksum of its content." ;
-    rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
-
 whyqd:rowsPerRecord
     rdf:type rdf:Property ;
     rdfs:label "rows per record" ;
@@ -314,7 +320,7 @@ whyqd:variantOf
 whyqd:version
     rdf:type rdf:Property ;
     rdfs:label "version" ;
-    rdfs:comment "A definition's edit history, each entry a revision: by whom, what changed, and when." ;
+    rdfs:comment "A definition's edit history, each entry a log of who saved it, what changed, and when." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:versionRange

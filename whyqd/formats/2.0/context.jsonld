@@ -33,7 +33,7 @@
       "@id": "wq:version",
       "@container": "@set",
       "@context": {
-        "name": "prov:wasAttributedTo",
+        "name": "wq:editor",
         "description": "adms:versionNotes"
       }
     },
@@ -93,7 +93,7 @@
       }
     },
     "references": {
-      "@id": "wq:references",
+      "@id": "prov:used",
       "@container": "@set",
       "@context": {
         "version": "owl:versionInfo"
@@ -274,7 +274,7 @@
       "@id": "rdfs:seeAlso",
       "@type": "@id"
     },
-    "crosswalk": "prov:hadPlan",
+    "crosswalk": "wq:crosswalk",
     "dataSource": "prov:used",
     "dataDestination": "prov:generated",
     "started": {
