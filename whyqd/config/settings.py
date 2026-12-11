@@ -27,6 +27,23 @@ class Settings(BaseSettings):
     UTC_DESIGNATOR: ClassVar[str] = "Z"
     # A release's page on PyPI, as its JSON API gives `release_url`: the software agent a transform's provenance names
     RELEASE_PAGE: ClassVar[str] = "https://pypi.org/project/whyqd/{version}/"
+    # CSV on the Web's built-in datatype for each Polars type an output column holds, by the type's name, so a CSV's
+    # metadata says what its text is; any other is described as text
+    CSVW_DATATYPES: ClassVar[dict[str, str]] = {
+        "String": "string",
+        **{
+            name: "integer"
+            for name in ("Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64")
+        },
+        "Float32": "number",
+        "Float64": "number",
+        "Decimal": "decimal",
+        "Boolean": "boolean",
+        "Date": "date",
+        "Datetime": "datetime",
+        "Time": "time",
+        "Duration": "duration",
+    }
     # What a report shows, so the same file gives the same report anywhere: its places named in a finding, and its
     # preview's rows from the top and the end, the length of a cell, and the length of a line
     REPORT_PLACES: ClassVar[int] = 100
