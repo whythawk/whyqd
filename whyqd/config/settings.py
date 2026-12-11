@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     CHECKSUM_ALGORITHM: ClassVar[str] = "BLAKE2b-512"
     # ISO 8601's mark of a time in UTC, which whyqd's saved times carry and a cell's may
     UTC_DESIGNATOR: ClassVar[str] = "Z"
+    # A release's page on PyPI, as its JSON API gives `release_url`: the software agent a transform's provenance names
+    RELEASE_PAGE: ClassVar[str] = "https://pypi.org/project/whyqd/{version}/"
     # What a report shows, so the same file gives the same report anywhere: its places named in a finding, and its
     # preview's rows from the top and the end, the length of a cell, and the length of a line
     REPORT_PLACES: ClassVar[int] = 100
