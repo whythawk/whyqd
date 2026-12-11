@@ -33,10 +33,12 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="constraints"></a>`whyqd:constraints` | Property | A set of optional constraints to define the field. |
 | <a id="content"></a>`whyqd:content` | Property | What was hashed. |
 | <a id="correspondence"></a>`whyqd:correspondence` | Property | The versioned correspondence a `CATEGORISE` step cites for its mappings. |
+| <a id="crosswalk"></a>`whyqd:crosswalk` | Property | A method defining the source schema to destination schema crosswalk to be applied to tabular source data. |
 | <a id="currencyMarks"></a>`whyqd:currencyMarks` | Property | Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses. |
 | <a id="data"></a>`whyqd:data` | Property | What the extension ran with apart from its code, such as its model's checksum, as it reports it; none where it has none. |
 | <a id="distribution"></a>`whyqd:distribution` | Property | The installed package that provides it. |
 | <a id="doi"></a>`whyqd:doi` | Property | The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link. |
+| <a id="editor"></a>`whyqd:editor` | Property | Name of the person who modified the schema or method. |
 | <a id="encodingStep"></a>`whyqd:encodingStep` | Property | What settled the encoding. |
 | <a id="enum"></a>`whyqd:enum` | Property | The set of unique category terms permitted in this field,  with `name` & (optional) `description`. |
 | <a id="extensions"></a>`whyqd:extensions` | Property | The extensions a definition uses, each with the package and versions it accepts. |
@@ -61,7 +63,6 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="quarter"></a>`whyqd:quarter` | Datatype | Any quarter, as quarter end frequency, formatted as YYYY-MM. |
 | <a id="reason"></a>`whyqd:reason` | Property | Why the step holds, covering every mapping in it. |
 | <a id="reference"></a>`whyqd:reference` | Property | The versioned source the mapping relies on. |
-| <a id="references"></a>`whyqd:references` | Property | The term lists the run read, each as its schemas cite it, by the checksum of its content. |
 | <a id="rowsPerRecord"></a>`whyqd:rowsPerRecord` | Property | The fields in each row of one record, header included, where a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent where a record is one row. |
 | <a id="rules"></a>`whyqd:rules` | Property | whyqd's own reading rules, beyond `base` and `format`. |
 | <a id="script"></a>`whyqd:script` | Property | An action script. |
@@ -74,7 +75,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="url"></a>`whyqd:url` | Property | The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field. |
 | <a id="usdate"></a>`whyqd:usdate` | Datatype | A 1.x type, read as a `date` whose patterns put the month first, with any separator. |
 | <a id="variantOf"></a>`whyqd:variantOf` | Property | The published list a private one varies. |
-| <a id="version"></a>`whyqd:version` | Property | A definition's edit history, each entry a revision: by whom, what changed, and when. |
+| <a id="version"></a>`whyqd:version` | Property | A definition's edit history, each entry a log of who saved it, what changed, and when. |
 | <a id="versionRange"></a>`whyqd:versionRange` | Property | The versions of that package the definition accepts. |
 | <a id="whyqd"></a>`whyqd:whyqd` | Property | The version of whyqd that ran it. |
 | <a id="zeroAsTrue"></a>`whyqd:zeroAsTrue` | Property | Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. A zero is absent by default, and a blank always is. |

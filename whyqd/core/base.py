@@ -187,13 +187,19 @@ class BaseDefinition:
                 "[whyqd:definition-empty]"
             )
         directory = self.definitions.directory(directory)
-        if not filename:
-            filename = f"{self.model.name}.{self.model_name}"
-        if filename.split(".")[-1] != self.model_name:
-            filename += f".{self.model_name}"
+        filename = self.filename(filename)
         if "version" in self.model.model_dump():
             update = VersionModel(**{"description": f"Save {self.model_name}."})
             if created_by:
                 update.name = created_by
             self.model.version.append(update)
         return self.definitions.save(text=self.get_json(hide_uuid=hide_uuid, format=format), path=directory / filename)
+
+    def filename(self, filename: str | None = None) -> str:
+        """The name `save` gives the definition's file: `filename`, by default the model's name, ending in its kind
+        (`rates.transform`)."""
+        if not filename:
+            filename = f"{self.model.name}.{self.model_name}"
+        if filename.split(".")[-1] != self.model_name:
+            filename += f".{self.model_name}"
+        return filename

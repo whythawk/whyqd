@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import polars as pl
 
+from whyqd.config.settings import settings
 from whyqd.parsers.format import FormatParser
 from whyqd.reading.conformance import ConformanceParser
 from whyqd.sources.arrow import ArrowParser
@@ -51,6 +52,10 @@ class DataSourceParser:
     SEPARATOR: ClassVar[str] = "|"
     # The item types whose text a cast gives otherwise than a CSV column of their type holds
     SERIALISED: ClassVar[tuple[type[pl.DataType], ...]] = (pl.Datetime, pl.Time)
+    # Fixed by CSV on the Web: the one context its metadata may name, and the suffix of a CSV's first default metadata
+    # location (Model for Tabular Data, section 5.3)
+    METADATA_CONTEXT: ClassVar[str] = "http://www.w3.org/ns/csvw"
+    METADATA_SUFFIX: ClassVar[str] = "-metadata.json"
 
     def __init__(self):
         self.cell = CellParser()
@@ -213,6 +218,72 @@ class DataSourceParser:
         written = flat.with_columns(pl.Series(column.name, texts, dtype=pl.String).replace("", None))
         rebuilt = written.group_by(place, maintain_order=True).agg(pl.col(column.name))[column.name]
         return rebuilt.zip_with(column.is_not_null(), pl.Series([None] * column.len(), dtype=rebuilt.dtype))
+
+    def metadata(
+        self,
+        *,
+        df: pl.DataFrame,
+        source: Path,
+        activity: str,
+        record: str,
+        writers: dict[str, Callable[[pl.Series], pl.Series]] | None = None,
+    ) -> dict:
+        """A CSV output's [CSV on the Web](https://www.w3.org/TR/tabular-metadata/) metadata, so a reader other than
+        whyqd reads each column as the type it was written: its header as `titles`, its datatype from the frame's type
+        (`settings.CSVW_DATATYPES`), and a list's items split at `SEPARATOR`, in order; and where it came from, the run
+        that made it (`prov:wasGeneratedBy`) and the transform's record ([`prov:has_provenance`](
+        https://www.w3.org/TR/prov-aq/#resource-represented-as-rdf)).
+
+        A CSV cannot tell a missing list, an empty list, and a list of one missing item apart: `set` writes each as an
+        empty cell, which a CSV on the Web reader reads as an empty list ([Parsing Cells](
+        https://www.w3.org/TR/tabular-data-model/#parsing-cells)). Parquet and Feather keep the three apart.
+
+        Parameters:
+          df: The frame `set` wrote.
+          source: The CSV written, named in the metadata relative to it.
+          activity: The IRI of the run that made it.
+          record: The transform's record, relative to the CSV.
+          writers: The columns written by a writer of their own, described as text.
+
+        Returns:
+          The metadata, as JSON-LD that names CSV on the Web's context alone.
+        """
+        writers = writers or {}
+        text = settings.CSVW_DATATYPES[pl.String.__name__]
+        columns = []
+        for name, dtype in df.schema.items():
+            listed = isinstance(dtype, pl.List) and name not in writers
+            typed = dtype.inner if listed else dtype
+            column = {
+                "name": self.column_name(name),
+                "titles": name,
+                "datatype": text if name in writers else settings.CSVW_DATATYPES.get(type(typed).__name__, text),
+            }
+            if listed:
+                column |= {"separator": self.SEPARATOR, "ordered": True}
+            columns.append(column)
+        return {
+            "@context": self.METADATA_CONTEXT,
+            "url": source.name,
+            "prov:wasGeneratedBy": {"@id": activity},
+            "prov:has_provenance": {"@id": record},
+            "tableSchema": {"columns": columns},
+        }
+
+    def column_name(self, name: str) -> str:
+        """A column's name as CSV on the Web allows one, a URI template's variable: letters, digits, and `_`, every
+        other character percent-encoded, and a leading `_`, which it reserves, too ([Columns](
+        https://www.w3.org/TR/tabular-metadata/#columns))."""
+        reserved = "_"
+
+        def encoded(character: str) -> str:
+            return "".join(f"%{byte:02X}" for byte in character.encode(settings.FILE_ENCODING))
+
+        written = "".join(
+            character if character.isascii() and (character.isalnum() or character == reserved) else encoded(character)
+            for character in name
+        )
+        return encoded(reserved) + written[1:] if written.startswith(reserved) else written
 
     def reproduces(self, *, saved: DataSourceModel, path: Path, again: Path) -> bool:
         """Whether a transform's output written again holds the same table as the output saved: a format storing types

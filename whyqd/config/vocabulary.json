@@ -53,7 +53,7 @@
       "@id": "wq:version",
       "@container": "@set",
       "@context": {
-        "name": "prov:wasAttributedTo",
+        "name": "wq:editor",
         "description": "adms:versionNotes"
       }
     },
@@ -89,7 +89,7 @@
 
     "termList": {"@id": "wq:termList", "@context": "#cited"},
     "correspondence": {"@id": "wq:correspondence", "@context": "#cited"},
-    "references": {"@id": "wq:references", "@container": "@set", "@context": "#cited"},
+    "references": {"@id": "prov:used", "@container": "@set", "@context": "#cited"},
     "reference": {"@id": "wq:reference", "@context": "#cited"},
     "source": "dcterms:source",
 
@@ -164,7 +164,7 @@
     "confidence": "sssom:confidence",
     "seeAlso": {"@id": "rdfs:seeAlso", "@type": "@id"},
 
-    "crosswalk": "prov:hadPlan",
+    "crosswalk": "wq:crosswalk",
     "dataSource": "prov:used",
     "dataDestination": "prov:generated",
     "started": {"@id": "prov:startedAtTime", "@type": "xsd:dateTime"},
@@ -197,7 +197,8 @@
   "comments": {
     "wq:formatVersion": "The format version a definition is written in; a definition without one is 1.x.",
     "wq:name": "A definition's machine-readable name: trimmed, lower case, its spaces underscores; or an extension's name.",
-    "wq:version": "A definition's edit history, each entry a revision: by whom, what changed, and when.",
+    "wq:version": "A definition's edit history, each entry a log of who saved it, what changed, and when.",
+    "wq:editor": "VersionModel.name",
     "wq:citation": "A full citation for the definition, or for the data it describes.",
     "wq:extensions": "The extensions a definition uses, each with the package and versions it accepts.",
     "wq:versionRange": "ExtensionModel.version",
@@ -212,7 +213,6 @@
     "wq:url": "CitationModel.url",
     "wq:termList": "FieldModel.termList",
     "wq:correspondence": "ActionScriptModel.correspondence",
-    "wq:references": "TransformModel.references",
     "wq:reference": "ReasonModel.reference",
     "wq:itemType": "FieldModel.itemType",
     "wq:termValue": "FieldModel.termValue",
@@ -239,6 +239,7 @@
     "wq:cells": "DialectModel.cells",
     "wq:pages": "DialectModel.pages",
     "wq:actions": "CrosswalkModel.actions",
+    "wq:crosswalk": "TransformModel.crosswalk",
     "wq:script": "ActionScriptModel.script",
     "wq:reason": "ActionScriptModel.reason",
     "wq:whyqd": "TransformModel.whyqd",
