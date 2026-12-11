@@ -20,6 +20,7 @@ import whyqd as qd
 from whyqd import ConformanceError
 from whyqd.models import ActionScriptModel, FieldModel, PolicyModel
 from whyqd.reading.conformance import ConformanceParser
+from whyqd.sources.datasource import DataSourceParser
 
 DATA = Path(__file__).resolve().parent / "data"
 PRESENCE = json.loads((DATA / "synthetic-typing" / "typing-key.json").read_text(encoding="utf-8"))["categorise"]
@@ -124,7 +125,11 @@ class TestHalting:
         run = build(tmp_path, [["a"], ["5"]], destination={"a": {"type": "number"}})
         run.process()
         run.save(directory=tmp_path / "out", filename="rates.final", mimetype=mimetype)
-        (output,) = [p.name for p in (tmp_path / "out").iterdir() if not p.name.endswith(".transform")]
+        (output,) = [
+            p.name
+            for p in (tmp_path / "out").iterdir()
+            if not p.name.endswith((".transform", DataSourceParser.METADATA_SUFFIX))
+        ]
         suffix = {"prq": "parquet"}.get(mimetype, mimetype)
         assert output.endswith(f"-rates.final.{suffix}")
         assert run.get.dataDestination.path.endswith(output)

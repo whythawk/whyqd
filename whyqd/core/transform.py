@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+import json
 import tempfile
 import warnings
 from collections.abc import Callable, Iterable
@@ -36,6 +37,7 @@ from whyqd.core.termlist import TermListDefinition
 from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.base import BaseDefinition
 from whyqd.config.settings import settings
+from whyqd.parsers.provenance import ProvenanceParser
 
 if TYPE_CHECKING:
     import polars as pl
@@ -92,6 +94,7 @@ class TransformDefinition(BaseDefinition):
         self.report = None
         self.crosswalk = CrosswalkDefinition()
         self.utc = UtcParser()
+        self.prov = ProvenanceParser()
         self.set(
             transform=transform,
             crosswalk=crosswalk,
@@ -640,6 +643,24 @@ class TransformDefinition(BaseDefinition):
             "was saved. [whyqd:output-unreproduced]"
         )
 
+    def provenance(self) -> dict:
+        """The transform's record as [PROV-O](https://www.w3.org/TR/prov-o/), in JSON-LD: the run an activity, what it
+        used and generated, whyqd and each extension that ran as software agents, and the crosswalk as its plan.
+
+        Built from the record each time, never stored with it; `save(provenance=True)` writes it beside the record.
+        How each part is written: `whyqd.parsers.provenance.ProvenanceParser`.
+
+        Returns:
+          A JSON-LD document, its prefixes in its own `@context`, so it reads with nothing fetched.
+
+        Examples:
+          ```python
+          transform.process()
+          transform.provenance()["@graph"][0]["@type"]  # "prov:Activity"
+          ```
+        """
+        return self.prov.document(model=self.model)
+
     def save(
         self,
         *,
@@ -649,6 +670,7 @@ class TransformDefinition(BaseDefinition):
         created_by: str | None = None,
         hide_uuid: bool = False,
         format: str | None = None,
+        provenance: bool = False,
     ) -> bool:
         """Save model as a json file, and save crosswalked destination dataframe as a chosen mimetype.
 
@@ -665,11 +687,15 @@ class TransformDefinition(BaseDefinition):
         Parameters:
           directory:  Defaults to working directory
           filename:  Defaults to model name
-          mimetype: **whyqd** supports saving to CSV, XLSX, Feather and Parquet files. Defaults to Parquet.
+          mimetype: **whyqd** supports saving to CSV, XLSX, Feather and Parquet files. Defaults to Parquet. A CSV is
+                    saved with its CSV on the Web metadata beside it, `<file>.csv-metadata.json`, saying each column's
+                    type and how a list's items are separated (`DataSourceParser.metadata`); a CSV cannot keep a
+                    missing list apart from an empty one, which Parquet and Feather do.
           created_by:  Declare the model creator/updater
           hide_uuid:  Hide all UUIDs in the nested JSON output.
           format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
                   Defaults to the current one.
+          provenance: Also write the record as PROV-O (`provenance`) beside it, as `<record>.prov.jsonld`.
 
         Returns:
           Boolean True if saved.
@@ -702,6 +728,21 @@ class TransformDefinition(BaseDefinition):
         self.model.dataDestination = self.reader.get_source_data_model(
             source=written, mimetype=mimetype, fields=fields, rows=len(self.data)
         )
-        return super().save(
+        saved = super().save(
             filename=filename, directory=directory, created_by=created_by, hide_uuid=hide_uuid, format=format
         )
+        record = (self.definitions.directory(directory) / self.filename(filename)).resolve()
+        if provenance:
+            path = record.with_name(f"{record.name}{self.prov.SUFFIX}")
+            self.definitions.save(text=json.dumps(self.provenance(), ensure_ascii=False), path=path)
+        if mimetype == MimeType.CSV:
+            metadata = self.reader.metadata(
+                df=self.data,
+                source=written,
+                activity=self.prov.named(str(self.model.uuid)),
+                record=record.relative_to(written.resolve().parent, walk_up=True).as_posix(),
+                writers=self.writers(),
+            )
+            path = written.with_name(f"{written.name}{self.reader.METADATA_SUFFIX}")
+            self.definitions.save(text=json.dumps(metadata, ensure_ascii=False), path=path)
+        return saved

@@ -190,3 +190,11 @@ class TestRead:
         g = graph(examples["schema"])
         named = {str(o) for o in g.objects(None, rdflib.URIRef(resolve("whyqd:name")))}
         assert named == {"annotation_tracks"}
+
+    def test_a_transform_claims_no_prov_term_its_keys_cannot_meet(self, examples):
+        # `prov:hadPlan` belongs on a qualified association, and `prov:wasAttributedTo` names an agent, not a name
+        saved = examples["transform"] | {"version": [{"name": "A wrangler", "description": "Saved."}]}
+        g = graph(saved)
+        assert not any(g.triples((None, rdflib.PROV.hadPlan, None)))
+        assert not any(g.triples((None, rdflib.PROV.wasAttributedTo, None)))
+        assert holds(g, "whyqd:editor", "A wrangler")
