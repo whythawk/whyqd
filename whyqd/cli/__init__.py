@@ -13,12 +13,13 @@ from whyqd.cli.crosswalks import crosswalk
 from whyqd.cli.description import describe
 from whyqd.cli.schemas import schema
 from whyqd.cli.sources import source
+from whyqd.cli.terminal import Group
 from whyqd.cli.transforms import transform
 
 __all__ = ["whyqd"]
 
 
-@click.group()
+@click.group(cls=Group)
 @click.version_option(package_name="whyqd")
 def whyqd() -> None:
     """Move tabular data into a schema, deterministically and verifiably.

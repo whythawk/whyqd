@@ -18,6 +18,7 @@ from whyqd.cli.description import OUTPUTS
 from whyqd.cli.options import kebab
 from whyqd.cli.schemas import RULED
 from whyqd.cli.sources import DIALECT
+from whyqd.cli.terminal import summary
 from whyqd.config.settings import settings
 from whyqd.models import DialectModel, RulesModel
 
@@ -56,7 +57,7 @@ def printed(described: dict, path: tuple[str, ...] = ()):
 
 
 def described_commands() -> dict:
-    found = json.loads(CliRunner().invoke(whyqd, ["describe"]).stdout)
+    found = json.loads(CliRunner().invoke(whyqd, ["describe", "--all"]).stdout)
     return {**found, "commands": dict(printed(found["command"]))}
 
 
@@ -84,6 +85,12 @@ class TestHelp:
         assert all(p.help for p in command.params if isinstance(p, click.Option))
         run(*path, "--help")
 
+    def test_a_group_gives_each_commands_first_sentence_whole(self):
+        for path, command in commands(whyqd):
+            if hasattr(command, "commands"):
+                printed_help = " ".join(run(*path, "--help").stdout.split())
+                assert all(summary(sub) in printed_help for sub in command.commands.values())
+
     def test_every_setting_of_the_dialect_and_rule_has_an_option_or_another_way(self):
         assert set(DialectModel.model_fields) - set(DIALECT) == {"sheet", "encodingStep"}
         assert set(RulesModel.model_fields) - set(RULED) == {"monthNames", "dayPeriods", "cellFormats"}
@@ -96,6 +103,16 @@ class TestDescribe:
         printing = {p for p, c in commands(whyqd) if any("--json" in option.opts for option in c.params)}
         assert printing == set(OUTPUTS) == set(SCHEMAS["commands"])
         assert SCHEMAS["exit"] == {"done": 0, "refused": 1, "usage": 2, "missing": 3, "unproved": 4}
+
+    def test_alone_it_lists_every_command_in_little(self):
+        printed_list = run("describe").stdout
+        found = json.loads(printed_list)
+        assert {tuple(path.split()) for path in found["commands"]} == {
+            *OUTPUTS,
+            ("transform", "provenance"),
+            ("describe",),
+        }
+        assert len(printed_list) < 10_000 < len(run("describe", "--all").stdout)
 
     def test_one_command_or_group(self):
         show = json.loads(run("describe", "source", "show").stdout)["command"]
@@ -268,6 +285,19 @@ def basildon(folder):
 
 
 class TestSchema:
+    def test_a_change_goes_to_another_file_and_leaves_the_first(self, basildon):
+        before = basildon.read_bytes()
+        run(
+            "schema", "field", basildon, "LiabStart", "--type", "date", "--format", "yyyy-MM-dd", "--output", "b.schema"
+        )
+        run("schema", "set", "b.schema", "--missing-value", "N/A", "--output", "c.schema")
+        assert basildon.read_bytes() == before
+        assert qd.SchemaDefinition(source="c.schema").fields.get(name="LiabStart").dtype == "date"
+        assert qd.SchemaDefinition(source="c.schema").get.missingValues == ["N/A"]
+        again = told("schema", "set", "b.schema", "--title", "B", "--output", "c.schema", code=1)["error"]
+        assert again["code"] == "output-exists"
+        run("schema", "field", basildon, "LiabStart", "--output", "d.schema", code=2)
+
     def test_declares_what_the_library_declares(self, basildon):
         run("schema", "field", basildon, "LiabStart", "--type", "date", "--format", "M/d/yy", "--year-start", 1950)
         run("schema", "field", basildon, "MandRlf", "--type", "number", "--group-char", ",", "--currency-mark", "£")
@@ -367,6 +397,12 @@ def scripts(path: Path) -> list[str]:
 
 
 class TestCrosswalkSteps:
+    def test_a_field_without_categories_says_which_commands_give_it_them(self, people):
+        refused = told("crosswalk", "add", people, "CATEGORISE > 'name'::'a' < 'Name'::['b']", code=1)["error"]
+        assert refused["code"] == "field-no-categories"
+        for command in ("whyqd schema field", "--categories-from", "whyqd crosswalk set"):
+            assert command in refused["advice"]
+
     def test_one_at_a_time_in_order_or_before_another(self, people):
         run("crosswalk", "add", people, "RENAME > 'name' < ['Name']", "--reason", "The same")
         run("crosswalk", "add", people, "DEBLANK", "--before", 0)
@@ -497,6 +533,59 @@ class TestTransform:
         run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
         run("crosswalk", "add", people, "RENAME > 'amount' < ['Amount']")
         return people
+
+    def test_a_run_says_how_much_of_each_field_it_filled_and_not_with_what(self, folder):
+        written("Name,Code,Other\na,x,\nb secret,y,y\nc,,\n")
+        fields = [
+            {"name": "name", "type": "string"},
+            {"name": "empty", "type": "boolean"},
+            {"name": "kinds", "type": "list", "constraints": {"enum": [{"name": "one"}, {"name": "two"}]}},
+        ]
+        written(json.dumps({"name": "d", "fields": fields}), "d.json")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        for field in ("Code", "Other"):
+            run("schema", "field", "source.schema", field, "--categories-from", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        steps = [
+            "RENAME > 'name' < ['Name']",
+            "CATEGORISE > 'empty'::False < 'Code'::['x']",
+            # Each fills the list's next place
+            "CATEGORISE > 'kinds'::'one' < 'Code'::['x']",
+            "CATEGORISE > 'kinds'::'two' < 'Other'::['y']",
+        ]
+        run("crosswalk", "add", "a.crosswalk", "--file", written("\n".join(steps), "steps.txt"))
+        ran = told("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
+        assert [(f["field"], f["type"], f["filled"]) for f in ran["fields"]] == [
+            ("name", "string", 3),
+            ("empty", "boolean", 1),
+            ("kinds", "list", 2),
+        ]
+        assert pl.read_parquet("a.parquet")["kinds"].to_list() == [["one", None], [None, "two"], [None, None]]
+        plain = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet", "--replace").stdout
+        assert "Rows filled" in plain and "secret" not in plain
+
+    def test_findings_alike_in_many_fields_are_told_once(self):
+        run("source", "derive", WORLD_BANK, "--sheet", "Data", "--skip-rows", 3, "--output", "urban.data")
+        run("schema", "derive", "urban.data")
+        fields = [{"name": "year", "type": "year"}, {"name": "values", "type": "number"}]
+        written(json.dumps({"name": "d", "fields": fields}), "d.json")
+        run("crosswalk", "new", "--source", "urban.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run(
+            "crosswalk",
+            "add",
+            "a.crosswalk",
+            "PIVOT_LONGER > ['year', 'values']",
+            "--columns",
+            "E:BL",
+            "--data",
+            "urban.data",
+        )
+        ran = run("transform", "run", "a.crosswalk", "urban.data", "--output", "a.parquet").stdout
+        assert "59 to check (stored-as-other-type)" in ran
+        found = run("transform", "diagnose", "a.crosswalk", "urban.data").stdout
+        assert len(found.splitlines()) == 2 and "The same in 58 other fields" in found and "`2018`" in found
+        assert len(told("transform", "diagnose", "a.crosswalk", "urban.data")["findings"]) == 59
 
     def test_a_halt_says_where_and_not_what(self, ready, folder):
         before = sorted(folder.iterdir())

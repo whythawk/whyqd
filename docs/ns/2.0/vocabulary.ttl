@@ -456,7 +456,7 @@ whyqd:CATEGORISE
     rdf:type skos:Concept ;
     skos:notation "CATEGORISE" ;
     skos:prefLabel "Categorise" ;
-    skos:definition "Map terms of a source field to one term of a destination field." ;
+    skos:definition "Map terms of a source field to one term of a destination field; on a list field, each step fills the list's next place." ;
     skos:inScheme whyqd:actionScheme .
 
 whyqd:COLLATE

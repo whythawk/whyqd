@@ -1293,7 +1293,7 @@
         "Categorise"
       ],
       "skos:definition": [
-        "Map terms of a source field to one term of a destination field."
+        "Map terms of a source field to one term of a destination field; on a list field, each step fills the list's next place."
       ],
       "skos:inScheme": [
         {

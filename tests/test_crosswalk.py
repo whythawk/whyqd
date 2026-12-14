@@ -167,6 +167,37 @@ class TestCategoryParser:
         with pytest.raises(ValueError, match=says):
             crosswalk.actions.add(term=script)
 
+    def test_a_booleans_term_takes_no_quotes(self):
+        source, destination = categories()
+        destination.fields.add(term={"name": "empty", "type": "boolean"})
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=r"`'empty'::False`.*\[whyqd:term-boolean\]"):
+            crosswalk.actions.add(term="CATEGORISE > 'empty'::'false' < 'kind'::['t1']")
+        crosswalk.actions.add(term="CATEGORISE > 'empty'::False < 'kind'::['t1']")
+
+    @pytest.mark.parametrize(
+        "constraints, otherwise",
+        [(None, None), ({"enum": [{"name": True}, {"name": False}], "default": {"name": True}}, True)],
+        ids=["undeclared", "as 1.x saved it"],
+    )
+    def test_a_boolean_is_left_empty_unless_its_default_is_declared(self, tmp_path, constraints, otherwise):
+        path = tmp_path / "source.csv"
+        path.write_text("kind\nt1\n\nt2\n", encoding="utf-8")
+        data = qd.DataSourceDefinition()
+        data.derive_model(source=path, mimetype="csv")
+        field = {"name": "empty", "type": "boolean"} | ({"constraints": constraints} if constraints else {})
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(
+            crosswalk={"name": "c"},
+            schema_source=categories()[0],
+            schema_destination=qd.SchemaDefinition(source={"name": "d", "fields": [field]}),
+        )
+        crosswalk.actions.add(term="CATEGORISE > 'empty'::False < 'kind'::['t1']")
+        transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=data.get)
+        transform.process()
+        assert transform.data["empty"].to_list() == [False, otherwise, otherwise]
+
 
 class TestUnknownCategory:
     def test_refused_when_written(self):

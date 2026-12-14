@@ -12,7 +12,7 @@ import click
 from pydantic import BaseModel, Field
 
 from whyqd.cli.options import AS_JSON, LIMIT, LIST_HELP, MATCHING, OUTPUT, REPLACE, SAVED, holds, kebab
-from whyqd.cli.terminal import NOTHING, terminal
+from whyqd.cli.terminal import NOTHING, Group, terminal
 from whyqd.config.patterns import PythonPatterns
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.dtypes import MimeType
@@ -147,7 +147,7 @@ def layouts_text(layouts: list[LayoutModel]) -> str:
     )
 
 
-@click.group()
+@click.group(cls=Group)
 def source() -> None:
     """Read a file, say what can be addressed in it, and prove it has not changed."""
 
@@ -342,7 +342,7 @@ def report_text(report: ReportModel) -> str:
     size = f"{report.height} {report.place}s, {report.width} columns"
     lines = [f"{report.sheet or Path(report.path).name}: {size}"]
     lines += [f"  {s.name} {s.value} ({s.source})" for s in report.settings if s.source != "default"]
-    lines += [f"{f.kind.capitalize()}: {f}" for f in report.findings] or [NOTHING]
+    lines += terminal.findings(report.findings) or [NOTHING]
     lines += [f"Proposed: `{typed(p.setting, p.value)}`. {p.evidence}" for p in report.proposals]
     return "\n".join([*lines, *([report.preview] if report.preview else [])])
 
