@@ -1,0 +1,349 @@
+# SPDX-License-Identifier: BSD-3-Clause
+"""The `whyqd source` commands."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, get_args
+
+import click
+from pydantic import BaseModel, Field
+
+from whyqd.cli.options import AS_JSON, LIMIT, LIST_HELP, MATCHING, OUTPUT, REPLACE, SAVED, holds, kebab
+from whyqd.cli.terminal import NOTHING, terminal
+from whyqd.core import DataSourceDefinition, SchemaDefinition
+from whyqd.dtypes import MimeType
+from whyqd.models import DataSourceModel, DialectModel, LayoutModel, ReportModel, ShownModel
+
+
+class Derived(BaseModel):
+    """What can be addressed in a file, and the data sources saved from it."""
+
+    layouts: list[LayoutModel] = Field(..., description="Each sheet's layout, or the file's one.")
+    written: list[str] = Field([], description="Each file written.")
+
+
+class ValueCount(BaseModel):
+    """One of a column's values, and how many cells hold it."""
+
+    value: str
+    count: int
+
+
+class Values(BaseModel):
+    """A column's distinct values, the commonest first."""
+
+    column: str = Field(..., description="The column's name.")
+    distinct: int = Field(..., description="How many distinct values it holds.")
+    blank: int = Field(..., description="How many of its cells are empty.")
+    matching: int | None = Field(None, description="How many distinct values hold the text asked for, where one was.")
+    values: list[ValueCount] = Field(..., description="The values shown, up to the limit asked for.")
+
+
+class Proved(BaseModel):
+    """A data source whose file is the one it was derived from."""
+
+    proved: str = Field(..., description="The data source's name.")
+
+
+FORMATS = sorted(m.name.lower() for m in MimeType)
+# The dialect's settings a person declares: what settled an encoding is whyqd's to record
+DIALECT = {name: field for name, field in DialectModel.model_fields.items() if name not in ("sheet", "encodingStep")}
+
+
+def whole_numbers(context: click.Context, option: click.Parameter, value: str | None) -> list | None:
+    """An option's numbers, written joined by commas."""
+    if value is None:
+        return None
+    try:
+        return [json.loads(part) for part in value.split(",")]
+    except ValueError as error:
+        raise click.BadParameter("write numbers joined by commas, as `47,1`.") from error
+
+
+def dialect_options(command: Callable) -> Callable:
+    """Give a command an option for each setting of the dialect, named and described by its model."""
+    for name, field in reversed(DIALECT.items()):
+        kind: dict[str, Any] = {"help": field.description}
+        option = f"--{kebab(name)}"
+        if field.annotation is bool:
+            option = f"{option}/--no-{kebab(name)}"
+            kind["default"] = None
+        elif field.annotation is int:
+            kind["type"] = int
+        elif name == "trim":
+            kind |= {"is_flag": False, "flag_value": "both", "type": click.Choice(["both", "start", "end"])}
+        elif name in ("rowsPerRecord", "columns"):
+            kind |= {"callback": whole_numbers, "metavar": "NUMBERS"}
+        elif choices := [c for a in get_args(field.annotation) for c in get_args(a)]:
+            kind["type"] = click.Choice(choices)
+        command = click.option(option, name, **kind)(command)
+    command = click.option(
+        "--format", "mimetype", type=click.Choice(FORMATS), help="The file's format, where its name does not say it."
+    )(command)
+    return click.option("--sheet", help="The sheet to read, in a workbook of several.")(command)
+
+
+def declared(given: dict[str, Any], *, sheet: str | None = None) -> dict[str, Any]:
+    """The dialect a command's options declare, what was not given left to its default."""
+    dialect = {name: value for name, value in given.items() if value is not None}
+    if dialect.get("trim") == "both":
+        dialect["trim"] = True
+    return dialect | ({"sheet": sheet} if sheet else {})
+
+
+def named_format(path: Path, mimetype: str | None) -> str:
+    """A file's format: the one given, or the one its name ends in.
+
+    Raises:
+      ValueError: For a name ending in none whyqd reads.
+    """
+    named = mimetype or path.suffix.removeprefix(".").lower()
+    if named not in FORMATS:
+        raise ValueError(
+            f"`{path.name}` does not end in a format whyqd reads. Name one with `--format`: {', '.join(FORMATS)}. "
+            "[whyqd:format-unknown]"
+        )
+    return named
+
+
+def layouts_text(layouts: list[LayoutModel]) -> str:
+    """Each layout on a line: the sheet, its header, its rows as the file numbers them and as a step does, and its
+    columns."""
+    place = layouts[0].place
+    rows = [
+        [
+            layout.sheet or layout.name,
+            "none"
+            if layout.header is None
+            else f"{place} {layout.header.first}"
+            if layout.header.first == layout.header.last
+            else f"{place}s {layout.header}",
+            layout.rows or "none",
+            layout.keys or "none",
+            f"{layout.letters} ({len(layout.columns)})" if layout.letters else "none",
+        ]
+        for layout in layouts
+    ]
+    return terminal.table(
+        ["Sheet" if layouts[0].sheet else "File", "Header", f"{place}s".capitalize(), "Keys", "Columns"], rows
+    )
+
+
+@click.group()
+def source() -> None:
+    """Read a file, say what can be addressed in it, and prove it has not changed."""
+
+
+@source.command("derive")
+@click.argument("file", type=SAVED)
+@click.option("--all-sheets", is_flag=True, help="Save a data source for every sheet, each read by the defaults.")
+@click.option("--name", "names", multiple=True, help="A column's name, in place of the header's." + LIST_HELP)
+@dialect_options
+@OUTPUT
+@REPLACE
+@AS_JSON
+def source_derive(
+    file: Path,
+    all_sheets: bool,
+    names: tuple[str, ...],
+    sheet: str | None,
+    mimetype: str | None,
+    output: Path | None,
+    replace: bool,
+    as_json: bool,
+    **given: Any,
+) -> None:
+    """Read FILE, say what can be addressed in it, and save its data source.
+
+    For each sheet it prints the header, the rows as the file numbers them, the same rows as a crosswalk step numbers
+    them (the keys), and the columns by their letters. Compare them with the file open in another application, and
+    declare what differs, such as `--skip-rows 3`.
+
+    A workbook of several sheets needs `--sheet` or `--all-sheets`; without either its sheets are listed and nothing is
+    saved. The data source is written beside where the command runs, as FILE's name ending in `.data`, unless
+    `--output` names it.
+    """
+    dialect = declared(given)
+    if all_sheets and (sheet or dialect or names or output):
+        raise click.UsageError("`--all-sheets` takes no setting, name, or output: derive a sheet alone to give one.")
+    several: list[LayoutModel] = []
+
+    def step() -> Derived:
+        definition = DataSourceDefinition()
+        kind = named_format(file, mimetype)
+        definition.derive_model(
+            source=file,
+            mimetype=kind,
+            dialect=dialect or None,
+            names=list(names) or None,
+            sheet=sheet,
+        )
+        models: list[DataSourceModel] = definition.get if isinstance(definition.get, list) else [definition.get]
+        layouts = definition.layout()
+        if len(models) > 1 and not all_sheets:
+            several.extend(layouts)
+            definition.one()
+        paths = [
+            output or Path(f"{file.stem}{f'-{layout.sheet}' if all_sheets and layout.sheet else ''}.data")
+            for layout in layouts
+        ]
+        for path in paths:
+            terminal.output(path, replace=replace)
+        for model, path in zip(models, paths, strict=True):
+            DataSourceDefinition(source=model).save(path=path)
+        return Derived(layouts=layouts, written=[str(path) for path in paths])
+
+    def render(result: Derived) -> str:
+        return "\n".join([layouts_text(result.layouts), *(f"Wrote {path}." for path in result.written)])
+
+    try:
+        terminal.run(step, as_json=as_json, render=render)
+    finally:
+        if several and not as_json:
+            click.echo(layouts_text(several))
+
+
+@source.command("show")
+@click.argument("data", type=SAVED)
+@click.option("--rows", help="Rows as the file numbers them, from 1, such as `5:8,12`.")
+@click.option("--keys", help="Rows as a crosswalk step numbers them, from 0 after the header, such as `3:6`.")
+@click.option("--columns", "letters", help="Columns by their letters, such as `A:D`; every one if not given.")
+@AS_JSON
+def source_show(data: Path, rows: str | None, keys: str | None, letters: str | None, as_json: bool) -> None:
+    """Show rows of DATA, a saved data source, each with both its numbers. Prints cells of the data.
+
+    Name the rows by `--rows` or by `--keys`, never both: a spreadsheet counts a file's rows, and so does `--rows`; a
+    program that reads the header apart counts from 0 after it, and so does `--keys`.
+    """
+
+    def render(shown: ShownModel) -> str:
+        head = [
+            str(shown.place).capitalize(),
+            "Key",
+            *(f"{a} {b}" for a, b in zip(shown.letters, shown.columns, strict=True)),
+        ]
+        return terminal.table(
+            head,
+            [
+                [row.rows.first if row.rows.first == row.rows.last else row.rows, row.key, *row.cells]
+                for row in shown.rows
+            ],
+        )
+
+    terminal.run(
+        lambda: DataSourceDefinition(source=data).show(rows=rows, keys=keys, letters=letters),
+        as_json=as_json,
+        render=render,
+    )
+
+
+@source.command("values")
+@click.argument("data", type=SAVED)
+@click.argument("column")
+@MATCHING
+@LIMIT
+@AS_JSON
+def source_values(data: Path, column: str, matching: str | None, limit: int, as_json: bool) -> None:
+    """Show the distinct values of COLUMN, with how many cells hold each, the commonest first. Prints cells of the data.
+
+    DATA is a saved data source, and COLUMN a column's name.
+    """
+
+    def step() -> Values:
+        counts, blank = column_labels(data, column)
+        kept = {value: count for value, count in counts.items() if holds(matching, value)}
+        common = sorted(kept.items(), key=lambda pair: -pair[1])[:limit]
+        return Values(
+            column=column,
+            distinct=len(counts),
+            blank=blank,
+            matching=None if matching is None else len(kept),
+            values=[ValueCount(value=value, count=count) for value, count in common],
+        )
+
+    def render(found: Values) -> str:
+        shown = terminal.table(["Cells", "Value"], [[v.count, v.value] for v in found.values])
+        asked = "" if found.matching is None else f", {found.matching} matching"
+        left = terminal.left(found.distinct if found.matching is None else found.matching, len(found.values))
+        return f"{found.column}: {found.distinct} distinct{asked}, {found.blank} empty.\n{shown}{left}"
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+def column_labels(data: Path, column: str) -> tuple[dict[str, int], int]:
+    """Each distinct value of a saved data source's column with how many cells hold it, and how many are empty.
+
+    Raises:
+      ValueError: For a column the data source does not have.
+    """
+    definition = DataSourceDefinition(source=data)
+    if column not in [c.name for c in definition.get.columns]:
+        raise ValueError(f"`{definition.get.name}` has no column `{column}`. Correct the name. [whyqd:columns-absent]")
+    columns = SchemaDefinition()
+    columns.derive_model(data=definition.get)
+    table = definition.get_data()
+    return columns.fields.labels(name=column, terms=table), table[column].null_count()
+
+
+@source.command("diagnose")
+@click.argument("file", type=SAVED)
+@click.option("--propose", is_flag=True, help="Also propose settings that would read past a fault; none is applied.")
+@click.option("--preview", is_flag=True, help="Also show the file's first and last rows. Prints cells of the data.")
+@dialect_options
+@AS_JSON
+def source_diagnose(
+    file: Path, propose: bool, preview: bool, sheet: str | None, mimetype: str | None, as_json: bool, **given: Any
+) -> None:
+    """Report how FILE reads, and what was found there, saving nothing.
+
+    A fault is a file that cannot be read as written, or was read with a loss; a fact is something the file holds, for
+    the crosswalk to act on. Prints cells of the data where it must: the first number or date of a column a
+    spreadsheet shows otherwise than it stores, and, with `--propose`, the evidence for a setting.
+    """
+
+    def step() -> list[ReportModel]:
+        reports = DataSourceDefinition().diagnose(
+            source=file,
+            mimetype=named_format(file, mimetype),
+            dialect=declared(given, sheet=sheet) or None,
+            propose=propose,
+        )
+        if not preview:
+            for report in reports:
+                report.preview = None
+        return reports
+
+    def render(reports: list[ReportModel]) -> str:
+        return "\n\n".join(report_text(report) for report in reports)
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+def report_text(report: ReportModel) -> str:
+    """A report for a person: the settings declared or settled, each finding, and each proposal."""
+    size = f"{report.height} {report.place}s, {report.width} columns"
+    lines = [f"{report.sheet or Path(report.path).name}: {size}"]
+    lines += [f"  {s.name} {s.value} ({s.source})" for s in report.settings if s.source != "default"]
+    lines += [f"{f.kind.capitalize()}: {f}" for f in report.findings] or [NOTHING]
+    lines += [f"Proposed: {p.setting} {p.value}. {p.evidence}" for p in report.proposals]
+    return "\n".join([*lines, *([report.preview] if report.preview else [])])
+
+
+@source.command("validate")
+@click.argument("data", type=SAVED)
+@AS_JSON
+def source_validate(data: Path, as_json: bool) -> None:
+    """Prove that the file DATA names is the one it was derived from, by its checksum.
+
+    A file that differs ends with exit code 4. One saved again with no cell changed is proved, with a warning.
+    """
+
+    def step() -> Proved:
+        definition = DataSourceDefinition(source=data)
+        definition.validate()
+        return Proved(proved=definition.get.name)
+
+    terminal.run(step, as_json=as_json, render=lambda found: f"`{found.proved}` is the file recorded.")

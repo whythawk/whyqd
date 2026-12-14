@@ -12,7 +12,11 @@ import pytest
 from click.testing import CliRunner
 
 import whyqd as qd
-from whyqd.cli import DIALECT, OUTPUTS, RULED, kebab, whyqd
+from whyqd.cli import whyqd
+from whyqd.cli.description import OUTPUTS
+from whyqd.cli.options import kebab
+from whyqd.cli.schemas import RULED
+from whyqd.cli.sources import DIALECT
 from whyqd.config.settings import settings
 from whyqd.models import DialectModel, RulesModel
 
