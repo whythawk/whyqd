@@ -16,7 +16,7 @@ from whyqd.cli.terminal import Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
-from whyqd.dtypes import FieldType, SerialDate, TermValue
+from whyqd.dtypes import FieldFamilies, FieldType, SerialDate, TermValue
 from whyqd.models import ConstraintsModel, FieldModel, NumberFormatModel, PolicyModel, RulesModel
 from whyqd.parsers.termlist import TermListParser
 
@@ -209,6 +209,11 @@ def policy_options(command: Callable) -> Callable:
     metavar="TYPE",
     help=f"The field's type: {', '.join(t.value for t in FieldType)}; or an extension's, named `ext_…`.",
 )
+@click.option(
+    "--item-type",
+    type=click.Choice(sorted(FieldFamilies.ITEMS)),
+    help="What the items of a `list` field are; text if not given.",
+)
 @click.option("--title", help="A name for people to read.")
 @click.option("--description", help="What the field holds.")
 @click.option("--currency", help=FieldModel.model_fields["currency"].description)
@@ -254,6 +259,7 @@ def schema_field(
     file: Path,
     name: str,
     dtype: str | None,
+    item_type: str | None,
     title: str | None,
     description: str | None,
     currency: str | None,
@@ -291,7 +297,8 @@ def schema_field(
         raise click.UsageError("`--format` is for a date or a boolean, and `--decimal-char` and its kin for a number.")
     if sum(map(bool, (categories_from, categories_as_boolean, term_list))) > 1:
         raise click.UsageError("Give one of `--categories-from`, `--categories-as-boolean`, and `--term-list`.")
-    plain = {"type": dtype, "title": title, "description": description, "currency": currency, "termValue": term_value}
+    plain = {"type": dtype, "itemType": item_type, "title": title, "description": description}
+    plain |= {"currency": currency, "termValue": term_value}
     plain = {key: value for key, value in plain.items() if value is not None}
     changed = bool(plain or rules or number or pattern or base or policy or clear_policy or required is not None)
     changed = changed or term_list is not None
@@ -352,6 +359,7 @@ def field_text(shown: Shown, *, named: bool) -> str:
     cited = f"{field.termList.source} {field.termList.version}" if field.termList else None
     lines = [
         ("type", field.dtype),
+        ("items", field.itemType),
         ("title", field.title),
         ("description", field.description),
         ("currency", field.currency),
