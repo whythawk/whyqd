@@ -2,7 +2,6 @@
 from collections.abc import Iterator
 from datetime import date, time
 import posixpath
-import string
 import zipfile
 from pathlib import Path
 from typing import ClassVar
@@ -16,6 +15,7 @@ import python_calamine
 from whyqd.config.patterns import PythonPatterns
 from whyqd.dtypes import CellType, MimeType, Place
 from whyqd.models import DialectModel
+from whyqd.sources.address import AddressParser
 from whyqd.sources.cell import CellParser
 from whyqd.sources.grid import GridParser, ReadFault
 from whyqd.sources.reader import Reader
@@ -98,12 +98,11 @@ class ExcelParser(Reader):
     # The date of serial 1, by whether the workbook is in the 1904 date system
     SERIAL_ONE: ClassVar[dict[bool, date]] = {False: date(1900, 1, 1), True: date(1904, 1, 2)}
     CHUNK_BYTES: ClassVar[int] = 1 << 16
-    # A column's letters count in base 26, `A` as 1 and `Z` as 26, with no zero
-    LETTERS: ClassVar[str] = string.ascii_uppercase
     # Given to expat as ElementTree writes it (`{namespace}tag`), so `local` reads a name from either parser
     NAMESPACE_END: ClassVar[str] = "}"
 
     def __init__(self) -> None:
+        self.address = AddressParser()
         self.cell = CellParser()
         self.grids = GridParser()
         self.patterns = PythonPatterns()
@@ -197,11 +196,7 @@ class ExcelParser(Reader):
 
     def reference(self, *, row: int, column: int) -> str:
         """A cell's reference from its row and column, each counted from 0: `B3` is row 2, column 1."""
-        letters, column = "", column + 1
-        while column:
-            column, remainder = divmod(column - 1, len(self.LETTERS))
-            letters = self.LETTERS[remainder] + letters
-        return f"{letters}{row + 1}"
+        return f"{self.address.letters(column=column)}{row + 1}"
 
     def formats(
         self, *, source: Path, mime: MimeType, sheet: str | None, height: int, width: int
@@ -295,7 +290,7 @@ class ExcelParser(Reader):
             elif tag == "c":
                 if reference := attributes.get("r"):
                     letters, number = self.patterns.CELL_REFERENCE.fullmatch(reference).groups()
-                    row, column = int(number) - 1, self.column_index(letters=letters)
+                    row, column = int(number) - 1, self.address.index(letters=letters)
                 else:
                     column += 1
                 cells.append([row, column, attributes, None])
@@ -346,13 +341,6 @@ class ExcelParser(Reader):
             number = int(xf.get("numFmtId", 0))
             codes.append(custom.get(number, self.BUILT_IN.get(number, f"id {number}")))
         return codes
-
-    def column_index(self, *, letters: str) -> int:
-        """A column's index from 0, by its letters: `A` is 0, `AA` 26."""
-        index = 0
-        for letter in letters:
-            index = index * len(self.LETTERS) + self.LETTERS.index(letter) + 1
-        return index - 1
 
     def local(self, tag: str) -> str:
         """An XML name without its namespace, so a workbook in either of ECMA-376's namespaces reads."""

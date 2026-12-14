@@ -29,9 +29,12 @@ from whyqd.models import (
     DialectModel,
     FieldModel,
     FindingModel,
+    LayoutModel,
+    LettersModel,
     ReportModel,
+    SpanModel,
 )
-from whyqd.dtypes import ChecksumContent, FieldType, MimeType
+from whyqd.dtypes import ChecksumContent, FieldType, MimeType, Place
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -104,7 +107,7 @@ class DataSourceParser:
         if isinstance(source, DataSourceModel):
             mime = self.get_mimetype(mimetype=source.mime)
             path = self.location.locate(source=source.path, directory=directory)
-            table, _ = self.read(
+            table, _, _ = self.read(
                 source=path, mime=mime, dialect=self.dialect(source=source), names=source.names or None
             )
             if (
@@ -120,7 +123,7 @@ class DataSourceParser:
                 )
             return table
         path = self.location.locate(source=source, directory=directory)
-        table, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
+        table, _, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
         return table
 
     def set(
@@ -355,11 +358,12 @@ class DataSourceParser:
         dialect: DialectModel,
         names: list[str] | None = None,
         typed: bool = False,
-    ) -> tuple[pl.DataFrame, pl.DataFrame | None]:
-        """A file's table, keyed by `__row__`, and, where `typed`, each cell's stored type in the table's shape."""
+    ) -> tuple[pl.DataFrame, pl.DataFrame | None, pl.DataFrame]:
+        """A file's table, keyed by `__row__`; where `typed`, each cell's stored type in the table's shape; and where
+        the file holds each row, as `TableParser.places` gives it."""
         reader = self.reader(mime=mime)
         grid, types, lines, dialect = reader.grid(source=source, mime=mime, dialect=dialect)
-        table, beside = self.tables.table(
+        table, beside, places = self.tables.table(
             grid=grid,
             lines=lines,
             dialect=dialect,
@@ -368,18 +372,73 @@ class DataSourceParser:
             names=names,
             beside=[types] if typed else [],
         )
-        return table, beside[0] if typed else None
+        return table, beside[0] if typed else None, places
 
     def typed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame]:
         """A data source's table, keyed by `__row__`, and each cell's stored type, for reading by its schema."""
         path = self.location.locate(source=source.path)
-        return self.read(
+        table, types, _ = self.read(
             source=path,
             mime=self.get_mimetype(mimetype=source.mime),
             dialect=self.dialect(source=source),
             names=source.names or None,
             typed=True,
         )
+        return table, types
+
+    def placed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame, Place]:
+        """A data source's table, keyed by `__row__`, where the file holds each row, and what those places count."""
+        path, mime = self.location.locate(source=source.path), self.get_mimetype(mimetype=source.mime)
+        table, _, places = self.read(
+            source=path, mime=mime, dialect=self.dialect(source=source), names=source.names or None
+        )
+        return table, places, self.reader(mime=mime).PLACE
+
+    def layout(
+        self, *, source: DataSourceModel, dialect: DialectModel, lines: list[int], places: pl.DataFrame, place: Place
+    ) -> LayoutModel:
+        """What can be addressed in a data source: its header, rows, and columns, as the file and as whyqd number them.
+
+        Parameters:
+          source: The data source.
+          dialect: The dialect it was read by.
+          lines: Where in the file each row of its grid starts, as its reader gives them.
+          places: Where the file holds each row of its table, as `TableParser.table` gives them.
+          place: What those count.
+        """
+        address = self.tables.address
+        heading = self.tables.places(lines=lines).slice(
+            dialect.skipRows, dialect.headerRowCount * len(dialect.rowsPerRecord or [1])
+        )
+        columns = [c.name for c in source.columns]
+
+        def span(rows: pl.DataFrame) -> SpanModel | None:
+            if rows.is_empty():
+                return None
+            return SpanModel(first=rows[address.FIRST][0], last=rows[address.LAST][-1])
+
+        return LayoutModel(
+            name=source.name,
+            sheet=dialect.sheet,
+            place=place,
+            header=span(heading),
+            rows=span(places),
+            keys=None if places.is_empty() else SpanModel(first=0, last=places.height - 1),
+            letters=LettersModel(first=address.letters(column=0), last=address.letters(column=len(columns) - 1))
+            if columns
+            else None,
+            columns=columns,
+        )
+
+    def get_layout(self, *, source: DataSourceModel) -> LayoutModel:
+        """What can be addressed in a data source, its file read again by its dialect."""
+        path, mime = self.location.locate(source=source.path), self.get_mimetype(mimetype=source.mime)
+        reader = self.reader(mime=mime)
+        grid, _, lines, dialect = reader.grid(source=path, mime=mime, dialect=self.dialect(source=source))
+        _, _, places = self.tables.table(
+            grid=grid, lines=lines, dialect=dialect, source=path.name, place=reader.PLACE, names=source.names or None
+        )
+        return self.layout(source=source, dialect=dialect, lines=lines, places=places, place=reader.PLACE)
 
     def schema_findings(
         self,
@@ -397,7 +456,7 @@ class DataSourceParser:
         given = given.model_copy(update={"sheet": sheet}) if sheet else given
         path = self.location.locate(source=source)
         try:
-            table, types = self.read(source=path, mime=mime, dialect=given, typed=True)
+            table, types, _ = self.read(source=path, mime=mime, dialect=given, typed=True)
         except ValueError:
             return []
         conformance = ConformanceParser()
@@ -414,9 +473,9 @@ class DataSourceParser:
         mime: MimeType,
         dialect: DialectModel | dict | None = None,
         names: list[str] | None = None,
-    ) -> tuple[DataSourceModel, pl.DataFrame]:
-        """A file's data source, its columns, row count, `fp0` and byte hash, and the dialect that reads it; and its
-        table, as `get` would read it."""
+    ) -> tuple[DataSourceModel, pl.DataFrame, LayoutModel]:
+        """A file's data source, its columns, row count, `fp0` and byte hash, and the dialect that reads it; its
+        table, as `get` would read it; and its layout."""
         path, reader = self.location.locate(source=source), self.reader(mime=mime)
         read = reader.grid(source=path, mime=mime, dialect=self.declare(dialect=dialect))
         fp0 = self.fingerprints.fp0(grid=read[0], types=read[1]) if reader.FINGERPRINTED else None
@@ -432,15 +491,15 @@ class DataSourceParser:
         names: list[str] | None,
         fp0: str | None,
         hidden: bool = False,
-    ) -> tuple[DataSourceModel, pl.DataFrame]:
-        """The data source of a grid as its reader gave it, each column profiled, and its table."""
+    ) -> tuple[DataSourceModel, pl.DataFrame, LayoutModel]:
+        """The data source of a grid as its reader gave it, each column profiled; its table; and its layout."""
         grid, types, lines, dialect = read
         reader = self.reader(mime=mime)
         beside = [grid, types]
         coded = reader.formats(source=path, mime=mime, sheet=dialect.sheet, height=grid.height, width=grid.width)
         if coded is not None:
             beside.append(coded)
-        table, (text, types, *formats) = self.tables.table(
+        table, (text, types, *formats), places = self.tables.table(
             grid=grid, lines=lines, dialect=dialect, source=path.name, place=reader.PLACE, names=names, beside=beside
         )
         formats = formats[0] if formats else None
@@ -467,7 +526,8 @@ class DataSourceParser:
             checksums=checksums,
             index=table.height,
         )
-        return model, table
+        layout = self.layout(source=model, dialect=dialect, lines=lines, places=places, place=reader.PLACE)
+        return model, table, layout
 
     def fingerprint(self, *, source: DataSourceModel, path: Path) -> str | None:
         """The `fp0` of the sheet or file a data source's dialect reads, as it is now. `None` for a PDF, which has
@@ -552,8 +612,9 @@ class DataSourceParser:
         mime: MimeType,
         dialect: DialectModel | dict | list[DialectModel | dict] | None = None,
         names: list[str] | dict[str, list[str]] | None = None,
-    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame]]:
-        """A workbook's data sources, one a sheet, every sheet read and a hidden one flagged, and their tables.
+    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame], list[LayoutModel]]:
+        """A workbook's data sources, one a sheet, every sheet read and a hidden one flagged; their tables; and their
+        layouts.
 
         Each sheet is its own table, with its own dialect, names, and `fp0`. A list of dialects names each one's
         `sheet`, a sheet named by none taking the defaults; or names none, giving one a sheet in workbook order. `names`
@@ -581,7 +642,7 @@ class DataSourceParser:
             name: reader.grid(source=path, mime=mime, dialect=dialects[name].model_copy(update={"sheet": name}))
             for name in order
         }
-        models, tables = zip(
+        models, tables, layouts = zip(
             *(
                 self.model(
                     source=source,
@@ -596,7 +657,9 @@ class DataSourceParser:
             ),
             strict=True,
         )
-        return (models[0], tables[0]) if len(models) == 1 else (list(models), list(tables))
+        if len(models) == 1:
+            return models[0], tables[0], list(layouts)
+        return list(models), list(tables), list(layouts)
 
     def sheet_dialects(
         self, *, dialect: DialectModel | dict | list[DialectModel | dict] | None, sheets: list[str], source: Path | str
@@ -643,8 +706,9 @@ class DataSourceParser:
         dialect: DialectModel | dict | list[DialectModel | dict] | None = None,
         names: list[str] | dict[str, list[str]] | None = None,
         **settings: object,
-    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame]]:
-        """A data source derived from a file, and its table: a workbook's one a sheet, as lists where it has several.
+    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame], list[LayoutModel]]:
+        """A data source derived from a file, and its table: a workbook's one a sheet, as lists where it has several;
+        and a list of their layouts, however many.
 
         Parameters:
           source: The file's path or URI.
@@ -664,7 +728,8 @@ class DataSourceParser:
         mimetype = self.get_mimetype(mimetype=mimetype)
         if self.reader(mime=mimetype).WORKBOOK:
             return self.derive_sheets(source=source, mime=mimetype, dialect=dialect, names=names)
-        return self.derive(source=source, mime=mimetype, dialect=dialect, names=names)
+        model, table, layout = self.derive(source=source, mime=mimetype, dialect=dialect, names=names)
+        return model, table, [layout]
 
     def diagnose(
         self,

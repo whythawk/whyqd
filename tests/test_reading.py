@@ -279,7 +279,7 @@ class TestLocaleColumns:
         grid, types, lines, dialect = reader.reader(mime=kind).grid(
             source=source, mime=kind, dialect=reader.declare(dialect=None)
         )
-        table, (text, types) = reader.tables.table(
+        _, (text, types), _ = reader.tables.table(
             grid=grid,
             lines=lines,
             dialect=dialect,
