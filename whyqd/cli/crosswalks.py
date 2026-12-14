@@ -20,6 +20,7 @@ from whyqd.core.crosswalk import CrosswalkDefinition
 from whyqd.core.termlist import TermListDefinition
 from whyqd.crud import CRUDAction
 from whyqd.models import ActionEntryModel, ActionScriptModel, CrosswalkModel, CrosswalkReportModel
+from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.script import ScriptParser
 
 
@@ -285,6 +286,8 @@ def crosswalk_add(
                 raise ValueError(step_refusal(error, line=number)) from error
             added.append(term)
         definition.save(path=file)
+        if cited:
+            cites.owed(by=file, copy=correspondence, parser=CorrespondenceParser(), reference=cited)
         return listed_steps(definition.get, only=added)
 
     terminal.run(

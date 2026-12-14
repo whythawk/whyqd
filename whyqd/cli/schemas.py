@@ -18,6 +18,7 @@ from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
 from whyqd.dtypes import FieldType, SerialDate, TermValue
 from whyqd.models import ConstraintsModel, FieldModel, NumberFormatModel, PolicyModel, RulesModel
+from whyqd.parsers.termlist import TermListParser
 
 
 class Written(BaseModel):
@@ -310,6 +311,8 @@ def schema_field(
             definition.fields.set_categories(name=name, as_bool=True)
         if changed or categories_from or categories_as_boolean:
             definition.save(path=file)
+        if term_list:
+            cites.owed(by=file, copy=term_list, parser=TermListParser(), reference=change["termList"])
         return shown_field(definition.fields.found(name=name), named=named, matching=matching)
 
     terminal.run(step, as_json=as_json, render=lambda shown: field_text(shown, named=named or matching is not None))

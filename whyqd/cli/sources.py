@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from whyqd.cli.options import AS_JSON, LIMIT, LIST_HELP, MATCHING, OUTPUT, REPLACE, SAVED, holds, kebab
 from whyqd.cli.terminal import NOTHING, terminal
+from whyqd.config.patterns import PythonPatterns
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.dtypes import MimeType
 from whyqd.models import DataSourceModel, DialectModel, LayoutModel, ReportModel, ShownModel
@@ -51,14 +52,27 @@ class Proved(BaseModel):
 FORMATS = sorted(m.name.lower() for m in MimeType)
 # The dialect's settings a person declares: what settled an encoding is whyqd's to record
 DIALECT = {name: field for name, field in DialectModel.model_fields.items() if name not in ("sheet", "encodingStep")}
+# What is typed for a setting's value where a shell cannot pass the value itself
+TYPED = {"trim": ("both", True), "quoteChar": ("null", None), "delimiter": (r"\t", "\t")}
+
+
+def typed(name: str, value: Any) -> str:
+    """The option that declares a setting, as a person types it."""
+    option = f"--{kebab(name)}"
+    if name in TYPED and value == TYPED[name][1]:
+        value = TYPED[name][0]
+    if isinstance(value, bool):
+        return option if value else f"--no-{kebab(name)}"
+    text = ",".join(map(str, value)) if isinstance(value, list) else str(value)
+    return f"{option} {text}" if PythonPatterns.PLAIN_WORD.fullmatch(text) else f'{option} "{text}"'
 
 
 def whole_numbers(context: click.Context, option: click.Parameter, value: str | None) -> list | None:
-    """An option's numbers, written joined by commas."""
+    """An option's numbers, written joined by commas, in brackets or without them."""
     if value is None:
         return None
     try:
-        return [json.loads(part) for part in value.split(",")]
+        return [json.loads(part) for part in value.strip().removeprefix("[").removesuffix("]").split(",")]
     except ValueError as error:
         raise click.BadParameter("write numbers joined by commas, as `47,1`.") from error
 
@@ -75,6 +89,8 @@ def dialect_options(command: Callable) -> Callable:
             kind["type"] = int
         elif name == "trim":
             kind |= {"is_flag": False, "flag_value": "both", "type": click.Choice(["both", "start", "end"])}
+        elif name == "delimiter":
+            kind["help"] += rf" `{TYPED[name][0]}` is a tab."
         elif name in ("rowsPerRecord", "columns"):
             kind |= {"callback": whole_numbers, "metavar": "NUMBERS"}
         elif choices := [c for a in get_args(field.annotation) for c in get_args(a)]:
@@ -89,8 +105,7 @@ def dialect_options(command: Callable) -> Callable:
 def declared(given: dict[str, Any], *, sheet: str | None = None) -> dict[str, Any]:
     """The dialect a command's options declare, what was not given left to its default."""
     dialect = {name: value for name, value in given.items() if value is not None}
-    if dialect.get("trim") == "both":
-        dialect["trim"] = True
+    dialect |= {name: value for name, (text, value) in TYPED.items() if dialect.get(name) == text}
     return dialect | ({"sheet": sheet} if sheet else {})
 
 
@@ -328,7 +343,7 @@ def report_text(report: ReportModel) -> str:
     lines = [f"{report.sheet or Path(report.path).name}: {size}"]
     lines += [f"  {s.name} {s.value} ({s.source})" for s in report.settings if s.source != "default"]
     lines += [f"{f.kind.capitalize()}: {f}" for f in report.findings] or [NOTHING]
-    lines += [f"Proposed: {p.setting} {p.value}. {p.evidence}" for p in report.proposals]
+    lines += [f"Proposed: `{typed(p.setting, p.value)}`. {p.evidence}" for p in report.proposals]
     return "\n".join([*lines, *([report.preview] if report.preview else [])])
 
 

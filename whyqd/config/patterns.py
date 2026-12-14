@@ -187,6 +187,8 @@ class PythonPatterns:
     COLUMN_LETTERS: ClassVar[re.Pattern] = re.compile(r"[A-Z]+")
     # What a step in a file of steps reads, named after it as on the command line: `DELETE_ROWS --rows 1:15,20`
     STEP_OPTION: ClassVar[re.Pattern] = re.compile(r"\s+--(rows|keys|columns)\s+([A-Za-z0-9:,]+)\s*$")
+    # An option's value every shell passes on as it is, without quotes
+    PLAIN_WORD: ClassVar[re.Pattern] = re.compile(r"[A-Za-z0-9.,_-]+")
     # A line of text with its end, `\r\n`, `\n`, or `\r`, as `io.StringIO(newline="")` splits it; the last may have none
     LINE: ClassVar[re.Pattern] = re.compile(r"[^\r\n]*(?:\r\n|\n|\r)|[^\r\n]+\Z")
     # A part of the row key, its name given by `RowKeyParser.ROW`: `__row__`, `__row__1`
