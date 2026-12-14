@@ -9,6 +9,7 @@ import pytest
 
 import whyqd as qd
 from whyqd.sources.address import AddressParser
+from whyqd.sources.excel import ExcelParser
 
 DATA = Path(__file__).resolve().parent / "data"
 WORKBOOK = DATA / "working_test_world_bank_data.xlsx"
@@ -142,6 +143,30 @@ class TestSheets:
     def test_a_sheet_of_a_text_file_is_refused(self, tmp_path):
         with pytest.raises(ValueError, match=r"no sheets.*\[whyqd:sheet-unknown\]"):
             derived(written(tmp_path, "a\n1\n"), "csv").get_data(sheet="Data")
+
+    def test_one_sheet_derived_alone_is_the_one_derived_with_the_rest(self):
+        alone = derived(WORKBOOK, "xlsx", {"skipRows": 3}, sheet="Data")
+        every = derived(WORKBOOK, "xlsx", DIALECT)
+        assert alone.exclude_uuid(model=alone.get) == every.exclude_uuid(model=every.get[0])
+        assert alone.layout() == every.layout()[:1]
+
+    def test_one_sheet_is_derived_without_reading_another(self, monkeypatch):
+        read = []
+        grid = ExcelParser.grid
+
+        def counted(self, *, source, mime, dialect):
+            read.append(dialect.sheet)
+            return grid(self, source=source, mime=mime, dialect=dialect)
+
+        monkeypatch.setattr(ExcelParser, "grid", counted)
+        derived(WORKBOOK, "xlsx", sheet="Metadata - Countries")
+        assert read == ["Metadata - Countries"]
+
+    def test_a_sheet_to_derive_that_is_not_there(self, tmp_path):
+        with pytest.raises(ValueError, match=r"`Metadata - Countries`.*\[whyqd:sheet-given\]"):
+            derived(WORKBOOK, "xlsx", sheet="Countries")
+        with pytest.raises(ValueError, match=r"no sheets.*\[whyqd:sheet-unknown\]"):
+            derived(written(tmp_path, "a\n1\n"), "csv", sheet="Data")
 
     def test_one_sheet_needs_no_name(self):
         source = derived(DATA / "HDR-2007-2008-Table-03.xlsx", "xlsx", {"headerRowCount": 0})

@@ -251,6 +251,7 @@ class DataSourceDefinition(BaseDefinition):
         mimetype: str | MimeType,
         dialect: DialectModel | dict | list[DialectModel | dict] | None = None,
         names: list[str] | dict[str, list[str]] | None = None,
+        sheet: str | None = None,
         **settings: object,
     ) -> DataSourceModel | list[DataSourceModel]:
         """Derive a data source from a file, or one a sheet from a workbook. Every cell is read as its text.
@@ -265,13 +266,14 @@ class DataSourceDefinition(BaseDefinition):
           names: One name per column, for a file with no header row or a header over several rows; for a workbook, a
                  mapping of sheet to names. Names past the file's last filled column are added as empty columns;
                  columns past the last name are named by position, with a warning.
+          sheet: For a workbook, the one sheet to derive, `dialect` and `names` then its own. No other sheet is read.
           settings: Refused, naming the dialect: `header` and pandas' keywords are no longer read.
 
         Returns:
           The data source, or one a sheet of a workbook.
         """
         self.model, table, self.layouts = self.reader.derive_data_model(
-            source=source, mimetype=mimetype, dialect=dialect, names=names, **settings
+            source=source, mimetype=mimetype, dialect=dialect, names=names, sheet=sheet, **settings
         )
         # Held so the first `get_data` need not read the file again
         self.data = None if isinstance(self.model, list) else table

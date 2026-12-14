@@ -70,5 +70,5 @@ class TestRowCounts:
     def test_a_pivot_header_an_earlier_step_removed_is_refused_naming_it(self, tmp_path):
         scripts = ["DELETE_ROWS < [0]", "PIVOT_CATEGORIES > 'x' < 'a'::[0, 2]"]
         datasource = write(tmp_path, "short.csv", 3)
-        with pytest.raises(ValueError, match=r"row 0\b.*\[whyqd:pivot-header-missing\]"):
+        with pytest.raises(ValueError, match=r"row key 0\b.*\[whyqd:pivot-header-missing\]"):
             run(crosswalk(datasource, [], scripts), datasource)

@@ -100,12 +100,12 @@ class Action(BaseCategoryAction):
             cells = df.filter(key == row)[source.name]
             if cells.is_empty():
                 raise ValueError(
-                    f"`PIVOT_CATEGORIES` names row {row} as a header, but an earlier step removed it. Name a row the "
+                    f"`PIVOT_CATEGORIES` names row key {row} as a header, but an earlier step removed it. Name a row the "
                     "steps before it keep. [whyqd:pivot-header-missing]"
                 )
             if cells[0] is None:
                 raise ValueError(
-                    f"`PIVOT_CATEGORIES` names row {row} as a header, but its `{source.name}` cell is empty. Name a "
+                    f"`PIVOT_CATEGORIES` names row key {row} as a header, but its `{source.name}` cell is empty. Name a "
                     "row that holds a category. [whyqd:pivot-header-null]"
                 )
             after = (key > row) if i + 1 == len(rows) else (key > row) & (key < rows[i + 1])

@@ -254,7 +254,7 @@ class ProposalParser:
 
     def described(self, policy: PolicyModel) -> str:
         """A policy in a few words: its format, then its rules."""
-        declared = policy.model_dump(exclude_none=True)
+        declared = policy.model_dump(exclude_none=True, exclude_defaults=True)
         rules = ", ".join(f"{name} {value}" for name, value in declared.get("rules", {}).items())
         return " ".join(part for part in (str(declared.get("format", "")), rules) if part)
 

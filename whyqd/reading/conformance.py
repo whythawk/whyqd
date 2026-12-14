@@ -24,6 +24,7 @@ from whyqd.models import FieldModel, FindingModel, PolicyModel, ReportModel
 from whyqd.parsers.termlist import TermListParser
 from whyqd.reading.extension import BaseExtensionType
 from whyqd.reading.reading import ReadingParser
+from whyqd.sources.address import AddressParser
 from whyqd.sources.cell import CellParser
 from whyqd.sources.row_key import RowKeyParser
 
@@ -109,6 +110,29 @@ class ConformanceParser:
         self.conflicted: set[str] = set()
         self.faults: list[FindingModel] = []
         self.warnings: list[FindingModel] = []
+        self.places: list[int] | None = None
+        self.place = Place.ROW
+
+    def locate(self, *, places: pl.DataFrame, place: Place) -> None:
+        """Name each row by where the file holds it, as a spreadsheet or a text editor shows it.
+
+        Parameters:
+          places: Where the file holds each row of the table, as `TableParser.table` gives it.
+          place: What those count, a sheet's rows or a text file's lines.
+        """
+        self.places, self.place = places[AddressParser.FIRST].to_list(), place
+        self.reading.where = self.where
+
+    def where(self, row: int) -> str:
+        """A row key as a message names it: the file's own number for it, once `locate` has said where each is."""
+        return f"row {row}" if self.places is None else f"{self.place} {self.places[row]}"
+
+    def found(self) -> list[FindingModel]:
+        """Everything found, what halts first, each finding's rows given by the file's numbers too."""
+        every = [*self.faults, *self.warnings]
+        if self.places is None:
+            return every
+        return [f.model_copy(update={"fileRows": [self.places[row] for row in f.rows]}) for f in every]
 
     def extend(self, *, types: dict[str, BaseExtensionType]) -> None:
         """Read these extension types too, as `ReadingParser.extend` does."""
@@ -181,7 +205,7 @@ class ConformanceParser:
     def warn(self, *, code: str, field: str, says: str, count: int, first: int | None) -> None:
         """Report a warning on `field`: what was found, how many cells, the first row where one is known, and the
         warning's text from `WARNINGS`."""
-        where = "" if first is None else f", first at row {first}"
+        where = "" if first is None else f", first at {self.where(first)}"
         self.warnings.append(
             FindingModel(
                 code=code,
@@ -221,7 +245,7 @@ class ConformanceParser:
         unread field only warns."""
         surviving = df[self.row_key.ROW].cast(pl.UInt32)
         for refused in self.refused:
-            kept = refused.rows.is_in(surviving).fill_null(False)
+            kept = refused.rows.is_in(surviving.implode()).fill_null(False)
             readings = refused.readings.filter(kept)
             if readings[self.reading.REASON].null_count() == readings.height:
                 continue
@@ -404,8 +428,8 @@ class ConformanceParser:
                     FindingModel(
                         code=code.value,
                         kind=FindingKind.FAULT,
-                        message=f"Field `{field.name}`: {count} cells, first at row {first}, each {says}. Next, loosen "
-                        "the constraint, or decide about the source.",
+                        message=f"Field `{field.name}`: {count} cells, first at {self.where(first)}, each {says}. Next, "
+                        "loosen the constraint, or decide about the source.",
                         rows=[first],
                         field=field.name,
                         count=count,
@@ -438,4 +462,4 @@ class ConformanceParser:
 
     def report(self, *, path: str, mime: MimeType) -> ReportModel:
         """Everything a run found, what halts it first."""
-        return ReportModel(path=path, mime=mime, place=Place.ROW, findings=[*self.faults, *self.warnings])
+        return ReportModel(path=path, mime=mime, place=self.place, findings=self.found())

@@ -98,7 +98,7 @@ class TestHalting:
         run = build(tmp_path, [["a"], ["<5"]], destination={"a": {"type": "number"}})
         with pytest.raises(ValueError):
             run.process()
-        with pytest.raises(ValueError, match=r"no output to save.*`process`.*\[whyqd:transform-unbuilt\]"):
+        with pytest.raises(ValueError, match=r"no output to save\. Run it first.*\[whyqd:transform-unbuilt\]"):
             run.save(directory=tmp_path)
 
     @pytest.mark.parametrize("missing", ["data source", "crosswalk", "data source and crosswalk"])
@@ -109,7 +109,7 @@ class TestHalting:
         if "crosswalk" in missing:
             run.model.crosswalk = None
         for method in (run.process, run.diagnose):
-            with pytest.raises(ValueError, match=rf"has no {missing},.*`set`.*\[whyqd:transform-unready\]"):
+            with pytest.raises(ValueError, match=rf"has no {missing},.*Add (it|them) first.*\[whyqd:transform-unready\]"):
                 method()
 
     def test_a_save_makes_its_directory(self, tmp_path, monkeypatch):

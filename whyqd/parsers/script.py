@@ -82,9 +82,32 @@ class ScriptParser:
                 "[whyqd:action-unknown]"
             )
         raise ValueError(
-            f"`{name}` is not an action. Start the step with one from `CrosswalkDefinition.catalogue()`. "
+            f"`{name}` is not an action. Start the step with one of those the action catalogue lists. "
             "[whyqd:action-unknown]"
         )
+
+    def sourced(self, *, script: str, names: list[str] | None = None, rows: list[int] | None = None) -> str:
+        """A script written up to its source, with the columns or the row keys it reads added as its last term:
+        `PIVOT_LONGER > ['year', 'values']` with its columns, `DELETE_ROWS` with its rows, or `PIVOT_CATEGORIES >
+        'new' < 'field'` with its header rows.
+
+        Parameters:
+          script: The script, its names quoted.
+          names: Columns, each quoted as the grammar quotes a name, whatever characters it holds.
+          rows: Row keys, as `DataSourceDefinition.row_keys` gives them.
+
+        Examples:
+          ```python
+          parser.sourced(script="DELETE_ROWS", rows=[0, 1])  # "DELETE_ROWS < [0, 1]"
+          parser.sourced(script="UNITE > 'postcode' < ', '", names=["Street", "Code"])
+          # "UNITE > 'postcode' < ', '::['Street', 'Code']"
+          ```
+        """
+        quoted = [f"{self.QUOTE}{name}{self.QUOTE}" for name in names] if names is not None else rows
+        listed = f"{self.OPEN}{f'{self.TERMS} '.join(str(term) for term in quoted)}{self.CLOSE}"
+        # A quoted name may hold the grammar's own mark, so only what is outside quotes says whether a source is begun
+        begun = self.SOURCE in "".join(script.split(self.QUOTE)[::2])
+        return f"{script.strip()}{self.PARAMETER if begun else f' {self.SOURCE} '}{listed}"
 
     def get_action_name(self, *, script: str) -> str:
         """The action a script names: its first term, which is always there, before any destination or source."""

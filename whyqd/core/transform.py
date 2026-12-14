@@ -275,7 +275,7 @@ class TransformDefinition(BaseDefinition):
         report, self.report = self.report, held
         if propose:
             proposer = ProposalParser()
-            table, types = self.reader.typed_table(source=self.model.dataSource)
+            table, types, _, _ = self.reader.typed_table(source=self.model.dataSource)
             for name, dtype in self.typed().items():
                 if name not in table.columns:
                     continue
@@ -378,7 +378,7 @@ class TransformDefinition(BaseDefinition):
         if missing:
             them = "it" if len(missing) == 1 else "them"
             raise ValueError(
-                f"The transform has no {' and '.join(missing)}, so it cannot run. Give {them} with `set`. "
+                f"The transform has no {' and '.join(missing)}, so it cannot run. Add {them} first. "
                 "[whyqd:transform-unready]"
             )
 
@@ -424,7 +424,8 @@ class TransformDefinition(BaseDefinition):
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
         self.warn_retired(conformance=conformance)
-        table, types = self.reader.typed_table(source=source)
+        table, types, places, place = self.reader.typed_table(source=source)
+        conformance.locate(places=places, place=place)
         df = conformance.source(
             table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
         )
@@ -448,15 +449,17 @@ class TransformDefinition(BaseDefinition):
             conformance.warnings = []
         self.report = conformance.report(path=source.path, mime=source.mime)
         if conformance.faults:
+            problems, fields = len(conformance.faults), len({f.field for f in conformance.faults})
             raise ConformanceError(
-                f"`{source.name}` cannot conform to `{destination.get.name}`: {len(conformance.faults)} problems in "
-                f"{len({f.field for f in conformance.faults})} fields. Read `report`, resolve them, and run again. "
-                "[whyqd:transform-halted]",
+                f"`{source.name}` cannot conform to `{destination.get.name}`: {problems} "
+                f"problem{'s' if problems > 1 else ''} in {fields} field{'s' if fields > 1 else ''}. Resolve what its "
+                "report lists, and run again. [whyqd:transform-halted]",
                 report=self.report,
             )
         if conformance.warnings:
+            count = len(conformance.warnings)
             warnings.warn(
-                f"`{source.name}` read with {len(conformance.warnings)} things to check. Read `report`. "
+                f"`{source.name}` read with {count} thing{'s' if count > 1 else ''} to check, which its report lists. "
                 "[whyqd:transform-warned]",
                 UserWarning,
                 stacklevel=2,
@@ -573,7 +576,7 @@ class TransformDefinition(BaseDefinition):
         if listed != {reference.model_dump_json() for reference in self.cited()}:
             raise ValueError(
                 f"Transform `{self.model.name}` records term lists other than those its crosswalk cites, so its record "
-                "has been edited. Run `process` again, then `save`. [whyqd:references-unrecorded]"
+                "has been edited. Run the transform again, and save it. [whyqd:references-unrecorded]"
             )
         # Validate source
         model = self.model.dataSource
@@ -589,7 +592,7 @@ class TransformDefinition(BaseDefinition):
         self.reader.verify(source=model)
         if self.model.dataDestination is None:
             raise ValueError(
-                "The transform records no saved output to validate. Run `process`, then `save`. "
+                "The transform records no saved output to validate. Run it, and save what it builds. "
                 "[whyqd:transform-unbuilt]"
             )
         moved = {"path": str(data_destination)}
@@ -671,6 +674,7 @@ class TransformDefinition(BaseDefinition):
         hide_uuid: bool = False,
         format: str | None = None,
         provenance: bool = False,
+        path: str | Path | None = None,
     ) -> bool:
         """Save model as a json file, and save crosswalked destination dataframe as a chosen mimetype.
 
@@ -696,25 +700,37 @@ class TransformDefinition(BaseDefinition):
           format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
                   Defaults to the current one.
           provenance: Also write the record as PROV-O (`provenance`) beside it, as `<record>.prov.jsonld`.
+          path: The output file to write, exactly as named, in place of `directory` and `filename`; its ending gives
+                its format where `mimetype` does not. The record is written beside it, its ending `.transform`.
 
         Returns:
           Boolean True if saved.
 
         Raises:
-          ValueError: For a format whyqd does not write, before anything is saved.
+          ValueError: For a format whyqd does not write, or a `path` whose ending is not its format's, before anything
+            is saved.
         """
         if self.data is None:
             raise ValueError(
-                "The transform has no output to save. Run `process` first, and save once it builds. "
-                "[whyqd:transform-unbuilt]"
+                "The transform has no output to save. Run it first, and save once it builds. [whyqd:transform-unbuilt]"
             )
+        if path is not None:
+            path = Path(path)
+            mimetype = mimetype or path.suffix.removeprefix(".")
         mimetype = self.reader.get_mimetype(mimetype=mimetype or self.destination_mimetype)
         self.reader.writable(mimetype=mimetype)
+        if path is not None and path.suffix != mimetype.suffix:
+            raise ValueError(
+                f"`{path.name}` would be written as {mimetype.name}, whose files end `{mimetype.suffix}`. Name it so. "
+                "[whyqd:output-ending]"
+            )
         self.destination_mimetype = mimetype
         if directory:
             self.destination_path = self.definitions.directory(directory)
         today = self.utc.now().date().isoformat()
-        if filename:
+        if path is not None:
+            source = self.definitions.directory(path.parent) / path.name
+        elif filename:
             source = self.destination_path / f"{today}-{filename}{mimetype.suffix}"
         else:
             source = (
@@ -728,13 +744,15 @@ class TransformDefinition(BaseDefinition):
         self.model.dataDestination = self.reader.get_source_data_model(
             source=written, mimetype=mimetype, fields=fields, rows=len(self.data)
         )
-        saved = super().save(
-            filename=filename, directory=directory, created_by=created_by, hide_uuid=hide_uuid, format=format
-        )
-        record = (self.definitions.directory(directory) / self.filename(filename)).resolve()
+        if path is not None:
+            record = source.with_suffix(f".{self.model_name}")
+        else:
+            record = self.definitions.directory(directory) / self.filename(filename)
+        saved = super().save(created_by=created_by, hide_uuid=hide_uuid, format=format, path=record)
+        record = record.resolve()
         if provenance:
-            path = record.with_name(f"{record.name}{self.prov.SUFFIX}")
-            self.definitions.save(text=json.dumps(self.provenance(), ensure_ascii=False), path=path)
+            beside = record.with_name(f"{record.name}{self.prov.SUFFIX}")
+            self.definitions.save(text=json.dumps(self.provenance(), ensure_ascii=False), path=beside)
         if mimetype == MimeType.CSV:
             metadata = self.reader.metadata(
                 df=self.data,
@@ -743,6 +761,6 @@ class TransformDefinition(BaseDefinition):
                 record=record.relative_to(written.resolve().parent, walk_up=True).as_posix(),
                 writers=self.writers(),
             )
-            path = written.with_name(f"{written.name}{self.reader.METADATA_SUFFIX}")
-            self.definitions.save(text=json.dumps(metadata, ensure_ascii=False), path=path)
+            beside = written.with_name(f"{written.name}{self.reader.METADATA_SUFFIX}")
+            self.definitions.save(text=json.dumps(metadata, ensure_ascii=False), path=beside)
         return saved

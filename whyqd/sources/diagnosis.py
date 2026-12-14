@@ -329,7 +329,8 @@ class DiagnosisParser:
                 found.append(
                     self.fact(
                         code="shown-differs",
-                        message=f"Column {index}: under `{code}`, {len(texts)} cells, first `{texts[0]}`. {says}",
+                        message=f"Column {self.tables.address.letters(column=index)}: under `{code}`, {len(texts)} "
+                        f"cells, first `{texts[0]}`. {says}",
                         columns=[index],
                     )
                 )
