@@ -3,6 +3,7 @@
 prints no cell of the data unless its help says so."""
 
 import json
+import shlex
 from pathlib import Path
 
 import click
@@ -218,6 +219,30 @@ class TestSourceDiagnose:
         (report,) = told("source", "diagnose", source, "--propose")
         assert [(p["setting"], p["value"]) for p in report["proposals"]] == [("delimiter", ";")]
         assert [path.name for path in folder.iterdir()] == ["source.csv"]
+
+    @pytest.mark.parametrize(
+        "name, typed",
+        [
+            ("semicolon.csv", '--delimiter ";"'),
+            ("tabs.csv", r'--delimiter "\t"'),
+            ("stray-quote.csv", "--quote-char null"),
+            ("backslash-escape.csv", "--no-double-quote"),
+            ("two-line-records.csv", "--rows-per-record 5,1"),
+        ],
+    )
+    def test_a_proposal_is_typed_as_it_is_printed(self, name, typed):
+        source = DATA / "synthetic-layouts" / name
+        if not source.exists():
+            source = written("a\tb\n1,5\t2\n3,5\t4\n", name)
+        assert f"Proposed: `{typed}`." in run("source", "diagnose", source, "--propose").stdout
+        (report,) = told("source", "diagnose", source, "--propose", *shlex.split(typed))
+        assert "proposals" not in report or not report["proposals"]
+        assert not [f for f in report["findings"] if f["kind"] == "fault"]
+
+    def test_numbers_in_brackets_or_without(self):
+        source = DATA / "synthetic-layouts" / "two-line-records.csv"
+        plain, bracketed = (told("source", "diagnose", source, "--rows-per-record", n) for n in ("5,1", "[5, 1]"))
+        assert plain == bracketed
 
 
 class TestSourceValidate:
@@ -632,13 +657,30 @@ class TestTermLists:
         ).fields.get(name="kind")
         assert field.termList.source == "http://edamontology.org"
         for command in (("schema", "show", "fair.json"), ("crosswalk", "validate", "tracks.crosswalk")):
-            assert told(*command, code=1)["error"]["code"] == "cited-missing"
+            refused = told(*command, code=1)["error"]
+            assert refused["code"] == "cited-missing"
+            for way in ("--cited", "whyqd termlist hold", "WHYQD_HELD"):
+                assert way in refused["advice"]
+            assert refused["advice"] in run(*command, code=1).stderr
             told(*command, *tracks)
         assert told("schema", "show", "fair.json", "--cited", "fair.json", code=1)["error"]["code"] == "cited-kind"
-        assert told("termlist", "hold", "formats-1.25.termlist", code=1)["error"]["code"] == "cited-folder"
-        assert Path(told("termlist", "hold", "formats-1.25.termlist", "--directory", "held")["held"]).is_file()
+        hold = ["termlist", "hold", "formats-1.25.termlist"]
+        assert told(*hold, code=1)["error"]["code"] == "cited-folder"
+        elsewhere = run(*hold, "--directory", "held")
+        assert Path(elsewhere.stdout.removeprefix("Held as ").strip().removesuffix(".")).is_file()
+        assert "WHYQD_HELD" in elsewhere.stderr
         monkeypatch.setattr(settings, "WHYQD_HELD", "held")
+        assert not run(*hold).stderr
         told("crosswalk", "validate", "tracks.crosswalk")
+
+    def test_citing_a_list_says_what_the_next_command_needs(self, tracks, monkeypatch):
+        cite = ["schema", "field", "fair.json", "kind", "--term-list", "formats-1.25.termlist"]
+        for asked in ([], ["--json"]):
+            assert "`--cited formats-1.25.termlist`" in run(*cite, *asked).stderr
+        assert not run("schema", "field", "fair.json", "kind", *tracks).stderr
+        monkeypatch.setattr(settings, "WHYQD_HELD", "held")
+        run("termlist", "hold", "formats-1.25.termlist")
+        assert not run(*cite).stderr
 
     def test_a_transform_on_a_cited_list_is_run_and_proved(self, tracks):
         run("transform", "run", "tracks.crosswalk", "tracks.data", "--output", "tracks.parquet", *tracks)
@@ -723,7 +765,8 @@ class TestCorrespondences:
         new = ["--source", "tracks.schema", "--destination", "fair.json", "--output", "cited.crosswalk"]
         run("crosswalk", "new", *new, *mapped)
         step = "CATEGORISE > 'kind' < 'format'"
-        run("crosswalk", "add", "cited.crosswalk", step, "--correspondence", "kinds.correspondence", *mapped)
+        added = run("crosswalk", "add", "cited.crosswalk", step, "--correspondence", "kinds.correspondence", *mapped)
+        assert "`whyqd correspondence hold kinds.correspondence`" in added.stderr
         both = [*mapped, "--cited", "kinds.correspondence"]
         for name in ("cited", "tracks"):
             run("transform", "run", f"{name}.crosswalk", "tracks.data", "--output", f"{name}.parquet", *both)

@@ -68,6 +68,7 @@ class Refusal(BaseModel):
     kind: str = Field(..., description="The exit code's name, such as `refused`.")
     code: str | None = Field(None, description="The message's code, stable across releases, where it has one.")
     message: str = Field(..., description="What was refused, and what to do.")
+    advice: str | None = Field(None, description="The commands or options that do it, where the message names none.")
     fields: list[FieldFaults] | None = Field(None, description="For a transform that halted, where, a field at a time.")
 
 
@@ -86,6 +87,13 @@ class Terminal:
     )
     # A run's warning that it found something to check, which a command says in its result or does not ask about
     CHECKS: ClassVar[str] = r".*\[whyqd:transform-warned\]$"
+    # What to type, by a refusal's code, where the library's message cannot say it
+    ADVICE: ClassVar[dict[str, str]] = {
+        "cited-missing": "A definition names the version of what it cites, and does not hold it. Add `--cited FILE`, "
+        "its saved file, to each command; or keep a copy, once, by `whyqd termlist hold FILE` or `whyqd "
+        "correspondence hold FILE`, in the folder the environment variable `WHYQD_HELD` names, where every command "
+        "looks.",
+    }
 
     def run(self, step: Callable[[], Any], *, as_json: bool, render: Callable[[Any], str]) -> None:
         """Call a step, and print what it returns or why it was refused. A warning of whyqd's, which its code marks,
@@ -123,11 +131,16 @@ class Terminal:
             ends = Exit.UNPROVED
         report = error.report if isinstance(error, ConformanceError) else None
         fields = FieldFaults.of(report) if report else []
+        advice = self.ADVICE.get(code or "")
         if as_json:
-            refusal = Refusal(exit=ends.value, kind=ends.name.lower(), code=code, message=text, fields=fields or None)
+            refusal = Refusal(
+                exit=ends.value, kind=ends.name.lower(), code=code, message=text, advice=advice, fields=fields or None
+            )
             click.echo(self.json(Refused(error=refusal)))
         else:
             click.echo(f"Error: {message}", err=True)
+            if advice:
+                click.echo(advice, err=True)
             for field in fields:
                 click.echo(f"  {field.line(place=report.place)}", err=True)
             if fields:

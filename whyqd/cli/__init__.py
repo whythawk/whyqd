@@ -31,6 +31,9 @@ def whyqd() -> None:
     Every definition is a file a command names, so the same commands give the same result. Keep the data open in another
     application as you work: `source derive` gives each sheet's rows and columns as that application numbers them, for
     comparing the two.
+
+    A schema or a crosswalk that cites a term list or a correspondence needs it each time it is read: `whyqd termlist
+    --help` says how to keep a copy.
     """
 
 

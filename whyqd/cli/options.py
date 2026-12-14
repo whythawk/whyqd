@@ -14,6 +14,8 @@ from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.termlist import TermListDefinition
+from whyqd.models import ReferenceModel
+from whyqd.parsers.cited import CitedParser
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.termlist import TermListParser
 
@@ -72,6 +74,26 @@ class Citing:
         """The term lists given, with any in `also`, as a schema's definition takes them."""
         given = self.every()
         return {"term_lists": [*given["term_lists"], *also], "fetch": self.fetch}
+
+    @classmethod
+    def owed(cls, *, by: Path, copy: Path, parser: CitedParser, reference: ReferenceModel) -> None:
+        """Say, on standard error, what the next command needs of a definition that has just cited another, where no copy
+        is held for it to find.
+
+        Parameters:
+          by: The file of the definition that cites.
+          copy: The file of the one cited.
+          parser: The cited one's parser.
+          reference: The citation.
+        """
+        folder = parser.folder()
+        if folder is None or not parser.path(folder=folder, checksum=reference.checksum).exists():
+            click.echo(
+                f"Note: `{by}` cites `{copy}` and does not hold it, so every command that reads `{by}`, or a "
+                f"definition made with it, needs it: add `--cited {copy}`, or run `whyqd {parser.SUFFIX} hold {copy}` "
+                "once, with the environment variable `WHYQD_HELD` naming the folder to keep it in.",
+                err=True,
+            )
 
 
 def citing(command: Callable) -> Callable:

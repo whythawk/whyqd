@@ -89,14 +89,35 @@ def made_text(made: Made) -> str:
     )
 
 
+def held_text(held: Held) -> str:
+    """Where a copy was kept."""
+    return f"Held as {held.held}."
+
+
 def findings_text(findings: list[FindingModel]) -> str:
     """Each finding on a line."""
     return "\n".join(f"{f.kind.capitalize()}: {f}" for f in findings) or NOTHING
 
 
+def kept(definition: TermListDefinition | CorrespondenceDefinition, *, directory: Path | None) -> Held:
+    """Hold a copy, saying on standard error where a command would not look for it."""
+    path = definition.hold(directory=directory)
+    if not settings.WHYQD_HELD or path.parent.resolve() != Path(settings.WHYQD_HELD).resolve():
+        click.echo(
+            f"Note: commands look only in the folder the environment variable `WHYQD_HELD` names. Set it to "
+            f"`{path.parent.resolve()}` before the next.",
+            err=True,
+        )
+    return Held(held=str(path))
+
+
 @click.group()
 def termlist() -> None:
-    """Keep the versioned lists of terms that fields take their categories from."""
+    """Keep the versioned lists of terms that fields take their categories from.
+
+    A schema cites a list by its version and does not hold it, so every command that reads the schema, or a crosswalk
+    made with it, needs the list too. `hold` keeps a copy once, where every command looks; `--cited` gives it to one.
+    """
 
 
 @termlist.command("derive")
@@ -198,16 +219,15 @@ def termlist_changes(was: Path, now: Path, as_json: bool) -> None:
 @AS_JSON
 def termlist_hold(file: Path, directory: Path | None, as_json: bool) -> None:
     """Keep a copy of FILE, a saved term list, under its checksum, so a definition citing it finds it."""
-
-    def step() -> Held:
-        return Held(held=str(TermListDefinition(source=file).hold(directory=directory)))
-
-    terminal.run(step, as_json=as_json, render=lambda kept: f"Held as {kept.held}.")
+    terminal.run(lambda: kept(TermListDefinition(source=file), directory=directory), as_json=as_json, render=held_text)
 
 
 @click.group()
 def correspondence() -> None:
-    """Keep the versioned mappings of a source's labels, or of column names, onto a list's terms or a schema's fields."""
+    """Keep the versioned mappings of a source's labels, or of column names, onto a list's terms or a schema's fields.
+
+    A crosswalk step cites one as a schema cites a term list, so it too is held by `hold`, or given by `--cited`.
+    """
 
 
 NAME_OUTPUT = click.option("--name", help="Its name; its file's if not given.")
@@ -435,8 +455,6 @@ def correspondence_gaps(file: Path, data: Path, column: str, as_json: bool) -> N
 @AS_JSON
 def correspondence_hold(file: Path, directory: Path | None, as_json: bool) -> None:
     """Keep a copy of FILE, a saved correspondence, under its checksum, so a step citing it finds it."""
-
-    def step() -> Held:
-        return Held(held=str(CorrespondenceDefinition(source=file).hold(directory=directory)))
-
-    terminal.run(step, as_json=as_json, render=lambda kept: f"Held as {kept.held}.")
+    terminal.run(
+        lambda: kept(CorrespondenceDefinition(source=file), directory=directory), as_json=as_json, render=held_text
+    )
