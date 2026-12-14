@@ -6,12 +6,14 @@ import json
 from pathlib import Path
 
 import click
+import jsonschema
 import polars as pl
 import pytest
 from click.testing import CliRunner
 
 import whyqd as qd
-from whyqd.cli import DIALECT, RULED, kebab, whyqd
+from whyqd.cli import DIALECT, OUTPUTS, RULED, kebab, whyqd
+from whyqd.config.settings import settings
 from whyqd.models import DialectModel, RulesModel
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -33,7 +35,27 @@ def run(*args: object, code: int = 0):
 
 
 def told(*args: object, code: int = 0):
-    return json.loads(run(*args, "--json", code=code).stdout)
+    """What a command prints as JSON, which holds no more than `describe` says it does."""
+    found = json.loads(run(*args, "--json", code=code).stdout)
+    described = SCHEMAS["error"] if code else SCHEMAS["commands"][tuple(args[:2])]
+    jsonschema.validate(found, {**described, "$defs": SCHEMAS["$defs"]})
+    return found
+
+
+def printed(described: dict, path: tuple[str, ...] = ()):
+    """What each command under a description prints, by its path."""
+    if "output" in described:
+        yield path, described["output"]
+    for name, sub in described.get("commands", {}).items():
+        yield from printed(sub, (*path, name))
+
+
+def described_commands() -> dict:
+    found = json.loads(CliRunner().invoke(whyqd, ["describe"]).stdout)
+    return {**found, "commands": dict(printed(found["command"]))}
+
+
+SCHEMAS = described_commands()
 
 
 def written(text: str, name: str = "source.csv") -> Path:
@@ -62,6 +84,30 @@ class TestHelp:
         assert set(RulesModel.model_fields) - set(RULED) == {"monthNames", "dayPeriods", "cellFormats"}
         derive = {opt for p in whyqd.commands["source"].commands["derive"].params for opt in p.opts}
         assert {f"--{kebab(name)}" for name in DIALECT} | {"--sheet"} <= derive
+
+
+class TestDescribe:
+    def test_every_command_with_json_says_what_it_prints(self):
+        printing = {p for p, c in commands(whyqd) if any("--json" in option.opts for option in c.params)}
+        assert printing == set(OUTPUTS) == set(SCHEMAS["commands"])
+        assert SCHEMAS["exit"] == {"done": 0, "refused": 1, "usage": 2, "missing": 3, "unproved": 4}
+
+    def test_one_command_or_group(self):
+        show = json.loads(run("describe", "source", "show").stdout)["command"]
+        assert (show["name"], show["help"].splitlines()[1]) == ("show", "")
+        assert {opt for p in show["params"] for opt in p["opts"]} == {"data", "--rows", "--keys", "--columns"}
+        assert "\b" not in run("describe", "crosswalk", "add").stdout
+        assert set(json.loads(run("describe", "termlist").stdout)["command"]["commands"]) == {
+            "derive",
+            "show",
+            "changes",
+            "hold",
+        }
+        run("describe", "nope", code=2)
+
+    def test_a_definitions_json_schema(self):
+        assert json.loads(run("describe", "--definition", "crosswalk").stdout)["$id"].endswith("/2.0/crosswalk.json")
+        run("describe", "source", "--definition", "crosswalk", code=2)
 
 
 class TestSourceDerive:
@@ -515,6 +561,181 @@ class TestTransform:
         transform.process()
         transform.save(path="python.parquet")
         assert pl.read_parquet("urban.parquet").equals(pl.read_parquet("python.parquet"))
+
+
+FORMATS = [f"http://edamontology.org/format_{n}" for n in (2305, 2330, 2333)]
+
+
+def formats(version: str) -> str:
+    path = f"formats-{version}.termlist"
+    roots = [arg for root in FORMATS for arg in ("--root", root)]
+    run("termlist", "derive", DATA / "term-lists" / f"edam-{version}.owl", *roots, "--output", path)
+    return path
+
+
+class TestMatching:
+    def test_a_long_list_is_narrowed(self):
+        written("a\n" + "\n".join(f"Relief {n}" for n in range(300)) + "\nrelief 12 (old)\n")
+        run("source", "derive", "source.csv")
+        found = told("source", "values", "source.data", "a", "--matching", "RELIEF 12", "--limit", 3)
+        assert (found["distinct"], found["matching"], len(found["values"])) == (301, 12, 3)
+        assert (
+            "9 more not shown"
+            in run("source", "values", "source.data", "a", "--matching", "relief 12", "--limit", 3).stdout
+        )
+        run("schema", "derive", "source.data")
+        run("schema", "field", "source.schema", "a", "--categories-from", "source.data")
+        field = told("schema", "field", "source.schema", "a", "--matching", "old")
+        assert field["categories"] == 301
+        assert [c["name"] for c in field["field"]["constraints"]["enum"]] == ["relief 12 (old)"]
+        assert "none matching" in run("schema", "field", "source.schema", "a", "--matching", "nope").stdout
+        assert len(qd.SchemaDefinition(source="source.schema").fields.get(name="a").constraints.category) == 301
+
+
+@pytest.fixture
+def tracks(folder, monkeypatch):
+    """A crosswalk categorising a source's file formats by EDAM 1.25's, and the options giving that list."""
+    monkeypatch.setattr(settings, "WHYQD_HELD", "")
+    run("source", "derive", DATA / "term-lists" / "source.csv", "--output", "tracks.data")
+    run("schema", "derive", "tracks.data")
+    run("schema", "field", "tracks.schema", "format", "--categories-from", "tracks.data")
+    written(json.dumps({"name": "fair", "fields": [{"name": "kind", "type": "string"}]}), "fair.json")
+    run("schema", "field", "fair.json", "kind", "--term-list", formats("1.25"))
+    cited = ["--cited", "formats-1.25.termlist"]
+    new = ["--source", "tracks.schema", "--destination", "fair.json", "--output", "tracks.crosswalk"]
+    run("crosswalk", "new", *new, *cited)
+    pairs = {"GFF3": "GFF3", "GTF": "GTF", "BED": "BED", "Tabix index file format": "tabix index"}
+    steps = [f"CATEGORISE > 'kind'::'{term}' < 'format'::['{label}']" for term, label in pairs.items()]
+    written("\n".join(steps), "steps.txt")
+    run("crosswalk", "add", "tracks.crosswalk", "--file", "steps.txt", *cited)
+    return cited
+
+
+class TestTermLists:
+    def test_a_list_is_made_as_the_library_makes_it(self):
+        path = formats("1.25")
+        library = qd.TermListDefinition()
+        library.derive_model(source=DATA / "term-lists" / "edam-1.25.owl", roots=FORMATS)
+        assert qd.TermListDefinition(source=path).checksum == library.checksum
+        shown = told("termlist", "show", path, "--matching", "TABIX", "--limit", 1)
+        assert (shown["count"], shown["matching"], len(shown["terms"])) == (5, 2, 1)
+        refused = told("termlist", "derive", BASILDON, code=1)["error"]
+        assert refused["code"] == "term-list-format" and "media type" in refused["message"]
+
+    def test_a_cited_list_is_given_or_held(self, tracks, monkeypatch):
+        field = qd.SchemaDefinition(
+            source="fair.json", term_lists=[qd.TermListDefinition(source="formats-1.25.termlist")]
+        ).fields.get(name="kind")
+        assert field.termList.source == "http://edamontology.org"
+        for command in (("schema", "show", "fair.json"), ("crosswalk", "validate", "tracks.crosswalk")):
+            assert told(*command, code=1)["error"]["code"] == "cited-missing"
+            told(*command, *tracks)
+        assert told("schema", "show", "fair.json", "--cited", "fair.json", code=1)["error"]["code"] == "cited-kind"
+        assert told("termlist", "hold", "formats-1.25.termlist", code=1)["error"]["code"] == "cited-folder"
+        assert Path(told("termlist", "hold", "formats-1.25.termlist", "--directory", "held")["held"]).is_file()
+        monkeypatch.setattr(settings, "WHYQD_HELD", "held")
+        told("crosswalk", "validate", "tracks.crosswalk")
+
+    def test_a_transform_on_a_cited_list_is_run_and_proved(self, tracks):
+        run("transform", "run", "tracks.crosswalk", "tracks.data", "--output", "tracks.parquet", *tracks)
+        assert pl.read_parquet("tracks.parquet")["kind"][0] == "http://edamontology.org/format_1975"
+        told("transform", "validate", "tracks.transform", *tracks)
+        told("transform", "diagnose", "tracks.crosswalk", "tracks.data", *tracks)
+        told("transform", "preview", "tracks.crosswalk", "tracks.data", *tracks)
+        assert "@graph" in run("transform", "provenance", "tracks.transform", *tracks).stdout
+
+    def test_moving_to_the_next_version(self, tracks):
+        now = formats("live")
+        (change,) = told("termlist", "changes", "formats-1.25.termlist", now)
+        assert change["code"] == "term-deprecated"
+        ask = ["crosswalk", "diagnose", "tracks.crosswalk", "--moving-to", now, "--propose", *tracks]
+        report = told(*ask)
+        assert [(f["code"], f["step"]) for f in report["findings"]] == [("term-deprecated", 3)]
+        instead = report["proposals"][0]["value"]
+        assert f"Proposed, step 3: name `{instead}`." in run(*ask).stdout
+        run("crosswalk", "remove", "tracks.crosswalk", 3, *tracks)
+        run(
+            "crosswalk",
+            "add",
+            "tracks.crosswalk",
+            f"CATEGORISE > 'kind'::'{instead}' < 'format'::['tabix index']",
+            *tracks,
+        )
+        run("schema", "field", "fair.json", "kind", "--term-list", now, *tracks)
+        run("crosswalk", "set", "tracks.crosswalk", "--destination", "fair.json", "--cited", now)
+        assert told("crosswalk", "diagnose", "tracks.crosswalk", "--cited", now)["findings"] == []
+        run("transform", "run", "tracks.crosswalk", "tracks.data", "--output", "tracks.csv", "--strict", "--cited", now)
+
+    def test_a_private_list_is_cited_by_its_file(self, folder):
+        terms = [{"code": "EPR", "label": "Empty property"}, {"code": "SBR", "label": "Small business"}]
+        written(json.dumps({"name": "reliefs", "release": "1", "terms": terms}), "reliefs.termlist")
+        written(json.dumps({"name": "d", "fields": [{"name": "kind", "type": "string"}]}), "d.json")
+        made = told("schema", "field", "d.json", "kind", "--term-list", "reliefs.termlist", "--term-value", "code")
+        assert (made["field"]["termList"]["source"], made["field"]["termValue"]) == ("reliefs.termlist", "code")
+        run("schema", "field", "d.json", "kind", "--term-list", "reliefs.termlist", "--categories-as-boolean", code=2)
+
+
+class TestCorrespondences:
+    @pytest.fixture
+    def mapped(self, tracks):
+        made = ["--field", "kind", "--release", "1", "--output", "kinds.correspondence"]
+        assert told("correspondence", "derive", "tracks.crosswalk", *made, *tracks)["count"] == 4
+        run("source", "derive", DATA / "correspondences" / "source-b.csv", "--output", "b.data")
+        return tracks
+
+    def test_a_new_sources_labels_are_checked_proposed_and_added(self, mapped):
+        (gap,) = told("correspondence", "gaps", "kinds.correspondence", "b.data", "File format")
+        assert (gap["code"], gap["count"]) == ("label-uncovered", 2) and "`gff3`" in gap["message"]
+        labels = ["--data", "b.data", "--column", "File format", "--release", "2"]
+        exact = told("correspondence", "propose", "kinds.correspondence", *labels, "--output", "exact.correspondence")
+        assert [f["code"] for f in exact["findings"]] == ["label-unmatched"]
+        run(
+            "correspondence",
+            "propose",
+            "kinds.correspondence",
+            *labels,
+            "--match",
+            "case",
+            "--output",
+            "b.correspondence",
+        )
+        shown = told("correspondence", "show", "b.correspondence", "--matching", "gff")
+        assert {m["objectId"] for m in shown["mappings"]} == {"http://edamontology.org/format_1975"}
+        term = ["--to", "http://edamontology.org/format_1975", "--reason", "Lower case"]
+        added = told("correspondence", "add", "kinds.correspondence", "--label", "gff3", *term, "--release", "2")
+        assert (added["release"], added["count"]) == ("2", 5)
+        assert told("correspondence", "gaps", "kinds.correspondence", "b.data", "File format") == []
+
+    def test_mappings_from_a_file_or_to_nothing_on_purpose(self, mapped):
+        written(json.dumps([{"subjectLabel": "odd", "objectId": "sssom:NoTermFound"}]), "more.json")
+        run("correspondence", "add", "kinds.correspondence", "--mappings", "more.json", "--release", "2")
+        run("correspondence", "add", "kinds.correspondence", "--label", "none", "--no-term", "--release", "3")
+        shown = told("correspondence", "show", "kinds.correspondence", "--matching", "NoTermFound")
+        assert [m["subjectLabel"] for m in shown["mappings"]] == ["odd", "none"]
+        for wrong in ([], ["--label", "a"], ["--label", "a", "--to", "b", "--no-term"]):
+            run("correspondence", "add", "kinds.correspondence", *wrong, "--release", "4", code=2)
+
+    def test_a_step_cites_one(self, mapped):
+        new = ["--source", "tracks.schema", "--destination", "fair.json", "--output", "cited.crosswalk"]
+        run("crosswalk", "new", *new, *mapped)
+        step = "CATEGORISE > 'kind' < 'format'"
+        run("crosswalk", "add", "cited.crosswalk", step, "--correspondence", "kinds.correspondence", *mapped)
+        both = [*mapped, "--cited", "kinds.correspondence"]
+        for name in ("cited", "tracks"):
+            run("transform", "run", f"{name}.crosswalk", "tracks.data", "--output", f"{name}.parquet", *both)
+        assert pl.read_parquet("cited.parquet").equals(pl.read_parquet("tracks.parquet"))
+        told("transform", "validate", "cited.transform", *both)
+        assert told("crosswalk", "validate", "cited.crosswalk", *mapped, code=1)["error"]["code"] == "cited-missing"
+
+    def test_column_names(self, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        run("correspondence", "derive", people, "--release", "1", "--output", "columns.correspondence")
+        written("NAME,Other\na,b\n", "next.csv")
+        run("source", "derive", "next.csv")
+        run("schema", "derive", "next.data")
+        given = ["--schema", "next.schema", "--match", "case", "--release", "2", "--output", "next.correspondence"]
+        assert told("correspondence", "propose", "columns.correspondence", *given)["count"] == 1
+        run("correspondence", "propose", "columns.correspondence", *given, "--data", "next.data", code=2)
 
 
 class TestWarnings:

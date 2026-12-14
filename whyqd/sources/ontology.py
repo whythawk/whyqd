@@ -124,15 +124,15 @@ class OntologyParser:
         if mime not in self.MIMES:
             known = FindingModel.listed([f"`{m}`" for m in self.MIMES], limit=None)
             raise ValueError(
-                f"`{path.name}` is not in a format whyqd reads a term list from, by its `mimetype` or its suffix. Give "
-                f"its `mimetype`: {known}. [whyqd:term-list-format]"
+                f"`{path.name}` is not in a format whyqd reads a term list from, by its media type or its ending. Name "
+                f"its media type: {known}. [whyqd:term-list-format]"
             )
         graph = rdflib.Graph()
         try:
             graph.parse(str(path), format=self.MIMES[mime])
         except Exception as e:
             raise ValueError(
-                f"`{path.name}` cannot be read as `{mime}`: {e}. Check its format, or give its `mimetype`. "
+                f"`{path.name}` cannot be read as `{mime}`: {e}. Check its format, or name its media type. "
                 "[whyqd:term-list-unreadable]"
             ) from e
         is_skos = (None, rdflib.RDF.type, rdflib.URIRef(f"{self.SKOS}Concept")) in graph

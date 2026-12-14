@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+import difflib
 from typing import TYPE_CHECKING
 
+from whyqd.config.settings import settings
 from whyqd.parsers.script import SchemaPairParser
 from whyqd.parsers.termlist import TermListParser
 from whyqd.models import CategoryModel, CategoryStepModel, FindingModel
@@ -191,11 +193,19 @@ class CategoryParser(SchemaPairParser):
         return f"{root_split[0]} {d} {p.join(destination)} {s} {p.join(source)}"
 
     def unknown_term(self, *, term: str | bool, field: FieldModel, is_source: bool) -> str:
-        """The refusal of a term a field lacks, the field's terms listed."""
-        known = FindingModel.listed([f"`{c.name}`" for c in field.constraints.category], limit=None)
+        """The refusal of a term a field lacks: the field's terms, where they are few; of many, those spelt nearest to
+        it, in any case, and how many there are."""
+        names = [str(category.name) for category in field.constraints.category]
+        if len(names) <= settings.REPORT_TERMS:
+            known = f"whose terms are {FindingModel.listed([f'`{name}`' for name in names], limit=None)}"
+        else:
+            by_spelling = {name.casefold(): name for name in names}
+            near = difflib.get_close_matches(str(term).casefold(), by_spelling, n=settings.REPORT_TERMS)
+            nearest = FindingModel.listed([f"`{by_spelling[name]}`" for name in near], limit=None)
+            known = f"which has {len(names)}, " + (f"the nearest {nearest}" if near else "none spelt like it")
         return (
-            f"`{term}` is not a term of {self.role(is_source)} field `{field.name}`, whose terms are {known}. Name one "
-            "of them. [whyqd:category-unknown]"
+            f"`{term}` is not a term of {self.role(is_source)} field `{field.name}`, {known}. Name one of them. "
+            "[whyqd:category-unknown]"
         )
 
     def unknown(self, *, action: str, name: str, is_source: bool) -> str:

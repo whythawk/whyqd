@@ -139,7 +139,7 @@ class CitedParser:
                 self.matching(model=model, reference=reference, where="given")
         raise ValueError(
             f"{self.NOUN} `{reference.source}`, version `{reference.version}`, is neither given nor held. Give it, hold "
-            "it, or fetch it with `fetch=True`. [whyqd:cited-missing]"
+            "it, or ask for it to be fetched. [whyqd:cited-missing]"
         )
 
     def load(self, *, path: Path) -> BaseModel:

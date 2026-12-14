@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 
 import whyqd as qd
+from whyqd.config.settings import settings
 from whyqd.crosswalk.actions.categorise import Action as Categorise
 from whyqd.crosswalk.actions.pivot_categories import Action as PivotCategories
 from whyqd.crud.action import CRUDAction
@@ -174,6 +175,20 @@ class TestUnknownCategory:
         crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
         with pytest.raises(ValueError, match=r"`nowhere`.*`g1` and `g2`.*\[whyqd:category-unknown\]"):
             crosswalk.actions.add(term=UNKNOWN)
+
+    @pytest.mark.parametrize(
+        "named, says",
+        [("Busines 7", r"which has 500, the nearest `Business 7`"), ("zzz", r"which has 500, none spelt like it\.")],
+    )
+    def test_of_many_the_nearest_are_listed(self, named, says):
+        _, destination = categories()
+        source = qd.SchemaDefinition()
+        source.set(schema={"name": "s", "fields": [{"name": "kind", "type": "string"}]})
+        source.fields.set_categories(name="kind", terms=[f"Business {n}" for n in range(500)])
+        crosswalk = qd.CrosswalkDefinition(schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=says) as refused:
+            crosswalk.actions.add(term=f"CATEGORISE > 'group'::'g1' < 'kind'::['{named}']")
+        assert str(refused.value).count("`Business") <= settings.REPORT_TERMS
 
     def test_diagnose_finds_it_and_proposes_dropping_it(self):
         source, destination = categories()
