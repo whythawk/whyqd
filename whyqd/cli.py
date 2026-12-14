@@ -7,6 +7,8 @@ only by a command that says so in its help.
 """
 
 from __future__ import annotations
+import functools
+import inspect
 import json
 import warnings
 from collections.abc import Callable
@@ -15,15 +17,17 @@ from pathlib import Path
 from typing import Any, ClassVar, NoReturn, get_args
 
 import click
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
+from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.crosswalk import CrosswalkDefinition
+from whyqd.core.termlist import TermListDefinition
 from whyqd.core.transform import ConformanceError, TransformDefinition
 from whyqd.crud import CRUDAction
-from whyqd.dtypes import FieldType, FindingKind, MimeType, SerialDate
+from whyqd.dtypes import FieldType, FindingKind, LabelMatch, MimeType, SerialDate, TermValue
 from whyqd.models import (
     ActionEntryModel,
     ActionScriptModel,
@@ -35,14 +39,21 @@ from whyqd.models import (
     FieldModel,
     FindingModel,
     LayoutModel,
+    MappingModel,
     NumberFormatModel,
     PolicyModel,
     PreviewModel,
     ReportModel,
     RulesModel,
     ShownModel,
+    TermModel,
+    TransformModel,
 )
+from whyqd.parsers.correspondence import CorrespondenceParser
+from whyqd.parsers.format import FormatParser
 from whyqd.parsers.script import ScriptParser
+from whyqd.parsers.termlist import TermListParser
+from whyqd.sources.ontology import OntologyParser
 
 
 class Exit(IntEnum):
@@ -129,6 +140,7 @@ class Values(BaseModel):
     column: str = Field(..., description="The column's name.")
     distinct: int = Field(..., description="How many distinct values it holds.")
     blank: int = Field(..., description="How many of its cells are empty.")
+    matching: int | None = Field(None, description="How many distinct values hold the text asked for, where one was.")
     values: list[ValueCount] = Field(..., description="The values shown, up to the limit asked for.")
 
 
@@ -233,6 +245,10 @@ class Terminal:
         widths = [max(len(row[i]) for row in cells) for i in range(len(head))]
         return "\n".join("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip() for row in cells)
 
+    def left(self, every: int, shown: int) -> str:
+        """A line saying how many of a list are not shown, or nothing."""
+        return f"\n{every - shown} more not shown: raise `--limit`, or narrow by `--matching`." if every > shown else ""
+
     def output(self, path: Path, *, replace: bool) -> Path:
         """Where to write, refused where a file is already there and is not to be replaced.
 
@@ -255,6 +271,76 @@ OUTPUT = click.option(
 SAVED = click.Path(exists=True, dir_okay=False, path_type=Path)
 FORMATS = sorted(m.name.lower() for m in MimeType)
 LIST_HELP = " Give the option once for each."
+NOTHING = "Nothing found."
+LIMIT = click.option(
+    "--limit", type=click.IntRange(min=1), default=settings.REPORT_PLACES, show_default=True, help="The most to show."
+)
+MATCHING = click.option("--matching", metavar="TEXT", help="Show only those holding this text, in any case.")
+
+
+def holds(text: str | None, *within: Any) -> bool:
+    """Whether any of `within` holds `text`, in any case; every one does where no text is asked for."""
+    return text is None or any(text.casefold() in str(value).casefold() for value in within if value is not None)
+
+
+class Citing:
+    """The term lists and correspondences a command is given, for the definitions it loads that cite them.
+
+    Parameters:
+      paths: Each one's saved file, its kind told by its name's ending.
+      fetch: Whether to fetch one neither given nor held.
+    """
+
+    KINDS: ClassVar[dict[str, tuple[str, type]]] = {
+        f".{TermListParser.SUFFIX}": ("term_lists", TermListDefinition),
+        f".{CorrespondenceParser.SUFFIX}": ("correspondences", CorrespondenceDefinition),
+    }
+
+    def __init__(self, *, paths: tuple[Path, ...], fetch: bool) -> None:
+        self.paths, self.fetch = paths, fetch
+
+    def every(self) -> dict[str, Any]:
+        """Each kind given, as a crosswalk's or a transform's definition takes them.
+
+        Raises:
+          ValueError: For a file that is neither, by its ending.
+        """
+        given: dict[str, Any] = {"term_lists": [], "correspondences": [], "fetch": self.fetch}
+        for path in self.paths:
+            if path.suffix not in self.KINDS:
+                raise ValueError(
+                    f"`{path.name}` is neither a term list nor a correspondence, whose files end "
+                    f"{' and '.join(f'`{ending}`' for ending in self.KINDS)}. Give one saved so. [whyqd:cited-kind]"
+                )
+            slot, kind = self.KINDS[path.suffix]
+            given[slot].append(kind(source=path))
+        return given
+
+    def lists(self, *also: TermListDefinition) -> dict[str, Any]:
+        """The term lists given, with any in `also`, as a schema's definition takes them."""
+        given = self.every()
+        return {"term_lists": [*given["term_lists"], *also], "fetch": self.fetch}
+
+
+def citing(command: Callable) -> Callable:
+    """Give a command, as `cites`, the term lists and correspondences its definitions may cite."""
+
+    @functools.wraps(command)
+    def called(*args: Any, cited: tuple[Path, ...], fetch: bool, **given: Any) -> Any:
+        return command(*args, cites=Citing(paths=cited, fetch=fetch), **given)
+
+    called = click.option(
+        "--fetch", is_flag=True, help="Fetch a term list or correspondence cited, where it is neither given nor held."
+    )(called)
+    return click.option(
+        "--cited",
+        type=SAVED,
+        multiple=True,
+        help="A saved term list or correspondence a definition here cites, where the folder `WHYQD_HELD` names does "
+        "not hold it." + LIST_HELP,
+    )(called)
+
+
 # The dialect's settings a person declares: what settled an encoding is whyqd's to record
 DIALECT = {name: field for name, field in DialectModel.model_fields.items() if name not in ("sheet", "encodingStep")}
 
@@ -470,41 +556,49 @@ def source_show(data: Path, rows: str | None, keys: str | None, letters: str | N
 @source.command("values")
 @click.argument("data", type=SAVED)
 @click.argument("column")
-@click.option(
-    "--limit", type=click.IntRange(min=1), default=settings.REPORT_PLACES, show_default=True, help="The most to show."
-)
+@MATCHING
+@LIMIT
 @AS_JSON
-def source_values(data: Path, column: str, limit: int, as_json: bool) -> None:
+def source_values(data: Path, column: str, matching: str | None, limit: int, as_json: bool) -> None:
     """Show the distinct values of COLUMN, with how many cells hold each, the commonest first. Prints cells of the data.
 
     DATA is a saved data source, and COLUMN a column's name.
     """
 
     def step() -> Values:
-        definition = DataSourceDefinition(source=data)
-        if column not in [c.name for c in definition.get.columns]:
-            raise ValueError(
-                f"`{definition.get.name}` has no column `{column}`. Correct the name. [whyqd:columns-absent]"
-            )
-        fields = SchemaDefinition()
-        fields.derive_model(data=definition.get)
-        table = definition.get_data()
-        counts = fields.fields.labels(name=column, terms=table)
-        common = sorted(counts.items(), key=lambda pair: -pair[1])[:limit]
+        counts, blank = column_labels(data, column)
+        kept = {value: count for value, count in counts.items() if holds(matching, value)}
+        common = sorted(kept.items(), key=lambda pair: -pair[1])[:limit]
         return Values(
             column=column,
             distinct=len(counts),
-            blank=table[column].null_count(),
+            blank=blank,
+            matching=None if matching is None else len(kept),
             values=[ValueCount(value=value, count=count) for value, count in common],
         )
 
     def render(found: Values) -> str:
         shown = terminal.table(["Cells", "Value"], [[v.count, v.value] for v in found.values])
-        left = found.distinct - len(found.values)
-        more = f"\n{left} more not shown: raise `--limit` to see them." if left else ""
-        return f"{found.column}: {found.distinct} distinct, {found.blank} empty.\n{shown}{more}"
+        asked = "" if found.matching is None else f", {found.matching} matching"
+        left = terminal.left(found.distinct if found.matching is None else found.matching, len(found.values))
+        return f"{found.column}: {found.distinct} distinct{asked}, {found.blank} empty.\n{shown}{left}"
 
     terminal.run(step, as_json=as_json, render=render)
+
+
+def column_labels(data: Path, column: str) -> tuple[dict[str, int], int]:
+    """Each distinct value of a saved data source's column with how many cells hold it, and how many are empty.
+
+    Raises:
+      ValueError: For a column the data source does not have.
+    """
+    definition = DataSourceDefinition(source=data)
+    if column not in [c.name for c in definition.get.columns]:
+        raise ValueError(f"`{definition.get.name}` has no column `{column}`. Correct the name. [whyqd:columns-absent]")
+    columns = SchemaDefinition()
+    columns.derive_model(data=definition.get)
+    table = definition.get_data()
+    return columns.fields.labels(name=column, terms=table), table[column].null_count()
 
 
 @source.command("diagnose")
@@ -546,7 +640,7 @@ def report_text(report: ReportModel) -> str:
     size = f"{report.height} {report.place}s, {report.width} columns"
     lines = [f"{report.sheet or Path(report.path).name}: {size}"]
     lines += [f"  {s.name} {s.value} ({s.source})" for s in report.settings if s.source != "default"]
-    lines += [f"{f.kind.capitalize()}: {f}" for f in report.findings] or ["Nothing found."]
+    lines += [f"{f.kind.capitalize()}: {f}" for f in report.findings] or [NOTHING]
     lines += [f"Proposed: {p.setting} {p.value}. {p.evidence}" for p in report.proposals]
     return "\n".join([*lines, *([report.preview] if report.preview else [])])
 
@@ -604,12 +698,13 @@ NAMED = click.option(
 )
 
 
-def shown_field(field: FieldModel, *, named: bool) -> Shown:
-    """A field as a command shows it, its categories left out unless they are to be named."""
-    count = len(field.constraints.category) if field.constraints and field.constraints.category else 0
-    if count and not named:
-        field = field.model_copy(update={"constraints": field.constraints.model_copy(update={"category": None})})
-    return Shown(field=field, categories=count)
+def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) -> Shown:
+    """A field as a command shows it, its categories left out unless they are to be named, or those holding a text."""
+    categories = (field.constraints.category if field.constraints else None) or []
+    if categories and not (named and matching is None):
+        kept = [c for c in categories if holds(matching, c.name, c.code, c.iri)] if matching is not None else None
+        field = field.model_copy(update={"constraints": field.constraints.model_copy(update={"category": kept})})
+    return Shown(field=field, categories=len(categories))
 
 
 @schema.command("set")
@@ -623,7 +718,10 @@ def shown_field(field: FieldModel, *, named: bool) -> Shown:
     help="Text that stands for no value, such as `..`, in place of any declared before." + LIST_HELP,
 )
 @AS_JSON
-def schema_set(file: Path, title: str | None, description: str | None, missing: tuple[str, ...], as_json: bool) -> None:
+@citing
+def schema_set(
+    file: Path, title: str | None, description: str | None, missing: tuple[str, ...], cites: Citing, as_json: bool
+) -> None:
     """Change what FILE, a saved schema, declares of the whole table: its title, description, and missing values."""
     change = {"title": title, "description": description, "missingValues": list(missing) or None}
     change = {key: value for key, value in change.items() if value is not None}
@@ -631,7 +729,7 @@ def schema_set(file: Path, title: str | None, description: str | None, missing: 
         raise click.UsageError("Give something to change; `schema show` lists the schema.")
 
     def step() -> Written:
-        definition = SchemaDefinition(source=file)
+        definition = SchemaDefinition(source=file, **cites.lists())
         for key, value in change.items():
             setattr(definition.get, key, value)
         definition.save(path=file)
@@ -644,7 +742,8 @@ def schema_set(file: Path, title: str | None, description: str | None, missing: 
 @click.argument("file", type=SAVED)
 @NAMED
 @AS_JSON
-def schema_show(file: Path, named: bool, as_json: bool) -> None:
+@citing
+def schema_show(file: Path, named: bool, cites: Citing, as_json: bool) -> None:
     """List the fields of FILE, a saved schema: each one's type, whether it is required, its categories, and how it reads."""
 
     def render(fields: list[Shown]) -> str:
@@ -663,7 +762,8 @@ def schema_show(file: Path, named: bool, as_json: bool) -> None:
         return terminal.table(["Field", "Type", "Required", "Categories", "Reads by"], rows)
 
     def step() -> list[Shown]:
-        return [shown_field(field, named=named) for field in SchemaDefinition(source=file).fields.get_all()]
+        definition = SchemaDefinition(source=file, **cites.lists())
+        return [shown_field(field, named=named) for field in definition.fields.get_all()]
 
     terminal.run(step, as_json=as_json, render=render)
 
@@ -743,8 +843,21 @@ def policy_options(command: Callable) -> Callable:
     help="Take the field's categories from its column in this saved data source, without printing them.",
 )
 @click.option("--categories-as-boolean", is_flag=True, help="Give the field the categories `True` and `False`.")
+@click.option("--term-list", type=SAVED, help="Take the field's categories from this saved term list, and cite it.")
+@click.option(
+    "--term-list-source",
+    metavar="PATH",
+    help="Where the list is kept, for its citation; its IRI if not given, or for a private list its file.",
+)
+@click.option(
+    "--term-value",
+    type=click.Choice([value.value for value in TermValue]),
+    help=FieldModel.model_fields["termValue"].description,
+)
 @NAMED
+@click.option("--matching", metavar="TEXT", help="Name only the categories holding this text, in any case.")
 @AS_JSON
+@citing
 def schema_field(
     file: Path,
     name: str,
@@ -759,7 +872,12 @@ def schema_field(
     clear_policy: bool,
     categories_from: Path | None,
     categories_as_boolean: bool,
+    term_list: Path | None,
+    term_list_source: str | None,
+    term_value: str | None,
     named: bool,
+    matching: str | None,
+    cites: Citing,
     as_json: bool,
     **given: Any,
 ) -> None:
@@ -777,16 +895,21 @@ def schema_field(
     number = {key.removeprefix(NUMBER): v for key, v in given.items() if key.startswith(NUMBER) and v is not None}
     if number and pattern:
         raise click.UsageError("`--format` is for a date or a boolean, and `--decimal-char` and its kin for a number.")
-    if categories_from and categories_as_boolean:
-        raise click.UsageError("Give `--categories-from` or `--categories-as-boolean`, not both.")
-    plain = {"type": dtype, "title": title, "description": description, "currency": currency}
+    if sum(map(bool, (categories_from, categories_as_boolean, term_list))) > 1:
+        raise click.UsageError("Give one of `--categories-from`, `--categories-as-boolean`, and `--term-list`.")
+    plain = {"type": dtype, "title": title, "description": description, "currency": currency, "termValue": term_value}
     plain = {key: value for key, value in plain.items() if value is not None}
     changed = bool(plain or rules or number or pattern or base or policy or clear_policy or required is not None)
+    changed = changed or term_list is not None
 
     def step() -> Shown:
-        definition = SchemaDefinition(source=file)
+        cited = [TermListDefinition(source=term_list)] if term_list else []
+        lists = cites.lists(*cited)
+        definition = SchemaDefinition(source=file, **lists)
         field = definition.fields.found(name=name)
         change: dict[str, Any] = {"name": name, "type": field.dtype, **plain}
+        for given_list in cited:
+            change["termList"] = given_list.cite(source=term_list_source or given_list.get.iri or str(term_list))
         if policy or clear_policy or rules or number or pattern or base:
             held = json.load(policy) if policy else {}
             if not (policy or clear_policy) and field.policy:
@@ -806,27 +929,34 @@ def schema_field(
             change["constraints"] = constraints.model_copy(update={"required": required})
         if changed:
             definition.fields.update(term=change)
+        if term_list:
+            # The field takes the list's terms as the schema is read, so the change is checked as a load would
+            definition.set(schema=definition.get, **lists)
         if categories_from:
             definition.fields.set_categories(name=name, terms=DataSourceDefinition(source=categories_from).get_data())
         elif categories_as_boolean:
             definition.fields.set_categories(name=name, as_bool=True)
         if changed or categories_from or categories_as_boolean:
             definition.save(path=file)
-        return shown_field(definition.fields.found(name=name), named=named)
+        return shown_field(definition.fields.found(name=name), named=named, matching=matching)
 
-    terminal.run(step, as_json=as_json, render=lambda shown: field_text(shown, named=named))
+    terminal.run(step, as_json=as_json, render=lambda shown: field_text(shown, named=named or matching is not None))
 
 
 def field_text(shown: Shown, *, named: bool) -> str:
     """A field for a person: what it declares, a line each, and its categories, counted or named."""
     field, limits = shown.field, shown.field.constraints
-    categories = ", ".join(str(c.name) for c in limits.category) if named and shown.categories else shown.categories
+    categories: Any = shown.categories
+    if named and shown.categories:
+        categories = f"{shown.categories}: {', '.join(str(c.name) for c in limits.category) or 'none matching'}"
+    cited = f"{field.termList.source} {field.termList.version}" if field.termList else None
     lines = [
         ("type", field.dtype),
         ("title", field.title),
         ("description", field.description),
         ("currency", field.currency),
         ("required", "yes" if limits and limits.required else None),
+        ("term list", cited),
         ("categories", categories or None),
         ("reads by", policy_text(field) or None),
     ]
@@ -942,8 +1072,9 @@ def crosswalk() -> None:
 )
 @REPLACE
 @AS_JSON
+@citing
 def crosswalk_new(
-    origin: Path, destination: Path, name: str | None, output: Path, replace: bool, as_json: bool
+    origin: Path, destination: Path, name: str | None, output: Path, replace: bool, cites: Citing, as_json: bool
 ) -> None:
     """Start a crosswalk, with no steps, from a source schema to a destination schema.
 
@@ -952,8 +1083,12 @@ def crosswalk_new(
 
     def step() -> Steps:
         path = terminal.output(output, replace=replace)
-        definition = CrosswalkDefinition()
-        definition.set(crosswalk={"name": name or path.stem}, schema_source=origin, schema_destination=destination)
+        definition = CrosswalkDefinition(
+            crosswalk={"name": name or path.stem},
+            schema_source=origin,
+            schema_destination=destination,
+            **cites.every(),
+        )
         definition.save(path=path)
         return listed_steps(definition.get)
 
@@ -965,7 +1100,8 @@ def crosswalk_new(
 @click.option("--source", "origin", type=SAVED, help="The source schema, a saved file.")
 @click.option("--destination", type=SAVED, help="The destination schema, a saved file.")
 @AS_JSON
-def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, as_json: bool) -> None:
+@citing
+def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cites: Citing, as_json: bool) -> None:
     """Give the crosswalk FILE a schema again, after the schema's own file has changed, and keep its steps.
 
     The crosswalk holds a copy of each schema. Its steps are read against the new one, and a step that no longer fits
@@ -981,8 +1117,9 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, as_
             held.schemaSource = None
         if destination:
             held.schemaDestination = None
-        definition = CrosswalkDefinition()
-        definition.set(crosswalk=held, schema_source=origin, schema_destination=destination)
+        definition = CrosswalkDefinition(
+            crosswalk=held, schema_source=origin, schema_destination=destination, **cites.every()
+        )
         definition.save(path=file)
         return listed_steps(definition.get)
 
@@ -1011,7 +1148,18 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, as_
     type=click.File("r", encoding=settings.FILE_ENCODING),
     help="A JSON file saying how to read the text the step builds, for `UNITE`, `NEW`, or `SEPARATE`.",
 )
+@click.option(
+    "--correspondence",
+    type=SAVED,
+    help="For `CATEGORISE > 'destination' < 'source'`, the saved correspondence that maps its terms, which it cites.",
+)
+@click.option(
+    "--correspondence-source",
+    metavar="PATH",
+    help="Where the correspondence is kept, for its citation; its IRI if not given, or for a private one its file.",
+)
 @AS_JSON
+@citing
 def crosswalk_add(
     file: Path,
     step: str | None,
@@ -1023,6 +1171,9 @@ def crosswalk_add(
     before: int | None,
     reason: str | None,
     policy: Any,
+    correspondence: Path | None,
+    correspondence_source: str | None,
+    cites: Citing,
     as_json: bool,
 ) -> None:
     """Add a step to the crosswalk FILE: STEP, or every step of a text file by `--file`. `crosswalk actions` lists what
@@ -1041,18 +1192,23 @@ def crosswalk_add(
     In a `--file`, those options follow a step on its line. A blank line is passed over, and one starting with `#`. A
     step refused names its line, and none is added.
 
-    A refusal naming a category lists its field's others, which may be cells of the data.
+    A refusal naming a category lists its field's others, or of many the nearest, which may be cells of the data.
     """
     if (step is None) == (steps is None):
         raise click.UsageError("Give STEP, or a file of steps by `--file`.")
-    if steps and any(given is not None for given in (rows, keys, columns, reason, policy)):
+    if steps and any(given is not None for given in (rows, keys, columns, reason, policy, correspondence)):
         raise click.UsageError(
-            "With `--file`, name rows and columns on each step's line; it takes no reason or policy."
+            "With `--file`, name rows and columns on each step's line; it takes no reason, policy, or correspondence."
         )
 
     def call() -> Steps:
         source = DataSourceDefinition(source=data) if data else None
-        definition = CrosswalkDefinition(crosswalk=file)
+        given, cited = cites.every(), None
+        if correspondence:
+            held = CorrespondenceDefinition(source=correspondence)
+            given["correspondences"].append(held)
+            cited = held.cite(source=correspondence_source or held.get.iri or str(correspondence))
+        definition = CrosswalkDefinition(crosswalk=file, **given)
         lines = [(None, StepLine(script=step or "", rows=rows, keys=keys, columns=columns))]
         if steps:
             lines = [
@@ -1067,6 +1223,7 @@ def crosswalk_add(
                     script=line.written(source=source),
                     reason={"comment": reason} if reason else None,
                     policy=json.load(policy) if policy else None,
+                    correspondence=cited,
                 )
                 definition.actions.add(term=term, before=None if before is None else before + place)
             except ValueError as error:
@@ -1117,7 +1274,8 @@ def saved_crosswalk(path: Path) -> CrosswalkModel:
 @click.argument("file", type=SAVED)
 @click.argument("place", type=click.IntRange(min=0), metavar="STEP")
 @AS_JSON
-def crosswalk_remove(file: Path, place: int, as_json: bool) -> None:
+@citing
+def crosswalk_remove(file: Path, place: int, cites: Citing, as_json: bool) -> None:
     """Remove a step of the crosswalk FILE. STEP is its place, from 0, as `crosswalk steps` lists it.
 
     Each step after it moves up one.
@@ -1128,7 +1286,7 @@ def crosswalk_remove(file: Path, place: int, as_json: bool) -> None:
         if place >= count:
             raise ValueError(CRUDAction.absent(place=place, count=count))
         definition = CrosswalkDefinition()
-        definition.set(crosswalk=file, drop=[place])
+        definition.set(crosswalk=file, drop=[place], **cites.every())
         definition.save(path=file)
         return listed_steps(definition.get)
 
@@ -1139,7 +1297,8 @@ def crosswalk_remove(file: Path, place: int, as_json: bool) -> None:
 @click.argument("file", type=SAVED)
 @DATA
 @AS_JSON
-def crosswalk_validate(file: Path, data: Path | None, as_json: bool) -> None:
+@citing
+def crosswalk_validate(file: Path, data: Path | None, cites: Citing, as_json: bool) -> None:
     """Refuse the crosswalk FILE unless it is sound: every step reads, and every required field is built.
 
     With `--data`, the rows its steps name are checked too, and the labels of any correspondence it cites, which a
@@ -1147,7 +1306,7 @@ def crosswalk_validate(file: Path, data: Path | None, as_json: bool) -> None:
     """
 
     def step() -> Sound:
-        definition = CrosswalkDefinition(crosswalk=file)
+        definition = CrosswalkDefinition(crosswalk=file, **cites.every())
         definition.validate(data_source=data)
         return Sound(sound=definition.get.name, steps=len(definition.get.actions))
 
@@ -1158,24 +1317,47 @@ def crosswalk_validate(file: Path, data: Path | None, as_json: bool) -> None:
 @click.argument("file", type=SAVED)
 @DATA
 @click.option("--propose", is_flag=True, help="Also propose what would mend a step; nothing is applied.")
+@click.option(
+    "--moving-to",
+    type=SAVED,
+    multiple=True,
+    help="Another version of a term list a field cites, saved: say which steps name a term it changes." + LIST_HELP,
+)
 @AS_JSON
-def crosswalk_diagnose(file: Path, data: Path | None, propose: bool, as_json: bool) -> None:
+@citing
+def crosswalk_diagnose(
+    file: Path, data: Path | None, propose: bool, moving_to: tuple[Path, ...], cites: Citing, as_json: bool
+) -> None:
     """Report every fault of the crosswalk FILE at once, each with its step, changing nothing.
 
-    A fault in a category lists its field's others, and with `--data` the labels a correspondence does not cover: either
-    may be cells of the data.
+    A fault in a category lists its field's others, or of many the nearest, and with `--data` the labels a
+    correspondence does not cover: either may be cells of the data.
+
+    Before a field cites a term list's next version, `--moving-to` reads each step in it: a term it removes, or a label
+    it changes, is a fault, and a term it retires a warning.
     """
+
+    def moving() -> dict[str, TermListDefinition]:
+        lists = [TermListDefinition(source=path) for path in moving_to]
+        model = saved_crosswalk(file)
+        fields = [f for s in (model.schemaSource, model.schemaDestination) if s for f in s.fields if f.termList]
+        # A private list has no IRI to be told by, so it is the one cited where a single list is
+        private = {f.termList.source for f in fields}
+        return {t.get.iri or (next(iter(private)) if len(private) == 1 else t.get.name): t for t in lists}
 
     def render(report: CrosswalkReportModel) -> str:
         lines = [f"{f.kind.capitalize()}{'' if f.step is None else f', step {f.step}'}: {f}" for f in report.findings]
+        # A step to leave out is proposed by its place alone, and a term by the one to name in its step
         lines += [
-            f"Proposed, step {p.step if p.step is not None else p.value}: {p.setting}. {p.evidence}"
+            f"Proposed, step {p.value}: remove it." if p.step is None else f"Proposed, step {p.step}: name `{p.value}`."
             for p in report.proposals
         ]
         return "\n".join(lines) or f"`{report.name}` has no fault."
 
     terminal.run(
-        lambda: CrosswalkDefinition().diagnose(crosswalk=file, data_source=data, propose=propose),
+        lambda: CrosswalkDefinition().diagnose(
+            crosswalk=file, data_source=data, propose=propose, moving_to=moving(), **cites.every()
+        ),
         as_json=as_json,
         render=render,
     )
@@ -1266,6 +1448,7 @@ SOURCE = click.argument("data", type=SAVED)
 @click.option("--name", help="The transform's name; its output's if not given.")
 @REPLACE
 @AS_JSON
+@citing
 def transform_run(
     crosswalk_file: Path,
     data: Path,
@@ -1274,6 +1457,7 @@ def transform_run(
     provenance: bool,
     name: str | None,
     replace: bool,
+    cites: Citing,
     as_json: bool,
 ) -> None:
     """Run CROSSWALK on DATA, a saved data source, and write the output and its record.
@@ -1288,7 +1472,7 @@ def transform_run(
         for path in (output, record):
             terminal.output(path, replace=replace)
         definition = TransformDefinition(
-            transform={"name": name or output.stem}, crosswalk=crosswalk_file, data_source=data
+            transform={"name": name or output.stem}, crosswalk=crosswalk_file, data_source=data, **cites.every()
         )
         warnings.filterwarnings("ignore", message=terminal.CHECKS)
         definition.process(strict=strict)
@@ -1318,7 +1502,8 @@ def transform_run(
     "--propose", is_flag=True, help="Also propose how to read each column that takes a type; none is applied."
 )
 @AS_JSON
-def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, as_json: bool) -> None:
+@citing
+def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, cites: Citing, as_json: bool) -> None:
     """Report what running CROSSWALK on DATA would find, writing nothing. Prints cells of the data.
 
     Cells at fault are grouped by shape, each digit written as 9 and everything else as the cell has it, with how many
@@ -1330,10 +1515,12 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, as_json:
         for proposal in report.proposals:
             value = json.dumps(terminal.plain(proposal)["value"], ensure_ascii=False)
             lines.append(f"Proposed for `{proposal.field}`: {value}. {proposal.evidence}")
-        return "\n".join(lines) or "Nothing found."
+        return "\n".join(lines) or NOTHING
 
     terminal.run(
-        lambda: TransformDefinition(crosswalk=crosswalk_file, data_source=data).diagnose(propose=propose),
+        lambda: TransformDefinition(crosswalk=crosswalk_file, data_source=data, **cites.every()).diagnose(
+            propose=propose
+        ),
         as_json=as_json,
         render=render,
     )
@@ -1351,7 +1538,8 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, as_json:
     help="How many of the first rows to show after each step.",
 )
 @AS_JSON
-def transform_preview(crosswalk_file: Path, data: Path, count: int, as_json: bool) -> None:
+@citing
+def transform_preview(crosswalk_file: Path, data: Path, count: int, cites: Citing, as_json: bool) -> None:
     """Show the first rows after each step of CROSSWALK on DATA, writing nothing. Prints cells of the data.
 
     Each step shows the row key, the columns it read, and those it wrote; then the output, or why the run stopped.
@@ -1362,7 +1550,8 @@ def transform_preview(crosswalk_file: Path, data: Path, count: int, as_json: boo
         return json.loads(frame.write_json())
 
     def step() -> Previewed:
-        found: PreviewModel = TransformDefinition(crosswalk=crosswalk_file, data_source=data).preview(rows=count)
+        definition = TransformDefinition(crosswalk=crosswalk_file, data_source=data, **cites.every())
+        found: PreviewModel = definition.preview(rows=count)
         return Previewed(
             steps=[
                 PreviewedStep(step=s.step, script=s.script, height=s.height, rows=first(s.frame)) for s in found.steps
@@ -1393,7 +1582,8 @@ def transform_preview(crosswalk_file: Path, data: Path, count: int, as_json: boo
 @click.option("--output", type=SAVED, help="The output to check, where it is not where the record says.")
 @click.option("--source", "origin", type=SAVED, help="The source's file, where it is not where the record says.")
 @AS_JSON
-def transform_validate(file: Path, output: Path | None, origin: Path | None, as_json: bool) -> None:
+@citing
+def transform_validate(file: Path, output: Path | None, origin: Path | None, cites: Citing, as_json: bool) -> None:
     """Prove the transform FILE records: that its source is the file it used, its output the file it wrote, and that
     running its steps again builds that output.
 
@@ -1401,11 +1591,11 @@ def transform_validate(file: Path, output: Path | None, origin: Path | None, as_
     """
 
     def step() -> Reproduced:
-        held = TransformDefinition(transform=file).get.dataDestination
+        definition, given = TransformDefinition(), cites.every()
+        held = definition.definitions.build(kind=TransformModel, source=file).dataDestination
         path = str(output or (held.path if held else ""))
-        definition = TransformDefinition()
         warnings.filterwarnings("ignore", message=terminal.CHECKS)
-        definition.validate(transform=file, data_destination=path, data_source=origin)
+        definition.validate(transform=file, data_destination=path, data_source=origin, **given)
         return Reproduced(proved=definition.get.name, output=path)
 
     terminal.run(
@@ -1417,6 +1607,543 @@ def transform_validate(file: Path, output: Path | None, origin: Path | None, as_
 
 @transform.command("provenance")
 @click.argument("file", type=SAVED)
-def transform_provenance(file: Path) -> None:
+@citing
+def transform_provenance(file: Path, cites: Citing) -> None:
     """Print the record of the transform FILE as PROV-O, in JSON-LD: what it used, what it made, by what, and when."""
-    terminal.run(lambda: TransformDefinition(transform=file).provenance(), as_json=True, render=str)
+    terminal.run(lambda: TransformDefinition(transform=file, **cites.every()).provenance(), as_json=True, render=str)
+
+
+class ShownList(BaseModel):
+    """A term list: which version of what it is, and its terms."""
+
+    name: str = Field(..., description="The list's name.")
+    iri: str | None = Field(None, description="Its IRI, where it is published.")
+    release: str = Field(..., description="Its version.")
+    count: int = Field(..., description="How many terms it has.")
+    matching: int | None = Field(None, description="How many hold the text asked for, where one was.")
+    terms: list[TermModel] = Field(..., description="The terms shown, up to the limit asked for.")
+
+
+class ShownCorrespondence(BaseModel):
+    """A correspondence: which version of what it is, and its mappings."""
+
+    name: str = Field(..., description="The correspondence's name.")
+    iri: str | None = Field(None, description="Its IRI, where it is published.")
+    release: str = Field(..., description="Its version.")
+    onto: str = Field(..., description="The list or the schema it maps onto, by where it is.")
+    count: int = Field(..., description="How many mappings it has.")
+    matching: int | None = Field(None, description="How many hold the text asked for, where one was.")
+    mappings: list[MappingModel] = Field(..., description="The mappings shown, up to the limit asked for.")
+
+
+class Made(BaseModel):
+    """A term list or a correspondence a command wrote."""
+
+    written: str = Field(..., description="The file written.")
+    release: str = Field(..., description="Its version.")
+    count: int = Field(..., description="How many terms or mappings it has.")
+    findings: list[FindingModel] = Field([], description="What was left out of it, and why.")
+
+
+class Held(BaseModel):
+    """A copy kept for definitions that cite it."""
+
+    held: str = Field(..., description="The copy's file, named by its checksum.")
+
+
+DIRECTORY = click.option(
+    "--directory",
+    type=click.Path(file_okay=False, path_type=Path),
+    help="The folder to keep it in; the one `WHYQD_HELD` names if not given, where every command looks for it.",
+)
+RELEASE = click.option("--release", required=True, help="Its version, which a citation names, such as `2026-12`.")
+
+
+def made_text(made: Made) -> str:
+    """What was written, after what was left out."""
+    return "\n".join(
+        [*(f"{f.kind.capitalize()}: {f}" for f in made.findings), f"Wrote {made.written}, {made.count} in all."]
+    )
+
+
+def findings_text(findings: list[FindingModel]) -> str:
+    """Each finding on a line."""
+    return "\n".join(f"{f.kind.capitalize()}: {f}" for f in findings) or NOTHING
+
+
+@whyqd.group()
+def termlist() -> None:
+    """Keep the versioned lists of terms that fields take their categories from."""
+
+
+@termlist.command("derive")
+@click.argument("file", type=SAVED)
+@click.option("--root", "roots", multiple=True, metavar="IRI", help="Keep only this term's branch." + LIST_HELP)
+@click.option("--iri", help="The ontology or concept scheme to read, where FILE holds several.")
+@click.option("--release", help="The list's version, where FILE does not state one.")
+@click.option("--name", help="The list's name; its title if not given.")
+@click.option("--language", default=OntologyParser.LANGUAGE, show_default=True, help="The language of its labels.")
+@click.option("--media-type", help="FILE's media type, such as `text/turtle`, where its ending does not say it.")
+@OUTPUT
+@REPLACE
+@AS_JSON
+def termlist_derive(
+    file: Path,
+    roots: tuple[str, ...],
+    iri: str | None,
+    release: str | None,
+    name: str | None,
+    language: str,
+    media_type: str | None,
+    output: Path | None,
+    replace: bool,
+    as_json: bool,
+) -> None:
+    """Make a term list from FILE, an ontology in OWL or a concept scheme in SKOS, as its publisher wrote it.
+
+    It needs the `rdf` extra. It is written as FILE's name ending in `.termlist`, unless `--output` names it.
+    """
+
+    def step() -> Made:
+        path = terminal.output(output or Path(f"{file.stem}.termlist"), replace=replace)
+        definition = TermListDefinition()
+        definition.derive_model(
+            source=file,
+            mimetype=media_type,
+            release=release,
+            roots=list(roots) or None,
+            iri=iri,
+            name=name,
+            language=language,
+        )
+        definition.save(path=path)
+        return Made(written=str(path), release=definition.get.release, count=len(definition.get.terms))
+
+    terminal.run(step, as_json=as_json, render=made_text)
+
+
+@termlist.command("show")
+@click.argument("file", type=SAVED)
+@MATCHING
+@LIMIT
+@AS_JSON
+def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -> None:
+    """Show the terms of FILE, a saved term list: each one's code or IRI, its label, and whether it is retired."""
+
+    def step() -> ShownList:
+        model = TermListDefinition(source=file).get
+        kept = [t for t in model.terms if holds(matching, t.label, t.code, t.iri)]
+        return ShownList(
+            name=model.name,
+            iri=model.iri,
+            release=model.release,
+            count=len(model.terms),
+            matching=None if matching is None else len(kept),
+            terms=kept[:limit],
+        )
+
+    def render(shown: ShownList) -> str:
+        rows = [[t.identifier, t.label, "retired" if t.deprecated else ""] for t in shown.terms]
+        asked = shown.count if shown.matching is None else shown.matching
+        head = f"{shown.name} {shown.release}: {shown.count} terms" + (
+            "" if shown.matching is None else f", {asked} matching"
+        )
+        return f"{head}.\n{terminal.table(['Term', 'Label', ''], rows)}{terminal.left(asked, len(rows))}"
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+@termlist.command("changes")
+@click.argument("was", type=SAVED)
+@click.argument("now", type=SAVED)
+@AS_JSON
+def termlist_changes(was: Path, now: Path, as_json: bool) -> None:
+    """List each term that differs between two versions of a list: from WAS, the one cited, to NOW.
+
+    A term is retired, removed, relabelled, or added. `crosswalk diagnose --moving-to` says which steps that touches.
+    """
+    terminal.run(
+        lambda: TermListDefinition(source=was).changes(to=TermListDefinition(source=now)),
+        as_json=as_json,
+        render=findings_text,
+    )
+
+
+@termlist.command("hold")
+@click.argument("file", type=SAVED)
+@DIRECTORY
+@AS_JSON
+def termlist_hold(file: Path, directory: Path | None, as_json: bool) -> None:
+    """Keep a copy of FILE, a saved term list, under its checksum, so a definition citing it finds it."""
+
+    def step() -> Held:
+        return Held(held=str(TermListDefinition(source=file).hold(directory=directory)))
+
+    terminal.run(step, as_json=as_json, render=lambda kept: f"Held as {kept.held}.")
+
+
+@whyqd.group()
+def correspondence() -> None:
+    """Keep the versioned mappings of a source's labels, or of column names, onto a list's terms or a schema's fields."""
+
+
+NAME_OUTPUT = click.option("--name", help="Its name; its file's if not given.")
+REQUIRED_OUTPUT = click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    required=True,
+    help="The file to write, exactly as named.",
+)
+
+
+def save_correspondence(
+    definition: CorrespondenceDefinition, *, path: Path, name: str | None, findings: list[FindingModel]
+) -> Made:
+    """Write a correspondence a command made, named, and say what it holds."""
+    definition.get.name = name or path.stem
+    definition.save(path=path)
+    return Made(
+        written=str(path), release=definition.get.release, count=len(definition.get.mappings), findings=findings
+    )
+
+
+@correspondence.command("derive")
+@click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
+@click.option("--field", help="A destination field citing a term list, for its labels; its columns if not given.")
+@RELEASE
+@NAME_OUTPUT
+@REQUIRED_OUTPUT
+@REPLACE
+@AS_JSON
+@citing
+def correspondence_derive(
+    crosswalk_file: Path,
+    field: str | None,
+    release: str,
+    name: str | None,
+    output: Path,
+    replace: bool,
+    cites: Citing,
+    as_json: bool,
+) -> None:
+    """Make a correspondence from what the steps of CROSSWALK already say, so the next source can use it.
+
+    With `--field`, each label its `CATEGORISE` steps assign to a term; without it, each source column a step takes to a
+    destination field. A step reading several columns together is left out, and said to be.
+    """
+
+    def step() -> Made:
+        path = terminal.output(output, replace=replace)
+        definition = CorrespondenceDefinition()
+        source = CrosswalkDefinition(crosswalk=crosswalk_file, **cites.every())
+        left = definition.derive_model(crosswalk=source, release=release, field=field)
+        return save_correspondence(definition, path=path, name=name, findings=left)
+
+    terminal.run(step, as_json=as_json, render=made_text)
+
+
+@correspondence.command("propose")
+@click.argument("file", type=SAVED)
+@click.option("--data", type=SAVED, help="A saved data source, whose column's labels to map; with `--column`.")
+@click.option("--column", help="The column whose labels to map.")
+@click.option("--schema", "schema_file", type=SAVED, help="A saved schema, whose column names to map, in their place.")
+@click.option(
+    "--match",
+    type=click.Choice([match.value for match in LabelMatch]),
+    default=LabelMatch.EXACT.value,
+    show_default=True,
+    help="How far a label may differ: not at all, in case, or in case and punctuation.",
+)
+@click.option("--source", "kept", metavar="PATH", help="Where FILE is kept, for its citation; its path if not given.")
+@RELEASE
+@NAME_OUTPUT
+@REQUIRED_OUTPUT
+@REPLACE
+@AS_JSON
+@citing
+def correspondence_propose(
+    file: Path,
+    data: Path | None,
+    column: str | None,
+    schema_file: Path | None,
+    match: str,
+    kept: str | None,
+    release: str,
+    name: str | None,
+    output: Path,
+    replace: bool,
+    cites: Citing,
+    as_json: bool,
+) -> None:
+    """Propose mappings for a new source's labels from FILE, a correspondence made for another, and write them.
+
+    A proposal is for you to review, and changes no crosswalk. A label it gives no mapping is listed, so with `--data`
+    it prints cells of the data.
+    """
+    if bool(data and column) == bool(schema_file) or bool(data) != bool(column):
+        raise click.UsageError("Give `--data` and `--column`, or `--schema`.")
+
+    def step() -> Made:
+        path = terminal.output(output, replace=replace)
+        given = CorrespondenceDefinition(source=file)
+        if schema_file:
+            labels: Any = [f.name for f in SchemaDefinition(source=schema_file, **cites.lists()).fields.get_all()]
+        else:
+            labels, _ = column_labels(data, column)
+        definition = CorrespondenceDefinition()
+        left = definition.propose_model(
+            correspondence=given,
+            labels=labels,
+            release=release,
+            match=match,
+            source=kept or given.get.iri or str(file),
+        )
+        return save_correspondence(definition, path=path, name=name, findings=left)
+
+    terminal.run(step, as_json=as_json, render=made_text)
+
+
+@correspondence.command("add")
+@click.argument("file", type=SAVED)
+@click.option("--label", help="A source's label to map.")
+@click.option("--to", "target", metavar="TERM", help="The term it maps to, by its IRI, or its code in a private list.")
+@click.option("--no-term", is_flag=True, help="Say instead that the label has no term, so its rows take the default.")
+@click.option(
+    "--predicate", default=MappingModel.EXACT, show_default=True, help="How the two relate, such as `skos:broadMatch`."
+)
+@click.option("--reason", help="Why the mapping holds, kept with it.")
+@click.option(
+    "--mappings",
+    type=click.File("r", encoding=settings.FILE_ENCODING),
+    help="A JSON file listing mappings to add, each as `describe --definition correspondence` describes one.",
+)
+@RELEASE
+@AS_JSON
+def correspondence_add(
+    file: Path,
+    label: str | None,
+    target: str | None,
+    no_term: bool,
+    predicate: str,
+    reason: str | None,
+    mappings: Any,
+    release: str,
+    as_json: bool,
+) -> None:
+    """Add a mapping to FILE, a saved correspondence, or several by `--mappings`, as its next release.
+
+    A label a run halts on is mapped to a term, or said to have none. A step citing FILE is given again, as it cites
+    the release before.
+    """
+    if bool(mappings) == bool(label) or (label and bool(target) == no_term):
+        raise click.UsageError("Give `--label` with `--to` or `--no-term`, or a file of `--mappings`.")
+
+    def step() -> Made:
+        definition = CorrespondenceDefinition(source=file)
+        added = json.load(mappings) if mappings else []
+        if label:
+            named = MappingModel.NO_TERM if no_term else target
+            published = no_term or PythonPatterns.ABSOLUTE_IRI.fullmatch(named)
+            added = [
+                {
+                    "subjectLabel": label,
+                    "predicate": predicate,
+                    "objectId" if published else "objectCode": named,
+                    "reason": {"comment": reason} if reason else {},
+                }
+            ]
+        definition.add(mappings=added, release=release)
+        definition.save(path=file)
+        return Made(written=str(file), release=release, count=len(definition.get.mappings))
+
+    terminal.run(step, as_json=as_json, render=made_text)
+
+
+@correspondence.command("show")
+@click.argument("file", type=SAVED)
+@MATCHING
+@LIMIT
+@AS_JSON
+def correspondence_show(file: Path, matching: str | None, limit: int, as_json: bool) -> None:
+    """Show the mappings of FILE, a saved correspondence: what each takes, how the two relate, and to what.
+
+    A source's labels are cells of its data.
+    """
+
+    def step() -> ShownCorrespondence:
+        model = CorrespondenceDefinition(source=file).get
+        kept = [m for m in model.mappings if holds(matching, m.subject, m.target)]
+        return ShownCorrespondence(
+            name=model.name,
+            iri=model.iri,
+            release=model.release,
+            onto=f"{model.object.source} {model.object.version or ''}".strip(),
+            count=len(model.mappings),
+            matching=None if matching is None else len(kept),
+            mappings=kept[:limit],
+        )
+
+    def render(shown: ShownCorrespondence) -> str:
+        rows = [[m.subject, m.predicate, m.target, m.reason.comment] for m in shown.mappings]
+        asked = shown.count if shown.matching is None else shown.matching
+        head = f"{shown.name} {shown.release}, onto {shown.onto}: {shown.count} mappings"
+        head += "" if shown.matching is None else f", {asked} matching"
+        table = terminal.table(["From", "Relation", "To", "Reason"], rows)
+        return f"{head}.\n{table}{terminal.left(asked, len(rows))}"
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+@correspondence.command("gaps")
+@click.argument("file", type=SAVED)
+@click.argument("data", type=SAVED)
+@click.argument("column")
+@AS_JSON
+def correspondence_gaps(file: Path, data: Path, column: str, as_json: bool) -> None:
+    """Say where the labels of COLUMN, in the saved data source DATA, fall short of FILE, a saved correspondence.
+
+    A label it does not cover halts a run; one it maps to nothing on purpose does not. Prints cells of the data.
+    """
+
+    def step() -> list[FindingModel]:
+        labels, _ = column_labels(data, column)
+        return CorrespondenceDefinition(source=file).gaps(labels=labels)
+
+    terminal.run(step, as_json=as_json, render=findings_text)
+
+
+@correspondence.command("hold")
+@click.argument("file", type=SAVED)
+@DIRECTORY
+@AS_JSON
+def correspondence_hold(file: Path, directory: Path | None, as_json: bool) -> None:
+    """Keep a copy of FILE, a saved correspondence, under its checksum, so a step citing it finds it."""
+
+    def step() -> Held:
+        return Held(held=str(CorrespondenceDefinition(source=file).hold(directory=directory)))
+
+    terminal.run(step, as_json=as_json, render=lambda kept: f"Held as {kept.held}.")
+
+
+# What each command prints with `--json`, by its path
+OUTPUTS: dict[tuple[str, ...], Any] = {
+    ("source", "derive"): Derived,
+    ("source", "show"): ShownModel,
+    ("source", "values"): Values,
+    ("source", "diagnose"): list[ReportModel],
+    ("source", "validate"): Proved,
+    ("schema", "derive"): Written,
+    ("schema", "set"): Written,
+    ("schema", "show"): list[Shown],
+    ("schema", "field"): Shown,
+    ("crosswalk", "new"): Steps,
+    ("crosswalk", "set"): Steps,
+    ("crosswalk", "add"): Steps,
+    ("crosswalk", "steps"): Steps,
+    ("crosswalk", "remove"): Steps,
+    ("crosswalk", "validate"): Sound,
+    ("crosswalk", "diagnose"): CrosswalkReportModel,
+    ("crosswalk", "actions"): list[ActionEntryModel],
+    ("transform", "run"): Ran,
+    ("transform", "diagnose"): ReportModel,
+    ("transform", "preview"): Previewed,
+    ("transform", "validate"): Reproduced,
+    ("termlist", "derive"): Made,
+    ("termlist", "show"): ShownList,
+    ("termlist", "changes"): list[FindingModel],
+    ("termlist", "hold"): Held,
+    ("correspondence", "derive"): Made,
+    ("correspondence", "propose"): Made,
+    ("correspondence", "add"): Made,
+    ("correspondence", "show"): ShownCorrespondence,
+    ("correspondence", "gaps"): list[FindingModel],
+    ("correspondence", "hold"): Held,
+}
+
+
+class Description:
+    """The command line described for a program that drives it, each model it prints written once, under `$defs`.
+
+    Parameters:
+      root: The command line's own context.
+    """
+
+    # What a program needs of Click's own account of a parameter
+    KEPT: ClassVar[tuple[str, ...]] = ("name", "param_type_name", "opts", "secondary_opts", "required", "help")
+    # Options every command takes, described once
+    SHARED: ClassVar[frozenset[str]] = frozenset({"--json", "--help"})
+    ERROR: ClassVar[tuple[str, ...]] = ("error",)
+    # Pydantic's name for a model's JSON as it is written, where a default may be left out
+    MODE: ClassVar[str] = "serialization"
+
+    def __init__(self, root: click.Context) -> None:
+        self.root = root
+
+    def described(self, *, path: tuple[str, ...]) -> dict[str, Any]:
+        """The command `path` names, or every command, with the exit codes and what a refusal prints.
+
+        Raises:
+          UsageError: For a command there is none of.
+        """
+        command, info = self.root.command, self.root.to_info_dict()["command"]
+        for name in path:
+            if name not in getattr(command, "commands", {}):
+                raise click.UsageError(f"There is no command `{' '.join(path)}`; `describe` alone lists every one.")
+            command, info = command.commands[name], info["commands"][name]
+        printed = [(at, self.MODE, TypeAdapter(kind)) for at, kind in OUTPUTS.items() if at[: len(path)] == path]
+        schemas, shared = TypeAdapter.json_schemas(
+            [*printed, (self.ERROR, self.MODE, TypeAdapter(Refused))], by_alias=True
+        )
+        return {
+            "exit": {code.name.lower(): code.value for code in Exit},
+            "error": schemas[(self.ERROR, self.MODE)],
+            "command": self.command(info, at=path, schemas=schemas),
+            "$defs": shared.get("$defs", {}),
+        }
+
+    def command(self, info: dict[str, Any], *, at: tuple[str, ...], schemas: dict) -> dict[str, Any]:
+        """One command: its help, its arguments and options, what it prints, and its subcommands."""
+        found = {
+            "name": info["name"],
+            # As its docstring reads, without Click's mark for lines it is not to wrap
+            "help": inspect.cleandoc(info["help"]).replace("\b\n", ""),
+            "params": [self.parameter(p) for p in info["params"] if not self.SHARED & set(p["opts"])],
+        }
+        if (at, self.MODE) in schemas:
+            found["output"] = schemas[(at, self.MODE)]
+        if subs := info.get("commands"):
+            found["commands"] = {name: self.command(sub, at=(*at, name), schemas=schemas) for name, sub in subs.items()}
+        return found
+
+    def parameter(self, info: dict[str, Any]) -> dict[str, Any]:
+        """One argument or option, without what only repeats Click's defaults."""
+        kept = {key: info[key] for key in self.KEPT if info.get(key)}
+        kept["type"] = info["type"]["name"]
+        if choices := info["type"].get("choices"):
+            kept["choices"] = choices
+        if isinstance(info.get("default"), str | int | float) and not isinstance(info["default"], bool):
+            kept["default"] = info["default"]
+        return kept | {flag: True for flag in ("multiple", "is_flag") if info.get(flag)}
+
+
+@whyqd.command()
+@click.argument("path", nargs=-1, metavar="[COMMAND]...")
+@click.option(
+    "--definition",
+    type=click.Choice(list(FormatParser.KINDS)),
+    help="Print in its place the JSON Schema of a definition's file.",
+)
+def describe(path: tuple[str, ...], definition: str | None) -> None:
+    """Print the command line as JSON, for a program that drives it, or the command named, such as `describe source show`.
+
+    It gives each command's help, its arguments and options, and the JSON Schema of what it prints with `--json`; then
+    the exit codes, and what a refused command prints.
+    """
+    if definition and path:
+        raise click.UsageError("Name a command, or a `--definition`, not both.")
+    found = (
+        FormatParser().json_schema(kind=definition)
+        if definition
+        else Description(click.get_current_context().find_root()).described(path=path)
+    )
+    click.echo(json.dumps(found, ensure_ascii=False, separators=(",", ":")))

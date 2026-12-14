@@ -229,7 +229,8 @@ class CRUDField(CRUDBase[FieldModel]):
             field_categories = constraints.category if constraints else None
             if not field_categories:
                 raise ValueError(
-                    f"Field `{name}` has no categories. Set them in its schema first. [whyqd:field-no-categories]"
+                    f"Field `{self.found(name=name).name}` has no categories. Set them in its schema first. "
+                    "[whyqd:field-no-categories]"
                 )
             return next((f for f in field_categories if category in (f.name, f.uuid.hex, f.iri, f.code)), None)
         return None
