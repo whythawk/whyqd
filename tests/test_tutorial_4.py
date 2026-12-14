@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 
+import pytest
+
 import whyqd as qd
 
 SOURCE_DIRECTORY = Path(__file__).resolve().parent / "data"
@@ -26,11 +28,12 @@ SCRIPTS = [
 
 
 class TestTutorialVariations:
-    def test_tutorial_basildon_rates_data_variations(self, tmp_path):
+    @pytest.fixture(scope="class")
+    def transformed(self, tmp_path_factory):
         """Basildon ratepayer data consist of dates in US format, and numbers as currency strings.
 
         Demonstrating create method, date and number coersions, array collations, and explode."""
-        DIRECTORY = tmp_path
+        DIRECTORY = tmp_path_factory.mktemp("library")
         # 1. Import a data source and derive a source schema
         datasource = qd.DataSourceDefinition()
         datasource.derive_model(source=SOURCE_DATA, mimetype=MIMETYPE)
@@ -68,10 +71,43 @@ class TestTutorialVariations:
         valiform.validate(
             transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
         )
+        return transform.data, DESTINATION_DATA
+
+    def test_tutorial_basildon_rates_data_variations(self, transformed):
         # 6. Explode the array data columns
-        df = transform.data
+        df, _ = transformed
         for column in ["occupation_state_reliefs", "prop_ba_rates"]:
             assert all(isinstance(x, list) and len(x) == 4 for x in df[column].to_list()), column
         df = df.explode(["occupation_state_reliefs", "prop_ba_rates"])
         df = df.drop_nulls(subset=["occupation_state_reliefs", "prop_ba_rates"]).unique()
         assert len(df) == 1127
+
+    def test_at_a_shell(self, transformed, shell):
+        shell.put(SOURCE_DATA, "basildon.xlsx")
+        shell.put(SCHEMA_DESTINATION, "occupation.json")
+        shell.write("steps.txt", SCRIPTS)
+        shell("""
+whyqd source derive basildon.xlsx
+whyqd schema derive basildon.data
+""")
+        for field in CATEGORY_FIELDS:
+            shell(f"whyqd schema field basildon.schema {field} --categories-from basildon.data")
+        shell("""
+whyqd schema field occupation.json occupation_state_reliefs --type list
+whyqd schema field occupation.json prop_ba_rates --type list
+whyqd crosswalk new --source basildon.schema --destination occupation.json --output basildon.crosswalk
+whyqd crosswalk add basildon.crosswalk --file steps.txt
+""")
+        # Nothing yet says how the dates are written, so it halts, naming the field and the first row
+        halted = shell("whyqd transform run basildon.crosswalk basildon.data --output basildon.csv", code=1)
+        assert "`occupation_state_date`" in halted and "first at row 5" in halted
+        shell("whyqd schema field basildon.schema LiabStart --type date --format M/d/yy --year-start 1950")
+        for field in ("MandRlf", "DiscRlf", "AdditionalRlf"):
+            shell(f"whyqd schema field basildon.schema {field} --type number --group-char , --currency-mark £")
+        shell("""
+whyqd crosswalk set basildon.crosswalk --source basildon.schema
+whyqd crosswalk validate basildon.crosswalk --data basildon.data
+whyqd transform run basildon.crosswalk basildon.data --output basildon.csv
+whyqd transform validate basildon.transform
+""")
+        shell.same("basildon.csv", transformed[1])
