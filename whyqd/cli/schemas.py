@@ -12,7 +12,7 @@ import click
 from pydantic import BaseModel, Field
 
 from whyqd.cli.options import AS_JSON, LIST_HELP, OUTPUT, REPLACE, SAVED, Citing, citing, holds, kebab
-from whyqd.cli.terminal import terminal
+from whyqd.cli.terminal import Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
@@ -35,7 +35,14 @@ class Shown(BaseModel):
     categories: int = Field(0, description="How many categories the field has.")
 
 
-@click.group()
+CHANGED = click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Write the changed schema to this file, and leave FILE as it was.",
+)
+
+
+@click.group(cls=Group)
 def schema() -> None:
     """Describe the fields data has or must have, and how each reads."""
 
@@ -90,23 +97,33 @@ def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) 
     multiple=True,
     help="Text that stands for no value, such as `..`, in place of any declared before." + LIST_HELP,
 )
+@CHANGED
+@REPLACE
 @AS_JSON
 @citing
 def schema_set(
-    file: Path, title: str | None, description: str | None, missing: tuple[str, ...], cites: Citing, as_json: bool
+    file: Path,
+    title: str | None,
+    description: str | None,
+    missing: tuple[str, ...],
+    output: Path | None,
+    replace: bool,
+    cites: Citing,
+    as_json: bool,
 ) -> None:
-    """Change what FILE, a saved schema, declares of the whole table: its title, description, and missing values."""
+    """Declare the text that means no value in FILE, a saved schema, such as `N/A`, or the schema's title or description."""
     change = {"title": title, "description": description, "missingValues": list(missing) or None}
     change = {key: value for key, value in change.items() if value is not None}
     if not change:
         raise click.UsageError("Give something to change; `schema show` lists the schema.")
 
     def step() -> Written:
+        path = terminal.output(output, replace=replace) if output else file
         definition = SchemaDefinition(source=file, **cites.lists())
         for key, value in change.items():
             setattr(definition.get, key, value)
-        definition.save(path=file)
-        return Written(written=str(file), fields=len(definition.fields.get_all()))
+        definition.save(path=path)
+        return Written(written=str(path), fields=len(definition.fields.get_all()))
 
     terminal.run(step, as_json=as_json, render=lambda made: f"Wrote {made.written}.")
 
@@ -229,6 +246,8 @@ def policy_options(command: Callable) -> Callable:
 )
 @NAMED
 @click.option("--matching", metavar="TEXT", help="Name only the categories holding this text, in any case.")
+@CHANGED
+@REPLACE
 @AS_JSON
 @citing
 def schema_field(
@@ -250,6 +269,8 @@ def schema_field(
     term_value: str | None,
     named: bool,
     matching: str | None,
+    output: Path | None,
+    replace: bool,
     cites: Citing,
     as_json: bool,
     **given: Any,
@@ -257,11 +278,11 @@ def schema_field(
     """Show the field NAME of FILE, a saved schema, or change it by the options given.
 
     Only what an option gives is changed, and the schema is checked whole before it is saved, so a change refused
-    leaves FILE as it was.
+    leaves FILE as it was. To keep FILE as it is, write the changed schema to another file by `--output`.
 
     A field reads as text until `--type` says otherwise. How its text is written is then declared: a date's pattern by
     `--format`, a number's marks by `--decimal-char` and `--group-char`, and anything else a cell may hold by the other
-    options.
+    options. Text that means no value, such as `N/A`, is declared for the whole table, by `schema set --missing-value`.
     """
     rules = {key.removeprefix(RULE): value for key, value in given.items() if key.startswith(RULE)}
     rules = {key: list(v) if isinstance(v, tuple) else v for key, v in rules.items() if v not in (None, ())}
@@ -275,7 +296,11 @@ def schema_field(
     changed = bool(plain or rules or number or pattern or base or policy or clear_policy or required is not None)
     changed = changed or term_list is not None
 
+    if output and not (changed or categories_from or categories_as_boolean):
+        raise click.UsageError("`--output` is for a changed schema: give something to change.")
+
     def step() -> Shown:
+        path = terminal.output(output, replace=replace) if output else file
         cited = [TermListDefinition(source=term_list)] if term_list else []
         lists = cites.lists(*cited)
         definition = SchemaDefinition(source=file, **lists)
@@ -310,9 +335,9 @@ def schema_field(
         elif categories_as_boolean:
             definition.fields.set_categories(name=name, as_bool=True)
         if changed or categories_from or categories_as_boolean:
-            definition.save(path=file)
+            definition.save(path=path)
         if term_list:
-            cites.owed(by=file, copy=term_list, parser=TermListParser(), reference=change["termList"])
+            cites.owed(by=path, copy=term_list, parser=TermListParser(), reference=change["termList"])
         return shown_field(definition.fields.found(name=name), named=named, matching=matching)
 
     terminal.run(step, as_json=as_json, render=lambda shown: field_text(shown, named=named or matching is not None))

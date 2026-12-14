@@ -103,6 +103,8 @@ class TestTutorialRates:
         # The rows under each sheet's header
         assert [len(chunk) for chunk in chunks] == [3421, 447, 5331]
         assert len(df) == 3421 + 447 + 5331
+        # False where the property is empty, and nothing where the source does not say
+        assert set(df["occupation_state"]) == {None, False}
 
     def test_at_a_shell(self, outputs, shell):
         shell.put(SOURCE_DATA, "rates.xlsx")

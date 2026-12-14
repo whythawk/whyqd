@@ -55,6 +55,7 @@ DESTINATION = {
         {"name": "year", "type": "string"},
         {"name": "values", "type": "string"},
         {"name": "occupant_name", "type": "string"},
+        {"name": "occupation_state", "type": "boolean"},
         {"name": "occupation_state_date", "type": "date"},
         {"name": "new_1", "type": "string"},
         {"name": "new_2", "type": "string"},

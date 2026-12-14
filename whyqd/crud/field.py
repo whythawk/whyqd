@@ -218,19 +218,21 @@ class CRUDField(CRUDBase[FieldModel]):
         if self.multi:
             field_categories = self.get_constraints(name=name)
             if not field_categories and isinstance(category, bool):
-                # Bools have default True, False categories
-                # Create them now if they don't exist
-                # TODO: put this somewhere more useful, and where the user can set default is True/False
-                true = CategoryModel(**{"name": True})
-                false = CategoryModel(**{"name": False})
-                fld = self.get(name=name)
-                fld.constraints = ConstraintsModel(**{"default": true, "enum": [true, false]})
+                # A boolean's categories are known without being declared; its default is not, so none is given
+                self.get(name=name).constraints = ConstraintsModel(
+                    category=[CategoryModel(name=term) for term in (True, False)]
+                )
             constraints = self.get_constraints(name=name)
             field_categories = constraints.category if constraints else None
             if not field_categories:
+                field = self.found(name=name)
+                if field.dtype == FieldType.BOOLEAN.value:
+                    raise ValueError(
+                        f"Field `{field.name}` is a boolean, whose terms are `True` and `False`, written without "
+                        f"quotes. Write `'{field.name}'::True` or `'{field.name}'::False`. [whyqd:term-boolean]"
+                    )
                 raise ValueError(
-                    f"Field `{self.found(name=name).name}` has no categories. Set them in its schema first. "
-                    "[whyqd:field-no-categories]"
+                    f"Field `{field.name}` has no categories. Set them in its schema first. [whyqd:field-no-categories]"
                 )
             return next((f for f in field_categories if category in (f.name, f.uuid.hex, f.iri, f.code)), None)
         return None

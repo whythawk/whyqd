@@ -24,7 +24,7 @@ from whyqd.cli.options import (
     holds,
 )
 from whyqd.cli.sources import column_labels
-from whyqd.cli.terminal import NOTHING, terminal
+from whyqd.cli.terminal import NOTHING, Group, terminal
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core import SchemaDefinition
@@ -96,7 +96,7 @@ def held_text(held: Held) -> str:
 
 def findings_text(findings: list[FindingModel]) -> str:
     """Each finding on a line."""
-    return "\n".join(f"{f.kind.capitalize()}: {f}" for f in findings) or NOTHING
+    return "\n".join(terminal.findings(findings)) or NOTHING
 
 
 def kept(definition: TermListDefinition | CorrespondenceDefinition, *, directory: Path | None) -> Held:
@@ -111,7 +111,7 @@ def kept(definition: TermListDefinition | CorrespondenceDefinition, *, directory
     return Held(held=str(path))
 
 
-@click.group()
+@click.group(cls=Group)
 def termlist() -> None:
     """Keep the versioned lists of terms that fields take their categories from.
 
@@ -222,7 +222,7 @@ def termlist_hold(file: Path, directory: Path | None, as_json: bool) -> None:
     terminal.run(lambda: kept(TermListDefinition(source=file), directory=directory), as_json=as_json, render=held_text)
 
 
-@click.group()
+@click.group(cls=Group)
 def correspondence() -> None:
     """Keep the versioned mappings of a source's labels, or of column names, onto a list's terms or a schema's fields.
 

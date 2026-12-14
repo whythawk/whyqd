@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import inspect
 import json
+from collections.abc import Iterator
 from typing import Any, ClassVar
 
 import click
@@ -14,7 +15,7 @@ from whyqd.cli.citations import Held, Made, ShownCorrespondence, ShownList
 from whyqd.cli.crosswalks import Sound, Steps
 from whyqd.cli.schemas import Shown, Written
 from whyqd.cli.sources import Derived, Proved, Values
-from whyqd.cli.terminal import Exit, Refused
+from whyqd.cli.terminal import Exit, Refused, summary
 from whyqd.cli.transforms import Previewed, Ran, Reproduced
 from whyqd.models import ActionEntryModel, CrosswalkReportModel, FindingModel, ReportModel, ShownModel
 from whyqd.parsers.format import FormatParser
@@ -69,9 +70,27 @@ class Description:
     ERROR: ClassVar[tuple[str, ...]] = ("error",)
     # Pydantic's name for a model's JSON as it is written, where a default may be left out
     MODE: ClassVar[str] = "serialization"
+    EXITS: ClassVar[dict[str, int]] = {code.name.lower(): code.value for code in Exit}
 
     def __init__(self, root: click.Context) -> None:
         self.root = root
+
+    def listed(self) -> dict[str, Any]:
+        """Every command by its path, with the first sentence of its help, and the exit codes."""
+
+        def within(command: click.Command, path: tuple[str, ...]) -> Iterator[tuple[str, str]]:
+            subs = getattr(command, "commands", None)
+            if subs is None:
+                yield " ".join(path), summary(command)
+            for name, sub in (subs or {}).items():
+                yield from within(sub, (*path, name))
+
+        return {
+            "exit": self.EXITS,
+            "commands": dict(within(self.root.command, ())),
+            "more": "`whyqd describe` with a command, such as `whyqd describe source derive`, gives its options and the "
+            "JSON Schema of what it prints; with `--all`, every command's.",
+        }
 
     def described(self, *, path: tuple[str, ...]) -> dict[str, Any]:
         """The command `path` names, or every command, with the exit codes and what a refusal prints.
@@ -89,7 +108,7 @@ class Description:
             [*printed, (self.ERROR, self.MODE, TypeAdapter(Refused))], by_alias=True
         )
         return {
-            "exit": {code.name.lower(): code.value for code in Exit},
+            "exit": self.EXITS,
             "error": schemas[(self.ERROR, self.MODE)],
             "command": self.command(info, at=path, schemas=schemas),
             "$defs": shared.get("$defs", {}),
@@ -127,17 +146,18 @@ class Description:
     type=click.Choice(list(FormatParser.KINDS)),
     help="Print in its place the JSON Schema of a definition's file.",
 )
-def describe(path: tuple[str, ...], definition: str | None) -> None:
-    """Print the command line as JSON, for a program that drives it, or the command named, such as `describe source show`.
+@click.option("--all", "every", is_flag=True, help="Print every command in full, about 100 KB.")
+def describe(path: tuple[str, ...], definition: str | None, every: bool) -> None:
+    """List every command as JSON, for a program that drives them, or describe the one named, as `describe source show`.
 
-    It gives each command's help, its arguments and options, and the JSON Schema of what it prints with `--json`; then
-    the exit codes, and what a refused command prints.
+    For a command named it gives the whole help, the arguments and options, and the JSON Schema of what it prints with
+    `--json`; then the exit codes, and what a refused command prints.
     """
-    if definition and path:
-        raise click.UsageError("Name a command, or a `--definition`, not both.")
-    found = (
-        FormatParser().json_schema(kind=definition)
-        if definition
-        else Description(click.get_current_context().find_root()).described(path=path)
-    )
+    if sum(map(bool, (definition, path, every))) > 1:
+        raise click.UsageError("Name a command, or give one of `--definition` and `--all`.")
+    description = Description(click.get_current_context().find_root())
+    if definition:
+        found = FormatParser().json_schema(kind=definition)
+    else:
+        found = description.described(path=path) if path or every else description.listed()
     click.echo(json.dumps(found, ensure_ascii=False, separators=(",", ":")))

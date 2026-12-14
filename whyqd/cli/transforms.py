@@ -12,11 +12,19 @@ import click
 from pydantic import BaseModel, Field
 
 from whyqd.cli.options import AS_JSON, REPLACE, SAVED, Citing, citing
-from whyqd.cli.terminal import NOTHING, FieldFaults, terminal
+from whyqd.cli.terminal import NOTHING, FieldFaults, Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core.transform import TransformDefinition
 from whyqd.dtypes import MimeType
 from whyqd.models import FindingModel, PreviewModel, ReportModel, TransformModel
+
+
+class Filled(BaseModel):
+    """One field of an output, and how much of it holds something, without what it holds."""
+
+    field: str = Field(..., description="The destination schema's field.")
+    type: str = Field(..., description="Its type.")
+    filled: int = Field(..., description="How many rows hold a value; for a list, at least one item.")
 
 
 class Ran(BaseModel):
@@ -24,7 +32,9 @@ class Ran(BaseModel):
 
     rows: int = Field(..., description="The output's rows.")
     columns: int = Field(..., description="The output's columns.")
+    fields: list[Filled] = Field(..., description="Each field the output holds, in its order.")
     checks: int = Field(..., description="How many things the run found to check, which `transform diagnose` lists.")
+    codes: list[str] = Field([], description="The code of each kind of thing to check, naming its page.")
     written: list[str] = Field(..., description="Each file written: the output, its record, and any beside them.")
 
 
@@ -55,7 +65,22 @@ class Reproduced(BaseModel):
     output: str = Field(..., description="The output it builds again.")
 
 
-@click.group()
+def filled(definition: TransformDefinition) -> list[Filled]:
+    """Each field of a transform's output, and how many of its rows hold something."""
+    # The run has loaded it, and a command that only reads definitions does without
+    import polars as pl
+
+    types = {field.name: field.dtype for field in definition.model.crosswalk.schemaDestination.fields}
+    found = []
+    for column in definition.data:
+        held = column.drop_nulls()
+        if column.dtype.base_type() == pl.List:
+            held = held.filter(held.list.drop_nulls().list.len() > 0)
+        found.append(Filled(field=column.name, type=types[column.name], filled=len(held)))
+    return found
+
+
+@click.group(cls=Group)
 def transform() -> None:
     """Run a crosswalk on a data source, and prove what it built."""
 
@@ -113,14 +138,20 @@ def transform_run(
         return Ran(
             rows=definition.data.height,
             columns=definition.data.width,
+            fields=filled(definition),
             checks=len(definition.report.findings),
+            codes=sorted({finding.code for finding in definition.report.findings}),
             written=[str(output), str(record), *beside],
         )
 
     def render(ran: Ran) -> str:
-        lines = [f"{ran.rows} rows, {ran.columns} columns."]
+        rows = [[f.field, f.type, f.filled] for f in ran.fields]
+        lines = [f"{ran.rows} rows, {ran.columns} columns.", terminal.table(["Field", "Type", "Rows filled"], rows)]
         if ran.checks:
-            lines.append(f"{ran.checks} to check: `whyqd transform diagnose {crosswalk_file} {data}` lists them.")
+            found = ", ".join(ran.codes)
+            lines.append(
+                f"{ran.checks} to check ({found}): `whyqd transform diagnose {crosswalk_file} {data}` lists them."
+            )
         return "\n".join([*lines, *(f"Wrote {path}." for path in ran.written)])
 
     terminal.run(step, as_json=as_json, render=render)
@@ -142,7 +173,7 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, cites: C
     """
 
     def render(report: ReportModel) -> str:
-        lines = [f"{f.kind.capitalize()}: {f}" for f in report.findings]
+        lines = terminal.findings(report.findings)
         for proposal in report.proposals:
             value = json.dumps(terminal.plain(proposal)["value"], ensure_ascii=False)
             lines.append(f"Proposed for `{proposal.field}`: {value}. {proposal.evidence}")

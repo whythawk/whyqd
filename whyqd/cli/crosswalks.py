@@ -11,7 +11,7 @@ import click
 from pydantic import BaseModel, Field
 
 from whyqd.cli.options import AS_JSON, DATA, LIST_HELP, REPLACE, SAVED, Citing, citing
-from whyqd.cli.terminal import terminal
+from whyqd.cli.terminal import Group, terminal
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition
@@ -111,7 +111,7 @@ def steps_text(found: Steps) -> str:
     return "\n".join(f"{s.step}  {s.script}{f'  # {s.reason}' if s.reason else ''}" for s in found.steps)
 
 
-@click.group()
+@click.group(cls=Group)
 def crosswalk() -> None:
     """Write the steps that take a source schema's fields to a destination schema's."""
 

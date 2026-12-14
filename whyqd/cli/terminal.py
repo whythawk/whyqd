@@ -20,6 +20,20 @@ from whyqd.dtypes import FindingKind
 from whyqd.models import FindingModel, ReportModel
 
 
+class Group(click.Group):
+    """A group whose help gives each command's first sentence whole, where Click cuts it to fit a line."""
+
+    def format_commands(self, context: click.Context, formatter: click.HelpFormatter) -> None:
+        rows = [(name, summary(command)) for name, command in sorted(self.commands.items())]
+        with formatter.section("Commands"):
+            formatter.write_dl(rows)
+
+
+def summary(command: click.Command) -> str:
+    """What a command does, the first sentence of its help."""
+    return command.get_short_help_str(limit=1_000)
+
+
 class Exit(IntEnum):
     """How a command ends, as its exit code. Warnings, and findings a command was asked to report, end `DONE`."""
 
@@ -93,7 +107,13 @@ class Terminal:
         "its saved file, to each command; or keep a copy, once, by `whyqd termlist hold FILE` or `whyqd "
         "correspondence hold FILE`, in the folder the environment variable `WHYQD_HELD` names, where every command "
         "looks.",
+        "field-no-categories": "Take a source field's from its data: `whyqd schema field SCHEMA FIELD --categories-from "
+        "DATA`. Then give the crosswalk that schema again, as it keeps a copy: `whyqd crosswalk set CROSSWALK --source "
+        "SCHEMA`.",
+        "rows-numbering": "Add `--rows 5:8`, as the file numbers them from 1, or `--keys 3:6`, as a step does from 0.",
     }
+    # How many findings of one kind are each given a line; of more, the first is, and the other fields are named
+    ALIKE: ClassVar[int] = 3
 
     def run(self, step: Callable[[], Any], *, as_json: bool, render: Callable[[Any], str]) -> None:
         """Call a step, and print what it returns or why it was refused. A warning of whyqd's, which its code marks,
@@ -177,6 +197,21 @@ class Terminal:
         cells = [head, *([c if len(c) <= width else f"{c[: width - 1]}…" for c in row] for row in cells)]
         widths = [max(len(row[i]) for row in cells) for i in range(len(head))]
         return "\n".join("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip() for row in cells)
+
+    def findings(self, found: list[FindingModel]) -> list[str]:
+        """Each finding on a line, but many fields with one code on a line for the first and another naming the rest."""
+        alike: dict[tuple, list[FindingModel]] = {}
+        for place, finding in enumerate(found):
+            alike.setdefault((finding.kind, finding.code) if finding.field else (place,), []).append(finding)
+        lines = []
+        for group in alike.values():
+            each = group if len(group) <= self.ALIKE else group[:1]
+            lines += [f"{finding.kind.capitalize()}: {finding}" for finding in each]
+            if rest := group[len(each) :]:
+                named = ", ".join(f"`{finding.field}`" for finding in rest[: settings.REPORT_PLACES])
+                more = f", and {len(rest) - settings.REPORT_PLACES} more" if len(rest) > settings.REPORT_PLACES else ""
+                lines.append(f"  The same in {len(rest)} other fields, each counted by `--json`: {named}{more}.")
+        return lines
 
     def left(self, every: int, shown: int) -> str:
         """A line saying how many of a list are not shown, or nothing."""
