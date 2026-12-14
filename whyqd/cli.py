@@ -20,19 +20,29 @@ from pydantic import BaseModel, Field, ValidationError
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
-from whyqd.dtypes import FieldType, MimeType, SerialDate
+from whyqd.core.crosswalk import CrosswalkDefinition
+from whyqd.core.transform import ConformanceError, TransformDefinition
+from whyqd.crud import CRUDAction
+from whyqd.dtypes import FieldType, FindingKind, MimeType, SerialDate
 from whyqd.models import (
+    ActionEntryModel,
+    ActionScriptModel,
     ConstraintsModel,
+    CrosswalkModel,
+    CrosswalkReportModel,
     DataSourceModel,
     DialectModel,
     FieldModel,
+    FindingModel,
     LayoutModel,
     NumberFormatModel,
     PolicyModel,
+    PreviewModel,
     ReportModel,
     RulesModel,
     ShownModel,
 )
+from whyqd.parsers.script import ScriptParser
 
 
 class Exit(IntEnum):
@@ -45,6 +55,37 @@ class Exit(IntEnum):
     UNPROVED = 4  # The file is not the one recorded
 
 
+class FieldFaults(BaseModel):
+    """Why one field halted a transform, without what its cells hold."""
+
+    field: str = Field(..., description="The schema field.")
+    codes: list[str] = Field(..., description="Each fault's code, naming its documentation page.")
+    cells: int = Field(0, description="How many cells are at fault.")
+    first: int | None = Field(None, description="The first row at fault, as the file numbers it, from 1.")
+
+    @classmethod
+    def of(cls, report: ReportModel) -> list[FieldFaults]:
+        """A report's faults, a field at a time."""
+        faults: dict[str, list[FindingModel]] = {}
+        for finding in report.findings:
+            if finding.kind == FindingKind.FAULT.value:
+                faults.setdefault(finding.field or "", []).append(finding)
+        return [
+            cls(
+                field=field,
+                codes=sorted({f.code for f in found}),
+                cells=sum(f.count or 0 for f in found),
+                first=min((row for f in found for row in f.fileRows), default=None),
+            )
+            for field, found in faults.items()
+        ]
+
+    def line(self, *, place: str) -> str:
+        """The field's faults on a line."""
+        where = "" if self.first is None else f", first at {place} {self.first}"
+        return f"`{self.field}`: {self.cells} cells{where} ({', '.join(self.codes)})"
+
+
 class Refusal(BaseModel):
     """Why a command was refused, and how it ended."""
 
@@ -52,6 +93,7 @@ class Refusal(BaseModel):
     kind: str = Field(..., description="The exit code's name, such as `refused`.")
     code: str | None = Field(None, description="The message's code, stable across releases, where it has one.")
     message: str = Field(..., description="What was refused, and what to do.")
+    fields: list[FieldFaults] | None = Field(None, description="For a transform that halted, where, a field at a time.")
 
 
 class Refused(BaseModel):
@@ -106,12 +148,17 @@ class Proved(BaseModel):
 class Terminal:
     """What every command shares: how it runs a step, prints the result, and reports a refusal."""
 
-    # What a refusal's code says the file is not what was recorded
-    UNPROVED: ClassVar[frozenset[str]] = frozenset({"source-changed", "checksum-none"})
+    # The refusals saying a file, or a record of it, is not what was recorded
+    UNPROVED: ClassVar[frozenset[str]] = frozenset(
+        {"source-changed", "checksum-none", "output-changed", "output-unreproduced", "references-unrecorded"}
+    )
+    # A run's warning that it found something to check, which a command says in its result or does not ask about
+    CHECKS: ClassVar[str] = r".*\[whyqd:transform-warned\]$"
 
     def run(self, step: Callable[[], Any], *, as_json: bool, render: Callable[[Any], str]) -> None:
-        """Call a step, and print what it returns or why it was refused. A warning goes to standard error, so standard
-        output holds the result alone.
+        """Call a step, and print what it returns or why it was refused. A warning of whyqd's, which its code marks,
+        goes to standard error, so standard output holds the result alone; one of a library whyqd uses is left out,
+        as nobody at a shell can act on it.
 
         Parameters:
           step: The call.
@@ -126,7 +173,8 @@ class Terminal:
             except (ValueError, TypeError, OSError, ImportError) as error:
                 refused = error
         for warning in caught:
-            click.echo(f"Warning: {warning.message}", err=True)
+            if PythonPatterns.MESSAGE.match(str(warning.message)):
+                click.echo(f"Warning: {warning.message}", err=True)
         if refused is not None:
             self.refuse(refused, as_json=as_json)
         click.echo(self.json(result) if as_json else render(result))
@@ -141,11 +189,17 @@ class Terminal:
             ends = Exit.MISSING
         elif code in self.UNPROVED:
             ends = Exit.UNPROVED
+        report = error.report if isinstance(error, ConformanceError) else None
+        fields = FieldFaults.of(report) if report else []
         if as_json:
-            refusal = Refusal(exit=ends.value, kind=ends.name.lower(), code=code, message=text)
+            refusal = Refusal(exit=ends.value, kind=ends.name.lower(), code=code, message=text, fields=fields or None)
             click.echo(self.json(Refused(error=refusal)))
         else:
             click.echo(f"Error: {message}", err=True)
+            for field in fields:
+                click.echo(f"  {field.line(place=report.place)}", err=True)
+            if fields:
+                click.echo("`whyqd transform diagnose` shows each, with what its cells hold.", err=True)
         click.get_current_context().exit(ends.value)
 
     def message(self, error: Exception) -> str:
@@ -243,7 +297,7 @@ def dialect_options(command: Callable) -> Callable:
     return click.option("--sheet", help="The sheet to read, in a workbook of several.")(command)
 
 
-def declared(given: dict[str, Any], *, sheet: str | None) -> dict[str, Any]:
+def declared(given: dict[str, Any], *, sheet: str | None = None) -> dict[str, Any]:
     """The dialect a command's options declare, what was not given left to its default."""
     dialect = {name: value for name, value in given.items() if value is not None}
     if dialect.get("trim") == "both":
@@ -295,7 +349,9 @@ def whyqd() -> None:
     """Move tabular data into a schema, deterministically and verifiably.
 
     The steps, in order: `source derive` reads a file and says what can be addressed in it; `schema derive` makes the
-    schema of what it holds, whose fields `schema field` declares.
+    schema of what it holds, whose fields `schema field` declares; `crosswalk new` joins it to a destination schema,
+    and `crosswalk add` writes the steps between them; `transform run` builds the output, and `transform validate`
+    proves it.
 
     Every definition is a file a command names, so the same commands give the same result. Keep the data open in another
     application as you work: `source derive` gives each sheet's rows and columns as that application numbers them, for
@@ -337,8 +393,8 @@ def source_derive(
     saved. The data source is written beside where the command runs, as FILE's name ending in `.data`, unless
     `--output` names it.
     """
-    dialect = declared(given, sheet=sheet)
-    if all_sheets and (dialect or names or output):
+    dialect = declared(given)
+    if all_sheets and (sheet or dialect or names or output):
         raise click.UsageError("`--all-sheets` takes no setting, name, or output: derive a sheet alone to give one.")
     several: list[LayoutModel] = []
 
@@ -349,16 +405,14 @@ def source_derive(
             source=file,
             mimetype=kind,
             dialect=dialect or None,
-            names={sheet: list(names)} if sheet and names else list(names) or None,
+            names=list(names) or None,
+            sheet=sheet,
         )
         models: list[DataSourceModel] = definition.get if isinstance(definition.get, list) else [definition.get]
         layouts = definition.layout()
         if len(models) > 1 and not all_sheets:
-            if sheet is None:
-                several.extend(layouts)
-                definition.one()
-            held = definition.one(sheet=sheet)
-            models, layouts = [held], [layout for layout in layouts if layout.sheet == sheet]
+            several.extend(layouts)
+            definition.one()
         paths = [
             output or Path(f"{file.stem}{f'-{layout.sheet}' if all_sheets and layout.sheet else ''}.data")
             for layout in layouts
@@ -465,7 +519,8 @@ def source_diagnose(
     """Report how FILE reads, and what was found there, saving nothing.
 
     A fault is a file that cannot be read as written, or was read with a loss; a fact is something the file holds, for
-    the crosswalk to act on. With `--propose`, the evidence for a setting may quote the file.
+    the crosswalk to act on. Prints cells of the data where it must: the first number or date of a column a
+    spreadsheet shows otherwise than it stores, and, with `--propose`, the evidence for a setting.
     """
 
     def step() -> list[ReportModel]:
@@ -776,3 +831,592 @@ def field_text(shown: Shown, *, named: bool) -> str:
         ("reads by", policy_text(field) or None),
     ]
     return "\n".join([field.name, *(f"  {name}: {value}" for name, value in lines if value is not None)])
+
+
+class StepLine(BaseModel):
+    """A step as it is given: its script, and the rows or columns it reads where they are named apart from it."""
+
+    script: str
+    rows: str | None = None
+    keys: str | None = None
+    columns: str | None = None
+
+    @classmethod
+    def read(cls, line: str) -> StepLine:
+        """A step from a line of a file, its options after it as on the command line."""
+        given = {}
+        while found := PythonPatterns.STEP_OPTION.search(line):
+            given[found.group(1)] = found.group(2)
+            line = line[: found.start()]
+        return cls(script=line.strip(), **given)
+
+    def written(self, *, source: DataSourceDefinition | None) -> str:
+        """The whole script, its rows as row keys and its columns by name.
+
+        Raises:
+          ValueError: For more than one of them, for rows or columns with no data source to find them in, or for any it
+            does not have.
+        """
+        given = [name for name in ("rows", "keys", "columns") if getattr(self, name) is not None]
+        if not given:
+            return self.script
+        if len(given) > 1:
+            raise ValueError("Name what a step reads once: by `--rows`, `--keys`, or `--columns`. [whyqd:step-reads]")
+        parser = ScriptParser()
+        if self.keys is not None:
+            # It loads Polars, which a command that only reads definitions does without
+            from whyqd.sources.address import AddressParser
+
+            spans = AddressParser().spans(text=self.keys)
+            return parser.sourced(script=self.script, rows=[key for a, b in spans for key in range(a, b + 1)])
+        if source is None:
+            raise ValueError(
+                f"`--{given[0]}` names what a file holds, so name its data source in `--data`. [whyqd:step-reads]"
+            )
+        if self.rows is not None:
+            return parser.sourced(script=self.script, rows=source.row_keys(rows=self.rows))
+        return parser.sourced(script=self.script, names=source.column_names(letters=self.columns))
+
+
+class Step(BaseModel):
+    """One step of a crosswalk, by its place."""
+
+    step: int = Field(..., description="Its place among the crosswalk's steps, from 0, as a message names it.")
+    script: str = Field(..., description="Its script.")
+    reason: str | None = Field(None, description="Why it holds, where that was given.")
+
+
+class Steps(BaseModel):
+    """A crosswalk's steps, in the order they run."""
+
+    crosswalk: str = Field(..., description="The crosswalk's name.")
+    steps: list[Step] = Field(..., description="The steps a command lists or added.")
+
+
+class Sound(BaseModel):
+    """A crosswalk with no fault."""
+
+    sound: str = Field(..., description="The crosswalk's name.")
+    steps: int = Field(..., description="How many steps it has.")
+
+
+def listed_steps(model: CrosswalkModel, *, only: list[ActionScriptModel] | None = None) -> Steps:
+    """A crosswalk's steps, or those of them in `only`, each by its place."""
+    chosen = None if only is None else {step.uuid for step in only}
+    return Steps(
+        crosswalk=model.name,
+        steps=[
+            Step(step=place, script=step.script, reason=step.reason.comment if step.reason else None)
+            for place, step in enumerate(model.actions)
+            if chosen is None or step.uuid in chosen
+        ],
+    )
+
+
+def steps_text(found: Steps) -> str:
+    """Steps for a person, a line each, a long one whole, since a step is corrected from what it says."""
+    if not found.steps:
+        return f"`{found.crosswalk}` has no steps."
+    return "\n".join(f"{s.step}  {s.script}{f'  # {s.reason}' if s.reason else ''}" for s in found.steps)
+
+
+DATA = click.option(
+    "--data", type=SAVED, help="The saved data source the crosswalk runs on, to check its rows, and to find them by."
+)
+
+
+@whyqd.group()
+def crosswalk() -> None:
+    """Write the steps that take a source schema's fields to a destination schema's."""
+
+
+@crosswalk.command("new")
+@click.option("--source", "origin", type=SAVED, required=True, help="The source schema, a saved file.")
+@click.option("--destination", type=SAVED, required=True, help="The destination schema, a saved file.")
+@click.option("--name", help="The crosswalk's name; its file's if not given.")
+@click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    required=True,
+    help="The file to write, exactly as named.",
+)
+@REPLACE
+@AS_JSON
+def crosswalk_new(
+    origin: Path, destination: Path, name: str | None, output: Path, replace: bool, as_json: bool
+) -> None:
+    """Start a crosswalk, with no steps, from a source schema to a destination schema.
+
+    The crosswalk holds a copy of both, so a schema changed afterwards is given to it again by `crosswalk set`.
+    """
+
+    def step() -> Steps:
+        path = terminal.output(output, replace=replace)
+        definition = CrosswalkDefinition()
+        definition.set(crosswalk={"name": name or path.stem}, schema_source=origin, schema_destination=destination)
+        definition.save(path=path)
+        return listed_steps(definition.get)
+
+    terminal.run(step, as_json=as_json, render=lambda made: f"Wrote {output}, with no steps.")
+
+
+@crosswalk.command("set")
+@click.argument("file", type=SAVED)
+@click.option("--source", "origin", type=SAVED, help="The source schema, a saved file.")
+@click.option("--destination", type=SAVED, help="The destination schema, a saved file.")
+@AS_JSON
+def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, as_json: bool) -> None:
+    """Give the crosswalk FILE a schema again, after the schema's own file has changed, and keep its steps.
+
+    The crosswalk holds a copy of each schema. Its steps are read against the new one, and a step that no longer fits
+    is refused, leaving FILE as it was.
+    """
+    if not (origin or destination):
+        raise click.UsageError("Give `--source`, `--destination`, or both.")
+
+    def step() -> Steps:
+        # A schema given is laid over the copy held, which would keep what the new one leaves out
+        held = saved_crosswalk(file)
+        if origin:
+            held.schemaSource = None
+        if destination:
+            held.schemaDestination = None
+        definition = CrosswalkDefinition()
+        definition.set(crosswalk=held, schema_source=origin, schema_destination=destination)
+        definition.save(path=file)
+        return listed_steps(definition.get)
+
+    terminal.run(step, as_json=as_json, render=lambda made: f"Wrote {file}, its {len(made.steps)} steps kept.")
+
+
+@crosswalk.command("add")
+@click.argument("file", type=SAVED)
+@click.argument("step", required=False)
+@click.option(
+    "--file",
+    "steps",
+    type=click.File("r", encoding="utf-8-sig"),
+    help="Add every step of this text file, a step a line, in order, in place of STEP.",
+)
+@click.option(
+    "--rows", help="The rows the step names, as the file numbers them, such as `1:15,145:181`; with `--data`."
+)
+@click.option("--keys", help="The rows the step names, as whyqd numbers them, from 0 after the header, such as `0:14`.")
+@click.option("--columns", help="The columns the step reads, by their letters, such as `E:BL`; with `--data`.")
+@DATA
+@click.option("--before", type=click.IntRange(min=0), help="Add it before the step at this place, and not last.")
+@click.option("--reason", help="Why the step holds, kept with it.")
+@click.option(
+    "--policy",
+    type=click.File("r", encoding=settings.FILE_ENCODING),
+    help="A JSON file saying how to read the text the step builds, for `UNITE`, `NEW`, or `SEPARATE`.",
+)
+@AS_JSON
+def crosswalk_add(
+    file: Path,
+    step: str | None,
+    steps: Any,
+    rows: str | None,
+    keys: str | None,
+    columns: str | None,
+    data: Path | None,
+    before: int | None,
+    reason: str | None,
+    policy: Any,
+    as_json: bool,
+) -> None:
+    """Add a step to the crosswalk FILE: STEP, or every step of a text file by `--file`. `crosswalk actions` lists what
+    a step may say.
+
+    STEP is one argument, so put it in double quotes: "RENAME > 'name' < ['Name']". A shell reads `$`, a backtick, a
+    double quote, and `%` inside them, and may run what a backtick holds: put a step naming a column that holds any of
+    those in a file. Never copy such a name into a command from a file you did not write.
+
+    A step naming many rows or columns is written up to them, and they are named apart:
+
+    \b
+        whyqd crosswalk add rates.crosswalk "DELETE_ROWS" --rows 1:15,145:181 --data rates.data
+        whyqd crosswalk add rates.crosswalk "PIVOT_LONGER > ['year', 'value']" --columns E:BL --data rates.data
+
+    In a `--file`, those options follow a step on its line. A blank line is passed over, and one starting with `#`. A
+    step refused names its line, and none is added.
+
+    A refusal naming a category lists its field's others, which may be cells of the data.
+    """
+    if (step is None) == (steps is None):
+        raise click.UsageError("Give STEP, or a file of steps by `--file`.")
+    if steps and any(given is not None for given in (rows, keys, columns, reason, policy)):
+        raise click.UsageError(
+            "With `--file`, name rows and columns on each step's line; it takes no reason or policy."
+        )
+
+    def call() -> Steps:
+        source = DataSourceDefinition(source=data) if data else None
+        definition = CrosswalkDefinition(crosswalk=file)
+        lines = [(None, StepLine(script=step or "", rows=rows, keys=keys, columns=columns))]
+        if steps:
+            lines = [
+                (number, StepLine.read(line))
+                for number, line in enumerate(steps.read().splitlines(), 1)
+                if line.strip() and not line.lstrip().startswith("#")
+            ]
+        added = []
+        for place, (number, line) in enumerate(lines):
+            try:
+                term = ActionScriptModel(
+                    script=line.written(source=source),
+                    reason={"comment": reason} if reason else None,
+                    policy=json.load(policy) if policy else None,
+                )
+                definition.actions.add(term=term, before=None if before is None else before + place)
+            except ValueError as error:
+                raise ValueError(step_refusal(error, line=number)) from error
+            added.append(term)
+        definition.save(path=file)
+        return listed_steps(definition.get, only=added)
+
+    terminal.run(
+        call, as_json=as_json, render=lambda made: f"Added:\n{steps_text(made)}" if made.steps else "No steps."
+    )
+
+
+def step_refusal(error: ValueError, *, line: int | None) -> str:
+    """Why a step was refused, with its line in a file of steps, or, for a field not found in a step given to a shell,
+    what the shell may have done."""
+    message = terminal.message(error)
+    coded = PythonPatterns.MESSAGE.match(message)
+    if not coded:
+        return message
+    text, code = coded.groups()
+    if line is not None:
+        text = f"Line {line}: {text}"
+    elif code == "field-unknown":
+        text += " If it is right as you typed it, a shell may have changed it: add the step by `--file`."
+    return f"{text} [whyqd:{code}]"
+
+
+@crosswalk.command("steps")
+@click.argument("file", type=SAVED)
+@AS_JSON
+def crosswalk_steps(file: Path, as_json: bool) -> None:
+    """List the steps of the crosswalk FILE, in the order they run, each by its place from 0."""
+
+    def step() -> Steps:
+        return listed_steps(saved_crosswalk(file))
+
+    terminal.run(step, as_json=as_json, render=steps_text)
+
+
+def saved_crosswalk(path: Path) -> CrosswalkModel:
+    """A saved crosswalk as it stands, its steps unread, so one with a step whyqd would refuse can still be listed and
+    mended."""
+    return CrosswalkDefinition().definitions.build(kind=CrosswalkModel, source=path)
+
+
+@crosswalk.command("remove")
+@click.argument("file", type=SAVED)
+@click.argument("place", type=click.IntRange(min=0), metavar="STEP")
+@AS_JSON
+def crosswalk_remove(file: Path, place: int, as_json: bool) -> None:
+    """Remove a step of the crosswalk FILE. STEP is its place, from 0, as `crosswalk steps` lists it.
+
+    Each step after it moves up one.
+    """
+
+    def step() -> Steps:
+        count = len(saved_crosswalk(file).actions)
+        if place >= count:
+            raise ValueError(CRUDAction.absent(place=place, count=count))
+        definition = CrosswalkDefinition()
+        definition.set(crosswalk=file, drop=[place])
+        definition.save(path=file)
+        return listed_steps(definition.get)
+
+    terminal.run(step, as_json=as_json, render=steps_text)
+
+
+@crosswalk.command("validate")
+@click.argument("file", type=SAVED)
+@DATA
+@AS_JSON
+def crosswalk_validate(file: Path, data: Path | None, as_json: bool) -> None:
+    """Refuse the crosswalk FILE unless it is sound: every step reads, and every required field is built.
+
+    With `--data`, the rows its steps name are checked too, and the labels of any correspondence it cites, which a
+    refusal may list from the data. `crosswalk diagnose` gives every fault at once.
+    """
+
+    def step() -> Sound:
+        definition = CrosswalkDefinition(crosswalk=file)
+        definition.validate(data_source=data)
+        return Sound(sound=definition.get.name, steps=len(definition.get.actions))
+
+    terminal.run(step, as_json=as_json, render=lambda found: f"`{found.sound}` is sound: {found.steps} steps.")
+
+
+@crosswalk.command("diagnose")
+@click.argument("file", type=SAVED)
+@DATA
+@click.option("--propose", is_flag=True, help="Also propose what would mend a step; nothing is applied.")
+@AS_JSON
+def crosswalk_diagnose(file: Path, data: Path | None, propose: bool, as_json: bool) -> None:
+    """Report every fault of the crosswalk FILE at once, each with its step, changing nothing.
+
+    A fault in a category lists its field's others, and with `--data` the labels a correspondence does not cover: either
+    may be cells of the data.
+    """
+
+    def render(report: CrosswalkReportModel) -> str:
+        lines = [f"{f.kind.capitalize()}{'' if f.step is None else f', step {f.step}'}: {f}" for f in report.findings]
+        lines += [
+            f"Proposed, step {p.step if p.step is not None else p.value}: {p.setting}. {p.evidence}"
+            for p in report.proposals
+        ]
+        return "\n".join(lines) or f"`{report.name}` has no fault."
+
+    terminal.run(
+        lambda: CrosswalkDefinition().diagnose(crosswalk=file, data_source=data, propose=propose),
+        as_json=as_json,
+        render=render,
+    )
+
+
+@crosswalk.command("actions")
+@click.argument("name", required=False)
+@AS_JSON
+def crosswalk_actions(name: str | None, as_json: bool) -> None:
+    """List the actions a step may start with, or say how one, NAME, is written, with examples."""
+
+    def step() -> list[ActionEntryModel]:
+        catalogue = CrosswalkDefinition.catalogue()
+        if name is None:
+            return catalogue.actions
+        if (entry := catalogue.get(name)) is None:
+            raise ValueError(f"`{name}` is not an action. `whyqd crosswalk actions` lists them. [whyqd:action-unknown]")
+        return [entry]
+
+    def render(entries: list[ActionEntryModel]) -> str:
+        if name is None:
+            width = max(len(entry.name) for entry in entries)
+            return "\n".join(f"{entry.name.ljust(width)}  {entry.description}" for entry in entries)
+        (entry,) = entries
+        parts = [entry.name, f"  {entry.description}", "", "Written as:", *(f"  {t}" for t in entry.templates)]
+        return "\n".join([*parts, "", "For example:", *(f"  {e}" for e in entry.examples)])
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+class Ran(BaseModel):
+    """What a transform built, and the files written."""
+
+    rows: int = Field(..., description="The output's rows.")
+    columns: int = Field(..., description="The output's columns.")
+    checks: int = Field(..., description="How many things the run found to check, which `transform diagnose` lists.")
+    written: list[str] = Field(..., description="Each file written: the output, its record, and any beside them.")
+
+
+class PreviewedStep(BaseModel):
+    """One step as it ran, and the first rows after it."""
+
+    step: int = Field(..., description="Its place among the crosswalk's steps, from 0.")
+    script: str = Field(..., description="Its script.")
+    height: int = Field(..., description="The table's rows after it, all of them.")
+    rows: list[dict[str, Any]] = Field(
+        ..., description="The first rows, by column: the row key, what it read, and wrote."
+    )
+
+
+class Previewed(BaseModel):
+    """A run on the first rows, step by step."""
+
+    steps: list[PreviewedStep] = Field(..., description="Each step that ran.")
+    conformed: list[dict[str, Any]] | None = Field(None, description="The output's first rows, where the run built it.")
+    stopped: FindingModel | None = Field(None, description="The refusal that stopped the run at a step.")
+    halted: list[FieldFaults] = Field([], description="Where the run halted, a field at a time.")
+
+
+class Reproduced(BaseModel):
+    """A transform whose source, steps, and output are those recorded."""
+
+    proved: str = Field(..., description="The transform's name.")
+    output: str = Field(..., description="The output it builds again.")
+
+
+@whyqd.group()
+def transform() -> None:
+    """Run a crosswalk on a data source, and prove what it built."""
+
+
+CROSSWALK = click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
+SOURCE = click.argument("data", type=SAVED)
+
+
+@transform.command("run")
+@CROSSWALK
+@SOURCE
+@click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    required=True,
+    help="The output to write, exactly as named, in the format its name ends in: `.parquet`, `.feather`, `.csv`, or "
+    "`.xlsx`.",
+)
+@click.option("--strict", is_flag=True, help="Halt on anything a plain run would only say to check.")
+@click.option("--provenance", is_flag=True, help="Also write the record as PROV-O, beside it.")
+@click.option("--name", help="The transform's name; its output's if not given.")
+@REPLACE
+@AS_JSON
+def transform_run(
+    crosswalk_file: Path,
+    data: Path,
+    output: Path,
+    strict: bool,
+    provenance: bool,
+    name: str | None,
+    replace: bool,
+    as_json: bool,
+) -> None:
+    """Run CROSSWALK on DATA, a saved data source, and write the output and its record.
+
+    The output conforms to the destination schema, or nothing is written. Where it cannot, each field at fault is named
+    with how many cells and the first row, and not what they hold: `transform diagnose` shows that. The record, the
+    output's name ending in `.transform`, holds all that built it, for `transform validate`.
+    """
+
+    def step() -> Ran:
+        record = output.with_suffix(".transform")
+        for path in (output, record):
+            terminal.output(path, replace=replace)
+        definition = TransformDefinition(
+            transform={"name": name or output.stem}, crosswalk=crosswalk_file, data_source=data
+        )
+        warnings.filterwarnings("ignore", message=terminal.CHECKS)
+        definition.process(strict=strict)
+        definition.save(path=output, provenance=provenance)
+        beside = [f"{output}{definition.reader.METADATA_SUFFIX}"] if output.suffix == MimeType.CSV.suffix else []
+        beside += [f"{record}{definition.prov.SUFFIX}"] if provenance else []
+        return Ran(
+            rows=definition.data.height,
+            columns=definition.data.width,
+            checks=len(definition.report.findings),
+            written=[str(output), str(record), *beside],
+        )
+
+    def render(ran: Ran) -> str:
+        lines = [f"{ran.rows} rows, {ran.columns} columns."]
+        if ran.checks:
+            lines.append(f"{ran.checks} to check: `whyqd transform diagnose {crosswalk_file} {data}` lists them.")
+        return "\n".join([*lines, *(f"Wrote {path}." for path in ran.written)])
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+@transform.command("diagnose")
+@CROSSWALK
+@SOURCE
+@click.option(
+    "--propose", is_flag=True, help="Also propose how to read each column that takes a type; none is applied."
+)
+@AS_JSON
+def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, as_json: bool) -> None:
+    """Report what running CROSSWALK on DATA would find, writing nothing. Prints cells of the data.
+
+    Cells at fault are grouped by shape, each digit written as 9 and everything else as the cell has it, with how many
+    there are and the first row, as the file numbers it.
+    """
+
+    def render(report: ReportModel) -> str:
+        lines = [f"{f.kind.capitalize()}: {f}" for f in report.findings]
+        for proposal in report.proposals:
+            value = json.dumps(terminal.plain(proposal)["value"], ensure_ascii=False)
+            lines.append(f"Proposed for `{proposal.field}`: {value}. {proposal.evidence}")
+        return "\n".join(lines) or "Nothing found."
+
+    terminal.run(
+        lambda: TransformDefinition(crosswalk=crosswalk_file, data_source=data).diagnose(propose=propose),
+        as_json=as_json,
+        render=render,
+    )
+
+
+@transform.command("preview")
+@CROSSWALK
+@SOURCE
+@click.option(
+    "--rows",
+    "count",
+    type=click.IntRange(min=1),
+    default=settings.PREVIEW_ROWS,
+    show_default=True,
+    help="How many of the first rows to show after each step.",
+)
+@AS_JSON
+def transform_preview(crosswalk_file: Path, data: Path, count: int, as_json: bool) -> None:
+    """Show the first rows after each step of CROSSWALK on DATA, writing nothing. Prints cells of the data.
+
+    Each step shows the row key, the columns it read, and those it wrote; then the output, or why the run stopped.
+    """
+
+    def first(frame: Any) -> list[dict[str, Any]]:
+        # Polars writes its own types as JSON, which a date or a decimal in a row of Python values is not
+        return json.loads(frame.write_json())
+
+    def step() -> Previewed:
+        found: PreviewModel = TransformDefinition(crosswalk=crosswalk_file, data_source=data).preview(rows=count)
+        return Previewed(
+            steps=[
+                PreviewedStep(step=s.step, script=s.script, height=s.height, rows=first(s.frame)) for s in found.steps
+            ],
+            conformed=None if found.conformed is None else first(found.conformed),
+            stopped=found.refusal,
+            halted=FieldFaults.of(found.report) if found.report else [],
+        )
+
+    def shown(rows: list[dict[str, Any]]) -> str:
+        return terminal.table(list(rows[0]), [list(row.values()) for row in rows]) if rows else "No rows."
+
+    def render(found: Previewed) -> str:
+        parts = [f"Step {s.step}: {s.script}\n{s.height} rows\n{shown(s.rows)}" for s in found.steps]
+        if found.conformed is not None:
+            parts.append(f"Output\n{shown(found.conformed)}")
+        if found.stopped is not None:
+            parts.append(f"Stopped: {found.stopped}")
+        if found.halted:
+            parts.append("\n".join(["Halted", *(f"  {field.line(place='row')}" for field in found.halted)]))
+        return "\n\n".join(parts)
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+@transform.command("validate")
+@click.argument("file", type=SAVED)
+@click.option("--output", type=SAVED, help="The output to check, where it is not where the record says.")
+@click.option("--source", "origin", type=SAVED, help="The source's file, where it is not where the record says.")
+@AS_JSON
+def transform_validate(file: Path, output: Path | None, origin: Path | None, as_json: bool) -> None:
+    """Prove the transform FILE records: that its source is the file it used, its output the file it wrote, and that
+    running its steps again builds that output.
+
+    Anything that is not what was recorded ends with exit code 4.
+    """
+
+    def step() -> Reproduced:
+        held = TransformDefinition(transform=file).get.dataDestination
+        path = str(output or (held.path if held else ""))
+        definition = TransformDefinition()
+        warnings.filterwarnings("ignore", message=terminal.CHECKS)
+        definition.validate(transform=file, data_destination=path, data_source=origin)
+        return Reproduced(proved=definition.get.name, output=path)
+
+    terminal.run(
+        step,
+        as_json=as_json,
+        render=lambda found: f"The source, the steps, and the output `{found.output}` are those recorded.",
+    )
+
+
+@transform.command("provenance")
+@click.argument("file", type=SAVED)
+def transform_provenance(file: Path) -> None:
+    """Print the record of the transform FILE as PROV-O, in JSON-LD: what it used, what it made, by what, and when."""
+    terminal.run(lambda: TransformDefinition(transform=file).provenance(), as_json=True, render=str)

@@ -116,7 +116,7 @@ class TestDiagnosed:
 
 class TestScript:
     def test_an_unknown_action_points_at_the_catalogue(self):
-        with pytest.raises(ValueError, match=r"`RENAMED` is not an action\..*catalogue\(\)"):
+        with pytest.raises(ValueError, match=r"`RENAMED` is not an action\..*the action catalogue"):
             crosswalk().actions.parse(script="RENAMED > 'label' < ['name']")
 
     def test_a_script_with_no_marks_says_so(self):

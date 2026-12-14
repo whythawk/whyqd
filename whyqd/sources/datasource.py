@@ -374,17 +374,14 @@ class DataSourceParser:
         )
         return table, beside[0] if typed else None, places
 
-    def typed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame]:
-        """A data source's table, keyed by `__row__`, and each cell's stored type, for reading by its schema."""
-        path = self.location.locate(source=source.path)
-        table, types, _ = self.read(
-            source=path,
-            mime=self.get_mimetype(mimetype=source.mime),
-            dialect=self.dialect(source=source),
-            names=source.names or None,
-            typed=True,
+    def typed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, Place]:
+        """A data source's table, keyed by `__row__`, and each cell's stored type, for reading by its schema; and where
+        the file holds each row, with what those places count."""
+        path, mime = self.location.locate(source=source.path), self.get_mimetype(mimetype=source.mime)
+        table, types, places = self.read(
+            source=path, mime=mime, dialect=self.dialect(source=source), names=source.names or None, typed=True
         )
-        return table, types
+        return table, types, places, self.reader(mime=mime).PLACE
 
     def placed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame, Place]:
         """A data source's table, keyed by `__row__`, where the file holds each row, and what those places count."""
@@ -456,15 +453,16 @@ class DataSourceParser:
         given = given.model_copy(update={"sheet": sheet}) if sheet else given
         path = self.location.locate(source=source)
         try:
-            table, types, _ = self.read(source=path, mime=mime, dialect=given, typed=True)
+            table, types, places = self.read(source=path, mime=mime, dialect=given, typed=True)
         except ValueError:
             return []
         conformance = ConformanceParser()
+        conformance.locate(places=places, place=self.reader(mime=mime).PLACE)
         conformance.extend(types=schema.types())
         fields = schema.fields.get_all()
         df = conformance.source(table=table, types=types, fields=fields, missing=schema.get.missingValues, inputs={})
         conformance.settle_source(df=df, read_fields={field.name for field in fields})
-        return [*conformance.faults, *conformance.warnings]
+        return conformance.found()
 
     def derive(
         self,
@@ -612,13 +610,14 @@ class DataSourceParser:
         mime: MimeType,
         dialect: DialectModel | dict | list[DialectModel | dict] | None = None,
         names: list[str] | dict[str, list[str]] | None = None,
+        sheet: str | None = None,
     ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame], list[LayoutModel]]:
         """A workbook's data sources, one a sheet, every sheet read and a hidden one flagged; their tables; and their
-        layouts.
+        layouts. With `sheet`, that sheet's alone, no other read, so a fault in another does not stop it.
 
         Each sheet is its own table, with its own dialect, names, and `fp0`. A list of dialects names each one's
         `sheet`, a sheet named by none taking the defaults; or names none, giving one a sheet in workbook order. `names`
-        maps a sheet to its names, or, for a workbook of one sheet, is that sheet's names.
+        maps a sheet to its names, or, for one sheet, is that sheet's names.
 
         Raises:
           ValueError: For a dialect or names given for a sheet the workbook does not have, or dialects that cannot be
@@ -627,6 +626,9 @@ class DataSourceParser:
         path = self.location.locate(source=source)
         reader = self.reader(mime=mime)
         sheets = reader.sheets(source=path)
+        if sheet is not None:
+            self.check_sheets(given=[sheet], sheets=[name for name, _ in sheets], setting="sheet", source=source)
+            sheets = [(name, hidden) for name, hidden in sheets if name == sheet]
         order = [name for name, _ in sheets]
         dialects = self.sheet_dialects(dialect=dialect, sheets=order, source=source)
         if isinstance(names, list):
@@ -690,7 +692,7 @@ class DataSourceParser:
         self.check_sheets(given=by_name, sheets=sheets, setting="dialect", source=source)
         return {name: by_name.get(name, DialectModel()) for name in sheets}
 
-    def check_sheets(self, *, given: dict, sheets: list[str], setting: str, source: Path | str) -> None:
+    def check_sheets(self, *, given: dict | list[str], sheets: list[str], setting: str, source: Path | str) -> None:
         """Refuse a `setting` given by sheet for a sheet the workbook does not have, naming those it has."""
         if unknown := [s for s in given if s not in sheets]:
             raise ValueError(
@@ -705,6 +707,7 @@ class DataSourceParser:
         mimetype: str | MimeType,
         dialect: DialectModel | dict | list[DialectModel | dict] | None = None,
         names: list[str] | dict[str, list[str]] | None = None,
+        sheet: str | None = None,
         **settings: object,
     ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame], list[LayoutModel]]:
         """A data source derived from a file, and its table: a workbook's one a sheet, as lists where it has several;
@@ -715,9 +718,11 @@ class DataSourceParser:
           mimetype: CSV, XLS, XLSX, Parquet, Feather, or PDF.
           dialect: How the file is written, so it can be read; for a workbook, one a sheet (`derive_sheets`).
           names: One name per column; for a workbook, by sheet.
+          sheet: For a workbook, the one sheet to read.
 
         Raises:
           TypeError: For `header` or any reader's keyword, naming the dialect's settings to declare instead.
+          ValueError: For a `sheet` the workbook does not have, or of a file that has none.
         """
         if settings:
             raise TypeError(
@@ -727,7 +732,9 @@ class DataSourceParser:
             )
         mimetype = self.get_mimetype(mimetype=mimetype)
         if self.reader(mime=mimetype).WORKBOOK:
-            return self.derive_sheets(source=source, mime=mimetype, dialect=dialect, names=names)
+            return self.derive_sheets(source=source, mime=mimetype, dialect=dialect, names=names, sheet=sheet)
+        if sheet is not None:
+            raise ValueError(f"`{Path(source).name}` has no sheets. Leave `sheet` out. [whyqd:sheet-unknown]")
         model, table, layout = self.derive(source=source, mime=mimetype, dialect=dialect, names=names)
         return model, table, [layout]
 

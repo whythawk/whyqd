@@ -553,7 +553,7 @@ class TestResolved:
         built = citing(lists, self.without_cds(lists), tmp_path, monkeypatch)
         (found,) = [f for f in built.diagnose(data_source=data_source()).findings if f.code == "label-uncovered"]
         assert (found.kind, found.step) == ("fault", 1)
-        assert "`CrosswalkDefinition.uncovered`" in found.message
+        assert "Map each in the correspondence" in found.message
 
     def test_mapped_cited_again_and_run(self, lists, tmp_path, monkeypatch):  # noqa: F811
         missing = self.without_cds(lists)

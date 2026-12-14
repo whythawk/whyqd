@@ -61,6 +61,10 @@ class BaseReadingParser:
         # What each extension type's refusals hold and the thing to do, beside `ADVICE`, as `extend` gives them
         self.advised: dict[str, tuple[str, str]] = {}
 
+    def where(self, row: int) -> str:
+        """A row as a finding's message names it."""
+        return f"row {row}"
+
     def is_blank(self, cells: pl.Series) -> pl.Series:
         """Empty or only whitespace: typing's blank, never a value. Load holds such a cell as written."""
         return (cells.is_null() | cells.str.contains(self.patterns.WHITESPACE) | (cells == "")).fill_null(True)
@@ -186,9 +190,9 @@ class BaseReadingParser:
         if reason == RefusalReason.NOT_IN_FORMAT.value and not shape.strip(f"{self.SHAPE_DIGIT}."):
             does = "set `rules.serial`, if these are Excel date serials"
         cells = (
-            f"1 cell shaped `{shape}`, at row {first},"
+            f"1 cell shaped `{shape}`, at {self.where(first)},"
             if count == 1
-            else f"{count} cells shaped `{shape}`, first at row {first}, each"
+            else f"{count} cells shaped `{shape}`, first at {self.where(first)}, each"
         )
         named = f" (`{detail}`)" if detail else ""
         return FindingModel(

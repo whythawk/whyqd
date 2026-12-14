@@ -95,27 +95,36 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             return next((m for m in self.multi if m.uuid.hex == uid), None)
         return None
 
-    def add(self, *, term: str | ActionScriptModel) -> None:
+    def add(self, *, term: str | ActionScriptModel, before: int | None = None) -> None:
         """Add the string term for an action script. Validate as well. Does not test for uniqueness.
 
         Parameters:
           term: A string term, or ActionScriptModel conforming to the script structure for a specific action.
+          before: The place of the step to add it before, from 0; by default it is added last. Steps run in order.
 
         Raises:
           ValueError: If script is invalid. In most cases, you should get reasonable feedback from the error message
-                      as to how to fix the problem.
+                      as to how to fix the problem. Or if no step is at `before`.
         """
+        if before is not None and not 0 <= before < len(self.multi):
+            raise ValueError(self.absent(place=before, count=len(self.multi)))
         # Validate the script
 
         if isinstance(term, (dict, ActionScriptModel)):
             if isinstance(term, dict):
                 term = ActionScriptModel(**term)
             parsed = self.parse(script=term)
-            self.multi.append(term)
         else:
             parsed = self.parse(script=term)
-            self.multi.append(ActionScriptModel(**{"script": term}))
+            term = ActionScriptModel(**{"script": term})
+        self.multi.insert(len(self.multi) if before is None else before, term)
         self.reconcile_crosswalk(fields=parsed.destination)
+
+    @staticmethod
+    def absent(*, place: int, count: int) -> str:
+        """The refusal of a step's place past the `count` steps there are."""
+        holds = f"Its steps are 0 to {count - 1}" if count else "It has no steps"
+        return f"The crosswalk has no step {place}. {holds}. [whyqd:step-absent]"
 
     def update(self, *, term: ActionScriptModel | dict) -> None:
         """Replace a step, found by its `uuid`, with the one given, whole: its script, policy, reason, and
@@ -279,8 +288,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                     code=LabelGap.UNCOVERED.value,
                     kind=FindingKind.FAULT,
                     message=f"Step {place} reads {names} in field `{source.name}`, {cells} cells, which correspondence "
-                    f"`{script.correspondence.source}` does not cover. Map each, as `CrosswalkDefinition.uncovered` lists "
-                    "them.",
+                    f"`{script.correspondence.source}` does not cover. Map each in the correspondence, and cite its new "
+                    "release.",
                     field=source.name,
                     count=cells,
                     step=place,

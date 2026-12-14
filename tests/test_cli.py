@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""The command line's sources and schemas: each command gives what the library gives, says why it refuses, ends with the
-code it documents, and prints no cell of the data unless its help says so."""
+"""The command line: each command gives what the library gives, says why it refuses, ends with the code it documents, and
+prints no cell of the data unless its help says so."""
 
 import json
 from pathlib import Path
 
 import click
+import polars as pl
 import pytest
 from click.testing import CliRunner
 
@@ -259,3 +260,266 @@ class TestSchema:
         assert (saved.get.title, saved.get.missingValues) == ("Rates", ["..", "<2"])
         assert len(saved.fields.get_all()) == 21
         run("schema", "set", basildon, code=2)
+
+
+NAMES = ["Name", "John's", "Costs $1", "Code `x`", 'Size 12" [a] < b::c > d, e']
+DESTINATION = {
+    "name": "people",
+    "fields": [
+        {"name": "name", "type": "string", "constraints": {"required": True}},
+        {"name": "amount", "type": "number"},
+        {"name": "kind", "type": "string"},
+    ],
+}
+
+
+@pytest.fixture
+def people(folder):
+    """A crosswalk with no steps, and the data source it runs on: six rows, its header on line 3."""
+    frame = pl.DataFrame(
+        {"Name": list("abcdef"), "Amount": ["1", "2", "x secret", "4", "5", "6"], "Odd, name": ["k"] * 6}
+    )
+    written("title\n\n" + frame.write_csv())
+    written(json.dumps(DESTINATION), "people.json")
+    run("source", "derive", "source.csv", "--skip-rows", 2)
+    run("schema", "derive", "source.data")
+    run("crosswalk", "new", "--source", "source.schema", "--destination", "people.json", "--output", "a.crosswalk")
+    return Path("a.crosswalk")
+
+
+def scripts(path: Path) -> list[str]:
+    return [step["script"] for step in told("crosswalk", "steps", path)["steps"]]
+
+
+class TestCrosswalkSteps:
+    def test_one_at_a_time_in_order_or_before_another(self, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']", "--reason", "The same")
+        run("crosswalk", "add", people, "DEBLANK", "--before", 0)
+        assert told("crosswalk", "steps", people) == {
+            "crosswalk": "a",
+            "steps": [
+                {"step": 0, "script": "DEBLANK"},
+                {"step": 1, "script": "RENAME > 'name' < ['Name']", "reason": "The same"},
+            ],
+        }
+        assert told("crosswalk", "add", people, "DEDUPE", "--before", 2, code=1)["error"]["code"] == "step-absent"
+        run("crosswalk", "remove", people, 0)
+        assert scripts(people) == ["RENAME > 'name' < ['Name']"]
+        assert told("crosswalk", "remove", people, 1, code=1)["error"]["code"] == "step-absent"
+
+    def test_rows_as_the_file_numbers_them_or_as_whyqd_does(self, people):
+        run("crosswalk", "add", people, "DELETE_ROWS", "--rows", "4:5,9", "--data", "source.data")
+        run("crosswalk", "add", people, "DELETE_ROWS", "--keys", "0:1,5")
+        assert scripts(people) == ["DELETE_ROWS < [0, 1, 5]"] * 2
+        for given in (("--rows", 4), ("--rows", 4, "--keys", 0)):
+            assert told("crosswalk", "add", people, "DELETE_ROWS", *given, code=1)["error"]["code"] == "step-reads"
+        header = told("crosswalk", "add", people, "DELETE_ROWS", "--rows", 3, "--data", "source.data", code=1)
+        assert header["error"]["code"] == "rows-absent"
+
+    def test_columns_by_their_letters(self, people):
+        run("crosswalk", "add", people, "UNITE > 'kind' < ', '", "--columns", "A,C", "--data", "source.data")
+        run(
+            "crosswalk", "add", people, "PIVOT_LONGER > ['kind', 'amount']", "--columns", "B:C", "--data", "source.data"
+        )
+        assert scripts(people) == [
+            "UNITE > 'kind' < ', '::['Name', 'Odd, name']",
+            "PIVOT_LONGER > ['kind', 'amount'] < ['Amount', 'Odd, name']",
+        ]
+
+    def test_a_file_of_steps_is_added_whole_or_not_at_all(self, people):
+        written("# a note\n\nDELETE_ROWS --rows 4:5\n  RENAME > 'kind' < ['Nope']\n", "steps.txt")
+        refused = told("crosswalk", "add", people, "--file", "steps.txt", "--data", "source.data", code=1)["error"]
+        assert refused["code"] == "field-unknown" and refused["message"].startswith("Line 4: ")
+        assert scripts(people) == []
+        written("﻿DELETE_ROWS --rows 4:5\nUNITE > 'kind' < ', ' --columns A:B\nDEDUPE\n", "steps.txt")
+        run("crosswalk", "add", people, "--file", "steps.txt", "--data", "source.data")
+        written("DEBLANK\nDEDUPE\n", "more.txt")
+        run("crosswalk", "add", people, "--file", "more.txt", "--before", 0)
+        assert scripts(people) == [
+            "DEBLANK",
+            "DEDUPE",
+            "DELETE_ROWS < [0, 1]",
+            "UNITE > 'kind' < ', '::['Name', 'Amount']",
+            "DEDUPE",
+        ]
+
+    def test_one_source_of_steps(self, people):
+        written("DEBLANK\n", "steps.txt")
+        run("crosswalk", "add", people, code=2)
+        run("crosswalk", "add", people, "DEBLANK", "--file", "steps.txt", code=2)
+        run("crosswalk", "add", people, "--file", "steps.txt", "--keys", 0, code=2)
+
+    def test_a_name_a_shell_may_have_changed(self, people):
+        typed = told("crosswalk", "add", people, "RENAME > 'kind' < ['Costs ']", code=1)["error"]
+        assert "a shell may have changed it" in typed["message"]
+
+    @pytest.mark.parametrize("name", NAMES)
+    def test_any_name_is_read_from_a_file_and_by_its_letter(self, folder, name):
+        written(pl.DataFrame({name: ["1"], "Other": ["2"]}).write_csv())
+        written(json.dumps({"name": "d", "fields": [{"name": "kind", "type": "string"}]}), "d.json")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        written(f"RENAME > 'kind' < ['{name}']\n", "steps.txt")
+        run("crosswalk", "add", "a.crosswalk", "--file", "steps.txt")
+        run("crosswalk", "add", "a.crosswalk", "RENAME > 'kind'", "--columns", "A", "--data", "source.data")
+        assert scripts("a.crosswalk") == [f"RENAME > 'kind' < ['{name}']"] * 2
+        run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
+        assert pl.read_parquet("a.parquet")["kind"].to_list() == ["1"]
+
+
+class TestCrosswalkChecks:
+    def test_a_fault_is_refused_and_each_reported(self, people):
+        run("crosswalk", "add", people, "DELETE_ROWS", "--keys", "90")
+        assert told("crosswalk", "validate", people, code=1)["error"]["code"] == "crosswalk-required"
+        found = told("crosswalk", "diagnose", people, "--data", "source.data")["findings"]
+        assert [(f["code"], f.get("step")) for f in found] == [("row-past-end", 0), ("crosswalk-required", None)]
+        run("crosswalk", "remove", people, 0)
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        assert told("crosswalk", "validate", people, "--data", "source.data") == {"sound": "a", "steps": 1}
+
+    def test_a_step_whyqd_refuses_can_be_listed_and_removed(self, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        saved = json.loads(people.read_text())
+        saved["actions"].append(
+            {**saved["actions"][0], "uuid": "01a273e5-8f00-75e9-b8fb-42ccfae2d279", "script": "NOPE"}
+        )
+        people.write_text(json.dumps(saved))
+        assert told("crosswalk", "validate", people, code=1)["error"]["code"] == "action-unknown"
+        assert told("crosswalk", "diagnose", people, "--propose")["proposals"][0]["value"] == 1
+        assert scripts(people) == ["RENAME > 'name' < ['Name']", "NOPE"]
+        run("crosswalk", "remove", people, 1)
+        run("crosswalk", "validate", people)
+
+    def test_a_schema_changed_is_given_again_and_its_steps_kept(self, people):
+        run("crosswalk", "add", people, "RENAME > 'amount' < ['Amount']")
+        run("schema", "field", "source.schema", "Amount", "--type", "number", "--currency-mark", "£")
+        run("crosswalk", "set", people, "--source", "source.schema")
+        assert scripts(people) == ["RENAME > 'amount' < ['Amount']"]
+        held = qd.CrosswalkDefinition(crosswalk=people)
+        assert held.schema_source.fields.get(name="Amount").policy.rules.currency == ["£"]
+        run("schema", "field", "source.schema", "Amount", "--clear-policy", "--type", "string")
+        run("crosswalk", "set", people, "--source", "source.schema")
+        assert qd.CrosswalkDefinition(crosswalk=people).schema_source.fields.get(name="Amount").policy is None
+        before = people.read_bytes()
+        written(json.dumps({"name": "other", "fields": [{"name": "else", "type": "string"}]}), "other.json")
+        assert (
+            told("crosswalk", "set", people, "--destination", "other.json", code=1)["error"]["code"] == "field-unknown"
+        )
+        assert people.read_bytes() == before
+        run("crosswalk", "set", people, code=2)
+
+    def test_the_actions(self):
+        every = told("crosswalk", "actions")
+        assert [entry["name"] for entry in every] == [a.name for a in qd.CrosswalkDefinition.catalogue().actions]
+        assert "SEPARATE > [" in run("crosswalk", "actions", "separate").stdout
+        assert told("crosswalk", "actions", "nope", code=1)["error"]["code"] == "action-unknown"
+
+
+class TestTransform:
+    @pytest.fixture
+    def ready(self, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        run("crosswalk", "add", people, "RENAME > 'amount' < ['Amount']")
+        return people
+
+    def test_a_halt_says_where_and_not_what(self, ready, folder):
+        before = sorted(folder.iterdir())
+        refused = run("transform", "run", ready, "source.data", "--output", "a.csv", "--json", code=1)
+        assert json.loads(refused.stdout)["error"]["fields"] == [
+            {"field": "amount", "codes": ["undeclared-character"], "cells": 1, "first": 6}
+        ]
+        told_text = run("transform", "run", ready, "source.data", "--output", "a.csv", code=1)
+        assert "first at line 6" in told_text.stderr
+        assert not any("secret" in result.output for result in (refused, told_text))
+        assert sorted(folder.iterdir()) == before
+        (fault,) = [f for f in told("transform", "diagnose", ready, "source.data")["findings"] if f["kind"] == "fault"]
+        assert (fault["rows"], fault["fileRows"]) == ([2], [6])
+        assert "at line 6" in fault["message"] and "x secret" in fault["message"]
+
+    @pytest.mark.parametrize("ending", ["parquet", "feather", "csv", "xlsx"])
+    def test_an_output_is_written_as_named_and_proved(self, ready, ending):
+        run("crosswalk", "add", ready, "DELETE_ROWS", "--rows", 6, "--data", "source.data", "--before", 0)
+        output = f"out.v2.{ending}"
+        ran = told("transform", "run", ready, "source.data", "--output", output, "--provenance")
+        beside = [f"{output}-metadata.json"] if ending == "csv" else []
+        assert ran["written"] == [output, "out.v2.transform", *beside, "out.v2.transform.prov.jsonld"]
+        assert all(Path(path).is_file() for path in ran["written"])
+        assert (ran["rows"], ran["columns"]) == (5, 2)
+        assert told("transform", "validate", "out.v2.transform")["output"] == output
+        assert json.loads(run("transform", "provenance", "out.v2.transform").stdout)["@graph"]
+        again = told("transform", "run", ready, "source.data", "--output", output, code=1)
+        assert again["error"]["code"] == "output-exists"
+        Path(output).rename(f"moved.{ending}")
+        assert told("transform", "validate", "out.v2.transform", code=1)["error"]["code"] == "source-missing"
+        other = told("transform", "validate", "out.v2.transform", "--output", "people.json", code=4)
+        assert other["error"]["code"] == "output-changed"
+        run("transform", "validate", "out.v2.transform", "--output", f"moved.{ending}")
+        written("title\n\nName,Amount\na,1\n")
+        changed = told("transform", "validate", "out.v2.transform", "--output", f"moved.{ending}", code=4)
+        assert changed["error"]["code"] == "source-changed"
+
+    def test_an_ending_that_is_not_its_formats(self, ready):
+        run("crosswalk", "add", ready, "DELETE_ROWS", "--keys", 2, "--before", 0)
+        for output, code in (("a.prq", "output-ending"), ("a.pdf", "format-unwritable"), ("a.doc", "format-unknown")):
+            assert told("transform", "run", ready, "source.data", "--output", output, code=1)["error"]["code"] == code
+
+    def test_strict_halts_on_what_a_run_would_say_to_check(self, folder):
+        written("a\n£5\n")
+        written(json.dumps({"name": "d", "fields": [{"name": "n", "type": "number"}]}), "d.json")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run("crosswalk", "add", "a.crosswalk", "RENAME > 'n' < ['a']")
+        refused = told("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv", "--strict", code=1)
+        assert refused["error"]["fields"][0]["codes"] == ["currency-read"]
+        plain = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv")
+        assert "1 to check" in plain.stdout and not plain.stderr
+
+    def test_a_preview_of_each_step(self, ready):
+        found = told("transform", "preview", ready, "source.data", "--rows", 1)
+        assert [(s["step"], s["height"], s["rows"]) for s in found["steps"]] == [
+            (0, 6, [{"__row__": 0, "Name": "a", "name": "a"}]),
+            (1, 6, [{"__row__": 0, "Amount": "1", "amount": "1"}]),
+        ]
+        assert "conformed" not in found and found["halted"][0]["field"] == "amount"
+
+    def test_a_tutorial_gives_the_output_python_gives(self, folder):
+        """World Bank urban population, wide to long, as `test_tutorial_2.py` builds it."""
+        kinds = {"indicator_code": "string", "country_name": "string", "country_code": "string"}
+        kinds |= {"indicator_name": "string", "year": "year", "values": "number"}
+        written(
+            json.dumps({"name": "urban", "fields": [{"name": n, "type": t} for n, t in kinds.items()]}), "urban.json"
+        )
+        steps = ["DEBLANK", "DEDUPE", "PIVOT_LONGER > ['year', 'values'] --columns E:BL"]
+        steps += [f"RENAME > '{n.lower().replace(' ', '_')}' < ['{n}']" for n in ("Indicator Code", "Indicator Name")]
+        steps += [f"RENAME > '{n.lower().replace(' ', '_')}' < ['{n}']" for n in ("Country Code", "Country Name")]
+        written("\n".join(steps), "steps.txt")
+        run("source", "derive", WORLD_BANK, "--sheet", "Data", "--skip-rows", 3, "--output", "urban.data")
+        run("schema", "derive", "urban.data")
+        run(
+            "crosswalk", "new", "--source", "urban.schema", "--destination", "urban.json", "--output", "urban.crosswalk"
+        )
+        run("crosswalk", "add", "urban.crosswalk", "--file", "steps.txt", "--data", "urban.data")
+        run("transform", "run", "urban.crosswalk", "urban.data", "--output", "urban.parquet")
+        run("transform", "validate", "urban.transform")
+
+        source = qd.DataSourceDefinition()
+        source.derive_model(source=WORLD_BANK, mimetype="xlsx", dialect={"skipRows": 3}, sheet="Data")
+        origin, destination = qd.SchemaDefinition(), qd.SchemaDefinition(source="urban.json")
+        origin.derive_model(data=source.get)
+        crosswalk = qd.CrosswalkDefinition(schema_source=origin, schema_destination=destination)
+        years = [c.name for c in source.get.columns][4:]
+        crosswalk.actions.add_multi(terms=[*steps[:2], f"PIVOT_LONGER > ['year', 'values'] < {years}", *steps[3:]])
+        transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=source.get)
+        transform.process()
+        transform.save(path="python.parquet")
+        assert pl.read_parquet("urban.parquet").equals(pl.read_parquet("python.parquet"))
+
+
+class TestWarnings:
+    def test_only_whyqds_own_reach_the_person(self, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        assert run("transform", "run", people, "source.data", "--output", "a.csv").stderr == ""
+        written('title\n\nName,Amount,"Odd, name"\na,1,k\n')
+        assert "[whyqd:" in run("source", "validate", "source.data", code=4).stderr

@@ -32,6 +32,9 @@ class FindingModel(BaseModel):
         description="The rows concerned: a text file's lines or a sheet's rows, from 1; or for a transform, the row "
         "keys, from 0, that `DELETE_ROWS` names.",
     )
+    fileRows: list[int] = Field(
+        [], description="For a transform, where the file holds `rows`, from 1, as the message gives them."
+    )
     columns: list[int] = Field([], description="The columns concerned, by position in the grid, from 0.")
     cells: list[str] = Field([], description="The cells or ranges concerned, as a workbook names them: `B2:C3`.")
     setting: Optional[str] = Field(None, description="For a fault, the setting or policy slot that addresses it.")

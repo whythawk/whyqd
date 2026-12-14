@@ -460,8 +460,8 @@ class CrosswalkDefinition(BaseDefinition):
                         found.append(
                             fault(
                                 "row-past-end",
-                                f"Step {places[at]} names rows {past} of `{source.name}`, which has {source.index}, "
-                                "numbered from 0. Check the rows it names.",
+                                f"Step {places[at]} names row keys {past} of `{source.name}`, whose {source.index} rows "
+                                "have keys from 0. Check the rows it names.",
                                 places[at],
                             )
                         )
