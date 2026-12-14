@@ -1,0 +1,244 @@
+# SPDX-License-Identifier: BSD-3-Clause
+"""The `whyqd transform` commands."""
+
+from __future__ import annotations
+
+import json
+import warnings
+from pathlib import Path
+from typing import Any
+
+import click
+from pydantic import BaseModel, Field
+
+from whyqd.cli.options import AS_JSON, REPLACE, SAVED, Citing, citing
+from whyqd.cli.terminal import NOTHING, FieldFaults, terminal
+from whyqd.config.settings import settings
+from whyqd.core.transform import TransformDefinition
+from whyqd.dtypes import MimeType
+from whyqd.models import FindingModel, PreviewModel, ReportModel, TransformModel
+
+
+class Ran(BaseModel):
+    """What a transform built, and the files written."""
+
+    rows: int = Field(..., description="The output's rows.")
+    columns: int = Field(..., description="The output's columns.")
+    checks: int = Field(..., description="How many things the run found to check, which `transform diagnose` lists.")
+    written: list[str] = Field(..., description="Each file written: the output, its record, and any beside them.")
+
+
+class PreviewedStep(BaseModel):
+    """One step as it ran, and the first rows after it."""
+
+    step: int = Field(..., description="Its place among the crosswalk's steps, from 0.")
+    script: str = Field(..., description="Its script.")
+    height: int = Field(..., description="The table's rows after it, all of them.")
+    rows: list[dict[str, Any]] = Field(
+        ..., description="The first rows, by column: the row key, what it read, and wrote."
+    )
+
+
+class Previewed(BaseModel):
+    """A run on the first rows, step by step."""
+
+    steps: list[PreviewedStep] = Field(..., description="Each step that ran.")
+    conformed: list[dict[str, Any]] | None = Field(None, description="The output's first rows, where the run built it.")
+    stopped: FindingModel | None = Field(None, description="The refusal that stopped the run at a step.")
+    halted: list[FieldFaults] = Field([], description="Where the run halted, a field at a time.")
+
+
+class Reproduced(BaseModel):
+    """A transform whose source, steps, and output are those recorded."""
+
+    proved: str = Field(..., description="The transform's name.")
+    output: str = Field(..., description="The output it builds again.")
+
+
+@click.group()
+def transform() -> None:
+    """Run a crosswalk on a data source, and prove what it built."""
+
+
+CROSSWALK = click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
+SOURCE = click.argument("data", type=SAVED)
+
+
+@transform.command("run")
+@CROSSWALK
+@SOURCE
+@click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    required=True,
+    help="The output to write, exactly as named, in the format its name ends in: `.parquet`, `.feather`, `.csv`, or "
+    "`.xlsx`.",
+)
+@click.option("--strict", is_flag=True, help="Halt on anything a plain run would only say to check.")
+@click.option("--provenance", is_flag=True, help="Also write the record as PROV-O, beside it.")
+@click.option("--name", help="The transform's name; its output's if not given.")
+@REPLACE
+@AS_JSON
+@citing
+def transform_run(
+    crosswalk_file: Path,
+    data: Path,
+    output: Path,
+    strict: bool,
+    provenance: bool,
+    name: str | None,
+    replace: bool,
+    cites: Citing,
+    as_json: bool,
+) -> None:
+    """Run CROSSWALK on DATA, a saved data source, and write the output and its record.
+
+    The output conforms to the destination schema, or nothing is written. Where it cannot, each field at fault is named
+    with how many cells and the first row, and not what they hold: `transform diagnose` shows that. The record, the
+    output's name ending in `.transform`, holds all that built it, for `transform validate`.
+    """
+
+    def step() -> Ran:
+        record = output.with_suffix(".transform")
+        for path in (output, record):
+            terminal.output(path, replace=replace)
+        definition = TransformDefinition(
+            transform={"name": name or output.stem}, crosswalk=crosswalk_file, data_source=data, **cites.every()
+        )
+        warnings.filterwarnings("ignore", message=terminal.CHECKS)
+        definition.process(strict=strict)
+        definition.save(path=output, provenance=provenance)
+        beside = [f"{output}{definition.reader.METADATA_SUFFIX}"] if output.suffix == MimeType.CSV.suffix else []
+        beside += [f"{record}{definition.prov.SUFFIX}"] if provenance else []
+        return Ran(
+            rows=definition.data.height,
+            columns=definition.data.width,
+            checks=len(definition.report.findings),
+            written=[str(output), str(record), *beside],
+        )
+
+    def render(ran: Ran) -> str:
+        lines = [f"{ran.rows} rows, {ran.columns} columns."]
+        if ran.checks:
+            lines.append(f"{ran.checks} to check: `whyqd transform diagnose {crosswalk_file} {data}` lists them.")
+        return "\n".join([*lines, *(f"Wrote {path}." for path in ran.written)])
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+@transform.command("diagnose")
+@CROSSWALK
+@SOURCE
+@click.option(
+    "--propose", is_flag=True, help="Also propose how to read each column that takes a type; none is applied."
+)
+@AS_JSON
+@citing
+def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, cites: Citing, as_json: bool) -> None:
+    """Report what running CROSSWALK on DATA would find, writing nothing. Prints cells of the data.
+
+    Cells at fault are grouped by shape, each digit written as 9 and everything else as the cell has it, with how many
+    there are and the first row, as the file numbers it.
+    """
+
+    def render(report: ReportModel) -> str:
+        lines = [f"{f.kind.capitalize()}: {f}" for f in report.findings]
+        for proposal in report.proposals:
+            value = json.dumps(terminal.plain(proposal)["value"], ensure_ascii=False)
+            lines.append(f"Proposed for `{proposal.field}`: {value}. {proposal.evidence}")
+        return "\n".join(lines) or NOTHING
+
+    terminal.run(
+        lambda: TransformDefinition(crosswalk=crosswalk_file, data_source=data, **cites.every()).diagnose(
+            propose=propose
+        ),
+        as_json=as_json,
+        render=render,
+    )
+
+
+@transform.command("preview")
+@CROSSWALK
+@SOURCE
+@click.option(
+    "--rows",
+    "count",
+    type=click.IntRange(min=1),
+    default=settings.PREVIEW_ROWS,
+    show_default=True,
+    help="How many of the first rows to show after each step.",
+)
+@AS_JSON
+@citing
+def transform_preview(crosswalk_file: Path, data: Path, count: int, cites: Citing, as_json: bool) -> None:
+    """Show the first rows after each step of CROSSWALK on DATA, writing nothing. Prints cells of the data.
+
+    Each step shows the row key, the columns it read, and those it wrote; then the output, or why the run stopped.
+    """
+
+    def first(frame: Any) -> list[dict[str, Any]]:
+        # Polars writes its own types as JSON, which a date or a decimal in a row of Python values is not
+        return json.loads(frame.write_json())
+
+    def step() -> Previewed:
+        definition = TransformDefinition(crosswalk=crosswalk_file, data_source=data, **cites.every())
+        found: PreviewModel = definition.preview(rows=count)
+        return Previewed(
+            steps=[
+                PreviewedStep(step=s.step, script=s.script, height=s.height, rows=first(s.frame)) for s in found.steps
+            ],
+            conformed=None if found.conformed is None else first(found.conformed),
+            stopped=found.refusal,
+            halted=FieldFaults.of(found.report) if found.report else [],
+        )
+
+    def shown(rows: list[dict[str, Any]]) -> str:
+        return terminal.table(list(rows[0]), [list(row.values()) for row in rows]) if rows else "No rows."
+
+    def render(found: Previewed) -> str:
+        parts = [f"Step {s.step}: {s.script}\n{s.height} rows\n{shown(s.rows)}" for s in found.steps]
+        if found.conformed is not None:
+            parts.append(f"Output\n{shown(found.conformed)}")
+        if found.stopped is not None:
+            parts.append(f"Stopped: {found.stopped}")
+        if found.halted:
+            parts.append("\n".join(["Halted", *(f"  {field.line(place='row')}" for field in found.halted)]))
+        return "\n\n".join(parts)
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+@transform.command("validate")
+@click.argument("file", type=SAVED)
+@click.option("--output", type=SAVED, help="The output to check, where it is not where the record says.")
+@click.option("--source", "origin", type=SAVED, help="The source's file, where it is not where the record says.")
+@AS_JSON
+@citing
+def transform_validate(file: Path, output: Path | None, origin: Path | None, cites: Citing, as_json: bool) -> None:
+    """Prove the transform FILE records: that its source is the file it used, its output the file it wrote, and that
+    running its steps again builds that output.
+
+    Anything that is not what was recorded ends with exit code 4.
+    """
+
+    def step() -> Reproduced:
+        definition, given = TransformDefinition(), cites.every()
+        held = definition.definitions.build(kind=TransformModel, source=file).dataDestination
+        path = str(output or (held.path if held else ""))
+        warnings.filterwarnings("ignore", message=terminal.CHECKS)
+        definition.validate(transform=file, data_destination=path, data_source=origin, **given)
+        return Reproduced(proved=definition.get.name, output=path)
+
+    terminal.run(
+        step,
+        as_json=as_json,
+        render=lambda found: f"The source, the steps, and the output `{found.output}` are those recorded.",
+    )
+
+
+@transform.command("provenance")
+@click.argument("file", type=SAVED)
+@citing
+def transform_provenance(file: Path, cites: Citing) -> None:
+    """Print the record of the transform FILE as PROV-O, in JSON-LD: what it used, what it made, by what, and when."""
+    terminal.run(lambda: TransformDefinition(transform=file, **cites.every()).provenance(), as_json=True, render=str)

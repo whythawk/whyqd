@@ -1,0 +1,335 @@
+# SPDX-License-Identifier: BSD-3-Clause
+"""The `whyqd schema` commands."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import click
+from pydantic import BaseModel, Field
+
+from whyqd.cli.options import AS_JSON, LIST_HELP, OUTPUT, REPLACE, SAVED, Citing, citing, holds, kebab
+from whyqd.cli.terminal import terminal
+from whyqd.config.settings import settings
+from whyqd.core import DataSourceDefinition, SchemaDefinition
+from whyqd.core.termlist import TermListDefinition
+from whyqd.dtypes import FieldType, SerialDate, TermValue
+from whyqd.models import ConstraintsModel, FieldModel, NumberFormatModel, PolicyModel, RulesModel
+
+
+class Written(BaseModel):
+    """A definition a command wrote, and how many fields it holds."""
+
+    written: str = Field(..., description="The file written.")
+    fields: int = Field(..., description="How many fields the schema has.")
+
+
+class Shown(BaseModel):
+    """A field of a schema, its categories counted and, only where asked for, named."""
+
+    field: FieldModel = Field(..., description="The field, without its categories unless they were asked for.")
+    categories: int = Field(0, description="How many categories the field has.")
+
+
+@click.group()
+def schema() -> None:
+    """Describe the fields data has or must have, and how each reads."""
+
+
+@schema.command("derive")
+@click.argument("data", type=SAVED)
+@click.option("--name", help="The schema's name; its file's if not given.")
+@OUTPUT
+@REPLACE
+@AS_JSON
+def schema_derive(data: Path, name: str | None, output: Path | None, replace: bool, as_json: bool) -> None:
+    """Make the schema of DATA, a saved data source: a field for each column, each text until declared otherwise.
+
+    It is written as DATA's name ending in `.schema`, unless `--output` names it.
+    """
+
+    def step() -> Written:
+        path = terminal.output(output or Path(f"{data.stem}.schema"), replace=replace)
+        definition = SchemaDefinition()
+        definition.set(schema={"name": name or path.stem})
+        definition.derive_model(data=DataSourceDefinition(source=data).get)
+        definition.save(path=path)
+        return Written(written=str(path), fields=len(definition.fields.get_all()))
+
+    terminal.run(step, as_json=as_json, render=lambda made: f"{made.fields} fields, each text.\nWrote {made.written}.")
+
+
+NAMED = click.option(
+    "--categories",
+    "named",
+    is_flag=True,
+    help="Also name each category. Those taken from a source are cells of its data.",
+)
+
+
+def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) -> Shown:
+    """A field as a command shows it, its categories left out unless they are to be named, or those holding a text."""
+    categories = (field.constraints.category if field.constraints else None) or []
+    if categories and not (named and matching is None):
+        kept = [c for c in categories if holds(matching, c.name, c.code, c.iri)] if matching is not None else None
+        field = field.model_copy(update={"constraints": field.constraints.model_copy(update={"category": kept})})
+    return Shown(field=field, categories=len(categories))
+
+
+@schema.command("set")
+@click.argument("file", type=SAVED)
+@click.option("--title", help="A name for people to read.")
+@click.option("--description", help="What the schema describes.")
+@click.option(
+    "--missing-value",
+    "missing",
+    multiple=True,
+    help="Text that stands for no value, such as `..`, in place of any declared before." + LIST_HELP,
+)
+@AS_JSON
+@citing
+def schema_set(
+    file: Path, title: str | None, description: str | None, missing: tuple[str, ...], cites: Citing, as_json: bool
+) -> None:
+    """Change what FILE, a saved schema, declares of the whole table: its title, description, and missing values."""
+    change = {"title": title, "description": description, "missingValues": list(missing) or None}
+    change = {key: value for key, value in change.items() if value is not None}
+    if not change:
+        raise click.UsageError("Give something to change; `schema show` lists the schema.")
+
+    def step() -> Written:
+        definition = SchemaDefinition(source=file, **cites.lists())
+        for key, value in change.items():
+            setattr(definition.get, key, value)
+        definition.save(path=file)
+        return Written(written=str(file), fields=len(definition.fields.get_all()))
+
+    terminal.run(step, as_json=as_json, render=lambda made: f"Wrote {made.written}.")
+
+
+@schema.command("show")
+@click.argument("file", type=SAVED)
+@NAMED
+@AS_JSON
+@citing
+def schema_show(file: Path, named: bool, cites: Citing, as_json: bool) -> None:
+    """List the fields of FILE, a saved schema: each one's type, whether it is required, its categories, and how it reads."""
+
+    def render(fields: list[Shown]) -> str:
+        rows = [
+            [
+                shown.field.name,
+                shown.field.dtype,
+                "yes" if shown.field.constraints and shown.field.constraints.required else "",
+                ", ".join(str(c.name) for c in shown.field.constraints.category)
+                if named and shown.categories
+                else shown.categories or "",
+                policy_text(shown.field),
+            ]
+            for shown in fields
+        ]
+        return terminal.table(["Field", "Type", "Required", "Categories", "Reads by"], rows)
+
+    def step() -> list[Shown]:
+        definition = SchemaDefinition(source=file, **cites.lists())
+        return [shown_field(field, named=named) for field in definition.fields.get_all()]
+
+    terminal.run(step, as_json=as_json, render=render)
+
+
+def policy_text(field: FieldModel) -> str:
+    """A field's policy as it is saved, on one line, or nothing."""
+    if not field.policy:
+        return ""
+    return json.dumps(field.policy.model_dump(mode="json", by_alias=True, exclude_unset=True), ensure_ascii=False)
+
+
+# A rule's option where its own name would mislead beside the others: a field's `currency` is a code, such as `GBP`, and a
+# rule's is a mark in the text, such as `£`
+RULES = {
+    "currency": "currency-mark",
+    "marks": "mark",
+    "alternateFormats": "alternate-format",
+}
+# The rules an option gives; those holding lists of names, or a pattern for each kind of cell, are given by `--policy`
+RULED = [name for name in RulesModel.model_fields if name not in ("monthNames", "dayPeriods", "cellFormats")]
+NUMBERED = {"decimalChar": "decimal-char", "groupChar": "group-char", "pattern": "number-pattern"}
+# What a policy option's value is passed under, before its part's name, so no part meets an option of the field's own
+RULE, NUMBER = "rule_", "number_"
+
+
+def policy_options(command: Callable) -> Callable:
+    """Give a command an option for each part of a field's policy, named and described by its model."""
+    for name in reversed(RULED):
+        field = RulesModel.model_fields[name]
+        option, kind = f"--{RULES.get(name, kebab(name))}", {"help": field.description}
+        if field.annotation == list[str]:
+            kind |= {"multiple": True, "help": field.description + LIST_HELP}
+        elif name in ("exponent", "nonFinite"):
+            option, kind["default"] = f"{option}/--no-{kebab(name)}", None
+        elif name == "yearStart":
+            kind["type"] = int
+        elif name == "serial":
+            kind["type"] = click.Choice([s.value for s in SerialDate])
+        command = click.option(option, f"{RULE}{name}", **kind)(command)
+    for name, option in reversed(NUMBERED.items()):
+        command = click.option(f"--{option}", f"{NUMBER}{name}", help=NumberFormatModel.model_fields[name].description)(
+            command
+        )
+    return command
+
+
+@schema.command("field")
+@click.argument("file", type=SAVED)
+@click.argument("name")
+@click.option(
+    "--type",
+    "dtype",
+    metavar="TYPE",
+    help=f"The field's type: {', '.join(t.value for t in FieldType)}; or an extension's, named `ext_…`.",
+)
+@click.option("--title", help="A name for people to read.")
+@click.option("--description", help="What the field holds.")
+@click.option("--currency", help=FieldModel.model_fields["currency"].description)
+@click.option("--required/--not-required", default=None, help=ConstraintsModel.model_fields["required"].description)
+@click.option(
+    "--format",
+    "pattern",
+    help="How the text is written: a date's pattern, such as `dd/MM/yyyy`, or a boolean's pair, such as `Y|N`.",
+)
+@click.option("--base", help=PolicyModel.model_fields["base"].description)
+@policy_options
+@click.option(
+    "--policy",
+    type=click.File("r", encoding=settings.FILE_ENCODING),
+    help="A JSON file holding the whole of how the field reads, in place of what it had; any other option here is "
+    "added to it.",
+)
+@click.option("--clear-policy", is_flag=True, help="Forget how the field read, before any other option is applied.")
+@click.option(
+    "--categories-from",
+    type=SAVED,
+    help="Take the field's categories from its column in this saved data source, without printing them.",
+)
+@click.option("--categories-as-boolean", is_flag=True, help="Give the field the categories `True` and `False`.")
+@click.option("--term-list", type=SAVED, help="Take the field's categories from this saved term list, and cite it.")
+@click.option(
+    "--term-list-source",
+    metavar="PATH",
+    help="Where the list is kept, for its citation; its IRI if not given, or for a private list its file.",
+)
+@click.option(
+    "--term-value",
+    type=click.Choice([value.value for value in TermValue]),
+    help=FieldModel.model_fields["termValue"].description,
+)
+@NAMED
+@click.option("--matching", metavar="TEXT", help="Name only the categories holding this text, in any case.")
+@AS_JSON
+@citing
+def schema_field(
+    file: Path,
+    name: str,
+    dtype: str | None,
+    title: str | None,
+    description: str | None,
+    currency: str | None,
+    required: bool | None,
+    pattern: str | None,
+    base: str | None,
+    policy: Any,
+    clear_policy: bool,
+    categories_from: Path | None,
+    categories_as_boolean: bool,
+    term_list: Path | None,
+    term_list_source: str | None,
+    term_value: str | None,
+    named: bool,
+    matching: str | None,
+    cites: Citing,
+    as_json: bool,
+    **given: Any,
+) -> None:
+    """Show the field NAME of FILE, a saved schema, or change it by the options given.
+
+    Only what an option gives is changed, and the schema is checked whole before it is saved, so a change refused
+    leaves FILE as it was.
+
+    A field reads as text until `--type` says otherwise. How its text is written is then declared: a date's pattern by
+    `--format`, a number's marks by `--decimal-char` and `--group-char`, and anything else a cell may hold by the other
+    options.
+    """
+    rules = {key.removeprefix(RULE): value for key, value in given.items() if key.startswith(RULE)}
+    rules = {key: list(v) if isinstance(v, tuple) else v for key, v in rules.items() if v not in (None, ())}
+    number = {key.removeprefix(NUMBER): v for key, v in given.items() if key.startswith(NUMBER) and v is not None}
+    if number and pattern:
+        raise click.UsageError("`--format` is for a date or a boolean, and `--decimal-char` and its kin for a number.")
+    if sum(map(bool, (categories_from, categories_as_boolean, term_list))) > 1:
+        raise click.UsageError("Give one of `--categories-from`, `--categories-as-boolean`, and `--term-list`.")
+    plain = {"type": dtype, "title": title, "description": description, "currency": currency, "termValue": term_value}
+    plain = {key: value for key, value in plain.items() if value is not None}
+    changed = bool(plain or rules or number or pattern or base or policy or clear_policy or required is not None)
+    changed = changed or term_list is not None
+
+    def step() -> Shown:
+        cited = [TermListDefinition(source=term_list)] if term_list else []
+        lists = cites.lists(*cited)
+        definition = SchemaDefinition(source=file, **lists)
+        field = definition.fields.found(name=name)
+        change: dict[str, Any] = {"name": name, "type": field.dtype, **plain}
+        for given_list in cited:
+            change["termList"] = given_list.cite(source=term_list_source or given_list.get.iri or str(term_list))
+        if policy or clear_policy or rules or number or pattern or base:
+            held = json.load(policy) if policy else {}
+            if not (policy or clear_policy) and field.policy:
+                held = field.policy.model_dump(mode="json", by_alias=True, exclude_unset=True)
+            if number:
+                was = held.get("format")
+                held["format"] = (was if isinstance(was, dict) else {}) | number
+            elif pattern:
+                held["format"] = pattern
+            if base:
+                held["base"] = base
+            if rules:
+                held["rules"] = (held.get("rules") or {}) | rules
+            change["policy"] = held or None
+        if required is not None:
+            constraints = field.constraints or ConstraintsModel()
+            change["constraints"] = constraints.model_copy(update={"required": required})
+        if changed:
+            definition.fields.update(term=change)
+        if term_list:
+            # The field takes the list's terms as the schema is read, so the change is checked as a load would
+            definition.set(schema=definition.get, **lists)
+        if categories_from:
+            definition.fields.set_categories(name=name, terms=DataSourceDefinition(source=categories_from).get_data())
+        elif categories_as_boolean:
+            definition.fields.set_categories(name=name, as_bool=True)
+        if changed or categories_from or categories_as_boolean:
+            definition.save(path=file)
+        return shown_field(definition.fields.found(name=name), named=named, matching=matching)
+
+    terminal.run(step, as_json=as_json, render=lambda shown: field_text(shown, named=named or matching is not None))
+
+
+def field_text(shown: Shown, *, named: bool) -> str:
+    """A field for a person: what it declares, a line each, and its categories, counted or named."""
+    field, limits = shown.field, shown.field.constraints
+    categories: Any = shown.categories
+    if named and shown.categories:
+        categories = f"{shown.categories}: {', '.join(str(c.name) for c in limits.category) or 'none matching'}"
+    cited = f"{field.termList.source} {field.termList.version}" if field.termList else None
+    lines = [
+        ("type", field.dtype),
+        ("title", field.title),
+        ("description", field.description),
+        ("currency", field.currency),
+        ("required", "yes" if limits and limits.required else None),
+        ("term list", cited),
+        ("categories", categories or None),
+        ("reads by", policy_text(field) or None),
+    ]
+    return "\n".join([field.name, *(f"  {name}: {value}" for name, value in lines if value is not None)])

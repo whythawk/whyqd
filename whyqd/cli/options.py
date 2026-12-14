@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: BSD-3-Clause
+"""The options several commands share, and the term lists and correspondences a command is given."""
+
+from __future__ import annotations
+
+import functools
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, ClassVar
+
+import click
+
+from whyqd.config.patterns import PythonPatterns
+from whyqd.config.settings import settings
+from whyqd.core.correspondence import CorrespondenceDefinition
+from whyqd.core.termlist import TermListDefinition
+from whyqd.parsers.correspondence import CorrespondenceParser
+from whyqd.parsers.termlist import TermListParser
+
+AS_JSON = click.option("--json", "as_json", is_flag=True, help="Print the result as JSON, for a program to read.")
+REPLACE = click.option("--replace", is_flag=True, help="Write over a file already there.")
+OUTPUT = click.option(
+    "--output", type=click.Path(dir_okay=False, path_type=Path), help="The file to write, exactly as named."
+)
+SAVED = click.Path(exists=True, dir_okay=False, path_type=Path)
+LIST_HELP = " Give the option once for each."
+LIMIT = click.option(
+    "--limit", type=click.IntRange(min=1), default=settings.REPORT_PLACES, show_default=True, help="The most to show."
+)
+MATCHING = click.option("--matching", metavar="TEXT", help="Show only those holding this text, in any case.")
+
+
+def holds(text: str | None, *within: Any) -> bool:
+    """Whether any of `within` holds `text`, in any case; every one does where no text is asked for."""
+    return text is None or any(text.casefold() in str(value).casefold() for value in within if value is not None)
+
+
+class Citing:
+    """The term lists and correspondences a command is given, for the definitions it loads that cite them.
+
+    Parameters:
+      paths: Each one's saved file, its kind told by its name's ending.
+      fetch: Whether to fetch one neither given nor held.
+    """
+
+    KINDS: ClassVar[dict[str, tuple[str, type]]] = {
+        f".{TermListParser.SUFFIX}": ("term_lists", TermListDefinition),
+        f".{CorrespondenceParser.SUFFIX}": ("correspondences", CorrespondenceDefinition),
+    }
+
+    def __init__(self, *, paths: tuple[Path, ...], fetch: bool) -> None:
+        self.paths, self.fetch = paths, fetch
+
+    def every(self) -> dict[str, Any]:
+        """Each kind given, as a crosswalk's or a transform's definition takes them.
+
+        Raises:
+          ValueError: For a file that is neither, by its ending.
+        """
+        given: dict[str, Any] = {"term_lists": [], "correspondences": [], "fetch": self.fetch}
+        for path in self.paths:
+            if path.suffix not in self.KINDS:
+                raise ValueError(
+                    f"`{path.name}` is neither a term list nor a correspondence, whose files end "
+                    f"{' and '.join(f'`{ending}`' for ending in self.KINDS)}. Give one saved so. [whyqd:cited-kind]"
+                )
+            slot, kind = self.KINDS[path.suffix]
+            given[slot].append(kind(source=path))
+        return given
+
+    def lists(self, *also: TermListDefinition) -> dict[str, Any]:
+        """The term lists given, with any in `also`, as a schema's definition takes them."""
+        given = self.every()
+        return {"term_lists": [*given["term_lists"], *also], "fetch": self.fetch}
+
+
+def citing(command: Callable) -> Callable:
+    """Give a command, as `cites`, the term lists and correspondences its definitions may cite."""
+
+    @functools.wraps(command)
+    def called(*args: Any, cited: tuple[Path, ...], fetch: bool, **given: Any) -> Any:
+        return command(*args, cites=Citing(paths=cited, fetch=fetch), **given)
+
+    called = click.option(
+        "--fetch", is_flag=True, help="Fetch a term list or correspondence cited, where it is neither given nor held."
+    )(called)
+    return click.option(
+        "--cited",
+        type=SAVED,
+        multiple=True,
+        help="A saved term list or correspondence a definition here cites, where the folder `WHYQD_HELD` names does "
+        "not hold it." + LIST_HELP,
+    )(called)
+
+
+def kebab(name: str) -> str:
+    """A setting's name as an option writes it: `skipRows` is `skip-rows`."""
+    return PythonPatterns.CAMEL_BREAK.sub("-", name).lower()
+
+
+DATA = click.option(
+    "--data", type=SAVED, help="The saved data source the crosswalk runs on, to check its rows, and to find them by."
+)
+REQUIRED_OUTPUT = click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    required=True,
+    help="The file to write, exactly as named.",
+)
