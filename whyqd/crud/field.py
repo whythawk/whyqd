@@ -97,10 +97,18 @@ class CRUDField(CRUDBase[FieldModel]):
         Returns:
           A ConstraintsModel or None.
         """
+        return self.found(name=name).constraints
+
+    def found(self, *, name: str | UUID) -> FieldModel:
+        """A field already in the schema, by its name or UUID.
+
+        Raises:
+          ValueError: If the schema has no such field.
+        """
         field = self.get(name=name)
         if not field:
             raise ValueError(f"No field `{name}` is in the schema. Correct the name. [whyqd:term-missing]")
-        return field.constraints
+        return field
 
     def set_constraints(self, *, name: str | UUID, constraints: dict | None) -> None:
         """Set the constraint parameters for a specific field to define this schema, called by a unique
@@ -144,7 +152,7 @@ class CRUDField(CRUDBase[FieldModel]):
         """
         import polars as pl
 
-        field = self.get(name=name)
+        field = self.found(name=name)
         if field.termList:
             raise ValueError(
                 f"Field `{name}` takes its categories from term list `{field.termList.source}`, so none are set here. "
@@ -184,7 +192,7 @@ class CRUDField(CRUDBase[FieldModel]):
         """
         import polars as pl
 
-        field = self.get(name=name)
+        field = self.found(name=name)
         if isinstance(terms, pl.DataFrame):
             column = terms[name]
         else:
@@ -221,8 +229,7 @@ class CRUDField(CRUDBase[FieldModel]):
             field_categories = constraints.category if constraints else None
             if not field_categories:
                 raise ValueError(
-                    f"Field `{name}` has no categories. Set them with `set_categories` first. "
-                    "[whyqd:field-no-categories]"
+                    f"Field `{name}` has no categories. Set them in its schema first. [whyqd:field-no-categories]"
                 )
             return next((f for f in field_categories if category in (f.name, f.uuid.hex, f.iri, f.code)), None)
         return None

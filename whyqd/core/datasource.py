@@ -5,7 +5,16 @@ from pathlib import Path
 from pydantic import Json
 
 from whyqd.dtypes import ChecksumContent, MimeType
-from whyqd.models import DataSourceModel, CitationModel, DialectModel, ReportModel
+from whyqd.models import (
+    CitationModel,
+    DataSourceModel,
+    DialectModel,
+    LayoutModel,
+    ReportModel,
+    ShownModel,
+    ShownRowModel,
+    SpanModel,
+)
 from whyqd.core.base import BaseDefinition
 
 if TYPE_CHECKING:
@@ -59,6 +68,7 @@ class DataSourceDefinition(BaseDefinition):
     def __init__(self, *, source: Path | str | DataSourceModel | None = None) -> None:
         super().__init__(model_name="data")
         self.data = None
+        self.layouts = None
         self.set(schema=source)
 
     @property
@@ -85,21 +95,154 @@ class DataSourceDefinition(BaseDefinition):
           schema: A dictionary conforming to the DataSourceModel.
         """
         if schema:
+            self.layouts = None
             self.model = self.definitions.build(kind=DataSourceModel, source=schema, model=self.model)
 
-    def get_data(self, *, refresh: bool = False) -> pl.DataFrame | None:
+    def get_data(self, *, refresh: bool = False, sheet: str | None = None) -> pl.DataFrame | None:
         """Get the data source's table as a Polars dataframe, every cell its text, keyed by `__row__`
         (`.to_pandas()` for pandas, with the `pandas` extra).
 
         Parameters:
           refresh: Force an update of the dataframe if there have been attribute changes.
+          sheet: The sheet to get, where the data source is a workbook of several.
+
+        Raises:
+          ValueError: For a workbook of several sheets with none named, or a sheet it does not have.
 
         Returns:
           A dataframe, or none.
         """
-        if self.model and (refresh or self.data is None or self.data.is_empty()):
-            self.data = self.reader.get(source=self.model)
+        if not self.model:
+            return self.data
+        model = self.one(sheet=sheet)
+        if isinstance(self.model, list):
+            return self.reader.get(source=model)
+        if refresh or self.data is None or self.data.is_empty():
+            self.data = self.reader.get(source=model)
         return self.data
+
+    def one(self, *, sheet: str | None = None) -> DataSourceModel:
+        """The data source, or the one of a workbook's several that reads `sheet`.
+
+        Raises:
+          ValueError: Where there is none, several and no sheet named, or no such sheet; the last two list the sheets.
+        """
+        if not self.model:
+            raise ValueError("This data source is empty. Derive it first. [whyqd:definition-empty]")
+        models = self.model if isinstance(self.model, list) else [self.model]
+        by_sheet = {m.dialect.sheet if m.dialect else m.sheet_name: m for m in models}
+        if sheet is None and len(models) == 1:
+            return models[0]
+        if sheet in by_sheet:
+            return by_sheet[sheet]
+        path = Path(models[0].path).name
+        if None in by_sheet:
+            raise ValueError(f"`{path}` has no sheets. Leave `sheet` out. [whyqd:sheet-unknown]")
+        named = f"`{'`, `'.join(by_sheet)}`"
+        if sheet is None:
+            raise ValueError(f"`{path}` has {len(models)} sheets: {named}. Name one as `sheet`. [whyqd:sheet-several]")
+        raise ValueError(f"`{path}` has no sheet `{sheet}`. Its sheets are {named}. [whyqd:sheet-unknown]")
+
+    def layout(self) -> list[LayoutModel]:
+        """What can be addressed in the data source, one layout a sheet: the sheet, its header, and its rows and
+        columns as the file and as whyqd number them, to compare with another application showing the same file.
+
+        Examples:
+          ```python
+          datasource.derive_model(source="rates.xlsx", mimetype="xlsx", dialect={"skipRows": 3})
+          layout = datasource.layout()[0]
+          str(layout.rows), str(layout.keys), str(layout.letters)  # ("5:268", "0:263", "A:BL")
+          ```
+        """
+        if self.layouts is None:
+            models = self.model if isinstance(self.model, list) else [self.one()]
+            self.layouts = [self.reader.get_layout(source=m) for m in models]
+        return self.layouts
+
+    def row_keys(self, *, rows: str, sheet: str | None = None) -> list[int]:
+        """The row keys of rows named as the file numbers them, for a crosswalk step such as `DELETE_ROWS`.
+
+        Parameters:
+          rows: Rows as a spreadsheet numbers and writes them, from 1, both ends of a range included: `1:15,145:181`.
+            A text file's are its lines.
+          sheet: The sheet, where the data source is a workbook of several.
+
+        Raises:
+          ValueError: For anything but rows, or a row the table does not hold, its header's among them.
+
+        Examples:
+          ```python
+          keys = datasource.row_keys(rows="1:15,145:181")
+          crosswalk.actions.add(term=f"DELETE_ROWS < {keys}")
+          ```
+        """
+        _, places, place = self.reader.placed_table(source=self.one(sheet=sheet))
+        return self.reader.tables.address.keys(rows=rows, places=places, place=place)
+
+    def column_names(self, *, letters: str, sheet: str | None = None) -> list[str]:
+        """The names of columns given by their letters, for a crosswalk step.
+
+        Parameters:
+          letters: Columns as a spreadsheet writes them, both ends of a range included: `E:BL`, or `A,C:F`.
+          sheet: The sheet, where the data source is a workbook of several.
+
+        Raises:
+          ValueError: For anything but letters, or a column the table does not have.
+
+        Examples:
+          ```python
+          years = datasource.column_names(letters="E:BL")
+          crosswalk.actions.add(term=f"PIVOT_LONGER > ['year', 'values'] < {years}")
+          ```
+        """
+        names = [c.name for c in self.one(sheet=sheet).columns]
+        return self.reader.tables.address.columns(letters=letters, names=names)
+
+    def show(
+        self,
+        *,
+        rows: str | None = None,
+        keys: str | None = None,
+        letters: str | None = None,
+        sheet: str | None = None,
+    ) -> ShownModel:
+        """Rows of the data source as whyqd reads them, each with both its numbers, to check against another
+        application showing the same file.
+
+        Parameters:
+          rows: Rows as the file numbers them, from 1: `5:8,12`. Give this or `keys`.
+          keys: Rows as a crosswalk step numbers them, from 0 after the header: `3:6`.
+          letters: The columns to show, by their letters: `A:D`. By default, every one.
+          sheet: The sheet, where the data source is a workbook of several.
+
+        Raises:
+          ValueError: Unless exactly one of `rows` and `keys` is given, or for a row or column the table does not have.
+        """
+        if (rows is None) == (keys is None):
+            raise ValueError(
+                "Name the rows to show once: as the file numbers them, in `rows`, or as a step does, in `keys`. "
+                "[whyqd:rows-numbering]"
+            )
+        source = self.one(sheet=sheet)
+        table, places, place = self.reader.placed_table(source=source)
+        address = self.reader.tables.address
+        if keys is None:
+            chosen = address.keys(rows=rows, places=places, place=place)
+        else:
+            chosen = address.checked(keys=keys, height=table.height)
+        every = [c.name for c in source.columns]
+        names = every if letters is None else address.columns(letters=letters, names=every)
+        held, cells = places[chosen], table.select(names)[chosen]
+        return ShownModel(
+            name=source.name,
+            place=place,
+            letters=[address.letters(column=every.index(name)) for name in names],
+            columns=names,
+            rows=[
+                ShownRowModel(rows=SpanModel(first=first, last=last), key=key, cells=list(row))
+                for key, (first, last), row in zip(chosen, held.iter_rows(), cells.iter_rows(), strict=True)
+            ],
+        )
 
     def derive_model(
         self,
@@ -127,7 +270,7 @@ class DataSourceDefinition(BaseDefinition):
         Returns:
           The data source, or one a sheet of a workbook.
         """
-        self.model, table = self.reader.derive_data_model(
+        self.model, table, self.layouts = self.reader.derive_data_model(
             source=source, mimetype=mimetype, dialect=dialect, names=names, **settings
         )
         # Held so the first `get_data` need not read the file again
@@ -269,6 +412,7 @@ class DataSourceDefinition(BaseDefinition):
         created_by: str | None = None,
         hide_uuid: bool = False,
         format: str | None = None,
+        path: Path | str | None = None,
     ) -> bool:
         """Save model as a json file.
 
@@ -279,15 +423,25 @@ class DataSourceDefinition(BaseDefinition):
           hide_uuid:  Hide all UUIDs in the nested JSON output.
           format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
                   Defaults to the current one.
+          path: The file to write, exactly as named, in place of `directory` and `filename`; for one sheet alone.
+
+        Raises:
+          ValueError: For a `path` and a workbook of several sheets, each of which is a file of its own.
 
         Returns:
           Boolean True if saved.
         """
-        if not isinstance(self.model, list):
+        if path is not None or not isinstance(self.model, list):
+            model = self.one()
             if not filename:
-                filename = "".join(self.model.name.split(".")[:-1] + [f".{self.model_name}"])
+                filename = "".join(model.name.split(".")[:-1] + [f".{self.model_name}"])
             return super().save(
-                directory=directory, filename=filename, created_by=created_by, hide_uuid=hide_uuid, format=format
+                directory=directory,
+                filename=filename,
+                created_by=created_by,
+                hide_uuid=hide_uuid,
+                format=format,
+                path=path,
             )
         directory = self.definitions.directory(directory)
         stem = filename.removesuffix(f".{self.model_name}") if filename else None

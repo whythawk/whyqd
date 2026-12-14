@@ -266,12 +266,13 @@ class DiagnosisParser:
                 )
             )
         empty = [i for i, c in enumerate(grid.columns) if grid.height and grid[c].null_count() == grid.height]
+        lettered = [self.tables.address.letters(column=i) for i in empty]
         if empty:
             findings.append(
                 self.fact(
                     code="blank-columns",
-                    message=f"Column{'s' if len(empty) > 1 else ''} {FindingModel.listed(empty)} {self.are(empty)} blank, "
-                    "counted from 0.",
+                    message=f"Column{'s' if len(empty) > 1 else ''} {FindingModel.listed(lettered)} {self.are(empty)} "
+                    "blank.",
                     columns=empty[: settings.REPORT_PLACES],
                 )
             )

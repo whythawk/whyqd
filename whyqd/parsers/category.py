@@ -44,8 +44,8 @@ class CategoryParser(SchemaPairParser):
         # Get category terms from the field if the action.structure requires it
         if action.structure and (not source.constraints or not source.constraints.category):
             raise ValueError(
-                f"Field `{source.name}` has no categories, so `{action.name}` cannot read its terms. Set them with "
-                "`set_categories` first. [whyqd:field-no-categories]"
+                f"Field `{source.name}` has no categories, so `{action.name}` cannot read its terms. Set them in "
+                "its schema first. [whyqd:field-no-categories]"
             )
         if terms.source_category:
             if action.structure:
