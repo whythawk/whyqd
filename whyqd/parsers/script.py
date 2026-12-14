@@ -102,11 +102,19 @@ class ScriptParser:
           parser.sourced(script="UNITE > 'postcode' < ', '", names=["Street", "Code"])
           # "UNITE > 'postcode' < ', '::['Street', 'Code']"
           ```
+
+        Raises:
+          ValueError: If the script already lists what it reads.
         """
         quoted = [f"{self.QUOTE}{name}{self.QUOTE}" for name in names] if names is not None else rows
         listed = f"{self.OPEN}{f'{self.TERMS} '.join(str(term) for term in quoted)}{self.CLOSE}"
-        # A quoted name may hold the grammar's own mark, so only what is outside quotes says whether a source is begun
-        begun = self.SOURCE in "".join(script.split(self.QUOTE)[::2])
+        # A quoted name may hold the grammar's own marks, so only what is outside quotes says how far a source is written
+        _, begun, written = "".join(script.split(self.QUOTE)[::2]).partition(self.SOURCE)
+        if self.OPEN in written:
+            raise ValueError(
+                f"The step already lists what it reads, after `{self.SOURCE}`. Name it once: there, or apart from the "
+                "step. [whyqd:step-reads]"
+            )
         return f"{script.strip()}{self.PARAMETER if begun else f' {self.SOURCE} '}{listed}"
 
     def get_action_name(self, *, script: str) -> str:

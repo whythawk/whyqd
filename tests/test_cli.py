@@ -298,6 +298,23 @@ class TestSchema:
         assert again["code"] == "output-exists"
         run("schema", "field", basildon, "LiabStart", "--output", "d.schema", code=2)
 
+    def test_a_lists_items_have_a_type(self, folder):
+        written("Name,One,Two\na,1,2.5\nb,,3\n")
+        fields = [{"name": "amounts", "type": "number"}]
+        written(json.dumps({"name": "d", "fields": fields}), "d.json")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        for field in ("One", "Two"):
+            run("schema", "field", "source.schema", field, "--type", "number")
+        shown = run(
+            "schema", "field", "d.json", "amounts", "--type", "list", "--item-type", "number", "--currency", "GBP"
+        )
+        assert "items: number" in shown.stdout
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run("crosswalk", "add", "a.crosswalk", "COLLATE > 'amounts' < ['One', 'Two']")
+        run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
+        assert pl.read_parquet("a.parquet")["amounts"].to_list() == [[1.0, 2.5], [None, 3.0]]
+
     def test_declares_what_the_library_declares(self, basildon):
         run("schema", "field", basildon, "LiabStart", "--type", "date", "--format", "M/d/yy", "--year-start", 1950)
         run("schema", "field", basildon, "MandRlf", "--type", "number", "--group-char", ",", "--currency-mark", "£")
@@ -426,6 +443,14 @@ class TestCrosswalkSteps:
             assert told("crosswalk", "add", people, "DELETE_ROWS", *given, code=1)["error"]["code"] == "step-reads"
         header = told("crosswalk", "add", people, "DELETE_ROWS", "--rows", 3, "--data", "source.data", code=1)
         assert header["error"]["code"] == "rows-absent"
+
+    def test_what_a_step_reads_is_named_once(self, people):
+        for step, given in (
+            ("PIVOT_LONGER > ['kind', 'amount'] < ['Amount', 'Odd, name']", ("--columns", "B:C")),
+            ("DELETE_ROWS < [0]", ("--rows", 4)),
+        ):
+            refused = told("crosswalk", "add", people, step, *given, "--data", "source.data", code=1)["error"]
+            assert refused["code"] == "step-reads" and "once" in refused["message"]
 
     def test_columns_by_their_letters(self, people):
         run("crosswalk", "add", people, "UNITE > 'kind' < ', '", "--columns", "A,C", "--data", "source.data")
