@@ -461,7 +461,7 @@ def crosswalk_actions(name: str | None, as_json: bool) -> None:
             width = max(len(entry.name) for entry in entries)
             return "\n".join(f"{entry.name.ljust(width)}  {entry.description}" for entry in entries)
         (entry,) = entries
-        parts = [entry.name, f"  {entry.description}", "", "Written as:", *(f"  {t}" for t in entry.templates)]
-        return "\n".join([*parts, "", "For example:", *(f"  {e}" for e in entry.examples)])
+        parts = [entry.name, f"  {entry.description}", "", "Script template:", *(f"  {t}" for t in entry.templates)]
+        return "\n".join([*parts, "", "Examples:", *(f"  {e}" for e in entry.examples)])
 
     terminal.run(call, as_json=as_json, render=render)

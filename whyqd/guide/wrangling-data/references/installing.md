@@ -4,9 +4,11 @@ You do not need to install the guide. How an agent reads it depends on the agent
 
 ## Any agent that can run commands
 
-Tell it to start with the guide:
+Tell it to read the guide before it does anything else:
 
-> Use the whyqd command line, and start with `whyqd guide`.
+> Use the whyqd command line. Read `whyqd guide` first, before you open any file.
+
+Include the second half. An agent may otherwise open your data in the same command that prints the guide, before it has read that it should not.
 
 The guide and each of its topics print on demand.
 
@@ -32,7 +34,7 @@ Keep the folder's name: the format requires it to match the guide's `name`.
 
 Add one line to the instructions your agent reads for the project:
 
-> To restructure a table or a spreadsheet, start with `whyqd guide`.
+> To restructure a table or a spreadsheet, read `whyqd guide` first, before you open any file.
 
 ## What the guide cannot prevent
 

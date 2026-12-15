@@ -27,14 +27,43 @@ class Filled(BaseModel):
     filled: int = Field(..., description="How many rows have a value. For a list, at least one item.")
 
 
+class Warned(BaseModel):
+    """One kind of warning a transform has, and where, without the values of its cells."""
+
+    code: str = Field(..., description="The warning's code, which names its documentation page.")
+    fields: list[str] = Field(..., description="The schema fields with this warning.")
+    cells: int = Field(0, description="How many cells have it, over all of them.")
+
+    @classmethod
+    def of(cls, report: ReportModel) -> list[Warned]:
+        """A report's findings, a code at a time."""
+        alike: dict[str, list[FindingModel]] = {}
+        for finding in report.findings:
+            alike.setdefault(finding.code, []).append(finding)
+        return [
+            cls(
+                code=code,
+                fields=list(dict.fromkeys(f.field for f in found if f.field)),
+                cells=sum(f.count or 0 for f in found),
+            )
+            for code, found in sorted(alike.items())
+        ]
+
+    def line(self) -> str:
+        """The warning on a line, naming the first few of many fields."""
+        many = f"{len(self.fields)} field{'s' if len(self.fields) != 1 else ''}"
+        cells = f", {self.cells} cell{'s' if self.cells != 1 else ''}" if self.cells else ""
+        named = FindingModel.listed([f"`{field}`" for field in self.fields], limit=terminal.ALIKE)
+        return f"Warning: `{self.code}` in {many}{cells}: {named}."
+
+
 class Ran(BaseModel):
-    """What a transform built, and the files written."""
+    """What a transform produced, and the files saved."""
 
     rows: int = Field(..., description="The output's rows.")
     columns: int = Field(..., description="The output's columns.")
     fields: list[Filled] = Field(..., description="Each field in the output, in order.")
-    checks: int = Field(..., description="How many warnings the transform has, which `transform diagnose` lists.")
-    codes: list[str] = Field([], description="The code of each kind of warning, which names its documentation page.")
+    warnings: list[Warned] = Field([], description="Each kind of warning, which `transform diagnose` describes.")
     written: list[str] = Field(
         ..., description="Each file saved: the output, its transform definition, and any others."
     )
@@ -52,7 +81,7 @@ class PreviewedAction(BaseModel):
 
 
 class Previewed(BaseModel):
-    """A run on the first rows, step by step."""
+    """A transform of the first rows, action by action."""
 
     actions: list[PreviewedAction] = Field(..., description="Each action that ran.")
     conformed: list[dict[str, Any]] | None = Field(
@@ -148,18 +177,17 @@ def transform_run(
             rows=definition.data.height,
             columns=definition.data.width,
             fields=filled(definition),
-            checks=len(definition.report.findings),
-            codes=sorted({finding.code for finding in definition.report.findings}),
+            warnings=Warned.of(definition.report),
             written=[str(output), str(record), *beside],
         )
 
     def render(ran: Ran) -> str:
         rows = [[f.field, f.type, f.filled] for f in ran.fields]
         lines = [f"{ran.rows} rows, {ran.columns} columns.", terminal.table(["Field", "Type", "Rows filled"], rows)]
-        if ran.checks:
-            found = ", ".join(ran.codes)
+        if ran.warnings:
+            lines += [warned.line() for warned in ran.warnings]
             lines.append(
-                f"{ran.checks} to check ({found}): `whyqd transform diagnose {crosswalk_file} {data}` lists them."
+                f"`whyqd transform diagnose {crosswalk_file} {data}` describes each, and prints cells of the data."
             )
         return "\n".join([*lines, *(f"Wrote {path}." for path in ran.written)])
 
