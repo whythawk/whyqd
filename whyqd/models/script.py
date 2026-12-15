@@ -43,7 +43,7 @@ class MorphScriptModel(BaseModel):
     action: MorphActionModel = Field(..., description="The morph's settings.")
     destination: Optional[list[FieldModel]] = Field(None, description="The fields it writes.")
     source: Optional[list[FieldModel]] = Field(None, description="The fields it reads.")
-    rows: Optional[list[int]] = Field(None, description="The rows it names, by row key.")
+    rows: Optional[list[int]] = Field(None, description="The rows it names, by row index.")
     source_param: Optional[str] = Field(None, description="The parameter before its source list.")
     destination_param: Optional[str] = Field(None, description="The parameter before its destination list.")
 
@@ -70,4 +70,4 @@ class CategoryScriptModel(BaseModel):
     category: Optional[CategoryModel] = Field(None, description="The destination's term it assigns.")
     assigned: Optional[list[CategoryModel]] = Field(None, description="The source's terms assigned to it.")
     unassigned: Optional[list[CategoryModel]] = Field(None, description="The source's terms left.")
-    rows: Optional[list[int]] = Field(None, description="The header rows a pivot reads its terms from, by row key.")
+    rows: Optional[list[int]] = Field(None, description="The header rows a pivot reads its terms from, by row index.")

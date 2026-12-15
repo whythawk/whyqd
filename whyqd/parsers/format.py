@@ -348,8 +348,8 @@ class FormatParser:
         return self.checksum(value=value, content=ChecksumContent.DEFINITION)
 
     def drop_listed_terms(self, value):
-        """Leave out the categories of a field citing a term list, which come from the list as the schema loads, so a
-        saved definition says the list once, by its citation; its default keeps only its identity and name, by which
+        """Leave out the categories of a field referencing a term list, which come from the list as the schema loads, so
+        a saved definition says the list once, by its reference; its default keeps only its identity and name, by which
         the list's term is found again."""
 
         def drop(field: dict) -> dict:

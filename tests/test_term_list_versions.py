@@ -38,7 +38,7 @@ def data_source():
 
 def crosswalk(edam_list, actions: list[str], so=None, **defaults) -> qd.CrosswalkDefinition:
     """The example's crosswalk onto fields citing one EDAM version, and SO where given; `defaults` by field."""
-    cited = edam_list.cite().model_dump(exclude_none=True)
+    cited = edam_list.reference().model_dump(exclude_none=True)
     fields = [{"name": "track", "type": "string"}]
     fields += [
         {"name": name, "type": "string", "termList": cited}
@@ -47,7 +47,9 @@ def crosswalk(edam_list, actions: list[str], so=None, **defaults) -> qd.Crosswal
     ]
     lists = [edam_list]
     if so is not None:
-        fields.append({"name": "track_feature", "type": "string", "termList": so.cite().model_dump(exclude_none=True)})
+        fields.append(
+            {"name": "track_feature", "type": "string", "termList": so.reference().model_dump(exclude_none=True)}
+        )
         lists.append(so)
     source = qd.SchemaDefinition()
     source.derive_model(data=data_source())

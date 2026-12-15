@@ -9,7 +9,7 @@ from whyqd.models import (
     CitationModel,
     DataSourceModel,
     DialectModel,
-    LayoutModel,
+    DataStructureModel,
     ReportModel,
     ShownModel,
     ShownRowModel,
@@ -68,7 +68,7 @@ class DataSourceDefinition(BaseDefinition):
     def __init__(self, *, source: Path | str | DataSourceModel | None = None) -> None:
         super().__init__(model_name="data")
         self.data = None
-        self.layouts = None
+        self.structures = None
         self.set(schema=source)
 
     @property
@@ -95,7 +95,7 @@ class DataSourceDefinition(BaseDefinition):
           schema: A dictionary conforming to the DataSourceModel.
         """
         if schema:
-            self.layouts = None
+            self.structures = None
             self.model = self.definitions.build(kind=DataSourceModel, source=schema, model=self.model)
 
     def get_data(self, *, refresh: bool = False, sheet: str | None = None) -> pl.DataFrame | None:
@@ -143,24 +143,24 @@ class DataSourceDefinition(BaseDefinition):
             raise ValueError(f"`{path}` has {len(models)} sheets: {named}. Name one as `sheet`. [whyqd:sheet-several]")
         raise ValueError(f"`{path}` has no sheet `{sheet}`. Its sheets are {named}. [whyqd:sheet-unknown]")
 
-    def layout(self) -> list[LayoutModel]:
-        """What can be addressed in the data source, one layout a sheet: the sheet, its header, and its rows and
+    def structure(self) -> list[DataStructureModel]:
+        """The structure of the source data, one for each sheet: the sheet, its header, and its rows and
         columns as the file and as whyqd number them, to compare with another application showing the same file.
 
         Examples:
           ```python
           datasource.derive_model(source="rates.xlsx", mimetype="xlsx", dialect={"skipRows": 3})
-          layout = datasource.layout()[0]
-          str(layout.rows), str(layout.keys), str(layout.letters)  # ("5:268", "0:263", "A:BL")
+          structure = datasource.structure()[0]
+          str(structure.rows), str(structure.index), str(structure.letters)  # ("5:268", "0:263", "A:BL")
           ```
         """
-        if self.layouts is None:
+        if self.structures is None:
             models = self.model if isinstance(self.model, list) else [self.one()]
-            self.layouts = [self.reader.get_layout(source=m) for m in models]
-        return self.layouts
+            self.structures = [self.reader.get_structure(source=m) for m in models]
+        return self.structures
 
-    def row_keys(self, *, rows: str, sheet: str | None = None) -> list[int]:
-        """The row keys of rows named as the file numbers them, for a crosswalk action such as `DELETE_ROWS`.
+    def row_index(self, *, rows: str, sheet: str | None = None) -> list[int]:
+        """The row indexes of rows named as the file numbers them, for a crosswalk action such as `DELETE_ROWS`.
 
         Parameters:
           rows: Rows as a spreadsheet numbers and writes them, from 1, both ends of a range included: `1:15,145:181`.
@@ -172,12 +172,12 @@ class DataSourceDefinition(BaseDefinition):
 
         Examples:
           ```python
-          keys = datasource.row_keys(rows="1:15,145:181")
-          crosswalk.actions.add(term=f"DELETE_ROWS < {keys}")
+          indexes = datasource.row_index(rows="1:15,145:181")
+          crosswalk.actions.add(term=f"DELETE_ROWS < {indexes}")
           ```
         """
         _, places, place = self.reader.placed_table(source=self.one(sheet=sheet))
-        return self.reader.tables.address.keys(rows=rows, places=places, place=place)
+        return self.reader.tables.address.row_index(rows=rows, places=places, place=place)
 
     def column_names(self, *, letters: str, sheet: str | None = None) -> list[str]:
         """The names of columns given by their letters, for a crosswalk action.
@@ -202,7 +202,7 @@ class DataSourceDefinition(BaseDefinition):
         self,
         *,
         rows: str | None = None,
-        keys: str | None = None,
+        index: str | None = None,
         letters: str | None = None,
         sheet: str | None = None,
     ) -> ShownModel:
@@ -210,26 +210,26 @@ class DataSourceDefinition(BaseDefinition):
         application showing the same file.
 
         Parameters:
-          rows: Rows as the file numbers them, from 1: `5:8,12`. Give this or `keys`.
-          keys: Rows as a crosswalk action numbers them, from 0 after the header: `3:6`.
+          rows: Rows as the file numbers them, from 1: `5:8,12`. Give this or `index`.
+          index: Rows as a crosswalk action numbers them, from 0 after the header: `3:6`.
           letters: The columns to show, by their letters: `A:D`. By default, every one.
           sheet: The sheet, where the data source is a workbook of several.
 
         Raises:
-          ValueError: Unless exactly one of `rows` and `keys` is given, or for a row or column the table does not have.
+          ValueError: Unless exactly one of `rows` and `index` is given, or for a row or column the table does not have.
         """
-        if (rows is None) == (keys is None):
+        if (rows is None) == (index is None):
             raise ValueError(
-                "Name the rows to show once: as the file numbers them, in `rows`, or as an action does, in `keys`. "
+                "Name the rows to show once: as the file numbers them, in `rows`, or as an action does, in `index`. "
                 "[whyqd:rows-numbering]"
             )
         source = self.one(sheet=sheet)
         table, places, place = self.reader.placed_table(source=source)
         address = self.reader.tables.address
-        if keys is None:
-            chosen = address.keys(rows=rows, places=places, place=place)
+        if index is None:
+            chosen = address.row_index(rows=rows, places=places, place=place)
         else:
-            chosen = address.checked(keys=keys, height=table.height)
+            chosen = address.checked(index=index, height=table.height)
         every = [c.name for c in source.columns]
         names = every if letters is None else address.columns(letters=letters, names=every)
         held, cells = places[chosen], table.select(names)[chosen]
@@ -239,7 +239,7 @@ class DataSourceDefinition(BaseDefinition):
             letters=[address.letters(column=every.index(name)) for name in names],
             columns=names,
             rows=[
-                ShownRowModel(rows=SpanModel(first=first, last=last), key=key, cells=list(row))
+                ShownRowModel(rows=SpanModel(first=first, last=last), index=key, cells=list(row))
                 for key, (first, last), row in zip(chosen, held.iter_rows(), cells.iter_rows(), strict=True)
             ],
         )
@@ -272,7 +272,7 @@ class DataSourceDefinition(BaseDefinition):
         Returns:
           The data source, or one a sheet of a workbook.
         """
-        self.model, table, self.layouts = self.reader.derive_data_model(
+        self.model, table, self.structures = self.reader.derive_data_model(
             source=source, mimetype=mimetype, dialect=dialect, names=names, sheet=sheet, **settings
         )
         # Held so the first `get_data` need not read the file again

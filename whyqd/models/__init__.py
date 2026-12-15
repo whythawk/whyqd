@@ -10,7 +10,7 @@ from .dialect import DialectModel
 from .profile import ProfileModel
 from .report import CrosswalkReportModel, FindingModel, ProposalModel, ReportModel, SettingModel
 from .preview import PreviewModel, PreviewActionModel
-from .address import LayoutModel, LettersModel, ShownModel, ShownRowModel, SpanModel
+from .address import DataStructureModel, LettersModel, ShownModel, ShownRowModel, SpanModel
 from .policy import NumberFormatModel, PolicyModel, RulesModel
 from .column import ColumnModel
 from .actionscript import ActionScriptModel

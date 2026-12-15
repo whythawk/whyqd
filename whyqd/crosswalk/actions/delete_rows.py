@@ -11,8 +11,8 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """Each `int` is a row key, which never changes, so a later action names the same rows. After `PIVOT_LONGER`, a key
-    names every row its source row became."""
+    """Each `int` is a row index, which never changes, so a later action names the same rows. After `PIVOT_LONGER`, an
+    index names every row its source row became."""
 
     templates = ("DELETE_ROWS < [int, int, int, etc.]",)
     examples = ("DELETE_ROWS < [0, 1, 2, 3]", "DELETE_ROWS < [7, 2]")
@@ -20,11 +20,11 @@ class Action(BaseMorphAction):
     def __init__(self) -> None:
         self.name = "DELETE_ROWS"
         self.title = "Delete rows"
-        self.description = "Delete the rows a list names by their row keys, in any order."
+        self.description = "Delete the rows a list names by their row indexes, in any order."
         self.structure = [MorphTerm.ROWS]
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
-        """The table without the rows whose row key the script names, a row past the table's end naming none."""
+        """The table without the rows whose row index the script names, a row past the table's end naming none."""
         import polars as pl
 
         from whyqd.sources.row_key import RowKeyParser

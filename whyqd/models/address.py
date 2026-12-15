@@ -26,7 +26,7 @@ class LettersModel(BaseModel):
         return f"{self.first}:{self.last}"
 
 
-class LayoutModel(BaseModel):
+class DataStructureModel(BaseModel):
     """What can be addressed in a file, or in one sheet of a workbook, to compare with another application showing the
     same file. Computed when asked, never stored on a definition."""
 
@@ -39,7 +39,7 @@ class LayoutModel(BaseModel):
     rows: Optional[SpanModel] = Field(
         None, description="The table's rows as the file numbers them, from 1; absent where it holds none."
     )
-    keys: Optional[SpanModel] = Field(
+    index: Optional[SpanModel] = Field(
         None, description="The same rows as a crosswalk action numbers them, from 0; absent where it holds none."
     )
     letters: Optional[LettersModel] = Field(None, description="The columns' letters, as a spreadsheet writes them.")
@@ -51,7 +51,7 @@ class ShownRowModel(BaseModel):
     """One row of a table, with both its numbers."""
 
     rows: SpanModel = Field(..., description="Where the file holds it, from 1: one row, or several for one record.")
-    key: int = Field(..., ge=0, description="Its number in a crosswalk action, from 0.")
+    index: int = Field(..., ge=0, description="Its number in a crosswalk action, from 0.")
     cells: list[Optional[str]] = Field(..., description="Each cell's text, `null` where empty.")
 
 

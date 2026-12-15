@@ -21,7 +21,7 @@ class Action(BaseCategoryAction):
         "'Mandatory']",
         "CATEGORISE > 'occupation_state'::False < 'Current Relief Type'::['Mandatory']",
     )
-    cites_correspondence = True
+    references_correspondence = True
 
     def __init__(self) -> None:
         super().__init__()

@@ -280,7 +280,7 @@ RELIEFS = qd.TermListDefinition(
         "terms": [{"iri": f"{REFERENCE['source']}/{t}", "code": t.upper(), "label": t} for t in RELIEF_TERMS],
     }
 )
-PINNED = RELIEFS.cite().model_dump(mode="json", exclude_none=True)
+PINNED = RELIEFS.reference().model_dump(mode="json", exclude_none=True)
 # Two of `Current Relief Type`'s labels mapped onto the relief list, for an action citing a correspondence
 RELIEF_LABELS = qd.CorrespondenceDefinition(
     source={
@@ -294,7 +294,7 @@ RELIEF_LABELS = qd.CorrespondenceDefinition(
         ],
     }
 )
-CITED = RELIEF_LABELS.cite().model_dump(mode="json", exclude_none=True)
+CITED = RELIEF_LABELS.reference().model_dump(mode="json", exclude_none=True)
 CITING = {"script": "CATEGORISE > 'occupation_state_reliefs' < 'Current Relief Type'", "correspondence": CITED}
 
 
@@ -302,9 +302,9 @@ CITING = {"script": "CATEGORISE > 'occupation_state_reliefs' < 'Current Relief T
 def held_reliefs(tmp_path, monkeypatch):
     """The relief list held, so a crosswalk citing it loads, and the correspondence onto it, so an action citing that
     loads too."""
-    monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(tmp_path))
-    RELIEFS.hold()
-    RELIEF_LABELS.hold()
+    monkeypatch.setattr("whyqd.parsers.reference.settings.WHYQD_STORE", str(tmp_path))
+    RELIEFS.store()
+    RELIEF_LABELS.store()
 
 
 REASON = {

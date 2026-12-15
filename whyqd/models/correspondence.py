@@ -22,7 +22,7 @@ class MappingModel(BaseModel):
     where it has one (`subjectId`, `objectId`), and by its code where its list is private (`subjectCode`, `objectCode`),
     since a code read as an identifier would be taken for a path by whoever reads the correspondence as linked data.
     **Each side is named once**, by one of the three, so a label never sits beside an identifier with a meaning only
-    some readers give it; a term's labels are in the term list the correspondence cites.
+    some readers give it; a term's labels are in the term list the correspondence references.
     """
 
     # SSSOM's value for a subject with no term in the object's list
@@ -94,7 +94,7 @@ class CorrespondenceModel(BaseModel):
     it relies on. A licence, which SSSOM requires of a set, is held in `citation`.
     """
 
-    # A wrangler's bookkeeping, left out of the checksum a citation pins, so two copies of one correspondence carry one
+    # A wrangler's bookkeeping, left out of the checksum a reference pins, so two copies of one correspondence carry one
     BOOKKEEPING: ClassVar[tuple[str, ...]] = ("uuid", "name", "version")
 
     uuid: Identifier = Field(description="Automatically generated unique identity for the correspondence.")
@@ -105,7 +105,7 @@ class CorrespondenceModel(BaseModel):
     iri: Optional[str] = Field(None, description="The correspondence's IRI, where it is published; absent if private.")
     title: Optional[Text] = Field(None, description="A human-readable name for the correspondence.")
     description: Optional[Text] = Field(None, description="What the correspondence maps, and for what.")
-    release: str = Field(..., description="The correspondence's version, which a citation names, such as `2026-04`.")
+    release: str = Field(..., description="The correspondence's version, which a reference names, such as `2026-04`.")
     subject: Optional[ReferenceModel] = Field(
         None, description="The list whose terms are mapped; absent where the subjects are a source's own labels."
     )

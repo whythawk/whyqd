@@ -97,7 +97,7 @@ class TestKnownFaults:
             source=FieldModel(name="c", type="string"),
             rows=[0, 2],
         )
-        with pytest.raises(ValueError, match=r"row key 2\b.*\[whyqd:pivot-header-null\]"):
+        with pytest.raises(ValueError, match=r"row index 2\b.*\[whyqd:pivot-header-null\]"):
             action.transform(df=df, script=script)
 
     @pytest.mark.parametrize(

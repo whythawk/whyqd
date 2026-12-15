@@ -11,13 +11,13 @@ from typing import Any, ClassVar
 import click
 from pydantic import TypeAdapter
 
-from whyqd.cli.citations import Held, Made, ShownCorrespondence, ShownList
-from whyqd.cli.crosswalks import Actions, Sound
+from whyqd.cli.references import Stored, Made, ShownCorrespondence, ShownList
+from whyqd.cli.crosswalks import Actions, Valid
 from whyqd.cli.guidance import Guide, Topic
 from whyqd.cli.schemas import Shown, Written
-from whyqd.cli.sources import Derived, Proved, Values
+from whyqd.cli.sources import Derived, ValidatedSource, Values
 from whyqd.cli.terminal import Exit, Failed, summary
-from whyqd.cli.transforms import Previewed, Ran, Reproduced
+from whyqd.cli.transforms import Previewed, Ran, ValidatedTransform
 from whyqd.models import ActionEntryModel, CrosswalkReportModel, FindingModel, ReportModel, ShownModel
 from whyqd.parsers.format import FormatParser
 
@@ -28,7 +28,7 @@ OUTPUTS: dict[tuple[str, ...], Any] = {
     ("source", "show"): ShownModel,
     ("source", "values"): Values,
     ("source", "diagnose"): list[ReportModel],
-    ("source", "validate"): Proved,
+    ("source", "validate"): ValidatedSource,
     ("schema", "derive"): Written,
     ("schema", "set"): Written,
     ("schema", "show"): list[Shown],
@@ -38,23 +38,23 @@ OUTPUTS: dict[tuple[str, ...], Any] = {
     ("crosswalk", "add"): Actions,
     ("crosswalk", "show"): Actions,
     ("crosswalk", "remove"): Actions,
-    ("crosswalk", "validate"): Sound,
+    ("crosswalk", "validate"): Valid,
     ("crosswalk", "diagnose"): CrosswalkReportModel,
     ("crosswalk", "actions"): list[ActionEntryModel],
     ("transform", "run"): Ran,
     ("transform", "diagnose"): ReportModel,
     ("transform", "preview"): Previewed,
-    ("transform", "validate"): Reproduced,
+    ("transform", "validate"): ValidatedTransform,
     ("termlist", "derive"): Made,
     ("termlist", "show"): ShownList,
     ("termlist", "changes"): list[FindingModel],
-    ("termlist", "hold"): Held,
+    ("termlist", "store"): Stored,
     ("correspondence", "derive"): Made,
     ("correspondence", "propose"): Made,
     ("correspondence", "add"): Made,
     ("correspondence", "show"): ShownCorrespondence,
-    ("correspondence", "gaps"): list[FindingModel],
-    ("correspondence", "hold"): Held,
+    ("correspondence", "diagnose"): list[FindingModel],
+    ("correspondence", "store"): Stored,
 }
 
 

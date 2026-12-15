@@ -22,7 +22,7 @@ class NetworkReached(RuntimeError):
 
 def refused(host) -> NetworkReached:
     return NetworkReached(
-        f"A test reached for `{host}`. Tests read held copies; serve a file on the loopback address where a fetch is "
+        f"A test reached for `{host}`. Tests read stored copies; serve a file on the loopback address where a fetch is "
         "the point."
     )
 

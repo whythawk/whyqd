@@ -8,7 +8,7 @@ only by a command that says so in its help.
 
 import click
 
-from whyqd.cli.citations import correspondence, termlist
+from whyqd.cli.references import correspondence, termlist
 from whyqd.cli.crosswalks import crosswalk
 from whyqd.cli.description import describe
 from whyqd.cli.guidance import guide
@@ -30,14 +30,14 @@ def whyqd() -> None:
     The steps, in order: `source derive` reads a file and says what can be addressed in it; `schema derive` makes the
     schema of what it holds, whose fields `schema field` declares; `crosswalk new` joins it to a destination schema,
     and `crosswalk add` adds its actions; `transform run` builds the output, and `transform validate`
-    proves it.
+    validates it.
 
     Every definition is a file a command names, so the same commands give the same result. Keep the data open in another
     application as you work: `source derive` gives each sheet's rows and columns as that application numbers them, for
     comparing the two.
 
-    A schema or a crosswalk that cites a term list or a correspondence needs it each time it is read: `whyqd termlist
-    --help` says how to keep a copy.
+    A schema or a crosswalk that references a term list or a correspondence needs it each time it is read: `whyqd
+    termlist --help` says how to keep a copy.
     """
 
 

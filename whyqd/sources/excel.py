@@ -111,12 +111,12 @@ class ExcelParser(Reader):
         """Each worksheet's name, in workbook order, and whether its publisher hid it.
 
         Raises:
-          ValueError: For a file that is not a sound workbook.
+          ValueError: For a file that is not a valid workbook.
         """
         return self.listed(workbook=self.opened(source=source))
 
     def opened(self, *, source: Path) -> python_calamine.CalamineWorkbook:
-        """The workbook, open for reading, an error where the file is not a sound one."""
+        """The workbook, open for reading, an error where the file is not a valid one."""
         try:
             return python_calamine.CalamineWorkbook.from_path(str(source))
         except python_calamine.CalamineError as e:

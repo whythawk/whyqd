@@ -262,4 +262,4 @@ class TestContext:
     def test_out_of_a_cited_definitions_checksum(self, cited):
         saved = json.loads(cited.get_json())
         assert saved[FormatParser.CONTEXT] == CONTEXT
-        assert type(cited)(source=saved).cite().checksum == cited.cite().checksum
+        assert type(cited)(source=saved).reference().checksum == cited.reference().checksum

@@ -45,7 +45,7 @@ class TestTutorialTermListVersion:
 
         def built(version: str, actions: list[str]) -> qd.CrosswalkDefinition:
             track, technique = SCHEMA["fields"]
-            cited = technique | {"termList": lists[version].cite().model_dump(exclude_none=True)}
+            cited = technique | {"termList": lists[version].reference().model_dump(exclude_none=True)}
             destination = qd.SchemaDefinition(source=SCHEMA | {"fields": [track, cited]}, term_lists=[lists[version]])
             crosswalk = qd.CrosswalkDefinition()
             crosswalk.set(schema_source=schema_source, schema_destination=destination)
@@ -72,15 +72,15 @@ class TestTutorialTermListVersion:
         assert dict(now.select("track", "technique").rows())["Species tree"] == f"{EDAM}/operation_0323"
 
     def test_at_a_shell(self, outputs, shell, monkeypatch):
-        # `WHYQD_HELD=held`, as the person sets it before they start, so each list is held once and found after
-        monkeypatch.setattr(settings, "WHYQD_HELD", "held")
+        # `WHYQD_STORE=held`, as the person sets it before they start, so each list is held once and found after
+        monkeypatch.setattr(settings, "WHYQD_STORE", "held")
         for version in outputs:
             shell.put(SOURCE_DIRECTORY / f"edam-{version}.owl", f"edam-{version}.owl")
         shell.put(SOURCE_DATA, "tracks.csv")
         shell.write("destination.json", [json.dumps(SCHEMA)])
         shell("""
 whyqd termlist derive edam-1.24.owl
-whyqd termlist hold edam-1.24.termlist
+whyqd termlist store edam-1.24.termlist
 whyqd schema field destination.json technique --term-list edam-1.24.termlist
 whyqd source derive tracks.csv
 whyqd schema derive tracks.data
@@ -92,7 +92,7 @@ whyqd crosswalk add tracks.crosswalk "CATEGORISE > 'technique'::'Phylogenetic tr
 whyqd transform run tracks.crosswalk tracks.data --output tracks-1.24.parquet
 whyqd transform validate tracks-1.24.transform
 whyqd termlist derive edam-1.25.owl
-whyqd termlist hold edam-1.25.termlist
+whyqd termlist store edam-1.25.termlist
 """)
         assert "`Phylogenetic tree construction`" in shell(
             "whyqd termlist changes edam-1.24.termlist edam-1.25.termlist"

@@ -156,7 +156,7 @@ class CRUDField(CRUDBase[FieldModel]):
         if field.termList:
             raise ValueError(
                 f"Field `{name}` takes its categories from term list `{field.termList.source}`, so none are set here. "
-                "Cite another list, or remove its `termList`. [whyqd:categories-from-list]"
+                "Reference another list, or remove its `termList`. [whyqd:categories-from-list]"
             )
         if not field.constraints:
             field.constraints = ConstraintsModel()
@@ -175,10 +175,10 @@ class CRUDField(CRUDBase[FieldModel]):
                 terms = list(dict.fromkeys(items))
             field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]
 
-    def labels(self, *, name: str, terms: pl.DataFrame | pl.Series | list) -> dict[bool | str, int]:
-        """Each label a field's column holds, with how many cells hold it, in the order each first appears, the labels
-        `set_categories` would set. Stored nowhere: counts are the data's, not the schema's, and a schema holding them
-        would change its checksum with every file.
+    def source_terms(self, *, name: str, terms: pl.DataFrame | pl.Series | list) -> dict[bool | str, int]:
+        """Each source term a field's column holds, with how many cells hold it, in the order each first appears, the
+        source terms `set_categories` would set. Stored nowhere: counts are the data's, not the schema's, and a schema
+        holding them would change its checksum with every file.
 
         Parameters:
           name: A field already in the schema.
@@ -187,7 +187,7 @@ class CRUDField(CRUDBase[FieldModel]):
 
         Examples:
           ```python
-          schema.fields.labels(name="feature", terms=df)  # {"gene": 3, "protein coding gene": 1, ...}
+          schema.fields.source_terms(name="feature", terms=df)  # {"gene": 3, "protein coding gene": 1, ...}
           ```
         """
         import polars as pl

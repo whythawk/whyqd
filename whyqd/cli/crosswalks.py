@@ -10,7 +10,7 @@ from typing import Any
 import click
 from pydantic import BaseModel, Field
 
-from whyqd.cli.options import AS_JSON, DATA, LIST_HELP, REPLACE, SAVED, Citing, citing
+from whyqd.cli.options import AS_JSON, DATA, LIST_HELP, REPLACE, SAVED, References, referencing
 from whyqd.cli.terminal import Group, terminal
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
@@ -29,7 +29,7 @@ class ScriptLine(BaseModel):
 
     script: str
     rows: str | None = None
-    keys: str | None = None
+    index: str | None = None
     columns: str | None = None
 
     @classmethod
@@ -42,32 +42,32 @@ class ScriptLine(BaseModel):
         return cls(script=line.strip(), **given)
 
     def written(self, *, source: DataSourceDefinition | None) -> str:
-        """The whole script, its rows as row keys and its columns by name.
+        """The whole script, its rows as row indexes and its columns by name.
 
         Raises:
           ValueError: For more than one of them, for rows or columns with no data source to find them in, or for any it
             does not have.
         """
-        given = [name for name in ("rows", "keys", "columns") if getattr(self, name) is not None]
+        given = [name for name in ("rows", "index", "columns") if getattr(self, name) is not None]
         if not given:
             return self.script
         if len(given) > 1:
             raise ValueError(
-                "Name what an action reads once: by `--rows`, `--keys`, or `--columns`. [whyqd:action-reads]"
+                "Name what an action reads once: by `--rows`, `--index`, or `--columns`. [whyqd:action-reads]"
             )
         parser = ScriptParser()
-        if self.keys is not None:
+        if self.index is not None:
             # It loads Polars, which a command that only reads definitions does without
             from whyqd.sources.address import AddressParser
 
-            spans = AddressParser().spans(text=self.keys)
+            spans = AddressParser().spans(text=self.index)
             return parser.sourced(script=self.script, rows=[key for a, b in spans for key in range(a, b + 1)])
         if source is None:
             raise ValueError(
                 f"`--{given[0]}` names what a file holds, so name its data source in `--data`. [whyqd:action-reads]"
             )
         if self.rows is not None:
-            return parser.sourced(script=self.script, rows=source.row_keys(rows=self.rows))
+            return parser.sourced(script=self.script, rows=source.row_index(rows=self.rows))
         return parser.sourced(script=self.script, names=source.column_names(letters=self.columns))
 
 
@@ -86,10 +86,10 @@ class Actions(BaseModel):
     actions: list[PlacedAction] = Field(..., description="The actions a command lists or added.")
 
 
-class Sound(BaseModel):
+class Valid(BaseModel):
     """A crosswalk with no error."""
 
-    sound: str = Field(..., description="The crosswalk's name.")
+    valid: str = Field(..., description="The crosswalk's name.")
     actions: int = Field(..., description="How many actions it has.")
 
 
@@ -130,9 +130,15 @@ def crosswalk() -> None:
 )
 @REPLACE
 @AS_JSON
-@citing
+@referencing
 def crosswalk_new(
-    origin: Path, destination: Path, name: str | None, output: Path, replace: bool, cites: Citing, as_json: bool
+    origin: Path,
+    destination: Path,
+    name: str | None,
+    output: Path,
+    replace: bool,
+    references: References,
+    as_json: bool,
 ) -> None:
     """Start a crosswalk, with no actions, from a source schema to a destination schema.
 
@@ -145,7 +151,7 @@ def crosswalk_new(
             crosswalk={"name": name or path.stem},
             schema_source=origin,
             schema_destination=destination,
-            **cites.every(),
+            **references.every(),
         )
         definition.save(path=path)
         return listed_actions(definition.get)
@@ -158,8 +164,10 @@ def crosswalk_new(
 @click.option("--source", "origin", type=SAVED, help="The source schema, a saved file.")
 @click.option("--destination", type=SAVED, help="The destination schema, a saved file.")
 @AS_JSON
-@citing
-def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cites: Citing, as_json: bool) -> None:
+@referencing
+def crosswalk_set(
+    file: Path, origin: Path | None, destination: Path | None, references: References, as_json: bool
+) -> None:
     """Give the crosswalk FILE a schema again, after the schema's own file has changed, and keep its actions.
 
     The crosswalk holds a copy of each schema. Its actions are read against the new one, and an action that no longer
@@ -169,14 +177,14 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cit
         raise click.UsageError("Give `--source`, `--destination`, or both.")
 
     def call() -> Actions:
-        # A schema given is laid over the copy held, which would keep what the new one leaves out
+        # A schema given is laid over the stored copy, which would keep what the new one leaves out
         held = saved_crosswalk(file)
         if origin:
             held.schemaSource = None
         if destination:
             held.schemaDestination = None
         definition = CrosswalkDefinition(
-            crosswalk=held, schema_source=origin, schema_destination=destination, **cites.every()
+            crosswalk=held, schema_source=origin, schema_destination=destination, **references.every()
         )
         definition.save(path=file)
         return listed_actions(definition.get)
@@ -197,7 +205,7 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cit
     "--rows", help="The rows the action names, as the file numbers them, such as `1:15,145:181`; with `--data`."
 )
 @click.option(
-    "--keys", help="The rows the action names, as whyqd numbers them, from 0 after the header, such as `0:14`."
+    "--index", help="The rows the action names, as whyqd numbers them, from 0 after the header, such as `0:14`."
 )
 @click.option("--columns", help="The columns the action reads, by their letters, such as `E:BL`; with `--data`.")
 @DATA
@@ -211,21 +219,21 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cit
 @click.option(
     "--correspondence",
     type=SAVED,
-    help="For `CATEGORISE > 'destination' < 'source'`, the saved correspondence that maps its terms, which it cites.",
+    help="For `CATEGORISE > 'destination' < 'source'`, the saved correspondence that maps its terms, which it references.",
 )
 @click.option(
     "--correspondence-source",
     metavar="PATH",
-    help="Where the correspondence is kept, for its citation; its IRI if not given, or for a private one its file.",
+    help="Where the correspondence is kept, for its reference; its IRI if not given, or for a private one its file.",
 )
 @AS_JSON
-@citing
+@referencing
 def crosswalk_add(
     file: Path,
     script: str | None,
     scripts: Any,
     rows: str | None,
-    keys: str | None,
+    index: str | None,
     columns: str | None,
     data: Path | None,
     before: int | None,
@@ -233,7 +241,7 @@ def crosswalk_add(
     policy: Any,
     correspondence: Path | None,
     correspondence_source: str | None,
-    cites: Citing,
+    references: References,
     as_json: bool,
 ) -> None:
     """Add an action to the crosswalk FILE: SCRIPT, or every action of a text file by `--file`. `crosswalk actions`
@@ -256,20 +264,20 @@ def crosswalk_add(
     """
     if (script is None) == (scripts is None):
         raise click.UsageError("Give SCRIPT, or a file of actions by `--file`.")
-    if scripts and any(given is not None for given in (rows, keys, columns, reason, policy, correspondence)):
+    if scripts and any(given is not None for given in (rows, index, columns, reason, policy, correspondence)):
         raise click.UsageError(
             "With `--file`, name rows and columns on each action's line; it takes no reason, policy, or correspondence."
         )
 
     def call() -> Actions:
         source = DataSourceDefinition(source=data) if data else None
-        given, cited = cites.every(), None
+        given, referenced = references.every(), None
         if correspondence:
             held = CorrespondenceDefinition(source=correspondence)
             given["correspondences"].append(held)
-            cited = held.cite(source=correspondence_source or held.get.iri or str(correspondence))
+            referenced = held.reference(source=correspondence_source or held.get.iri or str(correspondence))
         definition = CrosswalkDefinition(crosswalk=file, **given)
-        lines = [(None, ScriptLine(script=script or "", rows=rows, keys=keys, columns=columns))]
+        lines = [(None, ScriptLine(script=script or "", rows=rows, index=index, columns=columns))]
         if scripts:
             lines = [
                 (number, ScriptLine.read(line))
@@ -283,15 +291,15 @@ def crosswalk_add(
                     script=line.written(source=source),
                     reason={"comment": reason} if reason else None,
                     policy=json.load(policy) if policy else None,
-                    correspondence=cited,
+                    correspondence=referenced,
                 )
                 definition.actions.add(term=term, before=None if before is None else before + place)
             except ValueError as error:
                 raise ValueError(script_error(error, line=number)) from error
             added.append(term)
         definition.save(path=file)
-        if cited:
-            cites.owed(by=file, copy=correspondence, parser=CorrespondenceParser(), reference=cited)
+        if referenced:
+            references.owed(by=file, copy=correspondence, parser=CorrespondenceParser(), reference=referenced)
         return listed_actions(definition.get, only=added)
 
     terminal.run(
@@ -336,8 +344,8 @@ def saved_crosswalk(path: Path) -> CrosswalkModel:
 @click.argument("file", type=SAVED)
 @click.argument("place", type=click.IntRange(min=0), metavar="ACTION")
 @AS_JSON
-@citing
-def crosswalk_remove(file: Path, place: int, cites: Citing, as_json: bool) -> None:
+@referencing
+def crosswalk_remove(file: Path, place: int, references: References, as_json: bool) -> None:
     """Remove an action of the crosswalk FILE. ACTION is its place, from 0, as `crosswalk show` lists it.
 
     Each action after it moves up one.
@@ -348,7 +356,7 @@ def crosswalk_remove(file: Path, place: int, cites: Citing, as_json: bool) -> No
         if place >= count:
             raise ValueError(CRUDAction.absent(place=place, count=count))
         definition = CrosswalkDefinition()
-        definition.set(crosswalk=file, drop=[place], **cites.every())
+        definition.set(crosswalk=file, drop=[place], **references.every())
         definition.save(path=file)
         return listed_actions(definition.get)
 
@@ -359,20 +367,20 @@ def crosswalk_remove(file: Path, place: int, cites: Citing, as_json: bool) -> No
 @click.argument("file", type=SAVED)
 @DATA
 @AS_JSON
-@citing
-def crosswalk_validate(file: Path, data: Path | None, cites: Citing, as_json: bool) -> None:
-    """Raise an error unless the crosswalk FILE is sound: every action reads, and every required field is built.
+@referencing
+def crosswalk_validate(file: Path, data: Path | None, references: References, as_json: bool) -> None:
+    """Raise an error unless the crosswalk FILE is valid: every action reads, and every required field is built.
 
-    With `--data`, the rows its actions name are checked too, and the labels of any correspondence it cites, which a
-    error may list from the data. `crosswalk diagnose` gives every error at once.
+    With `--data`, the rows its actions name are checked too, and the source terms of any correspondence it references,
+    which a error may list from the data. `crosswalk diagnose` gives every error at once.
     """
 
-    def call() -> Sound:
-        definition = CrosswalkDefinition(crosswalk=file, **cites.every())
+    def call() -> Valid:
+        definition = CrosswalkDefinition(crosswalk=file, **references.every())
         definition.validate(data_source=data)
-        return Sound(sound=definition.get.name, actions=len(definition.get.actions))
+        return Valid(valid=definition.get.name, actions=len(definition.get.actions))
 
-    terminal.run(call, as_json=as_json, render=lambda found: f"`{found.sound}` is sound: {found.actions} actions.")
+    terminal.run(call, as_json=as_json, render=lambda found: f"`{found.valid}` is valid: {found.actions} actions.")
 
 
 @crosswalk.command("diagnose")
@@ -383,19 +391,20 @@ def crosswalk_validate(file: Path, data: Path | None, cites: Citing, as_json: bo
     "--moving-to",
     type=SAVED,
     multiple=True,
-    help="Another version of a term list a field cites, saved: say which actions name a term it changes." + LIST_HELP,
+    help="Another version of a term list a field references, saved: say which actions name a term it changes."
+    + LIST_HELP,
 )
 @AS_JSON
-@citing
+@referencing
 def crosswalk_diagnose(
-    file: Path, data: Path | None, propose: bool, moving_to: tuple[Path, ...], cites: Citing, as_json: bool
+    file: Path, data: Path | None, propose: bool, moving_to: tuple[Path, ...], references: References, as_json: bool
 ) -> None:
     """Report every error of the crosswalk FILE at once, each with its action, changing nothing.
 
-    An error in a category lists its field's others, or of many the nearest, and with `--data` the labels a
-    correspondence does not cover: either may be cells of the data.
+    An error in a category lists its field's others, or of many the nearest, and with `--data` the source terms a
+    correspondence does not map: either may be cells of the data.
 
-    Before a field cites a term list's next version, `--moving-to` reads each action in it: a term it removes, or a
+    Before a field references a term list's next version, `--moving-to` reads each action in it: a term it removes, or a
     label it changes, is an error, and a term it retires a warning.
     """
 
@@ -403,7 +412,7 @@ def crosswalk_diagnose(
         lists = [TermListDefinition(source=path) for path in moving_to]
         model = saved_crosswalk(file)
         fields = [f for s in (model.schemaSource, model.schemaDestination) if s for f in s.fields if f.termList]
-        # A private list has no IRI to be told by, so it is the one cited where a single list is
+        # A private list has no IRI to be told by, so it is the one referenced where a single list is
         private = {f.termList.source for f in fields}
         return {t.get.iri or (next(iter(private)) if len(private) == 1 else t.get.name): t for t in lists}
 
@@ -422,7 +431,7 @@ def crosswalk_diagnose(
 
     terminal.run(
         lambda: CrosswalkDefinition().diagnose(
-            crosswalk=file, data_source=data, propose=propose, moving_to=moving(), **cites.every()
+            crosswalk=file, data_source=data, propose=propose, moving_to=moving(), **references.every()
         ),
         as_json=as_json,
         render=render,

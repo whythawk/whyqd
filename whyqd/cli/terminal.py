@@ -41,7 +41,7 @@ class Exit(IntEnum):
     FAILED = 1  # The data, a definition, or an action has an error
     USAGE = 2  # The command itself was wrong, as Click reports it
     MISSING = 3  # An extra or an extension is not installed
-    UNPROVED = 4  # The file is not the one recorded
+    INVALID = 4  # The file is not the one recorded
 
 
 class FieldErrors(BaseModel):
@@ -96,21 +96,21 @@ class Terminal:
     """What every command shares: how it makes its call, prints the result, and reports an error."""
 
     # The errors saying a file, or a record of it, is not what was recorded
-    UNPROVED: ClassVar[frozenset[str]] = frozenset(
+    INVALID: ClassVar[frozenset[str]] = frozenset(
         {"source-changed", "checksum-none", "output-changed", "output-unreproduced", "references-unrecorded"}
     )
     # A run's warning that it found something to check, which a command says in its result or does not ask about
     CHECKS: ClassVar[str] = r".*\[whyqd:transform-warned\]$"
     # What to type, by an error's code, where the library's message cannot say it
     ADVICE: ClassVar[dict[str, str]] = {
-        "cited-missing": "A definition names the version of what it cites, and does not hold it. Add `--cited FILE`, "
-        "its saved file, to each command; or keep a copy, once, by `whyqd termlist hold FILE` or `whyqd "
-        "correspondence hold FILE`, in the folder the environment variable `WHYQD_HELD` names, where every command "
+        "reference-missing": "A definition names the version of what it references, and does not hold it. Add `--reference FILE`, "
+        "its saved file, to each command; or keep a copy, once, by `whyqd termlist store FILE` or `whyqd "
+        "correspondence store FILE`, in the folder the environment variable `WHYQD_STORE` names, where every command "
         "looks.",
         "field-no-categories": "Take a source field's from its data: `whyqd schema field SCHEMA FIELD --categories-from "
         "DATA`. Then give the crosswalk that schema again, as it keeps a copy: `whyqd crosswalk set CROSSWALK --source "
         "SCHEMA`.",
-        "rows-numbering": "Add `--rows 5:8`, as the file numbers them from 1, or `--keys 3:6`, as an action does from 0.",
+        "rows-numbering": "Add `--rows 5:8`, as the file numbers them from 1, or `--index 3:6`, as an action does from 0.",
     }
     # How many findings of one kind are each given a line; of more, the first is, and the other fields are named
     ALIKE: ClassVar[int] = 3
@@ -147,8 +147,8 @@ class Terminal:
         ends = Exit.FAILED
         if isinstance(error, ImportError):
             ends = Exit.MISSING
-        elif code in self.UNPROVED:
-            ends = Exit.UNPROVED
+        elif code in self.INVALID:
+            ends = Exit.INVALID
         report = error.report if isinstance(error, ConformanceError) else None
         fields = FieldErrors.of(report) if report else []
         advice = self.ADVICE.get(code or "")

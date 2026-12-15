@@ -15,7 +15,7 @@ from whyqd.config.settings import settings
 from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.termlist import TermListDefinition
 from whyqd.models import ReferenceModel
-from whyqd.parsers.cited import CitedParser
+from whyqd.parsers.reference import ReferenceParser
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.termlist import TermListParser
 
@@ -37,12 +37,12 @@ def holds(text: str | None, *within: Any) -> bool:
     return text is None or any(text.casefold() in str(value).casefold() for value in within if value is not None)
 
 
-class Citing:
-    """The term lists and correspondences a command is given, for the definitions it loads that cite them.
+class References:
+    """The term lists and correspondences a command is given, for the definitions it loads that reference them.
 
     Parameters:
       paths: Each one's saved file, its kind told by its name's ending.
-      fetch: Whether to fetch one neither given nor held.
+      fetch: Whether to fetch one neither given nor stored.
     """
 
     KINDS: ClassVar[dict[str, tuple[str, type]]] = {
@@ -64,7 +64,7 @@ class Citing:
             if path.suffix not in self.KINDS:
                 raise ValueError(
                     f"`{path.name}` is neither a term list nor a correspondence, whose files end "
-                    f"{' and '.join(f'`{ending}`' for ending in self.KINDS)}. Give one saved so. [whyqd:cited-kind]"
+                    f"{' and '.join(f'`{ending}`' for ending in self.KINDS)}. Give one saved so. [whyqd:reference-kind]"
                 )
             slot, kind = self.KINDS[path.suffix]
             given[slot].append(kind(source=path))
@@ -76,41 +76,44 @@ class Citing:
         return {"term_lists": [*given["term_lists"], *also], "fetch": self.fetch}
 
     @classmethod
-    def owed(cls, *, by: Path, copy: Path, parser: CitedParser, reference: ReferenceModel) -> None:
-        """Say, on standard error, what the next command needs of a definition that has just cited another, where no copy
-        is held for it to find.
+    def owed(cls, *, by: Path, copy: Path, parser: ReferenceParser, reference: ReferenceModel) -> None:
+        """Say, on standard error, what the next command needs of a definition that has just referenced another, where
+        no copy is held for it to find.
 
         Parameters:
-          by: The file of the definition that cites.
-          copy: The file of the one cited.
-          parser: The cited one's parser.
-          reference: The citation.
+          by: The file of the definition that references.
+          copy: The file of the one referenced.
+          parser: The referenced one's parser.
+          reference: The reference.
         """
         folder = parser.folder()
         if folder is None or not parser.path(folder=folder, checksum=reference.checksum).exists():
             click.echo(
-                f"Note: `{by}` cites `{copy}` and does not hold it, so every command that reads `{by}`, or a "
-                f"definition made with it, needs it: add `--cited {copy}`, or run `whyqd {parser.SUFFIX} hold {copy}` "
-                "once, with the environment variable `WHYQD_HELD` naming the folder to keep it in.",
+                f"Note: `{by}` references `{copy}` and does not hold it, so every command that reads `{by}`, or a "
+                f"definition made with it, needs it: add `--reference {copy}`, or run `whyqd {parser.SUFFIX} store {copy}` "
+                "once, with the environment variable `WHYQD_STORE` naming the folder to keep it in.",
                 err=True,
             )
 
 
-def citing(command: Callable) -> Callable:
-    """Give a command, as `cites`, the term lists and correspondences its definitions may cite."""
+def referencing(command: Callable) -> Callable:
+    """Give a command, as `references`, the term lists and correspondences its definitions may reference."""
 
     @functools.wraps(command)
-    def called(*args: Any, cited: tuple[Path, ...], fetch: bool, **given: Any) -> Any:
-        return command(*args, cites=Citing(paths=cited, fetch=fetch), **given)
+    def called(*args: Any, referenced: tuple[Path, ...], fetch: bool, **given: Any) -> Any:
+        return command(*args, references=References(paths=referenced, fetch=fetch), **given)
 
     called = click.option(
-        "--fetch", is_flag=True, help="Fetch a term list or correspondence cited, where it is neither given nor held."
+        "--fetch",
+        is_flag=True,
+        help="Fetch a term list or correspondence referenced, where it is neither given nor stored.",
     )(called)
     return click.option(
-        "--cited",
+        "--reference",
+        "referenced",
         type=SAVED,
         multiple=True,
-        help="A saved term list or correspondence a definition here cites, where the folder `WHYQD_HELD` names does "
+        help="A saved term list or correspondence a definition here references, where the folder `WHYQD_STORE` names does "
         "not hold it." + LIST_HELP,
     )(called)
 

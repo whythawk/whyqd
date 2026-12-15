@@ -4,7 +4,7 @@
   "description": "A whyqd transform as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "ActionScriptModel": {
-      "description": "One action of a crosswalk: its script, why it holds, the correspondence a `CATEGORISE` action cites, and how\nto read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is\nchecked where the action is known, as the crosswalk parses the script (`CRUDAction.parse`).",
+      "description": "One action of a crosswalk: its script, why it holds, the correspondence a `CATEGORISE` action references, and how\nto read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is\nchecked where the action is known, as the crosswalk parses the script (`CRUDAction.parse`).",
       "properties": {
         "uuid": {
           "description": "Unique identity for the Action. Automatically generated.",
@@ -39,7 +39,7 @@
             }
           ],
           "default": null,
-          "description": "The versioned correspondence a `CATEGORISE` action cites for its mappings."
+          "description": "The versioned correspondence a `CATEGORISE` action references for its mappings."
         },
         "policy": {
           "anyOf": [
@@ -652,7 +652,7 @@
       "type": "object"
     },
     "DataSourceModel": {
-      "description": "A source file as whyqd reads it: where it is, its format and how it is written, its columns as read, and the\nchecksums that prove it is the file.",
+      "description": "A source file as whyqd reads it: where it is, its format and how it is written, its columns as read, and the\nchecksums that validate it is the file.",
       "properties": {
         "uuid": {
           "description": "Automatically generated unique identity for the data source.",
@@ -1567,7 +1567,7 @@
       "type": "object"
     },
     "ReferenceModel": {
-      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason cites.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a citation whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
+      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason references.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
       "properties": {
         "source": {
           "description": "The source's IRI, or its path where it is private.",
@@ -2245,7 +2245,7 @@
     },
     "references": {
       "default": [],
-      "description": "The term lists the run read, each as its schemas cite it, by the checksum of its content.",
+      "description": "The term lists the run read, each as its schemas reference it, by the checksum of its content.",
       "items": {
         "$ref": "#/$defs/ReferenceModel"
       },

@@ -91,16 +91,17 @@ class SchemaDefinition(BaseDefinition):
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
         fetch: bool = False,
     ) -> None:
-        """Update or create the schema. A field citing a term list (`termList`) takes the list's terms as its
-        categories: the list given, else the copy held, else, with `fetch`, the one fetched.
+        """Update or create the schema. A field referencing a term list (`termList`) takes the list's terms as its
+        categories: the list given, else the stored copy, else, with `fetch`, the one fetched.
 
         Parameters:
           schema: A dictionary, or path to a dictionary or json file, conforming to the SchemaModel.
-          term_lists: Term lists its fields may cite, looked among before the held copies.
-          fetch: Fetch a cited list neither given nor held, from where the citation says it is.
+          term_lists: Term lists its fields may reference, looked among before the stored copies.
+          fetch: Fetch a referenced list neither given nor stored, from where the reference says it is.
 
         Raises:
-          ValueError: If a cited list is neither given nor held, and not fetched, or differs from the copy cited.
+          ValueError: If a referenced list is neither given nor stored, and not fetched, or differs from the copy
+            referenced.
         """
         self.model = self.definitions.build(kind=SchemaModel, source=schema, model=self.model)
         given = [t.get if isinstance(t, TermListDefinition) else t for t in term_lists]
