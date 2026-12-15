@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 
 class Action(BaseCategoryAction):
-    """Each `int` is the row key of a row whose value in `source_field` is a category. Makes several assumptions:
+    """Each `int` is the row index of a row whose value in `source_field` is a category. Makes several assumptions:
 
     - Rows may contain more than one category
     - All terms in indexed rows in the same field are related
@@ -83,7 +83,7 @@ class Action(BaseCategoryAction):
 
     def transform(self, *, df: pl.DataFrame, script: CategoryScriptModel) -> pl.DataFrame:
         """Each header row's source value written into the destination of every row after it, up to the next header
-        row named, or to the end; the header rows removed. Rows are named by their row key, so after `PIVOT_LONGER`
+        row named, or to the end; the header rows removed. Rows are named by their row index, so after `PIVOT_LONGER`
         a header row names every row it became.
 
         Raises:
@@ -100,12 +100,12 @@ class Action(BaseCategoryAction):
             cells = df.filter(key == row)[source.name]
             if cells.is_empty():
                 raise ValueError(
-                    f"`PIVOT_CATEGORIES` names row key {row} as a header, but an earlier action removed it. Name a row the "
+                    f"`PIVOT_CATEGORIES` names row index {row} as a header, but an earlier action removed it. Name a row the "
                     "actions before it keep. [whyqd:pivot-header-missing]"
                 )
             if cells[0] is None:
                 raise ValueError(
-                    f"`PIVOT_CATEGORIES` names row key {row} as a header, but its `{source.name}` cell is empty. Name a "
+                    f"`PIVOT_CATEGORIES` names row index {row} as a header, but its `{source.name}` cell is empty. Name a "
                     "row that holds a category. [whyqd:pivot-header-null]"
                 )
             after = (key > row) if i + 1 == len(rows) else (key > row) & (key < rows[i + 1])

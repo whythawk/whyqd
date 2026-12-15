@@ -40,4 +40,4 @@ The guide tells an agent not to open your data. It cannot prevent it: an agent d
 
 ## Keeping term lists
 
-Where your schemas cite term lists, set the environment variable `WHYQD_HELD` to a folder before you start the agent. It can then hold each list once, and every command finds it there.
+Where your schemas reference term lists, set the environment variable `WHYQD_STORE` to a folder before you start the agent. It can then store each list once, and every command finds it there.

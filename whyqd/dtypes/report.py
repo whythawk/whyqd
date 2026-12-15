@@ -178,7 +178,7 @@ class ConformanceFinding(str, Enum):
             "converted on opening, the original gone.",
             SEVERAL_CURRENCIES: "A number field's amounts are in more than one currency, which read as one number.",
             UNREAD_INVALID: "A field's cells were invalid, and no action reads the field, so the transform goes on.",
-            TERM_DEPRECATED: "An action assigns a term its field's list has retired, which the version cited still holds.",
+            TERM_DEPRECATED: "An action assigns a term its field's list has retired, which the version referenced still holds.",
         }
     )
 

@@ -16,13 +16,13 @@ from whyqd.cli.terminal import NOTHING, Group, terminal
 from whyqd.config.patterns import PythonPatterns
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.dtypes import MimeType
-from whyqd.models import DataSourceModel, DialectModel, LayoutModel, ReportModel, ShownModel
+from whyqd.models import DataSourceModel, DialectModel, DataStructureModel, ReportModel, ShownModel
 
 
 class Derived(BaseModel):
     """What can be addressed in a file, and the data sources saved from it."""
 
-    layouts: list[LayoutModel] = Field(..., description="Each sheet's layout, or the file's one.")
+    structures: list[DataStructureModel] = Field(..., description="Each sheet's structure, or the file's one.")
     written: list[str] = Field([], description="Each file written.")
 
 
@@ -43,10 +43,10 @@ class Values(BaseModel):
     values: list[ValueCount] = Field(..., description="The values shown, up to the limit asked for.")
 
 
-class Proved(BaseModel):
+class ValidatedSource(BaseModel):
     """A data source whose file is the one it was derived from."""
 
-    proved: str = Field(..., description="The data source's name.")
+    validated: str = Field(..., description="The data source's name.")
 
 
 FORMATS = sorted(m.name.lower() for m in MimeType)
@@ -124,32 +124,32 @@ def named_format(path: Path, mimetype: str | None) -> str:
     return named
 
 
-def layouts_text(layouts: list[LayoutModel]) -> str:
-    """Each layout on a line: the sheet, its header, its rows as the file numbers them and as an action does, and its
+def structures_text(structures: list[DataStructureModel]) -> str:
+    """Each structure on a line: the sheet, its header, its rows as the file numbers them and as an action does, and its
     columns."""
-    place = layouts[0].place
+    place = structures[0].place
     rows = [
         [
-            layout.sheet or layout.name,
+            structure.sheet or structure.name,
             "none"
-            if layout.header is None
-            else f"{place} {layout.header.first}"
-            if layout.header.first == layout.header.last
-            else f"{place}s {layout.header}",
-            layout.rows or "none",
-            layout.keys or "none",
-            f"{layout.letters} ({len(layout.columns)})" if layout.letters else "none",
+            if structure.header is None
+            else f"{place} {structure.header.first}"
+            if structure.header.first == structure.header.last
+            else f"{place}s {structure.header}",
+            structure.rows or "none",
+            structure.index or "none",
+            f"{structure.letters} ({len(structure.columns)})" if structure.letters else "none",
         ]
-        for layout in layouts
+        for structure in structures
     ]
     return terminal.table(
-        ["Sheet" if layouts[0].sheet else "File", "Header", f"{place}s".capitalize(), "Keys", "Columns"], rows
+        ["Sheet" if structures[0].sheet else "File", "Header", f"{place}s".capitalize(), "Index", "Columns"], rows
     )
 
 
 @click.group(cls=Group)
 def source() -> None:
-    """Read a file, say what can be addressed in it, and prove it has not changed."""
+    """Read a file, say what can be addressed in it, and validate that it has not changed."""
 
 
 @source.command("derive")
@@ -174,7 +174,7 @@ def source_derive(
     """Read FILE, say what can be addressed in it, and save its data source.
 
     For each sheet it prints the header, the rows as the file numbers them, the same rows as a crosswalk action numbers
-    them (the keys), and the columns by their letters. Compare them with the file open in another application, and
+    them (the index), and the columns by their letters. Compare them with the file open in another application, and
     declare what differs, such as `--skip-rows 3`.
 
     A workbook of several sheets needs `--sheet` or `--all-sheets`; without either its sheets are listed and nothing is
@@ -184,7 +184,7 @@ def source_derive(
     dialect = declared(given)
     if all_sheets and (sheet or dialect or names or output):
         raise click.UsageError("`--all-sheets` takes no setting, name, or output: derive a sheet alone to give one.")
-    several: list[LayoutModel] = []
+    several: list[DataStructureModel] = []
 
     def call() -> Derived:
         definition = DataSourceDefinition()
@@ -197,59 +197,59 @@ def source_derive(
             sheet=sheet,
         )
         models: list[DataSourceModel] = definition.get if isinstance(definition.get, list) else [definition.get]
-        layouts = definition.layout()
+        structures = definition.structure()
         if len(models) > 1 and not all_sheets:
-            several.extend(layouts)
+            several.extend(structures)
             definition.one()
         paths = [
-            output or Path(f"{file.stem}{f'-{layout.sheet}' if all_sheets and layout.sheet else ''}.data")
-            for layout in layouts
+            output or Path(f"{file.stem}{f'-{structure.sheet}' if all_sheets and structure.sheet else ''}.data")
+            for structure in structures
         ]
         for path in paths:
             terminal.output(path, replace=replace)
         for model, path in zip(models, paths, strict=True):
             DataSourceDefinition(source=model).save(path=path)
-        return Derived(layouts=layouts, written=[str(path) for path in paths])
+        return Derived(structures=structures, written=[str(path) for path in paths])
 
     def render(result: Derived) -> str:
-        return "\n".join([layouts_text(result.layouts), *(f"Wrote {path}." for path in result.written)])
+        return "\n".join([structures_text(result.structures), *(f"Wrote {path}." for path in result.written)])
 
     try:
         terminal.run(call, as_json=as_json, render=render)
     finally:
         if several and not as_json:
-            click.echo(layouts_text(several))
+            click.echo(structures_text(several))
 
 
 @source.command("show")
 @click.argument("data", type=SAVED)
 @click.option("--rows", help="Rows as the file numbers them, from 1, such as `5:8,12`.")
-@click.option("--keys", help="Rows as a crosswalk action numbers them, from 0 after the header, such as `3:6`.")
+@click.option("--index", help="Rows as a crosswalk action numbers them, from 0 after the header, such as `3:6`.")
 @click.option("--columns", "letters", help="Columns by their letters, such as `A:D`; every one if not given.")
 @AS_JSON
-def source_show(data: Path, rows: str | None, keys: str | None, letters: str | None, as_json: bool) -> None:
+def source_show(data: Path, rows: str | None, index: str | None, letters: str | None, as_json: bool) -> None:
     """Show rows of DATA, a saved data source, each with both its numbers. Prints cells of the data.
 
-    Name the rows by `--rows` or by `--keys`, never both: a spreadsheet counts a file's rows, and so does `--rows`; a
-    program that reads the header apart counts from 0 after it, and so does `--keys`.
+    Name the rows by `--rows` or by `--index`, never both: a spreadsheet counts a file's rows, and so does `--rows`; a
+    program that reads the header apart counts from 0 after it, and so does `--index`.
     """
 
     def render(shown: ShownModel) -> str:
         head = [
             str(shown.place).capitalize(),
-            "Key",
+            "Index",
             *(f"{a} {b}" for a, b in zip(shown.letters, shown.columns, strict=True)),
         ]
         return terminal.table(
             head,
             [
-                [row.rows.first if row.rows.first == row.rows.last else row.rows, row.key, *row.cells]
+                [row.rows.first if row.rows.first == row.rows.last else row.rows, row.index, *row.cells]
                 for row in shown.rows
             ],
         )
 
     terminal.run(
-        lambda: DataSourceDefinition(source=data).show(rows=rows, keys=keys, letters=letters),
+        lambda: DataSourceDefinition(source=data).show(rows=rows, index=index, letters=letters),
         as_json=as_json,
         render=render,
     )
@@ -268,7 +268,7 @@ def source_values(data: Path, column: str, matching: str | None, limit: int, as_
     """
 
     def call() -> Values:
-        counts, blank = column_labels(data, column)
+        counts, blank = column_terms(data, column)
         kept = {value: count for value, count in counts.items() if holds(matching, value)}
         common = sorted(kept.items(), key=lambda pair: -pair[1])[:limit]
         return Values(
@@ -288,7 +288,7 @@ def source_values(data: Path, column: str, matching: str | None, limit: int, as_
     terminal.run(call, as_json=as_json, render=render)
 
 
-def column_labels(data: Path, column: str) -> tuple[dict[str, int], int]:
+def column_terms(data: Path, column: str) -> tuple[dict[str, int], int]:
     """Each distinct value of a saved data source's column with how many cells hold it, and how many are empty.
 
     Raises:
@@ -300,7 +300,7 @@ def column_labels(data: Path, column: str) -> tuple[dict[str, int], int]:
     columns = SchemaDefinition()
     columns.derive_model(data=definition.get)
     table = definition.get_data()
-    return columns.fields.labels(name=column, terms=table), table[column].null_count()
+    return columns.fields.source_terms(name=column, terms=table), table[column].null_count()
 
 
 @source.command("diagnose")
@@ -353,12 +353,12 @@ def report_text(report: ReportModel) -> str:
 def source_validate(data: Path, as_json: bool) -> None:
     """Prove that the file DATA names is the one it was derived from, by its checksum.
 
-    A file that differs ends with exit code 4. One saved again with no cell changed is proved, with a warning.
+    A file that differs ends with exit code 4. One saved again with no cell changed is valid, with a warning.
     """
 
-    def call() -> Proved:
+    def call() -> ValidatedSource:
         definition = DataSourceDefinition(source=data)
         definition.validate()
-        return Proved(proved=definition.get.name)
+        return ValidatedSource(validated=definition.get.name)
 
-    terminal.run(call, as_json=as_json, render=lambda found: f"`{found.proved}` is the file recorded.")
+    terminal.run(call, as_json=as_json, render=lambda found: f"`{found.validated}` is the file recorded.")

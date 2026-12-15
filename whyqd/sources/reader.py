@@ -18,7 +18,7 @@ class Reader:
 
     PLACE: ClassVar[Place]
     DIALECT: ClassVar[tuple[str, ...]]
-    # Whether the grid proves the file's data (`fp0`): not where the grid depends on how the file is read
+    # Whether the grid validates the file's data (`fp0`): not where the grid depends on how the file is read
     FINGERPRINTED: ClassVar[bool] = True
     WORKBOOK: ClassVar[bool] = False
 
@@ -58,6 +58,6 @@ class Reader:
     def unreadable(self, *, source: Path, kind: str) -> ValueError:
         """The error for a file that is not what its format says, for the reader to raise."""
         return ValueError(
-            f"`{source.name}` cannot be opened as {kind}. Check its format, or ask its owner for a sound copy. "
+            f"`{source.name}` cannot be opened as {kind}. Check its format, or ask its owner for a valid copy. "
             "[whyqd:file-unreadable]"
         )

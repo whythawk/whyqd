@@ -113,13 +113,14 @@ class CrosswalkDefinition(BaseDefinition):
           schema_destination: Path to a saved schema, or a dictionary conforming to one, or a definition.
           drop: The actions of `crosswalk` to leave out, by their place among its actions, from 0, as `diagnose`
             proposes for an invalid action. Save the crosswalk to keep it without them.
-          term_lists: Term lists either schema's fields may cite, looked among before the held copies.
-          correspondences: Correspondences its `CATEGORISE` actions may cite, looked among before the held copies.
-          fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
+          term_lists: Term lists either schema's fields may reference, looked among before the stored copies.
+          correspondences: Correspondences its `CATEGORISE` actions may reference, looked among before the stored
+          copies. fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference
+          says it is.
         """
         self.model = self.definitions.build(kind=CrosswalkModel, source=crosswalk, model=self.model)
         self.crud.extend(extensions=self.model.extensions)
-        self.crud.cite(
+        self.crud.reference(
             given=[c.get if isinstance(c, CorrespondenceDefinition) else c for c in correspondences], fetch=fetch
         )
         if drop:
@@ -145,29 +146,31 @@ class CrosswalkDefinition(BaseDefinition):
             self.crud.set_schema(schema_source=self.schema_source, schema_destination=self.schema_destination)
             self._refresh_model_fields()
 
-    def uncovered(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[int, dict[str, int]]:
-        """Each label an action citing a correspondence reads from its source column, in `data_source`, that the
-        correspondence does not cover, with the cells holding it, by the action's place among the actions, from 0: what
-        a run fails on, as data, nothing cut short. Map each in the correspondence, to a term or to `sssom:NoTermFound`
-        where it has none, give the correspondence a new release, and cite that release on the action, whose checksum
-        has changed with its mappings.
+    def unmapped(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[int, dict[str, int]]:
+        """Each source term an action referencing a correspondence reads from its source column, in `data_source`, that
+        the correspondence does not map, with the cells holding it, by the action's place among the actions, from 0:
+        what a run fails on, as data, nothing cut short. Map each in the correspondence, to a term or to
+        `sssom:NoTermFound` where it has none, give the correspondence a new release, and reference that release on the
+        action, whose checksum has changed with its mappings.
 
-        Covering a label is saying what it is, not finding it a term: a label that is meaningless for the list, or has
-        no term in it, is covered by `sssom:NoTermFound` with its reason, and its rows take the destination's default,
-        or nothing; a lossy match maps to the nearer term with a broader predicate, such as `skos:broadMatch`.
+        Mapping a source term is stating what it is, not finding it a term: a source term that is meaningless for the
+        list, or has no term in it, is covered by `sssom:NoTermFound` with its reason, and its rows take the
+        destination's default, or nothing; a lossy match maps to the nearer term with a broader predicate, such as
+        `skos:broadMatch`.
 
         Parameters:
           data_source: The data source the crosswalk runs on.
 
         Returns:
-          The uncovered labels with their cells, by action; empty where every cited correspondence covers its column.
+          The unmapped source terms with their cells, by action; empty where every referenced correspondence maps its
+          column.
 
         Examples:
           ```python
-          crosswalk.uncovered(data_source=DATASOURCE)  # {3: {"operon": 4, " ": 2}}
+          crosswalk.unmapped(data_source=DATASOURCE)  # {3: {"operon": 4, " ": 2}}
           ```
         """
-        return self.crud.uncovered(df=self.source_table(data_source=data_source))
+        return self.crud.unmapped(df=self.source_table(data_source=data_source))
 
     def source_table(self, *, data_source: DataSourceModel | dict | Path | str):
         """The data source's table, as whyqd reads it for a source schema."""
@@ -221,7 +224,7 @@ class CrosswalkDefinition(BaseDefinition):
         return CatalogueParser().build(actions=actions.parser.known)
 
     def validate(self, *, data_source: DataSourceModel | dict | Path | str | None = None) -> bool:
-        """Raise an error unless the crosswalk is sound: every action parses, every required destination field is built,
+        """Raise an error unless the crosswalk is valid: every action parses, every required destination field is built,
         no action reads a field an earlier action melted into rows, and, given a data source, every row an action names
         is in its file. The error raised is `diagnose`'s first, saying how many it found; a warning, such as an action
         assigning a retired term, never raises one.
@@ -233,7 +236,7 @@ class CrosswalkDefinition(BaseDefinition):
           ValueError: If `diagnose` finds any error.
 
         Returns:
-          A boolean `True` if the crosswalk is sound.
+          A boolean `True` if the crosswalk is valid.
         """
         report = self.diagnose(data_source=data_source)
         errors = [finding for finding in report.findings if finding.kind == FindingKind.ERROR.value]
@@ -268,9 +271,9 @@ class CrosswalkDefinition(BaseDefinition):
         correct the actions, or load a saved crosswalk with `set`'s `drop`, naming the actions to leave out.
 
         An action naming a term its field's list retires is warned of, as a run warns. Given `moving_to`, another
-        version of a list its fields cite, each action and default naming a term is read in that version: a term it
+        version of a list its fields reference, each action and default naming a term is read in that version: a term it
         removes, or a label it changes where an action names the term by its label, is an error; a term it retires, a
-        warning. Nothing is moved: the wrangler cites the version and changes the actions.
+        warning. Nothing is moved: the wrangler references the version and changes the actions.
 
         Parameters:
           crosswalk: A saved crosswalk, by path, dictionary, or model; without one, this crosswalk.
@@ -279,10 +282,10 @@ class CrosswalkDefinition(BaseDefinition):
           data_source: The data source the crosswalk will run on, so the rows its actions name are checked.
           propose: Also propose, for each action that does not parse, leaving it out; for each action naming a retired
             term with one replacement, that replacement; and for each action naming a term by a label that changes, its
-          IRI. term_lists: Term lists a saved crosswalk's schemas may cite; this crosswalk's own are already read.
-          correspondences: Correspondences a saved crosswalk's actions may cite; this crosswalk's own are already found.
-          fetch: Fetch a list or correspondence a saved crosswalk cites, neither given nor held.
-          moving_to: Another version of a list the schemas' fields cite, by the `source` of their citation.
+          IRI. term_lists: Term lists a saved crosswalk's schemas may reference; this crosswalk's own are already read.
+          correspondences: Correspondences a saved crosswalk's actions may reference; this crosswalk's own are already
+          found. fetch: Fetch a list or correspondence a saved crosswalk references, neither given nor stored.
+          moving_to: Another version of a list the schemas' fields reference, by the `source` of their reference.
 
         Returns:
           The report, its findings in the order of the actions, an unbuilt field's last.
@@ -300,7 +303,7 @@ class CrosswalkDefinition(BaseDefinition):
           crosswalk.set(crosswalk=CROSSWALK_PATH, drop=[proposal.value for proposal in report.proposals])
           ```
 
-          Before citing a list's next version:
+          Before referencing a list's next version:
 
           ```python
           edam = qd.TermListDefinition(source="edam-1.26.termlist")
@@ -309,7 +312,7 @@ class CrosswalkDefinition(BaseDefinition):
         """
         model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
         if crosswalk is None:
-            # Its schemas have read the term lists they cite, so they are checked against as they stand
+            # Its schemas have read the term lists they reference, so they are checked against as they stand
             schema_source = schema_source or self.schema_source
             schema_destination = schema_destination or self.schema_destination
             correspondences = [*self.crud.given, *self.crud.correspondences.values()]
@@ -341,7 +344,7 @@ class CrosswalkDefinition(BaseDefinition):
         report.findings += checked.whole(places=places, data_source=data_source)
         if data_source is not None and any(action.correspondence for action in checked.crud.get_all()):
             table = checked.source_table(data_source=data_source)
-            report.findings += checked.crud.uncovered_findings(df=table, places=places)
+            report.findings += checked.crud.unmapped_findings(df=table, places=places)
         findings, proposals = checked.terms_named(places=places, moving_to=moving_to or {})
         report.findings += findings
         if propose:
@@ -352,21 +355,24 @@ class CrosswalkDefinition(BaseDefinition):
     def terms_named(
         self, *, places: list[int], moving_to: dict[str, TermListModel | TermListDefinition]
     ) -> tuple[list[FindingModel], list[ProposalModel]]:
-        """Each term a category action or a field's default names, from a field citing a list, read in that list, or in
-        the version `moving_to` gives for its `source`: removed, named by a label that changes, or retired. Each action
-        by the place `places` gives it.
+        """Each term a category action or a field's default names, from a field referencing a list, read in that list,
+        or in the version `moving_to` gives for its `source`: removed, named by a label that changes, or retired. Each
+        action by the place `places` gives it.
 
         Raises:
-          ValueError: If a list in `moving_to` is cited by no field, or is not another version of the one cited.
+          ValueError: If a list in `moving_to` is referenced by no field, or is not another version of the one
+            referenced.
         """
         moving = {s: m.get if isinstance(m, TermListDefinition) else m for s, m in moving_to.items()}
         schemas = (self.schema_source, self.schema_destination)
-        cited = {f.termList.source for schema in schemas for f in schema.fields.get_all() if f.termList is not None}
+        referenced = {
+            f.termList.source for schema in schemas for f in schema.fields.get_all() if f.termList is not None
+        }
         for source, model in moving.items():
-            if source not in cited or (model.iri is not None and model.iri != source):
+            if source not in referenced or (model.iri is not None and model.iri != source):
                 raise ValueError(
-                    f"`moving_to` gives `{model.name}` for `{source}`, which no field cites, or which is another list. "
-                    "Give it under the `source` its fields cite. [whyqd:term-list-unmatched]"
+                    f"`moving_to` gives `{model.name}` for `{source}`, which no field references, or which is another list. "
+                    "Give it under the `source` its fields reference. [whyqd:term-list-unmatched]"
                 )
         kinds = {
             TermChange.REMOVED: FindingKind.ERROR,
@@ -390,9 +396,9 @@ class CrosswalkDefinition(BaseDefinition):
         return findings, proposals
 
     def listed_terms(self, *, places: list[int]) -> list[tuple]:
-        """Each term named from a field citing a list, as `(schema, field, category, as named, action)`: a category
-        action's destination term, its source terms where its source cites a list, and each such field's default, whose
-        action is `None`. Each action by the place `places` gives it."""
+        """Each term named from a field referencing a list, as `(schema, field, category, as named, action)`: a category
+        action's destination term, its source terms where its source references a list, and each such field's default,
+        whose action is `None`. Each action by the place `places` gives it."""
         found = []
         for index, _, script in self.crud.placed():
             place = places[index]
@@ -472,8 +478,8 @@ class CrosswalkDefinition(BaseDefinition):
                         found.append(
                             error(
                                 "row-past-end",
-                                f"Action {places[at]} names row keys {past} of `{source.name}`, whose {source.index} rows "
-                                "have keys from 0. Check the rows it names.",
+                                f"Action {places[at]} names row indexes {past} of `{source.name}`, whose {source.index} rows "
+                                "are indexed from 0. Check the rows it names.",
                                 places[at],
                             )
                         )

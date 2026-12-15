@@ -186,7 +186,7 @@ class OntologyParser:
             )
         if not (stated or declared):
             raise ValueError(
-                f"`{filename}` states no version of its list, so a citation could not pin one. Declare its `release`. "
+                f"`{filename}` states no version of its list, so a reference could not pin one. Declare its `release`. "
                 "[whyqd:term-list-version]"
             )
         return stated or declared

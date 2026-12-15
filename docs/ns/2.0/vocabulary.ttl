@@ -62,7 +62,7 @@ whyqd:content
 whyqd:correspondence
     rdf:type rdf:Property ;
     rdfs:label "correspondence" ;
-    rdfs:comment "The versioned correspondence a `CATEGORISE` action cites for its mappings." ;
+    rdfs:comment "The versioned correspondence a `CATEGORISE` action references for its mappings." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:crosswalk
@@ -484,7 +484,7 @@ whyqd:DELETE_ROWS
     rdf:type skos:Concept ;
     skos:notation "DELETE_ROWS" ;
     skos:prefLabel "Delete rows" ;
-    skos:definition "Delete the rows a list names by their row keys, in any order." ;
+    skos:definition "Delete the rows a list names by their row indexes, in any order." ;
     skos:inScheme whyqd:actionScheme .
 
 whyqd:NEW

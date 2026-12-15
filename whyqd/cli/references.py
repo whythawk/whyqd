@@ -19,11 +19,11 @@ from whyqd.cli.options import (
     REPLACE,
     REQUIRED_OUTPUT,
     SAVED,
-    Citing,
-    citing,
+    References,
+    referencing,
     holds,
 )
-from whyqd.cli.sources import column_labels
+from whyqd.cli.sources import column_terms
 from whyqd.cli.terminal import NOTHING, Group, terminal
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
@@ -31,7 +31,7 @@ from whyqd.core import SchemaDefinition
 from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.crosswalk import CrosswalkDefinition
 from whyqd.core.termlist import TermListDefinition
-from whyqd.dtypes import LabelMatch
+from whyqd.dtypes import TermMatch
 from whyqd.models import FindingModel, MappingModel, TermModel
 from whyqd.sources.ontology import OntologyParser
 
@@ -68,18 +68,18 @@ class Made(BaseModel):
     findings: list[FindingModel] = Field([], description="What was left out of it, and why.")
 
 
-class Held(BaseModel):
-    """A copy kept for definitions that cite it."""
+class Stored(BaseModel):
+    """A copy kept for definitions that reference it."""
 
-    held: str = Field(..., description="The copy's file, named by its checksum.")
+    stored: str = Field(..., description="The copy's file, named by its checksum.")
 
 
 DIRECTORY = click.option(
     "--directory",
     type=click.Path(file_okay=False, path_type=Path),
-    help="The folder to keep it in; the one `WHYQD_HELD` names if not given, where every command looks for it.",
+    help="The folder to keep it in; the one `WHYQD_STORE` names if not given, where every command looks for it.",
 )
-RELEASE = click.option("--release", required=True, help="Its version, which a citation names, such as `2026-12`.")
+RELEASE = click.option("--release", required=True, help="Its version, which a reference names, such as `2026-12`.")
 
 
 def made_text(made: Made) -> str:
@@ -89,9 +89,9 @@ def made_text(made: Made) -> str:
     )
 
 
-def held_text(held: Held) -> str:
+def stored_text(stored: Stored) -> str:
     """Where a copy was kept."""
-    return f"Held as {held.held}."
+    return f"Stored as {stored.stored}."
 
 
 def findings_text(findings: list[FindingModel]) -> str:
@@ -99,24 +99,24 @@ def findings_text(findings: list[FindingModel]) -> str:
     return "\n".join(terminal.findings(findings)) or NOTHING
 
 
-def kept(definition: TermListDefinition | CorrespondenceDefinition, *, directory: Path | None) -> Held:
+def kept(definition: TermListDefinition | CorrespondenceDefinition, *, directory: Path | None) -> Stored:
     """Hold a copy, saying on standard error where a command would not look for it."""
-    path = definition.hold(directory=directory)
-    if not settings.WHYQD_HELD or path.parent.resolve() != Path(settings.WHYQD_HELD).resolve():
+    path = definition.store(directory=directory)
+    if not settings.WHYQD_STORE or path.parent.resolve() != Path(settings.WHYQD_STORE).resolve():
         click.echo(
-            f"Note: commands look only in the folder the environment variable `WHYQD_HELD` names. Set it to "
+            f"Note: commands look only in the folder the environment variable `WHYQD_STORE` names. Set it to "
             f"`{path.parent.resolve()}` before the next.",
             err=True,
         )
-    return Held(held=str(path))
+    return Stored(stored=str(path))
 
 
 @click.group(cls=Group)
 def termlist() -> None:
     """Keep the versioned lists of terms that fields take their categories from.
 
-    A schema cites a list by its version and does not hold it, so every command that reads the schema, or a crosswalk
-    made with it, needs the list too. `hold` keeps a copy once, where every command looks; `--cited` gives it to one.
+    A schema references a list by its version and does not hold it, so every command that reads the schema, or a crosswalk
+    made with it, needs the list too. `store` keeps a copy once, where every command looks; `--reference` gives it to one.
     """
 
 
@@ -202,7 +202,7 @@ def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -
 @click.argument("now", type=SAVED)
 @AS_JSON
 def termlist_changes(was: Path, now: Path, as_json: bool) -> None:
-    """List each term that differs between two versions of a list: from WAS, the one cited, to NOW.
+    """List each term that differs between two versions of a list: from WAS, the one referenced, to NOW.
 
     A term is retired, removed, relabelled, or added. `crosswalk diagnose --moving-to` says which actions that touches.
     """
@@ -213,20 +213,22 @@ def termlist_changes(was: Path, now: Path, as_json: bool) -> None:
     )
 
 
-@termlist.command("hold")
+@termlist.command("store")
 @click.argument("file", type=SAVED)
 @DIRECTORY
 @AS_JSON
-def termlist_hold(file: Path, directory: Path | None, as_json: bool) -> None:
-    """Keep a copy of FILE, a saved term list, under its checksum, so a definition citing it finds it."""
-    terminal.run(lambda: kept(TermListDefinition(source=file), directory=directory), as_json=as_json, render=held_text)
+def termlist_store(file: Path, directory: Path | None, as_json: bool) -> None:
+    """Keep a copy of FILE, a saved term list, under its checksum, so a definition referencing it finds it."""
+    terminal.run(
+        lambda: kept(TermListDefinition(source=file), directory=directory), as_json=as_json, render=stored_text
+    )
 
 
 @click.group(cls=Group)
 def correspondence() -> None:
-    """Keep the versioned mappings of a source's labels, or of column names, onto a list's terms or a schema's fields.
+    """Keep the versioned mappings of a source's terms, or of column names, onto a list's terms or a schema's fields.
 
-    A crosswalk action cites one as a schema cites a term list, so it too is held by `hold`, or given by `--cited`.
+    A crosswalk action references one as a schema references a term list, so it too is stored by `store`, or given by `--reference`.
     """
 
 
@@ -246,13 +248,15 @@ def save_correspondence(
 
 @correspondence.command("derive")
 @click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
-@click.option("--field", help="A destination field citing a term list, for its labels; its columns if not given.")
+@click.option(
+    "--field", help="A destination field referencing a term list, for its source terms; its columns if not given."
+)
 @RELEASE
 @NAME_OUTPUT
 @REQUIRED_OUTPUT
 @REPLACE
 @AS_JSON
-@citing
+@referencing
 def correspondence_derive(
     crosswalk_file: Path,
     field: str | None,
@@ -260,19 +264,19 @@ def correspondence_derive(
     name: str | None,
     output: Path,
     replace: bool,
-    cites: Citing,
+    references: References,
     as_json: bool,
 ) -> None:
     """Make a correspondence from what the actions of CROSSWALK already say, so the next source can use it.
 
-    With `--field`, each label its `CATEGORISE` actions assign to a term; without it, each source column an action takes
+    With `--field`, each source term its `CATEGORISE` actions assign to a term; without it, each source column an action takes
     to a destination field. An action reading several columns together is left out, and said to be.
     """
 
     def call() -> Made:
         path = terminal.output(output, replace=replace)
         definition = CorrespondenceDefinition()
-        source = CrosswalkDefinition(crosswalk=crosswalk_file, **cites.every())
+        source = CrosswalkDefinition(crosswalk=crosswalk_file, **references.every())
         left = definition.derive_model(crosswalk=source, release=release, field=field)
         return save_correspondence(definition, path=path, name=name, findings=left)
 
@@ -281,23 +285,23 @@ def correspondence_derive(
 
 @correspondence.command("propose")
 @click.argument("file", type=SAVED)
-@click.option("--data", type=SAVED, help="A saved data source, whose column's labels to map; with `--column`.")
-@click.option("--column", help="The column whose labels to map.")
+@click.option("--data", type=SAVED, help="A saved data source, whose column's terms to map; with `--column`.")
+@click.option("--column", help="The column whose source terms to map.")
 @click.option("--schema", "schema_file", type=SAVED, help="A saved schema, whose column names to map, in their place.")
 @click.option(
     "--match",
-    type=click.Choice([match.value for match in LabelMatch]),
-    default=LabelMatch.EXACT.value,
+    type=click.Choice([match.value for match in TermMatch]),
+    default=TermMatch.EXACT.value,
     show_default=True,
-    help="How far a label may differ: not at all, in case, or in case and punctuation.",
+    help="How far a source term may differ: not at all, in case, or in case and punctuation.",
 )
-@click.option("--source", "kept", metavar="PATH", help="Where FILE is kept, for its citation; its path if not given.")
+@click.option("--source", "kept", metavar="PATH", help="Where FILE is kept, for its reference; its path if not given.")
 @RELEASE
 @NAME_OUTPUT
 @REQUIRED_OUTPUT
 @REPLACE
 @AS_JSON
-@citing
+@referencing
 def correspondence_propose(
     file: Path,
     data: Path | None,
@@ -309,12 +313,12 @@ def correspondence_propose(
     name: str | None,
     output: Path,
     replace: bool,
-    cites: Citing,
+    references: References,
     as_json: bool,
 ) -> None:
-    """Propose mappings for a new source's labels from FILE, a correspondence made for another, and write them.
+    """Propose mappings for a new source's terms from FILE, a correspondence made for another, and write them.
 
-    A proposal is for you to review, and changes no crosswalk. A label it gives no mapping is listed, so with `--data`
+    A proposal is for you to review, and changes no crosswalk. A source term it gives no mapping is listed, so with `--data`
     it prints cells of the data.
     """
     if bool(data and column) == bool(schema_file) or bool(data) != bool(column):
@@ -324,13 +328,15 @@ def correspondence_propose(
         path = terminal.output(output, replace=replace)
         given = CorrespondenceDefinition(source=file)
         if schema_file:
-            labels: Any = [f.name for f in SchemaDefinition(source=schema_file, **cites.lists()).fields.get_all()]
+            source_terms: Any = [
+                f.name for f in SchemaDefinition(source=schema_file, **references.lists()).fields.get_all()
+            ]
         else:
-            labels, _ = column_labels(data, column)
+            source_terms, _ = column_terms(data, column)
         definition = CorrespondenceDefinition()
         left = definition.propose_model(
             correspondence=given,
-            labels=labels,
+            source_terms=source_terms,
             release=release,
             match=match,
             source=kept or given.get.iri or str(file),
@@ -342,9 +348,11 @@ def correspondence_propose(
 
 @correspondence.command("add")
 @click.argument("file", type=SAVED)
-@click.option("--label", help="A source's label to map.")
+@click.option("--source-term", help="A source's term to map.")
 @click.option("--to", "target", metavar="TERM", help="The term it maps to, by its IRI, or its code in a private list.")
-@click.option("--no-term", is_flag=True, help="Say instead that the label has no term, so its rows take the default.")
+@click.option(
+    "--no-term", is_flag=True, help="Specify instead that it has no term in the list, so its rows take the default."
+)
 @click.option(
     "--predicate", default=MappingModel.EXACT, show_default=True, help="How the two relate, such as `skos:broadMatch`."
 )
@@ -358,7 +366,7 @@ def correspondence_propose(
 @AS_JSON
 def correspondence_add(
     file: Path,
-    label: str | None,
+    source_term: str | None,
     target: str | None,
     no_term: bool,
     predicate: str,
@@ -369,21 +377,21 @@ def correspondence_add(
 ) -> None:
     """Add a mapping to FILE, a saved correspondence, or several by `--mappings`, as its next release.
 
-    A label a run fails on is mapped to a term, or said to have none. An action citing FILE is given again, as it cites
+    A source term a run fails on is mapped to a term, or said to have none. An action referencing FILE is given again, as it references
     the release before.
     """
-    if bool(mappings) == bool(label) or (label and bool(target) == no_term):
-        raise click.UsageError("Give `--label` with `--to` or `--no-term`, or a file of `--mappings`.")
+    if bool(mappings) == bool(source_term) or (source_term and bool(target) == no_term):
+        raise click.UsageError("Give `--source-term` with `--to` or `--no-term`, or a file of `--mappings`.")
 
     def call() -> Made:
         definition = CorrespondenceDefinition(source=file)
         added = json.load(mappings) if mappings else []
-        if label:
+        if source_term:
             named = MappingModel.NO_TERM if no_term else target
             published = no_term or PythonPatterns.ABSOLUTE_IRI.fullmatch(named)
             added = [
                 {
-                    "subjectLabel": label,
+                    "subjectLabel": source_term,
                     "predicate": predicate,
                     "objectId" if published else "objectCode": named,
                     "reason": {"comment": reason} if reason else {},
@@ -404,7 +412,7 @@ def correspondence_add(
 def correspondence_show(file: Path, matching: str | None, limit: int, as_json: bool) -> None:
     """Show the mappings of FILE, a saved correspondence: what each takes, how the two relate, and to what.
 
-    A source's labels are cells of its data.
+    A source's terms are cells of its data.
     """
 
     def call() -> ShownCorrespondence:
@@ -431,30 +439,30 @@ def correspondence_show(file: Path, matching: str | None, limit: int, as_json: b
     terminal.run(call, as_json=as_json, render=render)
 
 
-@correspondence.command("gaps")
+@correspondence.command("diagnose")
 @click.argument("file", type=SAVED)
 @click.argument("data", type=SAVED)
 @click.argument("column")
 @AS_JSON
-def correspondence_gaps(file: Path, data: Path, column: str, as_json: bool) -> None:
-    """Say where the labels of COLUMN, in the saved data source DATA, fall short of FILE, a saved correspondence.
+def correspondence_diagnose(file: Path, data: Path, column: str, as_json: bool) -> None:
+    """Say where the source terms of COLUMN, in the saved data source DATA, fall short of FILE, a saved correspondence.
 
-    A label it does not cover fails a run; one it maps to nothing on purpose does not. Prints cells of the data.
+    A source term it does not map fails a run; one it maps to nothing on purpose does not. Prints cells of the data.
     """
 
     def call() -> list[FindingModel]:
-        labels, _ = column_labels(data, column)
-        return CorrespondenceDefinition(source=file).gaps(labels=labels)
+        source_terms, _ = column_terms(data, column)
+        return CorrespondenceDefinition(source=file).diagnose(source_terms=source_terms)
 
     terminal.run(call, as_json=as_json, render=findings_text)
 
 
-@correspondence.command("hold")
+@correspondence.command("store")
 @click.argument("file", type=SAVED)
 @DIRECTORY
 @AS_JSON
-def correspondence_hold(file: Path, directory: Path | None, as_json: bool) -> None:
-    """Keep a copy of FILE, a saved correspondence, under its checksum, so an action citing it finds it."""
+def correspondence_store(file: Path, directory: Path | None, as_json: bool) -> None:
+    """Keep a copy of FILE, a saved correspondence, under its checksum, so an action referencing it finds it."""
     terminal.run(
-        lambda: kept(CorrespondenceDefinition(source=file), directory=directory), as_json=as_json, render=held_text
+        lambda: kept(CorrespondenceDefinition(source=file), directory=directory), as_json=as_json, render=stored_text
     )

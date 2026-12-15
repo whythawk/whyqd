@@ -11,7 +11,7 @@ from typing import Any
 import click
 from pydantic import BaseModel, Field
 
-from whyqd.cli.options import AS_JSON, LIST_HELP, OUTPUT, REPLACE, SAVED, Citing, citing, holds, kebab
+from whyqd.cli.options import AS_JSON, LIST_HELP, OUTPUT, REPLACE, SAVED, References, referencing, holds, kebab
 from whyqd.cli.terminal import Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
@@ -100,7 +100,7 @@ def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) 
 @CHANGED
 @REPLACE
 @AS_JSON
-@citing
+@referencing
 def schema_set(
     file: Path,
     title: str | None,
@@ -108,7 +108,7 @@ def schema_set(
     missing: tuple[str, ...],
     output: Path | None,
     replace: bool,
-    cites: Citing,
+    references: References,
     as_json: bool,
 ) -> None:
     """Declare the text that means no value in FILE, a saved schema, such as `N/A`, or the schema's title or description."""
@@ -119,7 +119,7 @@ def schema_set(
 
     def call() -> Written:
         path = terminal.output(output, replace=replace) if output else file
-        definition = SchemaDefinition(source=file, **cites.lists())
+        definition = SchemaDefinition(source=file, **references.lists())
         for key, value in change.items():
             setattr(definition.get, key, value)
         definition.save(path=path)
@@ -132,8 +132,8 @@ def schema_set(
 @click.argument("file", type=SAVED)
 @NAMED
 @AS_JSON
-@citing
-def schema_show(file: Path, named: bool, cites: Citing, as_json: bool) -> None:
+@referencing
+def schema_show(file: Path, named: bool, references: References, as_json: bool) -> None:
     """List the fields of FILE, a saved schema: each one's type, whether it is required, its categories, and how it reads."""
 
     def render(fields: list[Shown]) -> str:
@@ -152,7 +152,7 @@ def schema_show(file: Path, named: bool, cites: Citing, as_json: bool) -> None:
         return terminal.table(["Field", "Type", "Required", "Categories", "Reads by"], rows)
 
     def call() -> list[Shown]:
-        definition = SchemaDefinition(source=file, **cites.lists())
+        definition = SchemaDefinition(source=file, **references.lists())
         return [shown_field(field, named=named) for field in definition.fields.get_all()]
 
     terminal.run(call, as_json=as_json, render=render)
@@ -238,11 +238,13 @@ def policy_options(command: Callable) -> Callable:
     help="Take the field's categories from its column in this saved data source, without printing them.",
 )
 @click.option("--categories-as-boolean", is_flag=True, help="Give the field the categories `True` and `False`.")
-@click.option("--term-list", type=SAVED, help="Take the field's categories from this saved term list, and cite it.")
+@click.option(
+    "--term-list", type=SAVED, help="Take the field's categories from this saved term list, and reference it."
+)
 @click.option(
     "--term-list-source",
     metavar="PATH",
-    help="Where the list is kept, for its citation; its IRI if not given, or for a private list its file.",
+    help="Where the list is kept, for its reference; its IRI if not given, or for a private list its file.",
 )
 @click.option(
     "--term-value",
@@ -254,7 +256,7 @@ def policy_options(command: Callable) -> Callable:
 @CHANGED
 @REPLACE
 @AS_JSON
-@citing
+@referencing
 def schema_field(
     file: Path,
     name: str,
@@ -277,7 +279,7 @@ def schema_field(
     matching: str | None,
     output: Path | None,
     replace: bool,
-    cites: Citing,
+    references: References,
     as_json: bool,
     **given: Any,
 ) -> None:
@@ -308,13 +310,13 @@ def schema_field(
 
     def call() -> Shown:
         path = terminal.output(output, replace=replace) if output else file
-        cited = [TermListDefinition(source=term_list)] if term_list else []
-        lists = cites.lists(*cited)
+        referenced = [TermListDefinition(source=term_list)] if term_list else []
+        lists = references.lists(*referenced)
         definition = SchemaDefinition(source=file, **lists)
         field = definition.fields.found(name=name)
         change: dict[str, Any] = {"name": name, "type": field.dtype, **plain}
-        for given_list in cited:
-            change["termList"] = given_list.cite(source=term_list_source or given_list.get.iri or str(term_list))
+        for given_list in referenced:
+            change["termList"] = given_list.reference(source=term_list_source or given_list.get.iri or str(term_list))
         if policy or clear_policy or rules or number or pattern or base:
             held = json.load(policy) if policy else {}
             if not (policy or clear_policy) and field.policy:
@@ -344,7 +346,7 @@ def schema_field(
         if changed or categories_from or categories_as_boolean:
             definition.save(path=path)
         if term_list:
-            cites.owed(by=path, copy=term_list, parser=TermListParser(), reference=change["termList"])
+            references.owed(by=path, copy=term_list, parser=TermListParser(), reference=change["termList"])
         return shown_field(definition.fields.found(name=name), named=named, matching=matching)
 
     terminal.run(call, as_json=as_json, render=lambda shown: field_text(shown, named=named or matching is not None))
@@ -356,7 +358,7 @@ def field_text(shown: Shown, *, named: bool) -> str:
     categories: Any = shown.categories
     if named and shown.categories:
         categories = f"{shown.categories}: {', '.join(str(c.name) for c in limits.category) or 'none matching'}"
-    cited = f"{field.termList.source} {field.termList.version}" if field.termList else None
+    referenced = f"{field.termList.source} {field.termList.version}" if field.termList else None
     lines = [
         ("type", field.dtype),
         ("items", field.itemType),
@@ -364,7 +366,7 @@ def field_text(shown: Shown, *, named: bool) -> str:
         ("description", field.description),
         ("currency", field.currency),
         ("required", "yes" if limits and limits.required else None),
-        ("term list", cited),
+        ("term list", referenced),
         ("categories", categories or None),
         ("reads by", policy_text(field) or None),
     ]

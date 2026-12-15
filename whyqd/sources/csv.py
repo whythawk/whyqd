@@ -79,7 +79,7 @@ class CsvParser(Reader):
         not a letter, a digit, or a space (a tab may be), since a publisher may use any: it is proposed only where it
         alone splits every line, the first included, and the one read by leaves them uneven or does not split them.
         Where that one leaves most lines unsplit, the new one's widths may differ, as a file holding several kinds of
-        record does; otherwise they must not, and it must give as many cells as that one's widest row, so a sound file
+        record does; otherwise they must not, and it must give as many cells as that one's widest row, so a valid file
         is never second-guessed. Where the evidence is mixed, nothing is proposed.
         """
         found = []

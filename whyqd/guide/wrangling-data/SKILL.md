@@ -23,7 +23,7 @@ So never open the source or the output with `cat`, `head`, Python, or any other 
 | `source diagnose` with `--preview` or `--propose` | The file's first and last rows, and evidence for a setting |
 | `transform preview`, `transform diagnose` | Rows after each action, and the invalid cells |
 | `schema show` or `schema field` with `--categories` or `--matching`, on a source's schema | A column's values |
-| `correspondence show`, `gaps`, and `propose` | A column's values |
+| `correspondence show`, `diagnose`, and `propose` | A column's values |
 
 A source's schema and a crosswalk are files that may hold a column's values too, so read them by `schema show` and `crosswalk show`, not by opening them.
 

@@ -26,7 +26,7 @@ class DataSourceAttributeModel(RootModel):
 
 class DataSourceModel(BaseModel):
     """A source file as whyqd reads it: where it is, its format and how it is written, its columns as read, and the
-    checksums that prove it is the file."""
+    checksums that validate it is the file."""
 
     SHEET_JOIN: ClassVar[str] = "::"
 

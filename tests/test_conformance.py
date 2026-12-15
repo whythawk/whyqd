@@ -110,7 +110,9 @@ class TestFailing:
         if "crosswalk" in missing:
             run.model.crosswalk = None
         for method in (run.process, run.diagnose):
-            with pytest.raises(ValueError, match=rf"has no {missing},.*Add (it|them) first.*\[whyqd:transform-unready\]"):
+            with pytest.raises(
+                ValueError, match=rf"has no {missing},.*Add (it|them) first.*\[whyqd:transform-unready\]"
+            ):
                 method()
 
     def test_a_save_makes_its_directory(self, tmp_path, monkeypatch):

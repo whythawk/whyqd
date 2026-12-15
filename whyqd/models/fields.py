@@ -123,13 +123,13 @@ class FieldModel(BaseModel):
     def term_list_fits(self) -> FieldModel:
         if self.termList and self.termList.checksum is None:
             raise ValueError(
-                f"Field `{self.name}` cites term list `{self.termList.source}` without the checksum of the copy it "
-                "relies on. Cite the list with its checksum. [whyqd:term-list-unpinned]"
+                f"Field `{self.name}` references term list `{self.termList.source}` without the checksum of the copy it "
+                "relies on. Reference the list with its checksum. [whyqd:term-list-unpinned]"
             )
         if self.termValue and not self.termList:
             raise ValueError(
                 f"Field `{self.name}` sets `termValue` with no `termList`, whose terms it would write. Remove it, or "
-                "cite a term list. [whyqd:term-value-no-list]"
+                "reference a term list. [whyqd:term-value-no-list]"
             )
         return self
 

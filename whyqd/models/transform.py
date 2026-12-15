@@ -45,7 +45,7 @@ class TransformModel(BaseModel):
     ended: Optional[UtcTime] = Field(None, description="When that run ended, in UTC.")
     whyqd: Optional[str] = Field(None, description="The version of whyqd that ran it.")
     references: list[ReferenceModel] = Field(
-        [], description="The term lists the run read, each as its schemas cite it, by the checksum of its content."
+        [], description="The term lists the run read, each as its schemas reference it, by the checksum of its content."
     )
     extensions: list[UsedExtensionModel] = Field(
         [],

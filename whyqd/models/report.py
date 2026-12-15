@@ -31,7 +31,7 @@ class FindingModel(BaseModel):
     rows: list[int] = Field(
         [],
         description="The rows concerned: a text file's lines or a sheet's rows, from 1; or for a transform, the row "
-        "keys, from 0, that `DELETE_ROWS` names.",
+        "row indexes, from 0, that `DELETE_ROWS` names.",
     )
     fileRows: list[int] = Field(
         [], description="For a transform, where the file holds `rows`, from 1, as the message gives them."

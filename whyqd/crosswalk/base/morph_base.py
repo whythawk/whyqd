@@ -13,10 +13,10 @@ if TYPE_CHECKING:
 
 class BaseMorphAction(BaseAction):
     """A morph reshapes the table, its rows or its columns, where an action builds a column. A morph never nests in
-    another script, and a row it names is a row key, so after `PIVOT_LONGER` it names every row that row became.
+    another script, and a row it names is a row index, so after `PIVOT_LONGER` it names every row that row became.
 
     Each morph sets `name`, `title`, `description`, and `structure`, and writes its `transform`. `structure` may be
-    empty, or hold `rows`, the row keys a script names, or `fields`, the columns it reads.
+    empty, or hold `rows`, the row indexes a script names, or `fields`, the columns it reads.
 
     Examples:
       A script, the presence and order of its arrays set by `structure`, its destinations after `>` and its sources or

@@ -15,7 +15,7 @@ from whyqd.models.version import VersionModel
 
 class OriginModel(BaseModel):
     """The publisher's file a term list was imported from: where it was read, its format, and its checksums, so the
-    import can be repeated and its source proved."""
+    import can be repeated and its source validated."""
 
     location: str = Field(..., description="The file's IRI or path, as it was read.")
     mime: str = Field(..., description="The file's media type, such as `application/rdf+xml` or `text/turtle`.")
@@ -33,7 +33,7 @@ class TermListModel(BaseModel):
     checksum of the copy it relies on.
     """
 
-    # A wrangler's bookkeeping, left out of the checksum a citation pins, so two copies of one list carry one checksum
+    # A wrangler's bookkeeping, left out of the checksum a reference pins, so two copies of one list carry one checksum
     BOOKKEEPING: ClassVar[tuple[str, ...]] = ("uuid", "name", "version")
 
     uuid: Identifier = Field(description="Automatically generated unique identity for the term list.")
@@ -47,7 +47,7 @@ class TermListModel(BaseModel):
     title: Optional[Text] = Field(None, description="A human-readable name for the list.")
     description: Optional[Text] = Field(None, description="What the list holds, and for what.")
     release: str = Field(
-        ..., description="The publisher's version of the list, which a citation names, such as `1.25-20260626T1230Z`."
+        ..., description="The publisher's version of the list, which a reference names, such as `1.25-20260626T1230Z`."
     )
     origin: Optional[OriginModel] = Field(None, description="The publisher's file the list was imported from.")
     roots: list[str] = Field(

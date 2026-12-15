@@ -87,14 +87,14 @@ class ScriptParser:
         )
 
     def sourced(self, *, script: str, names: list[str] | None = None, rows: list[int] | None = None) -> str:
-        """A script written up to its source, with the columns or the row keys it reads added as its last term:
+        """A script written up to its source, with the columns or the row indexes it reads added as its last term:
         `PIVOT_LONGER > ['year', 'values']` with its columns, `DELETE_ROWS` with its rows, or `PIVOT_CATEGORIES >
         'new' < 'field'` with its header rows.
 
         Parameters:
           script: The script, its names quoted.
           names: Columns, each quoted as the grammar quotes a name, whatever characters it holds.
-          rows: Row keys, as `DataSourceDefinition.row_keys` gives them.
+          rows: Row indexes, as `DataSourceDefinition.row_index` gives them.
 
         Examples:
           ```python

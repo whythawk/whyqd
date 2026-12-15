@@ -32,7 +32,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="consider"></a>`whyqd:consider` | Property | The terms to consider instead of a retired one, where none replaces it, by IRI or code. |
 | <a id="constraints"></a>`whyqd:constraints` | Property | A set of optional constraints to define the field. |
 | <a id="content"></a>`whyqd:content` | Property | What was hashed. |
-| <a id="correspondence"></a>`whyqd:correspondence` | Property | The versioned correspondence a `CATEGORISE` action cites for its mappings. |
+| <a id="correspondence"></a>`whyqd:correspondence` | Property | The versioned correspondence a `CATEGORISE` action references for its mappings. |
 | <a id="crosswalk"></a>`whyqd:crosswalk` | Property | A method defining the source schema to destination schema crosswalk to be applied to tabular source data. |
 | <a id="currencyMarks"></a>`whyqd:currencyMarks` | Property | Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another is invalid. |
 | <a id="data"></a>`whyqd:data` | Property | What the extension ran with apart from its code, such as its model's checksum, as it reports it; none where it has none. |
@@ -103,7 +103,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="COLLATE"></a>`whyqd:COLLATE` | Collate | Collate source fields, in order, into a list in a destination field, a missing value kept as an empty item. |
 | <a id="DEBLANK"></a>`whyqd:DEBLANK` | De-blank | Remove every blank row from a table. |
 | <a id="DEDUPE"></a>`whyqd:DEDUPE` | Deduplicate | Remove every duplicated row from a table, keeping the first of each. |
-| <a id="DELETE_ROWS"></a>`whyqd:DELETE_ROWS` | Delete rows | Delete the rows a list names by their row keys, in any order. |
+| <a id="DELETE_ROWS"></a>`whyqd:DELETE_ROWS` | Delete rows | Delete the rows a list names by their row indexes, in any order. |
 | <a id="NEW"></a>`whyqd:NEW` | New | Create a destination field holding one value in every row. |
 | <a id="PIVOT_CATEGORIES"></a>`whyqd:PIVOT_CATEGORIES` | Pivot categories | Turn the rows of a field that hold category headings into a destination field, each heading given to the rows beneath it. |
 | <a id="PIVOT_LONGER"></a>`whyqd:PIVOT_LONGER` | Pivot longer | Pivot source fields into rows, wide to long: their names into one destination field, their values into another. |

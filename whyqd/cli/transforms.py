@@ -11,7 +11,7 @@ from typing import Any
 import click
 from pydantic import BaseModel, Field
 
-from whyqd.cli.options import AS_JSON, REPLACE, SAVED, Citing, citing
+from whyqd.cli.options import AS_JSON, REPLACE, SAVED, References, referencing
 from whyqd.cli.terminal import NOTHING, FieldErrors, Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core.transform import TransformDefinition
@@ -58,10 +58,10 @@ class Previewed(BaseModel):
     failed: list[FieldErrors] = Field([], description="Where the run failed, a field at a time.")
 
 
-class Reproduced(BaseModel):
+class ValidatedTransform(BaseModel):
     """A transform whose source, actions, and output are those recorded."""
 
-    proved: str = Field(..., description="The transform's name.")
+    validated: str = Field(..., description="The transform's name.")
     output: str = Field(..., description="The output it builds again.")
 
 
@@ -82,7 +82,7 @@ def filled(definition: TransformDefinition) -> list[Filled]:
 
 @click.group(cls=Group)
 def transform() -> None:
-    """Run a crosswalk on a data source, and prove what it built."""
+    """Run a crosswalk on a data source, and validate what it built."""
 
 
 CROSSWALK = click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
@@ -104,7 +104,7 @@ SOURCE = click.argument("data", type=SAVED)
 @click.option("--name", help="The transform's name; its output's if not given.")
 @REPLACE
 @AS_JSON
-@citing
+@referencing
 def transform_run(
     crosswalk_file: Path,
     data: Path,
@@ -113,7 +113,7 @@ def transform_run(
     provenance: bool,
     name: str | None,
     replace: bool,
-    cites: Citing,
+    references: References,
     as_json: bool,
 ) -> None:
     """Run CROSSWALK on DATA, a saved data source, and write the output and its record.
@@ -128,7 +128,7 @@ def transform_run(
         for path in (output, record):
             terminal.output(path, replace=replace)
         definition = TransformDefinition(
-            transform={"name": name or output.stem}, crosswalk=crosswalk_file, data_source=data, **cites.every()
+            transform={"name": name or output.stem}, crosswalk=crosswalk_file, data_source=data, **references.every()
         )
         warnings.filterwarnings("ignore", message=terminal.CHECKS)
         definition.process(strict=strict)
@@ -164,8 +164,8 @@ def transform_run(
     "--propose", is_flag=True, help="Also propose how to read each column that takes a type; none is applied."
 )
 @AS_JSON
-@citing
-def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, cites: Citing, as_json: bool) -> None:
+@referencing
+def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, references: References, as_json: bool) -> None:
     """Report what running CROSSWALK on DATA would find, writing nothing. Prints cells of the data.
 
     Invalid cells are grouped by shape, each digit written as 9 and everything else as the cell has it, with how many
@@ -180,7 +180,7 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, cites: C
         return "\n".join(lines) or NOTHING
 
     terminal.run(
-        lambda: TransformDefinition(crosswalk=crosswalk_file, data_source=data, **cites.every()).diagnose(
+        lambda: TransformDefinition(crosswalk=crosswalk_file, data_source=data, **references.every()).diagnose(
             propose=propose
         ),
         as_json=as_json,
@@ -200,8 +200,8 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, cites: C
     help="How many of the first rows to show after each action.",
 )
 @AS_JSON
-@citing
-def transform_preview(crosswalk_file: Path, data: Path, count: int, cites: Citing, as_json: bool) -> None:
+@referencing
+def transform_preview(crosswalk_file: Path, data: Path, count: int, references: References, as_json: bool) -> None:
     """Show the first rows after each action of CROSSWALK on DATA, writing nothing. Prints cells of the data.
 
     Each action shows the row key, the columns it read, and those it wrote; then the output, or why the run stopped.
@@ -212,7 +212,7 @@ def transform_preview(crosswalk_file: Path, data: Path, count: int, cites: Citin
         return json.loads(frame.write_json())
 
     def call() -> Previewed:
-        definition = TransformDefinition(crosswalk=crosswalk_file, data_source=data, **cites.every())
+        definition = TransformDefinition(crosswalk=crosswalk_file, data_source=data, **references.every())
         found: PreviewModel = definition.preview(rows=count)
         return Previewed(
             actions=[
@@ -245,21 +245,23 @@ def transform_preview(crosswalk_file: Path, data: Path, count: int, cites: Citin
 @click.option("--output", type=SAVED, help="The output to check, where it is not where the record says.")
 @click.option("--source", "origin", type=SAVED, help="The source's file, where it is not where the record says.")
 @AS_JSON
-@citing
-def transform_validate(file: Path, output: Path | None, origin: Path | None, cites: Citing, as_json: bool) -> None:
+@referencing
+def transform_validate(
+    file: Path, output: Path | None, origin: Path | None, references: References, as_json: bool
+) -> None:
     """Prove the transform FILE records: that its source is the file it used, its output the file it wrote, and that
     running its actions again builds that output.
 
     Anything that is not what was recorded ends with exit code 4.
     """
 
-    def call() -> Reproduced:
-        definition, given = TransformDefinition(), cites.every()
+    def call() -> ValidatedTransform:
+        definition, given = TransformDefinition(), references.every()
         held = definition.definitions.build(kind=TransformModel, source=file).dataDestination
         path = str(output or (held.path if held else ""))
         warnings.filterwarnings("ignore", message=terminal.CHECKS)
         definition.validate(transform=file, data_destination=path, data_source=origin, **given)
-        return Reproduced(proved=definition.get.name, output=path)
+        return ValidatedTransform(validated=definition.get.name, output=path)
 
     terminal.run(
         call,
@@ -270,7 +272,9 @@ def transform_validate(file: Path, output: Path | None, origin: Path | None, cit
 
 @transform.command("provenance")
 @click.argument("file", type=SAVED)
-@citing
-def transform_provenance(file: Path, cites: Citing) -> None:
+@referencing
+def transform_provenance(file: Path, references: References) -> None:
     """Print the record of the transform FILE as PROV-O, in JSON-LD: what it used, what it made, by what, and when."""
-    terminal.run(lambda: TransformDefinition(transform=file, **cites.every()).provenance(), as_json=True, render=str)
+    terminal.run(
+        lambda: TransformDefinition(transform=file, **references.every()).provenance(), as_json=True, render=str
+    )

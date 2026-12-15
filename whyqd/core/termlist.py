@@ -11,9 +11,9 @@ from whyqd.sources.ontology import OntologyParser
 class TermListDefinition(BaseDefinition):
     """One version of a list of terms a field's categories are drawn from, published or private.
 
-    A field cites a list by its `termList`: where the list is published or kept, its release, and the checksum of the
-    copy relied on. whyqd reads that copy from the lists given to it, then from those it holds, and fetches one only
-    when asked; a held copy whose checksum differs from the citation is an error.
+    A field references a list by its `termList`: where the list is published or kept, its release, and the checksum of
+    the copy relied on. whyqd reads that copy from the lists given to it, then from those it holds, and fetches one only
+    when asked; a stored copy whose checksum differs from the reference is an error.
 
     Parameters:
       source: A path to a saved term list, or a dictionary conforming to the TermListModel.
@@ -23,8 +23,8 @@ class TermListDefinition(BaseDefinition):
       import whyqd as qd
 
       formats = qd.TermListDefinition(source="edam-formats-1.25.termlist")
-      formats.hold(directory="term-lists")
-      field["termList"] = formats.cite()
+      formats.store(directory="term-lists")
+      field["termList"] = formats.reference()
       ```
     """
 
@@ -92,33 +92,33 @@ class TermListDefinition(BaseDefinition):
 
     @property
     def checksum(self) -> ChecksumModel:
-        """The checksum of what the list says, which a citation pins."""
+        """The checksum of what the list says, which a reference pins."""
         return self.lists.checksum(model=self.model)
 
-    def cite(self, *, source: str | None = None) -> ReferenceModel:
-        """A citation of the list, for a field's `termList`.
+    def reference(self, *, source: str | None = None) -> ReferenceModel:
+        """A reference to the list, for a field's `termList`.
 
         Parameters:
-          source: Where a private list is kept; a published list is cited by its IRI.
+          source: Where a private list is kept; a published list is referenced by its IRI.
 
         Raises:
           ValueError: If the list has no IRI and no `source` is given.
         """
-        return self.lists.cite(model=self.model, source=source)
+        return self.lists.reference(model=self.model, source=source)
 
-    def hold(self, *, directory: Path | str | None = None) -> Path:
-        """Save a copy among the held copies, under its checksum, so a citation of it is found there.
+    def store(self, *, directory: Path | str | None = None) -> Path:
+        """Save a copy among the stored copies, under its checksum, so a reference to it is found there.
 
         Parameters:
-          directory: The folder of held copies, where it is not `settings.WHYQD_HELD`.
+          directory: The folder of stored copies, where it is not `settings.WHYQD_STORE`.
 
         Raises:
-          ValueError: If no folder is given and `settings.WHYQD_HELD` names none.
+          ValueError: If no folder is given and `settings.WHYQD_STORE` names none.
 
         Returns:
-          The held copy's path.
+          The stored copy's path.
         """
-        return self.lists.hold(model=self.model, directory=directory)
+        return self.lists.store(model=self.model, directory=directory)
 
     def changes(self, *, to: TermListDefinition | TermListModel) -> list[FindingModel]:
         """Each term that differs in another version of this list, each a fact: retired, with what replaces it or what

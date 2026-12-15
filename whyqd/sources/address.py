@@ -12,7 +12,7 @@ class AddressParser:
     """A table's rows and columns as another application names them, and as whyqd does.
 
     A row has two numbers: where the file holds it, counted from 1 as a spreadsheet or a text editor counts, and its
-    row key, counted from 0 after the header, which a crosswalk action names. They differ by the header, the rows
+    row index, counted from 0 after the header, which a crosswalk action names. They differ by the header, the rows
     skipped, blank rows left out, and records over several rows, so one is found from the other by what was read, never
     by subtraction. A column has its letters, as a spreadsheet writes them, and its name.
 
@@ -75,8 +75,8 @@ class AddressParser:
         first, ranged, last = part.strip().partition(self.RANGE)
         return first.strip(), (last if ranged else first).strip()
 
-    def keys(self, *, rows: str, places: pl.DataFrame, place: Place) -> list[int]:
-        """The row keys of the rows `rows` names as the file numbers them, in the order named, each once. A range
+    def row_index(self, *, rows: str, places: pl.DataFrame, place: Place) -> list[int]:
+        """The row indexes of the rows `rows` names as the file numbers them, in the order named, each once. A range
         passes over the blank rows the dialect leaves out.
 
         Parameters:
@@ -87,25 +87,25 @@ class AddressParser:
         Raises:
           ValueError: For a row the table does not hold, or a range reaching past it.
         """
-        keyed = places.with_row_index("key")
+        keyed = places.with_row_index("index")
         found = []
         for first, last in self.spans(text=rows):
             held = keyed.filter((pl.col(self.LAST) >= first) & (pl.col(self.FIRST) <= last))
             if held.is_empty() or first < places[self.FIRST].min() or last > places[self.LAST].max():
                 raise ValueError(self.absent(asked=(first, last), places=places, place=place))
-            found += held["key"].to_list()
+            found += held["index"].to_list()
         return list(dict.fromkeys(found))
 
-    def checked(self, *, keys: str, height: int) -> list[int]:
-        """The row keys `keys` names, in the order named, each once.
+    def checked(self, *, index: str, height: int) -> list[int]:
+        """The row indexes `index` names, in the order named, each once.
 
         Raises:
-          ValueError: For a key past the table's last.
+          ValueError: For an index past the table's last.
         """
-        spans = self.spans(text=keys)
+        spans = self.spans(text=index)
         if any(last >= height for _, last in spans):
-            holds = f"Its keys are 0:{height - 1}" if height else "It holds no rows"
-            raise ValueError(f"`{keys}` names a row key the table does not have. {holds}. [whyqd:rows-absent]")
+            holds = f"Its indexes are 0:{height - 1}" if height else "It holds no rows"
+            raise ValueError(f"`{index}` names a row index the table does not have. {holds}. [whyqd:rows-absent]")
         return list(dict.fromkeys(key for first, last in spans for key in range(first, last + 1)))
 
     def absent(self, *, asked: tuple[int, int], places: pl.DataFrame, place: Place) -> str:
