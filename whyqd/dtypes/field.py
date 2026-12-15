@@ -29,7 +29,7 @@ class FieldType(str, Enum):
             BOOLEAN: "A boolean [true, false] value. Can set category constraints to fix term used.",
             LIST: "An ordered list of values of one type, its `itemType`; text where none is declared.",
             TIME: "A time of day, in ISO 8601 format, hh:mm:ss.",
-            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are refused, having no fixed length.",
+            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are invalid, having no fixed length.",
             USDATE: "A 1.x type, read as a `date` whose patterns put the month first, with any separator.",
             DATE: "Any date without a time, written as ISO 8601, YYYY-MM-DD; a declared pattern reads other forms.",
             DATETIME: "Any date with a time, written as ISO 8601. A cell's own offset is read; `rules.zone` names "

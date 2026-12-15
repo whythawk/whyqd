@@ -61,7 +61,7 @@ class TestJsonSchemas:
             FORMATS.json_schema(kind="schema", format="1.5")
 
     def test_term_list_has_no_1x_schema(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.json_schema(kind="termlist", format="1.x")
 
 
@@ -93,7 +93,7 @@ class TestTermList:
         assert written["terms"][1]["replacedBy"] == ["http://edamontology.org/format_3616"]
 
     def test_1x_save_refused(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.write(model=qd.models.TermListModel(**self.LIST), format="1.x")
 
     @pytest.mark.parametrize(
@@ -145,11 +145,11 @@ class TestCorrespondence:
         assert (mapping.predicate, mapping.reason.justification) == ("skos:exactMatch", "semapv:ManualMappingCuration")
 
     def test_1x_save_refused(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.write(model=qd.models.CorrespondenceModel(**self.CORRESPONDENCE), format="1.x")
 
     def test_has_no_1x_schema(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.json_schema(kind="correspondence", format="1.x")
 
     @pytest.mark.parametrize("mapping", [{"objectId": f"{SO}SO_0000704"}, {"subjectLabel": "gene"}])

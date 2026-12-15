@@ -19,7 +19,7 @@ class CorrespondenceDefinition(BaseDefinition):
 
     A `CATEGORISE` action cites a correspondence by its `correspondence`: where it is published or kept, its release,
     and the checksum of the copy relied on. whyqd reads that copy from those given to it, then from those it holds, and
-    fetches one only when asked; a held copy whose checksum differs from the citation is refused.
+    fetches one only when asked; a held copy whose checksum differs from the citation is an error.
 
     Parameters:
       source: A path to a saved correspondence, or a dictionary conforming to the CorrespondenceModel.
@@ -42,7 +42,7 @@ class CorrespondenceDefinition(BaseDefinition):
         ),
         LabelGap.UNMAPPED: (FindingKind.FACT, "maps {names}{held} to `sssom:NoTermFound`, as unmapped on purpose."),
         LabelGap.SEVERAL: (
-            FindingKind.FAULT,
+            FindingKind.ERROR,
             "maps {names}{held} each to several objects, which no run can apply. Keep one object for each.",
         ),
     }
@@ -141,8 +141,8 @@ class CorrespondenceDefinition(BaseDefinition):
 
     def gaps(self, *, labels: dict[bool | str, int] | Iterable[bool | str]) -> list[FindingModel]:
         """Where a source's labels fall short of this correspondence, one finding a kind of gap, its labels listed:
-        a label it does not cover, a warning, since a run citing it would halt; one it maps to `sssom:NoTermFound`, a
-        fact, unmapped on purpose; and one mapped to several objects, a fault, since no run can apply it.
+        a label it does not cover, a warning, since a run citing it would fail; one it maps to `sssom:NoTermFound`, a
+        fact, unmapped on purpose; and one mapped to several objects, an error, since no run can apply it.
 
         Parameters:
           labels: A source's labels, with their counts as `FieldsCRUD.labels` gives them, or without.

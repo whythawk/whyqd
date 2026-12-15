@@ -237,10 +237,10 @@ class SchemaPairParser:
         self.schema_destination = None
 
     def flat_only(self, *, action: str) -> str:
-        """The refusal of a list nested inside the one flat list an action reads."""
+        """The error for a list nested inside the one flat list an action reads."""
         return (
             f"`{action}` reads one flat list, but finds one inside another. Write its terms as a single list. "
-            "[whyqd:nesting-refused]"
+            "[whyqd:nesting-invalid]"
         )
 
     @property

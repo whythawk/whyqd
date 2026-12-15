@@ -13,7 +13,7 @@ whyqd transforms tabular data from a derived source schema into a standardised d
 
 - **Confidentiality.** Whatever you read goes to the provider of the model you run on. The data may name people, and it is not yours to send.
 - **Cost.** Source data can be enormous. What you open is paid for, and sent again at every later turn. It fills the context you need for the rest of the task.
-- **The result does not need it.** whyqd applies the actions to every row, and refuses what does not fit. A few rows you have seen prove nothing about the others.
+- **The result does not need it.** whyqd applies the actions to every row, and fails where a value does not fit. A few rows you have seen prove nothing about the others.
 
 So never open the source or the output with `cat`, `head`, Python, or any other tool, and leave these commands alone, as they print cells:
 
@@ -21,7 +21,7 @@ So never open the source or the output with `cat`, `head`, Python, or any other 
 |---|---|
 | `source show`, `source values` | Rows, and a column's values |
 | `source diagnose` with `--preview` or `--propose` | The file's first and last rows, and evidence for a setting |
-| `transform preview`, `transform diagnose` | Rows after each action, and the cells at fault |
+| `transform preview`, `transform diagnose` | Rows after each action, and the invalid cells |
 | `schema show` or `schema field` with `--categories` or `--matching`, on a source's schema | A column's values |
 | `correspondence show`, `gaps`, and `propose` | A column's values |
 
@@ -107,7 +107,7 @@ The examples follow one request:
    whyqd crosswalk validate trees.crosswalk --data trees.data
    ```
 
-   An action refused names its line, and none is added.
+   An action with an error names its line, and none is added.
 
 6. **Run the transform, and validate it**:
 
@@ -124,8 +124,8 @@ The examples follow one request:
 
 | `run` reports | Meaning | What to do |
 |---|---|---|
-| A refusal | The source data do not conform to the destination schema. Nothing is written | Look up each code in `whyqd guide refusals`, correct the definition, and run it again |
-| An output, with codes "to check" | The output conforms, but the source data have something the wrangler should know about | Look up each code in `whyqd guide refusals`, and include it in your report. Do not run the `transform diagnose` it suggests, which prints cells |
+| An error | The source data do not conform to the destination schema. Nothing is written | Look up each code in `whyqd guide errors`, correct the definition, and run it again |
+| An output, with codes "to check" | The output conforms, but the source data have something the wrangler should know about | Look up each code in `whyqd guide errors`, and include it in your report. Do not run the `transform diagnose` it suggests, which prints cells |
 | An output | The output conforms | Continue |
 
 Once there is an output, validate it in two ways:
@@ -145,7 +145,7 @@ Where the wrangler has asked you to go ahead without stopping, do so, and tell t
 
 ## Commands
 
-- **Run whyqd commands plainly**: no `for` loops, variables, `$?`, `>`, heredocs, or `cp`, and no Python. Many hosts refuse them, and whyqd needs none. A refused command says why, and its exit code is reported to you anyway.
+- **Run whyqd commands plainly**: no `for` loops, variables, `$?`, `>`, heredocs, or `cp`, and no Python. Many hosts refuse them, and whyqd needs none. A command that fails says why, and its exit code is reported to you anyway.
 - **To change a schema the wrangler gave you, write it to a new file** by `--output`, as `schema field` and `schema set` otherwise change the file they name.
 - **After changing a source's or a destination's schema, give it to the crosswalk again**, as the crosswalk holds a copy: `whyqd crosswalk set trees.crosswalk --source trees.schema`. Its actions are kept.
 - **A file already there is not written over** unless you add `--replace`.
@@ -168,5 +168,5 @@ Each is printed by `whyqd guide TOPIC`, and is `references/TOPIC.md` beside this
 - [`actions`](references/actions.md): which action to use, and how to write rows, columns, lists, and categories
 - [`types`](references/types.md): declaring how dates, numbers, booleans, and missing values are written
 - [`termlists`](references/termlists.md): taking categories from a published list, and moving to its next version
-- [`refusals`](references/refusals.md): what a run's codes mean, whether it was refused or has something to check, and what to do
+- [`errors`](references/errors.md): what a run's codes mean, whether it failed or has something to check, and what to do
 - [`installing`](references/installing.md): installing this guide as a skill in a host

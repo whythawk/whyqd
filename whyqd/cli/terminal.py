@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""How every command makes its call, prints its result, and reports a refusal."""
+"""How every command makes its call, prints its result, and reports an error."""
 
 from __future__ import annotations
 
@@ -38,27 +38,27 @@ class Exit(IntEnum):
     """How a command ends, as its exit code. Warnings, and findings a command was asked to report, end `DONE`."""
 
     DONE = 0  # The command did what it was asked
-    REFUSED = 1  # The data, a definition, or an action was refused
+    FAILED = 1  # The data, a definition, or an action has an error
     USAGE = 2  # The command itself was wrong, as Click reports it
     MISSING = 3  # An extra or an extension is not installed
     UNPROVED = 4  # The file is not the one recorded
 
 
-class FieldFaults(BaseModel):
-    """Why one field halted a transform, without what its cells hold."""
+class FieldErrors(BaseModel):
+    """Why a transform failed at one field, without what its cells hold."""
 
     field: str = Field(..., description="The schema field.")
-    codes: list[str] = Field(..., description="Each fault's code, naming its documentation page.")
-    cells: int = Field(0, description="How many cells are at fault.")
-    first: int | None = Field(None, description="The first row at fault, as the file numbers it, from 1.")
+    codes: list[str] = Field(..., description="Each error's code, naming its documentation page.")
+    cells: int = Field(0, description="How many cells have one.")
+    first: int | None = Field(None, description="The first row with one, as the file numbers it, from 1.")
 
     @classmethod
-    def of(cls, report: ReportModel) -> list[FieldFaults]:
-        """A report's faults, a field at a time."""
-        faults: dict[str, list[FindingModel]] = {}
+    def of(cls, report: ReportModel) -> list[FieldErrors]:
+        """A report's errors, a field at a time."""
+        errors: dict[str, list[FindingModel]] = {}
         for finding in report.findings:
-            if finding.kind == FindingKind.FAULT.value:
-                faults.setdefault(finding.field or "", []).append(finding)
+            if finding.kind == FindingKind.ERROR.value:
+                errors.setdefault(finding.field or "", []).append(finding)
         return [
             cls(
                 field=field,
@@ -66,42 +66,42 @@ class FieldFaults(BaseModel):
                 cells=sum(f.count or 0 for f in found),
                 first=min((row for f in found for row in f.fileRows), default=None),
             )
-            for field, found in faults.items()
+            for field, found in errors.items()
         ]
 
     def line(self, *, place: str) -> str:
-        """The field's faults on a line."""
+        """The field's errors on a line."""
         where = "" if self.first is None else f", first at {place} {self.first}"
         return f"`{self.field}`: {self.cells} cells{where} ({', '.join(self.codes)})"
 
 
-class Refusal(BaseModel):
-    """Why a command was refused, and how it ended."""
+class CommandError(BaseModel):
+    """Why a command failed, and how it ended."""
 
     exit: int = Field(..., description="The exit code.")
-    kind: str = Field(..., description="The exit code's name, such as `refused`.")
+    kind: str = Field(..., description="The exit code's name, such as `failed`.")
     code: str | None = Field(None, description="The message's code, stable across releases, where it has one.")
-    message: str = Field(..., description="What was refused, and what to do.")
+    message: str = Field(..., description="What the error is, and what to do.")
     advice: str | None = Field(None, description="The commands or options that do it, where the message names none.")
-    fields: list[FieldFaults] | None = Field(None, description="For a transform that halted, where, a field at a time.")
+    fields: list[FieldErrors] | None = Field(None, description="For a transform that failed, where, a field at a time.")
 
 
-class Refused(BaseModel):
-    """What a command prints with `--json` when it is refused, in place of its result."""
+class Failed(BaseModel):
+    """What a command prints with `--json` when it fails, in place of its result."""
 
-    error: Refusal
+    error: CommandError
 
 
 class Terminal:
-    """What every command shares: how it makes its call, prints the result, and reports a refusal."""
+    """What every command shares: how it makes its call, prints the result, and reports an error."""
 
-    # The refusals saying a file, or a record of it, is not what was recorded
+    # The errors saying a file, or a record of it, is not what was recorded
     UNPROVED: ClassVar[frozenset[str]] = frozenset(
         {"source-changed", "checksum-none", "output-changed", "output-unreproduced", "references-unrecorded"}
     )
     # A run's warning that it found something to check, which a command says in its result or does not ask about
     CHECKS: ClassVar[str] = r".*\[whyqd:transform-warned\]$"
-    # What to type, by a refusal's code, where the library's message cannot say it
+    # What to type, by an error's code, where the library's message cannot say it
     ADVICE: ClassVar[dict[str, str]] = {
         "cited-missing": "A definition names the version of what it cites, and does not hold it. Add `--cited FILE`, "
         "its saved file, to each command; or keep a copy, once, by `whyqd termlist hold FILE` or `whyqd "
@@ -116,7 +116,7 @@ class Terminal:
     ALIKE: ClassVar[int] = 3
 
     def run(self, call: Callable[[], Any], *, as_json: bool, render: Callable[[Any], str]) -> None:
-        """Call `call`, and print what it returns or why it was refused. A warning of whyqd's, which its code marks,
+        """Call `call`, and print what it returns or why it failed. A warning of whyqd's, which its code marks,
         goes to standard error, so standard output holds the result alone; one of a library whyqd uses is left out,
         as nobody at a shell can act on it.
 
@@ -125,38 +125,38 @@ class Terminal:
           as_json: Whether to print JSON rather than text.
           render: The result as text.
         """
-        refused = None
+        failed = None
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             try:
                 result = call()
             except (ValueError, TypeError, OSError, ImportError) as error:
-                refused = error
+                failed = error
         for warning in caught:
             if PythonPatterns.MESSAGE.match(str(warning.message)):
                 click.echo(f"Warning: {warning.message}", err=True)
-        if refused is not None:
-            self.refuse(refused, as_json=as_json)
+        if failed is not None:
+            self.fail(failed, as_json=as_json)
         click.echo(self.json(result) if as_json else render(result))
 
-    def refuse(self, error: Exception, *, as_json: bool) -> NoReturn:
-        """Print why a command was refused, as text on standard error or as JSON on standard output, and exit."""
+    def fail(self, error: Exception, *, as_json: bool) -> NoReturn:
+        """Print why a command failed, as text on standard error or as JSON on standard output, and exit."""
         message = self.message(error)
         coded = PythonPatterns.MESSAGE.match(message)
         text, code = coded.groups() if coded else (message, None)
-        ends = Exit.REFUSED
+        ends = Exit.FAILED
         if isinstance(error, ImportError):
             ends = Exit.MISSING
         elif code in self.UNPROVED:
             ends = Exit.UNPROVED
         report = error.report if isinstance(error, ConformanceError) else None
-        fields = FieldFaults.of(report) if report else []
+        fields = FieldErrors.of(report) if report else []
         advice = self.ADVICE.get(code or "")
         if as_json:
-            refusal = Refusal(
+            detail = CommandError(
                 exit=ends.value, kind=ends.name.lower(), code=code, message=text, advice=advice, fields=fields or None
             )
-            click.echo(self.json(Refused(error=refusal)))
+            click.echo(self.json(Failed(error=detail)))
         else:
             click.echo(f"Error: {message}", err=True)
             if advice:
@@ -168,7 +168,7 @@ class Terminal:
         click.get_current_context().exit(ends.value)
 
     def message(self, error: Exception) -> str:
-        """An error's message in whyqd's own words: a model's refusal without the lines Pydantic writes around it, and
+        """An error's message in whyqd's own words: a model's error without the lines Pydantic writes around it, and
         a missing file's without its number."""
         if isinstance(error, ValidationError):
             found = error.errors()[0]
@@ -218,7 +218,7 @@ class Terminal:
         return f"\n{every - shown} more not shown: raise `--limit`, or narrow by `--matching`." if every > shown else ""
 
     def output(self, path: Path, *, replace: bool) -> Path:
-        """Where to write, refused where a file is already there and is not to be replaced.
+        """Where to write, an error where a file is already there and is not to be replaced.
 
         Raises:
           ValueError: Naming the file.

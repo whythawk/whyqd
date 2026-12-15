@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 
 
 class ConformanceError(ValueError):
-    """A transform that cannot conform to its destination schema, and so is not built. `report` says why: every refused
+    """A transform that cannot conform to its destination schema, and so is not built. `report` says why: every invalid
     cell and failed constraint the run found. A `ValueError`, so code catching that still catches it."""
 
     def __init__(self, message: str, *, report: ReportModel) -> None:
@@ -161,8 +161,8 @@ class TransformDefinition(BaseDefinition):
         field's type (`.data.to_pandas()` for pandas, with the `pandas` extra); what the run found is at `.report`.
 
         Parameters:
-          strict: Treat every warning as a fault, so a run either builds exactly what a plain run builds, with nothing
-            to check, or halts. Never stored on a definition.
+          strict: Treat every warning as an error, so a run either builds exactly what a plain run builds, with nothing
+            to check, or fails. Never stored on a definition.
 
         Raises:
           ConformanceError: If the table cannot conform to the destination schema, or under `strict` a value was read
@@ -236,7 +236,7 @@ class TransformDefinition(BaseDefinition):
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
         """What a run would find, building nothing and changing nothing here: the report `process` would leave, each
-        refused cell and warning among its findings. With `propose`, for each column read as a type, the policy to
+        invalid cell and warning among its findings. With `propose`, for each column read as a type, the policy to
         declare on its source field where one reading reads every cell, and otherwise a fact saying why none can be.
         Nothing is applied: declare what you decide on the source schema's field.
 
@@ -295,7 +295,7 @@ class TransformDefinition(BaseDefinition):
 
         Each action shows the row key, the source fields it read, and the destination fields it wrote, by their own
         names; a field both read and written shows as written. Then the conformed table and the run's report, or, where
-        the run halts, the report saying why. An action refused at the run, such as a cell splitting into more parts
+        the run fails, the report saying why. An action that fails at the run, such as a cell splitting into more parts
         than `SEPARATE` names, stops the preview there, every action before it shown.
 
         Parameters:
@@ -365,15 +365,15 @@ class TransformDefinition(BaseDefinition):
             coded = PythonPatterns.MESSAGE.match(str(e))
             if not coded:
                 raise
-            preview.refusal = FindingModel(
-                code=coded.group(2), kind=FindingKind.FAULT, message=coded.group(1), action=len(preview.actions)
+            preview.error = FindingModel(
+                code=coded.group(2), kind=FindingKind.ERROR, message=coded.group(1), action=len(preview.actions)
             )
         finally:
             self.report = held
         return preview
 
     def ready(self) -> None:
-        """Refuse to run without both a data source and a crosswalk.
+        """Raise an error unless there are both a data source and a crosswalk.
 
         Raises:
           ValueError: Naming what is missing.
@@ -411,8 +411,8 @@ class TransformDefinition(BaseDefinition):
         strict: bool = False,
         each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None,
     ) -> pl.DataFrame:
-        """The table the crosswalk builds from `source`, conforming to the destination schema, or a halt that leaves its
-        reasons in `report`. Under `strict`, every warning is a fault. `each` is called after each action, as
+        """The table the crosswalk builds from `source`, conforming to the destination schema, or a failure that leaves
+        its reasons in `report`. Under `strict`, every warning is an error. `each` is called after each action, as
         `CRUDAction.transform_all` calls it.
 
         Raises:
@@ -447,17 +447,17 @@ class TransformDefinition(BaseDefinition):
             policies=policies,
         )
         if strict:
-            conformance.faults += [
-                found.model_copy(update={"kind": FindingKind.FAULT}) for found in conformance.warnings
+            conformance.errors += [
+                found.model_copy(update={"kind": FindingKind.ERROR}) for found in conformance.warnings
             ]
             conformance.warnings = []
         self.report = conformance.report(path=source.path, mime=source.mime)
-        if conformance.faults:
-            problems, fields = len(conformance.faults), len({f.field for f in conformance.faults})
+        if conformance.errors:
+            problems, fields = len(conformance.errors), len({f.field for f in conformance.errors})
             raise ConformanceError(
                 f"`{source.name}` cannot conform to `{destination.get.name}`: {problems} "
                 f"problem{'s' if problems > 1 else ''} in {fields} field{'s' if fields > 1 else ''}. Resolve what its "
-                "report lists, and run again. [whyqd:transform-halted]",
+                "report lists, and run again. [whyqd:transform-failed]",
                 report=self.report,
             )
         if conformance.warnings:
@@ -472,7 +472,7 @@ class TransformDefinition(BaseDefinition):
 
     def warn_retired(self, *, conformance) -> None:
         """Warn where an action assigns a term its field's list has retired, naming what replaces it or what to consider
-        instead; a fault under `strict`. The version cited holds the term, so assigning it is not wrong, only dated."""
+        instead; an error under `strict`. The version cited holds the term, so assigning it is not wrong, only dated."""
         destination = self.crosswalk.schema_destination
         for _, _, script in self.crosswalk.crud.placed():
             parsed = self.crosswalk.crud.parse(script=script)
@@ -547,7 +547,7 @@ class TransformDefinition(BaseDefinition):
     ) -> bool:
         """Verify a transform: the term lists and correspondences it records are those its crosswalk cites, its source
         is the file it was built from, its output is the file it saved, and running its crosswalk again on the source
-        builds that output. Each is found by the checksum cited, so a held copy changed or gone is refused as the
+        builds that output. Each is found by the checksum cited, so a held copy changed or gone is an error as the
         transform loads.
 
         The output is the file saved by its byte hash, or, for CSV and XLSX, by its cells (`fp0`), with a warning. Run
@@ -635,7 +635,7 @@ class TransformDefinition(BaseDefinition):
         return True
 
     def unreproduced(self, *, source: str, output: str, recorded: list[UsedExtensionModel]) -> str:
-        """The refusal of an output a run does not build again, naming each extension that ran otherwise than the
+        """The error for an output a run does not build again, naming each extension that ran otherwise than the
         transform records, its version or its data, as a cause to look at first."""
         installed = {(e.kind, e.name): e for e in self.ran()}
         changed = [

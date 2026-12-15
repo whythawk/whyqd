@@ -95,7 +95,7 @@ class ActionParser(SchemaPairParser):
             if self.parser.get_action_model(action=head) and not any(s.fields.get(name=term) for s in self.schemas):
                 raise ValueError(
                     f"`{head}` is nested in a script without brackets around it. Write the nested script inside `[` "
-                    "and `]`. [whyqd:nesting-refused]"
+                    "and `]`. [whyqd:nesting-invalid]"
                 )
             found.append(self.parser.get_schema_field(term=term, schema=self.schemas))
         return found
@@ -117,12 +117,12 @@ class ActionParser(SchemaPairParser):
         if not isinstance(nested, BaseSchemaAction):
             raise ValueError(
                 f"`{name}` is nested in a script, but only an action building a column can be. Run it as its own "
-                "script. [whyqd:nesting-refused]"
+                "script. [whyqd:nesting-invalid]"
             )
         if self.parser.DESTINATION in head:
             raise ValueError(
                 f"`{name}` is nested in a script with a destination, which it cannot have, since the outer script reads "
-                "its column. Remove its `>` and destination. [whyqd:nesting-refused]"
+                "its column. Remove its `>` and destination. [whyqd:nesting-invalid]"
             )
         terms = self.terms(text=source, action=nested)
         nested.validate(destination=None, source=terms)

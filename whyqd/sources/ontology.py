@@ -23,7 +23,7 @@ class OntologyParser:
     oboInOwl's `id`), its label in the language asked for, else one with none, its definition, and, where its publisher
     has retired it (`owl:deprecated`), the terms replacing it or to consider instead. A retired term keeps its place
     even without a label, as a forwarding address. The list's version is read from the file (`owl:versionInfo`, DOAP's
-    `Version`, then `owl:versionIRI`) or declared, and refused if neither says one.
+    `Version`, then `owl:versionIRI`) or declared, and an error if neither says one.
 
     A list may be cut to the branches under named roots, by `rdfs:subClassOf` or `skos:broader`. Publishers move a
     retired term out of its branch, so a cut keeps one whose replacement, or a term to consider, is in it.

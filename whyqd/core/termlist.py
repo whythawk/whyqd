@@ -13,7 +13,7 @@ class TermListDefinition(BaseDefinition):
 
     A field cites a list by its `termList`: where the list is published or kept, its release, and the checksum of the
     copy relied on. whyqd reads that copy from the lists given to it, then from those it holds, and fetches one only
-    when asked; a held copy whose checksum differs from the citation is refused.
+    when asked; a held copy whose checksum differs from the citation is an error.
 
     Parameters:
       source: A path to a saved term list, or a dictionary conforming to the TermListModel.

@@ -369,7 +369,7 @@ def correspondence_add(
 ) -> None:
     """Add a mapping to FILE, a saved correspondence, or several by `--mappings`, as its next release.
 
-    A label a run halts on is mapped to a term, or said to have none. An action citing FILE is given again, as it cites
+    A label a run fails on is mapped to a term, or said to have none. An action citing FILE is given again, as it cites
     the release before.
     """
     if bool(mappings) == bool(label) or (label and bool(target) == no_term):
@@ -439,7 +439,7 @@ def correspondence_show(file: Path, matching: str | None, limit: int, as_json: b
 def correspondence_gaps(file: Path, data: Path, column: str, as_json: bool) -> None:
     """Say where the labels of COLUMN, in the saved data source DATA, fall short of FILE, a saved correspondence.
 
-    A label it does not cover halts a run; one it maps to nothing on purpose does not. Prints cells of the data.
+    A label it does not cover fails a run; one it maps to nothing on purpose does not. Prints cells of the data.
     """
 
     def call() -> list[FindingModel]:

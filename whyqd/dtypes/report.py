@@ -3,15 +3,15 @@ from enum import Enum, StrEnum, nonmember
 
 
 class FindingKind(str, Enum):
-    """What a report's finding is: a fault, a warning, or a fact."""
+    """What a report's finding is: an error, a warning, or a fact."""
 
-    FAULT = "fault"
+    ERROR = "error"
     FACT = "fact"
     WARNING = "warning"
 
     DESCRIPTIONS = nonmember(
         {
-            FAULT: "The file could not be read as written, or was read with a loss. Its owner may correct it, or a "
+            ERROR: "The file could not be read as written, or was read with a loss. Its owner may correct it, or a "
             "setting may read past it.",
             WARNING: "A value was read, with something worth checking. It stops nothing.",
             FACT: "Something the file holds, with no claim of what it means. What to do about it, if anything, is "
@@ -26,17 +26,17 @@ class FindingKind(str, Enum):
 
 
 class ReadingKind(str, Enum):
-    """What reading a cell as its field's type gave: a value, a blank, or a refusal."""
+    """What reading a cell as its field's type gave: a value, a blank, or invalid."""
 
     VALUE = "value"
     BLANK = "blank"
-    REFUSED = "refused"
+    INVALID = "invalid"
 
     DESCRIPTIONS = nonmember(
         {
             VALUE: "The cell fits its field's declaration, and holds this value.",
             BLANK: "The cell is empty or only whitespace, so it is never a value.",
-            REFUSED: "The cell does not fit its field's declaration, and is never read another way.",
+            INVALID: "The cell does not fit its field's declaration, and is never read another way.",
         }
     )
 
@@ -92,7 +92,7 @@ class ReadingWarning(str, Enum):
             BOOLEAN_AS_NUMBER: "A boolean read as a number, `true` as 1 and `false` as 0, where a boolean field "
             "maps to a number one or a workbook stores a boolean in a number field.",
             NUMBER_AS_BOOLEAN: "A number read as a boolean, 1 as `true` and 0 as `false`, where a number field maps "
-            "to a boolean one or a workbook stores a number in a boolean field; any other number is refused.",
+            "to a boolean one or a workbook stores a number in a boolean field; any other number is invalid.",
         }
     )
 
@@ -102,7 +102,7 @@ class ReadingWarning(str, Enum):
         return self.DESCRIPTIONS[self.value]
 
 
-class RefusalReason(str, Enum):
+class InvalidReason(str, Enum):
     """Why a cell does not read as its field's type, which it is then never read as another way."""
 
     NO_NUMBER = "no-number"
@@ -124,7 +124,7 @@ class RefusalReason(str, Enum):
     DESCRIPTIONS = nonmember(
         {
             NO_NUMBER: "A number field's cell holds no number.",
-            TWO_NUMBERS: "A number field's cell holds two numbers, a fault for a crosswalk action.",
+            TWO_NUMBERS: "A number field's cell holds two numbers, for a crosswalk action to split.",
             NUMBER_FORM: "The cell holds a character such as `¹`, `①`, or `½`, which normalising would "
             "turn into a digit of its number: `43.40¹` would read 43.401.",
             MIXED_DIGITS: "The cell's digits come from more than one script, such as `٣4`.",
@@ -150,7 +150,7 @@ class RefusalReason(str, Enum):
 
 
 class ConformanceFinding(str, Enum):
-    """What a transform found about a field as a whole, beside each cell's refusals and warnings: a conflict of types,
+    """What a transform found about a field as a whole, beside each invalid cell and warning: a conflict of types,
     a failed constraint, or something worth checking."""
 
     TYPE_CONFLICT = "type-conflict"
@@ -162,7 +162,7 @@ class ConformanceFinding(str, Enum):
     CONSTRAINT_MAX_LENGTH = "constraint-max-length"
     STORED_AS_OTHER_TYPE = "stored-as-other-type"
     SEVERAL_CURRENCIES = "several-currencies"
-    UNREAD_REFUSAL = "unread-refusal"
+    UNREAD_INVALID = "unread-invalid"
     TERM_DEPRECATED = "term-deprecated"
 
     DESCRIPTIONS = nonmember(
@@ -177,7 +177,7 @@ class ConformanceFinding(str, Enum):
             STORED_AS_OTHER_TYPE: "A text field's cells a workbook stores as another type, which Excel may have "
             "converted on opening, the original gone.",
             SEVERAL_CURRENCIES: "A number field's amounts are in more than one currency, which read as one number.",
-            UNREAD_REFUSAL: "A field's cells were refused, and no action reads the field, so the transform goes on.",
+            UNREAD_INVALID: "A field's cells were invalid, and no action reads the field, so the transform goes on.",
             TERM_DEPRECATED: "An action assigns a term its field's list has retired, which the version cited still holds.",
         }
     )

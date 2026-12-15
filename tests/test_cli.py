@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""The command line: each command gives what the library gives, says why it refuses, ends with the code it documents, and
+"""The command line: each command gives what the library gives, says why it fails, ends with the code it documents, and
 prints no cell of the data unless its help says so."""
 
 import json
@@ -102,7 +102,7 @@ class TestDescribe:
     def test_every_command_with_json_says_what_it_prints(self):
         printing = {p for p, c in commands(whyqd) if any("--json" in option.opts for option in c.params)}
         assert printing == set(OUTPUTS) == set(SCHEMAS["commands"])
-        assert SCHEMAS["exit"] == {"done": 0, "refused": 1, "usage": 2, "missing": 3, "unproved": 4}
+        assert SCHEMAS["exit"] == {"done": 0, "failed": 1, "usage": 2, "missing": 3, "unproved": 4}
 
     def test_alone_it_lists_every_command_in_little(self):
         printed_list = run("describe").stdout
@@ -259,7 +259,7 @@ class TestSourceDiagnose:
         assert f"Proposed: `{typed}`." in run("source", "diagnose", source, "--propose").stdout
         (report,) = told("source", "diagnose", source, "--propose", *shlex.split(typed))
         assert "proposals" not in report or not report["proposals"]
-        assert not [f for f in report["findings"] if f["kind"] == "fault"]
+        assert not [f for f in report["findings"] if f["kind"] == "error"]
 
     def test_numbers_in_brackets_or_without(self):
         source = DATA / "synthetic-layouts" / "two-line-records.csv"
@@ -627,9 +627,9 @@ class TestTransform:
         assert "first at line 6" in told_text.stderr
         assert not any("secret" in result.output for result in (refused, told_text))
         assert sorted(folder.iterdir()) == before
-        (fault,) = [f for f in told("transform", "diagnose", ready, "source.data")["findings"] if f["kind"] == "fault"]
-        assert (fault["rows"], fault["fileRows"]) == ([2], [6])
-        assert "at line 6" in fault["message"] and "x secret" in fault["message"]
+        (error,) = [f for f in told("transform", "diagnose", ready, "source.data")["findings"] if f["kind"] == "error"]
+        assert (error["rows"], error["fileRows"]) == ([2], [6])
+        assert "at line 6" in error["message"] and "x secret" in error["message"]
 
     @pytest.mark.parametrize("ending", ["parquet", "feather", "csv", "xlsx"])
     def test_an_output_is_written_as_named_and_proved(self, ready, ending):
@@ -676,7 +676,7 @@ class TestTransform:
             (0, 6, [{"__row__": 0, "Name": "a", "name": "a"}]),
             (1, 6, [{"__row__": 0, "Amount": "1", "amount": "1"}]),
         ]
-        assert "conformed" not in found and found["halted"][0]["field"] == "amount"
+        assert "conformed" not in found and found["failed"][0]["field"] == "amount"
 
     def test_a_tutorial_gives_the_output_python_gives(self, folder):
         """World Bank urban population, wide to long, as `test_tutorial_2.py` builds it."""

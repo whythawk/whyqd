@@ -10,19 +10,19 @@ from whyqd.reading.reader import BaseReadingParser
 
 class BaseExtensionType(BaseReadingParser):
     """What a field type whyqd does not include implements, so it reads as whyqd's own types do: each cell a value, a
-    blank, or a refusal with its reason, by the field's declared policy, never by another cell.
+    blank, or invalid with its reason, by the field's declared policy, never by another cell.
 
     A package provides one in the entry point group `whyqd.types`, named `ext_…`, and a schema declares it in
     `extensions` before a field names it as its `type`. Its reader returns `outcome`'s five columns, as every reader of
-    `ReadingParser` does, so whyqd reports its refusals and warnings with the rest. It pairs with text and with itself
-    only: a source of another type mapped onto it is a conflict.
+    `ReadingParser` does, so whyqd reports its invalid cells and warnings with the rest. It pairs with text and with
+    itself only: a source of another type mapped onto it is a conflict.
 
     Attributes:
       dtype: The Polars type it reads to. A column an action built already of this type passes unread, unless it is
         text, which every column not yet read holds, so a type reading to text reads every cell.
       reads: The parts of a policy it reads: `format`, and any of `RulesModel`'s rules; a field declaring another is
-        refused.
-      advice: For each reason it refuses a cell for, what such a cell holds and the one thing to do, as `ADVICE` holds
+        an error.
+      advice: For each reason it finds a cell invalid, what such a cell holds and the one thing to do, as `ADVICE` holds
         whyqd's own.
 
     Examples:
@@ -40,8 +40,8 @@ class BaseExtensionType(BaseReadingParser):
               text = self.steps(cells).str.to_uppercase()
               read = pl.DataFrame({self.BLANK: self.is_blank(cells), self.TYPE: types})
               fits = text.str.contains(r"^[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}$")
-              refused = self.refusal(((pl.col(self.BLANK) | fits, None), (pl.lit(True), "ext-not-a-postcode")))
-              return self.outcome(read.with_columns(refused), text)
+              invalid = self.invalid(((pl.col(self.BLANK) | fits, None), (pl.lit(True), "ext-not-a-postcode")))
+              return self.outcome(read.with_columns(invalid), text)
       ```
     """
 

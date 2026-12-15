@@ -14,7 +14,7 @@ from whyqd.models.text import Text
 
 
 class DataSourceAttributeModel(RootModel):
-    """1.x's pandas reading keywords, kept so a 1.x data source loads and is refused by name: 2.0 reads by `dialect`."""
+    """1.x's pandas reading keywords, kept so a 1.x data source loads, with an error by name: 2.0 reads by `dialect`."""
 
     # https://docs.pydantic.dev/latest/concepts/models/#rootmodel-and-custom-root-types
     root: Dict[str, Any]

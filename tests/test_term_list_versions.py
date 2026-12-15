@@ -99,8 +99,8 @@ class TestMoving:
             [action("experiment_technique", "Phylogenetic tree construction", "phylogenetic tree construction")],
         )
         report = built.diagnose(moving_to={EDAM.rstrip("/"): edam["1.25"]}, propose=True)
-        (fault,) = by_code(report, "term-relabelled")
-        assert (fault.kind, fault.action, fault.field) == ("fault", 1, "experiment_technique")
+        (error,) = by_code(report, "term-relabelled")
+        assert (error.kind, error.action, error.field) == ("error", 1, "experiment_technique")
         (proposal,) = report.proposals
         assert (proposal.setting, proposal.action, proposal.value) == ("term", 1, f"{EDAM}operation_0323")
 
@@ -126,13 +126,13 @@ class TestMoving:
         later = edam["1.25"].get.model_copy(deep=True)
         later.terms = [t for t in later.terms if t.iri != f"{EDAM}format_1975"]
         built = crosswalk(edam["1.25"], [action("track_file_format", "GFF3", "GFF3")])
-        (fault,) = by_code(built.diagnose(moving_to={EDAM.rstrip("/"): later}), "term-removed")
-        assert (fault.kind, fault.action) == ("fault", 1)
+        (error,) = by_code(built.diagnose(moving_to={EDAM.rstrip("/"): later}), "term-removed")
+        assert (error.kind, error.action) == ("error", 1)
 
     def test_a_default_read_in_the_version_moved_to(self, edam):
         built = crosswalk(edam["1.24"], [], experiment_technique="Phylogenetic tree construction")
-        (fault,) = by_code(built.diagnose(moving_to={EDAM.rstrip("/"): edam["1.25"]}), "term-relabelled")
-        assert fault.action is None and "default of field `experiment_technique`" in fault.message
+        (error,) = by_code(built.diagnose(moving_to={EDAM.rstrip("/"): edam["1.25"]}), "term-relabelled")
+        assert error.action is None and "default of field `experiment_technique`" in error.message
 
     def test_nothing_rewritten(self, edam):
         built = crosswalk(

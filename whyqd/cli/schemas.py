@@ -283,7 +283,7 @@ def schema_field(
 ) -> None:
     """Show the field NAME of FILE, a saved schema, or change it by the options given.
 
-    Only what an option gives is changed, and the schema is checked whole before it is saved, so a change refused
+    Only what an option gives is changed, and the schema is checked whole before it is saved, so a change with an error
     leaves FILE as it was. To keep FILE as it is, write the changed schema to another file by `--output`.
 
     A field reads as text until `--type` says otherwise. How its text is written is then declared: a date's pattern by

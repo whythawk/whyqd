@@ -82,7 +82,7 @@ class AddressParser:
         Parameters:
           rows: The rows, as `5:8,12`.
           places: Where the file holds each row of the table, in order.
-          place: What the file's rows count, for the refusal.
+          place: What the file's rows count, for the error.
 
         Raises:
           ValueError: For a row the table does not hold, or a range reaching past it.
@@ -109,7 +109,7 @@ class AddressParser:
         return list(dict.fromkeys(key for first, last in spans for key in range(first, last + 1)))
 
     def absent(self, *, asked: tuple[int, int], places: pl.DataFrame, place: Place) -> str:
-        """The refusal of rows the table does not hold, with those it does."""
+        """The error for rows the table does not hold, with those it does."""
         first, last = asked
         named = f"{place} {first}" if first == last else f"{place}s {first}:{last}"
         if places.is_empty():
@@ -146,7 +146,7 @@ class AddressParser:
         return list(dict.fromkeys(found))
 
     def unlettered(self, *, letters: str) -> str:
-        """The refusal of text that does not name columns by their letters."""
+        """The error for text that does not name columns by their letters."""
         return (
             f"`{letters}` does not name columns. Write a column's letters or a range, several joined by commas, as "
             "`A:C,F`. [whyqd:columns-form]"

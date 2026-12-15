@@ -18,7 +18,7 @@ class DefinitionParser:
     """Build and save whyqd's definitions: a schema, crosswalk, data source, or transform, and what they hold.
 
     A definition is built from a saved file, a dictionary, or a model, upgraded to the current format as it is read,
-    and refused where an extension it declares cannot be used here. It is saved as its format writes it, into a
+    and an error where an extension it declares cannot be used here. It is saved as its format writes it, into a
     directory made if it does not exist.
 
     Examples:

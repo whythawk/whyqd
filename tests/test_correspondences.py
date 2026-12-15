@@ -192,7 +192,7 @@ class TestGaps:
         findings = curated("Feature type").gaps(labels=b_labels("Feature type"))
         assert [(f.code, f.kind, f.count) for f in findings] == [
             ("label-unmapped", "fact", 1),
-            ("label-several", "fault", 1),
+            ("label-several", "error", 1),
         ]
         assert "`gene/transcript`" in findings[1].message
 
@@ -554,7 +554,7 @@ class TestResolved:
     def test_diagnose_reports_them_before_a_run(self, lists, tmp_path, monkeypatch):  # noqa: F811
         built = citing(lists, self.without_cds(lists), tmp_path, monkeypatch)
         (found,) = [f for f in built.diagnose(data_source=data_source()).findings if f.code == "label-uncovered"]
-        assert (found.kind, found.action) == ("fault", 1)
+        assert (found.kind, found.action) == ("error", 1)
         assert "Map each in the correspondence" in found.message
 
     def test_mapped_cited_again_and_run(self, lists, tmp_path, monkeypatch):  # noqa: F811

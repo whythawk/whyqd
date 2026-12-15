@@ -61,7 +61,7 @@ class Unbased:
 
 
 class Extension(BaseExtensionType):
-    """A UK postcode, written in capitals with one space, or refused."""
+    """A UK postcode, written in capitals with one space, or invalid."""
 
     dtype = pl.String
     reads = frozenset({"format"})
@@ -71,9 +71,9 @@ class Extension(BaseExtensionType):
         text = self.steps(cells).str.to_uppercase().str.replace_all(" ", "")
         read = pl.DataFrame({self.BLANK: self.is_blank(cells), self.TYPE: types})
         fits = text.str.contains("^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$").fill_null(False)
-        refused = self.refusal(((pl.col(self.BLANK), None), (pl.Series(fits), None), (pl.lit(True), "ext-not-a-postcode")))
+        invalid = self.invalid(((pl.col(self.BLANK), None), (pl.Series(fits), None), (pl.lit(True), "ext-not-a-postcode")))
         spaced = text.str.slice(0, text.str.len_chars() - 3) + " " + text.str.slice(-3)
-        return self.outcome(read.with_columns(refused), spaced)
+        return self.outcome(read.with_columns(invalid), spaced)
 
     def write(self, values):
         return values.str.to_lowercase()
@@ -408,7 +408,7 @@ class TestExtensionType:
         reading = ReadingParser()
         reading.extend(types={"ext_postcode": postcode})
         read = reading.column(cells=pl.Series(["sw1a1aa", "nowhere", None]), dtype="EXT_Postcode")
-        assert read["kind"].to_list() == ["value", "refused", "blank"]
+        assert read["kind"].to_list() == ["value", "invalid", "blank"]
         assert read["value"].to_list()[0] == "SW1A 1AA"
 
     def test_runs_writes_and_records(self, installed, tmp_path):
@@ -426,14 +426,14 @@ class TestExtensionType:
         transform = self.transform(tmp_path, ["sw1a1aa", "nowhere"])
         with pytest.raises(qd.ConformanceError):
             transform.process()
-        (fault,) = [f for f in transform.report.findings if f.kind == "fault"]
-        assert fault.code == "ext-not-a-postcode" and "is not a postcode" in fault.message
+        (error,) = [f for f in transform.report.findings if f.kind == "error"]
+        assert error.code == "ext-not-a-postcode" and "is not a postcode" in error.message
 
     def test_another_type_conflicts(self, installed, tmp_path):
         transform = self.transform(tmp_path, ["2024-04-13"], source={"type": "date"})
         with pytest.raises(qd.ConformanceError):
             transform.process()
-        assert [f.code for f in transform.report.findings if f.kind == "fault"] == ["type-conflict"]
+        assert [f.code for f in transform.report.findings if f.kind == "error"] == ["type-conflict"]
 
     def test_a_policy_part_it_does_not_read_refused(self, installed):
         schema = {

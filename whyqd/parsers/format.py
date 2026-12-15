@@ -27,7 +27,7 @@ class FormatParser:
 
     A saved definition names its format in `formatVersion`, at the top of the file; a file without one is 1.x.
     Reading upgrades a definition to the current format in memory, and writing gives the current format unless an
-    older one is asked for. A definition holding anything the older format cannot is refused, never cut down.
+    older one is asked for. A definition holding anything the older format cannot is an error, never cut down.
 
     Each format has a JSON Schema for each kind of definition, so a tool can check a definition before whyqd reads
     it. They are kept in `whyqd/formats/<version>/<kind>.json`: 1.x's generated once from whyqd 1.2.8's own models
@@ -87,7 +87,7 @@ class FormatParser:
     # JSON-LD's key naming a document's context, and the file each format's context is published as
     CONTEXT = "@context"
     CONTEXT_FILE = "context.jsonld"
-    REFUSED_1X = "[whyqd:format-1x-refused]"
+    UNSUPPORTED_1X = "[whyqd:format-1x-unsupported]"
 
     def json_schema(self, *, kind: str, format: str | None = None) -> dict:
         """The JSON Schema a saved definition of `kind` follows in `format`, by default the current one.
@@ -103,7 +103,9 @@ class FormatParser:
                 f"`{kind}` is not a kind of definition. Name one of {', '.join(self.KINDS)}. [whyqd:definition-kind]"
             )
         if kind not in self.kinds(version=version):
-            raise ValueError(f"A `{kind}` is new in 2.0, so 1.x has no JSON Schema for it. Name 2.0. {self.REFUSED_1X}")
+            raise ValueError(
+                f"A `{kind}` is new in 2.0, so 1.x has no JSON Schema for it. Name 2.0. {self.UNSUPPORTED_1X}"
+            )
         return json.loads((self.JSON_SCHEMAS / version / f"{kind}.json").read_text(encoding=settings.FILE_ENCODING))
 
     def kinds(self, *, version: str) -> list[str]:
@@ -154,8 +156,8 @@ class FormatParser:
         return {"algorithm": settings.CHECKSUM_ALGORITHM, "checksumValue": value, "content": content.value}
 
     def read(self, *, source: dict) -> dict:
-        """Return a saved definition in the current format, refusing one newer than this whyqd knows, and one naming
-        any JSON-LD context but whyqd's for its format, which could change what a key means to another reader."""
+        """Return a saved definition in the current format, with an error for one newer than this whyqd knows, and one
+        naming any JSON-LD context but whyqd's for its format, which could change what a key means to another reader."""
         source = dict(source)
         version = source.pop(self.KEY, settings.FORMAT_1X)
         self.check(version=version)
@@ -181,7 +183,7 @@ class FormatParser:
         if version == settings.FORMAT_1X:
             if kind := next((k for k in self.CURRENT_ONLY if isinstance(model, self.KINDS[k])), None):
                 raise ValueError(
-                    f"A `{kind}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}"
+                    f"A `{kind}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.UNSUPPORTED_1X}"
                 )
             return self.downgrade(written)
         return {self.KEY: version} | self.name_schemas(self.drop_empty_attributes(written))
@@ -222,7 +224,7 @@ class FormatParser:
 
         The byte hash and an embedded schema's content checksum are left out, since whyqd recomputes both, and so is a
         dialect that says only what the data source's 1.x settings say. An edit's time is written without its zone, as
-        1.x wrote it, being UTC. A part new in 2.0 is refused, naming it.
+        1.x wrote it, being UTC. A part new in 2.0 is an error, naming it.
         """
         return self.walk(value, self.downgrade_one)
 
@@ -236,13 +238,13 @@ class FormatParser:
         for key in self.NEW:
             if key in value:
                 raise ValueError(
-                    f"`{key}` on `{where}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.REFUSED_1X}"
+                    f"`{key}` on `{where}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.UNSUPPORTED_1X}"
                 )
         for key in self.TEXTS:
             if isinstance(value.get(key), dict):
                 raise ValueError(
                     f"`{key}` on `{where}` is in several languages, which 1.x cannot hold. Save in format 2.0. "
-                    f"{self.REFUSED_1X}"
+                    f"{self.UNSUPPORTED_1X}"
                 )
         if isinstance(value.get("updated"), str):
             value["updated"] = value["updated"].removesuffix(settings.UTC_DESIGNATOR)
@@ -259,7 +261,7 @@ class FormatParser:
             if not table:
                 raise ValueError(
                     f"`{value.get('path')}` has no `table-1x` checksum among its `checksums`, so 1.x cannot hold it. "
-                    f"Save in format 2.0. {self.REFUSED_1X}"
+                    f"Save in format 2.0. {self.UNSUPPORTED_1X}"
                 )
             value["checksum"] = table[0]["checksumValue"]
         return value
@@ -279,32 +281,32 @@ class FormatParser:
         return dialect
 
     def downgrade_field(self, field: dict) -> None:
-        """Write a field's type and bounds as 1.x names them, refusing a time of day, which 1.x's `time` is not, a list
-        of anything but text, a length on anything but a string, a category with a `title`, and a field's `currency`,
-        which 1.x's lack."""
+        """Write a field's type and bounds as 1.x names them, with an error for a time of day, which 1.x's `time` is
+        not, a list of anything but text, a length on anything but a string, a category with a `title`, and a field's
+        `currency`, which 1.x's lack."""
         name, kind = field.get("name"), field.get("type")
         constraints = field.get("constraints") or {}
         categories = constraints.get("enum", []) + [d for d in [constraints.get("default")] if isinstance(d, dict)]
         if titled := next((c["name"] for c in categories if "title" in c), None):
             raise ValueError(
                 f"Category `{titled}` of field `{name}` has a `title`, which 1.x cannot hold. Save in format 2.0. "
-                f"{self.REFUSED_1X}"
+                f"{self.UNSUPPORTED_1X}"
             )
         if "currency" in field:
             raise ValueError(
-                f"Field `{name}` states its `currency`, which 1.x cannot hold. Save in format 2.0. {self.REFUSED_1X}"
+                f"Field `{name}` states its `currency`, which 1.x cannot hold. Save in format 2.0. {self.UNSUPPORTED_1X}"
             )
         if kind == FieldType.LIST.value:
             if field.pop("itemType", FieldType.STRING.value) != FieldType.STRING.value:
                 raise ValueError(
                     f"Field `{name}` is a list of typed items, which 1.x cannot hold: its `array` holds text. Save in "
-                    f"format 2.0. {self.REFUSED_1X}"
+                    f"format 2.0. {self.UNSUPPORTED_1X}"
                 )
             field["type"] = FieldFamilies.ARRAY
         if kind == FieldType.TIME.value:
             raise ValueError(
                 f"Field `{name}` is a time of day, which 1.x cannot hold: its `time` is a length of time. Save in "
-                f"format 2.0. {self.REFUSED_1X}"
+                f"format 2.0. {self.UNSUPPORTED_1X}"
             )
         if kind == FieldType.DURATION.value:
             field["type"] = FieldType.TIME.value
@@ -313,12 +315,12 @@ class FormatParser:
         if kind != FieldType.STRING.value:
             raise ValueError(
                 f"Field `{name}` bounds the length of a `{kind}`, which 1.x cannot hold. Save in format 2.0. "
-                f"{self.REFUSED_1X}"
+                f"{self.UNSUPPORTED_1X}"
             )
         if any(k in constraints for k in self.LENGTHS):
             raise ValueError(
                 f"String field `{name}` bounds both its value and its length, which 1.x cannot hold. Save in format "
-                f"2.0. {self.REFUSED_1X}"
+                f"2.0. {self.UNSUPPORTED_1X}"
             )
         field["constraints"] = {self.VALUES.get(k, k): v for k, v in constraints.items()}
 

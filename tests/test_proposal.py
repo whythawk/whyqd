@@ -179,22 +179,22 @@ class TestTransform:
     BARKING_DATES = ("empty_from", "mand_from", "disc_from", "sbrr_from", "rtl_from", "liable_from")
 
     @staticmethod
-    def faults(transform) -> set[str]:
-        """The fields a run refuses cells in."""
+    def errors(transform) -> set[str]:
+        """The fields a run finds invalid cells in."""
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
                 transform.process()
             except ConformanceError:
                 pass
-        return {found.field for found in transform.report.findings if found.kind == FindingKind.FAULT}
+        return {found.field for found in transform.report.findings if found.kind == FindingKind.ERROR}
 
     @pytest.mark.parametrize("name", test_reading.TestLocaleColumns.CLEAN)
     def test_declaring_what_is_proposed_leaves_those_fields_without_a_fault(self, name):
         report = test_reading.transform(name, {}).diagnose(propose=True)
         proposed = {found.field: json.loads(found.model_dump_json())["value"] for found in report.proposals}
         assert proposed, name
-        assert not proposed.keys() & self.faults(test_reading.transform(name, {"fields": proposed}))
+        assert not proposed.keys() & self.errors(test_reading.transform(name, {"fields": proposed}))
 
     def test_a_plain_locale_is_proposed_each_typed_column_and_shown_its_words(self):
         report = test_reading.transform("en_GB.csv", {}).diagnose(propose=True)

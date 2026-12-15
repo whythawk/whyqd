@@ -57,7 +57,7 @@ class TestPreview:
         preview = built.preview(rows=settings.PREVIEW_ROWS)
         built.process()
         assert preview.conformed.equals(built.data.head(settings.PREVIEW_ROWS))
-        assert preview.refusal is None and preview.report is not None
+        assert preview.error is None and preview.report is not None
 
     def test_it_builds_and_changes_nothing(self):
         built = transform(SOUND)
@@ -68,7 +68,7 @@ class TestPreview:
         scripts = ["RENAME > 'label' < ['name']", "NEW > 'code' < ['c1']", "SEPARATE > ['part_a'] < ';'::['joined']"]
         preview = transform(scripts).preview()
         assert [action.action for action in preview.actions] == [0, 1]
-        assert (preview.refusal.action, preview.refusal.code) == (2, "separate-parts")
+        assert (preview.error.action, preview.error.code) == (2, "separate-parts")
         assert preview.conformed is None
 
     def test_a_fault_of_the_whole_crosswalk_is_refused_first(self):

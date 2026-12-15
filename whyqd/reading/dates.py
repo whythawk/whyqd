@@ -7,7 +7,7 @@ import polars as pl
 
 from whyqd.config.names import NameTables
 from whyqd.config.settings import settings
-from whyqd.dtypes import CellType, FieldFamilies, FieldType, ReadingWarning, RefusalReason, SerialDate
+from whyqd.dtypes import CellType, FieldFamilies, FieldType, ReadingWarning, InvalidReason, SerialDate
 from whyqd.models import PolicyModel, RulesModel
 from whyqd.reading.pattern import PatternParser
 from whyqd.reading.reader import BaseReadingParser
@@ -443,7 +443,7 @@ class DateParser(BaseReadingParser):
         warned: dict[ReadingWarning, pl.Series] | None = None,
     ) -> pl.DataFrame:
         """A date's, time's, or duration's working frame: what each cell is and how it fitted, a column for each
-        warning, and the reason a cell is refused."""
+        warning, and the reason a cell is invalid."""
         length = cells.len()
         frame = pl.DataFrame(
             {
@@ -495,16 +495,16 @@ class DateParser(BaseReadingParser):
         )
 
     def temporal_reason(self) -> pl.Expr:
-        """Why a date, time, or duration cell is refused, the first of these that holds."""
-        refusals = (
-            (pl.col(self.TYPE) == CellType.ERROR.value, RefusalReason.ERROR_CELL),
-            (~pl.col(self.TYPE).is_in([CellType.STRING.value, CellType.DATE.value]), RefusalReason.NOT_IN_FORMAT),
+        """Why a date, time, or duration cell is invalid, the first of these that holds."""
+        reasons = (
+            (pl.col(self.TYPE) == CellType.ERROR.value, InvalidReason.ERROR_CELL),
+            (~pl.col(self.TYPE).is_in([CellType.STRING.value, CellType.DATE.value]), InvalidReason.NOT_IN_FORMAT),
             (pl.col(self.BLANK), None),
-            (pl.col(self.FORM), RefusalReason.NUMBER_FORM),
-            (pl.col(self.MIXED), RefusalReason.MIXED_DIGITS),
-            (~pl.col(self.FITS), RefusalReason.NOT_IN_FORMAT),
-            (pl.col(self.TWICE), RefusalReason.TWO_READINGS),
-            (pl.col(self.NO_ZONE), RefusalReason.NO_ZONE),
-            (~pl.col(self.NAMED), RefusalReason.IMPOSSIBLE_DATE),
+            (pl.col(self.FORM), InvalidReason.NUMBER_FORM),
+            (pl.col(self.MIXED), InvalidReason.MIXED_DIGITS),
+            (~pl.col(self.FITS), InvalidReason.NOT_IN_FORMAT),
+            (pl.col(self.TWICE), InvalidReason.TWO_READINGS),
+            (pl.col(self.NO_ZONE), InvalidReason.NO_ZONE),
+            (~pl.col(self.NAMED), InvalidReason.IMPOSSIBLE_DATE),
         )
-        return self.refusal(refusals)
+        return self.invalid(reasons)

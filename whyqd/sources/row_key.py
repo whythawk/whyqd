@@ -22,8 +22,8 @@ class RowKeyParser:
     named like one of its parts, so adding the key takes three steps, in order: check the source's names, rename any
     that clash (`deconflict`), then add the key. The renamed column keeps its data, and its new name is its name
     everywhere: in the source schema, every preview, and every crosswalk script. The key is added by Polars'
-    `with_row_index`, which refuses an existing name, never by assignment, which would overwrite a column that slipped
-    through.
+    `with_row_index`, which raises an error for an existing name, never by assignment, which would overwrite a column
+    that slipped through.
     """
 
     ROW: ClassVar[str] = "__row__"

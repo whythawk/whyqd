@@ -17,7 +17,7 @@ from whyqd.dtypes import CellType, MimeType, Place
 from whyqd.models import DialectModel
 from whyqd.sources.address import AddressParser
 from whyqd.sources.cell import CellParser
-from whyqd.sources.grid import GridParser, ReadFault
+from whyqd.sources.grid import GridParser, ReadError
 from whyqd.sources.reader import Reader
 
 
@@ -41,7 +41,7 @@ class ExcelParser(Reader):
       unless it rounds up to a whole day, which reads as that date.
     - **A duration**: the value in days, to the millisecond by the same arithmetic, as `CellType` describes.
     - **No sensible date**: a value below 0 under a date's code, or past the year 9999, reads as the number.
-    - **Too large**: a duration past what the reader can hold is refused, naming its sheet and row.
+    - **Too large**: a duration past what the reader can hold is an error, naming its sheet and row.
 
     python-calamine gives every value below 1 under a date's code as a time, losing a negative's value and a rounded
     day. An `.xlsx` is read back from its XML for those, and only where a sheet holds a time; an `.xls` stores its cells
@@ -116,7 +116,7 @@ class ExcelParser(Reader):
         return self.listed(workbook=self.opened(source=source))
 
     def opened(self, *, source: Path) -> python_calamine.CalamineWorkbook:
-        """The workbook, open for reading, refused where the file is not a sound one."""
+        """The workbook, open for reading, an error where the file is not a sound one."""
         try:
             return python_calamine.CalamineWorkbook.from_path(str(source))
         except python_calamine.CalamineError as e:
@@ -150,7 +150,7 @@ class ExcelParser(Reader):
         if sheet is None and len(names) == 1:
             sheet = names[0]
         if sheet not in names:
-            raise ReadFault(
+            raise ReadError(
                 f"`{source.name}` has no sheet `{sheet}`. Name one of `{'`, `'.join(names)}` in the dialect's `sheet`. "
                 "[whyqd:sheet-unknown]",
                 setting="sheet",

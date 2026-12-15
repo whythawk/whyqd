@@ -13,6 +13,6 @@ from .report import (
     Place,
     ReadingKind,
     ReadingWarning,
-    RefusalReason,
+    InvalidReason,
     SettingSource,
 )

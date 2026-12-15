@@ -57,7 +57,7 @@ whyqd transform run girths.crosswalk girths.data --output girths.parquet
 ## Categories
 
 - **A source column needs its categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk is already made.
-- **Write a source's terms as the wrangler gave them**, every letter and capital. One that the column does not hold is refused, and the nearest that it does are named.
+- **Write a source's terms as the wrangler gave them**, every letter and capital. One that the column does not hold is an error, and the nearest that it does are named.
 - **The destination's term** is one `schema show --categories` lists for the field, in quotes. A boolean's is `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
 - **A term no action names leaves the field empty**, as does an empty cell.
 

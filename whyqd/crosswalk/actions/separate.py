@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 class Action(BaseMorphAction):
     """`'by'` can be any text but `::`, which the script itself uses. A cell that splits into more parts than there are
-    destinations is refused. `SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']` will
+    destinations is an error. `SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']` will
     transform:
 
     | ID | separate_column         |
