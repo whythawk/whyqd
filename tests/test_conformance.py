@@ -664,6 +664,17 @@ class TestActions:
         with pytest.raises(ValueError, match=r"`a`.*`PIVOT_LONGER`.*\[whyqd:field-pivoted\]"):
             run.process()
 
+    def test_a_built_field_is_read_after_it_is_built_and_not_before(self, tmp_path):
+        split, joined = "SEPARATE > ['p', 'q'] < '-'::['a']", "UNITE > 'z' < '+'::['q', 'p']"
+        given = [["id", "a"], ["1", "x-y"]]
+        fields = {name: {"type": "string"} for name in ("p", "q", "z")}
+        run = build(tmp_path, given, destination=fields, scripts=[split, joined])
+        run.process()
+        assert run.data["z"].to_list() == ["y+x"]
+        run = build(tmp_path, given, destination=fields, scripts=[joined, split])
+        with pytest.raises(ValueError, match=r"Step 0 .*`q` and `p` before.*\[whyqd:field-unbuilt\]"):
+            run.process()
+
     def test_a_column_read_before_its_pivot_runs(self, tmp_path):
         run = build(
             tmp_path,
