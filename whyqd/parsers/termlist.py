@@ -37,8 +37,8 @@ class TermListParser(ReferenceParser):
     NOUN = "Term list"
     # What a wrangler does about each change to a term a definition names, as a message ends
     ACTIONS: ClassVar[dict[TermChange, str]] = {
-        TermChange.REMOVED: "name another of its terms, or keep the version referenced",
-        TermChange.RELABELLED: "name it by its IRI or code",
+        TermChange.REMOVED: "use another of its terms, or continue to reference the earlier version",
+        TermChange.RELABELLED: "use its IRI or code",
         TermChange.DEPRECATED: "assign the term that replaces it, or reference the version you mean",
     }
 
@@ -97,8 +97,10 @@ class TermListParser(ReferenceParser):
         category = next((c for c in categories if given in (c.name, c.code, c.iri)), None)
         if category is None:
             raise ValueError(
-                f"Field `{field.name}` defaults to `{given}`, which its term list `{field.termList.source}` lacks. Name "
-                "one of its terms by label, code, or IRI. [whyqd:default-unknown]"
+                (
+                    f"Field `{field.name}` has the default `{given}`, which is not in its term list `"
+                    f"{field.termList.source}`. Use one of its terms, by label, code, or IRI. [whyqd:default-unknown]"
+                )
             )
         self.written(field=field, category=category)
         return category
@@ -132,7 +134,7 @@ class TermListParser(ReferenceParser):
             return f"replaced by {FindingModel.listed([f'`{i}`' for i in term.replacedBy])}"
         if term.consider:
             return f"with {FindingModel.listed([f'`{i}`' for i in term.consider])} to consider"
-        return "with nothing named to replace it"
+        return "with no term specified to replace it"
 
     def changes(self, *, was: TermListModel, now: TermListModel) -> list[FindingModel]:
         """Each term that differs from one version of a list to another, each a fact: retired, removed, relabelled, or
@@ -174,10 +176,10 @@ class TermListParser(ReferenceParser):
         term = self.term(model=model, category=category)
         version = f"`{model.name}` {model.release}"
         if term is None:
-            return [(TermChange.REMOVED, f"which {version} does not hold", None)]
+            return [(TermChange.REMOVED, f"which {version} does not contain", None)]
         found = []
         if named == category.name and named not in (category.iri, category.code) and term.label != named:
-            label = f"changes to `{term.label}`" if term.label else "no longer gives"
+            label = f"changes to `{term.label}`" if term.label else "no longer contains"
             found.append((TermChange.RELABELLED, f"by a label {version} {label}", category.iri or category.code))
         if term.deprecated:
             replacement = term.replacedBy[0] if len(term.replacedBy) == 1 else None

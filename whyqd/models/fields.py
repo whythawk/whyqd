@@ -34,32 +34,43 @@ class FieldModel(BaseModel):
     dtype: Union[FieldType, ExtensionTypeName] = Field(
         ...,
         alias="type",
-        description="A field must contain values of a specific type: whyqd's, or an extension type its schema declares.",
+        description="A field must contain values of a specific type: whyqd's, or an extension type its schema specifies.",
     )
     itemType: Optional[FieldType] = Field(
         None,
-        description="What a `list`'s items are: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or "
-        "`time`; `string` where none is given.",
+        description=(
+            "The type of a `list`'s items: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or "
+            "`time`; `string` by default."
+        ),
     )
     example: Optional[str] = Field(None, description="An example value, as a string, for the field.")
     currency: Optional[CurrencyCode] = Field(
         None,
-        description="The currency the field's amounts are in, by its ISO 4217 code, such as `GBP`, on a `number` or "
-        "`integer` field or a `list` of either. It says what the values mean, and converts or reads nothing.",
+        description=(
+            "The currency of the field's amounts, by its ISO 4217 code, such as `GBP`, on a `number` or "
+            "`integer` field or a `list` of either. It describes what the values mean, and does not convert or "
+            "coerce them."
+        ),
     )
     constraints: Optional[ConstraintsModel] = Field(
         None, description="A set of optional constraints to define the field."
     )
-    policy: Optional[PolicyModel] = Field(None, description="How to read the field's text as its type.")
+    policy: Optional[PolicyModel] = Field(
+        None, description="The policy by which the field's text is coerced to its type."
+    )
     termList: Optional[ReferenceModel] = Field(
         None,
-        description="The versioned term list the field's categories come from, by the checksum of the copy relied on, "
-        "taking precedence over `enum`.",
+        description=(
+            "The versioned term list from which the field's categories are derived, by the checksum of its copy, "
+            "taking precedence over `enum`."
+        ),
     )
     termValue: Optional[TermValue] = Field(
         None,
-        description="What a cell categorised from the field's `termList` holds: the term's `iri`, its `code`, or its "
-        "`label`; `iri` where none is given.",
+        description=(
+            "What a cell categorised from the field's `termList` contains: the term's `iri`, its `code`, or its "
+            "`label`; `iri` by default."
+        ),
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True, populate_by_name=True)
 
@@ -74,8 +85,11 @@ class FieldModel(BaseModel):
         name = info.data.get("name")
         if v == FieldFamilies.ARRAY:
             raise ValueError(
-                f"Field `{name}` is `{v}`, which whyqd keeps for a JSON array, not yet read. A list of one type of item "
-                f"is `{FieldType.LIST.value}`, with its `itemType`. Declare it so. [whyqd:type-unknown]"
+                (
+                    f"Field `{name}` is `{v}`, which whyqd reserves for a JSON array, and does not yet support. A list of "
+                    f"one type of item is `{FieldType.LIST.value}`, with its `itemType`. Specify that instead. "
+                    "[whyqd:type-unknown]"
+                )
             )
         raise ValueError(
             f"Field `{name}` has type `{v}`, which is not one of whyqd's, nor an extension's, whose names begin "
@@ -88,14 +102,18 @@ class FieldModel(BaseModel):
             return self
         if self.dtype != FieldType.LIST.value:
             raise ValueError(
-                f"Field `{self.name}` is `{self.dtype}`, so it has no items for `itemType` to type. Remove it, or make "
-                f"the field a `{FieldType.LIST.value}`. [whyqd:item-type-not-list]"
+                (
+                    f"Field `{self.name}` is `{self.dtype}`, so it has no items for `itemType` to describe. Remove it, or "
+                    f"make the field a `{FieldType.LIST.value}`. [whyqd:item-type-not-list]"
+                )
             )
         if self.itemType not in FieldFamilies.ITEMS:
             allowed = FindingModel.listed([f"`{t}`" for t in sorted(FieldFamilies.ITEMS)], limit=None)
             raise ValueError(
-                f"Field `{self.name}` types its items `{self.itemType}`, which a list's items cannot be. Use {allowed}. "
-                "[whyqd:item-type]"
+                (
+                    f"Field `{self.name}` has items of type `{self.itemType}`, which a list cannot contain. Use {allowed}"
+                    ". [whyqd:item-type]"
+                )
             )
         return self
 
@@ -112,8 +130,10 @@ class FieldModel(BaseModel):
         # A 1.x definition's `usdate` is a `date` once read, so only a current one declares it
         if self.dtype == FieldType.USDATE.value:
             warnings.warn(
-                f"Field `{self.name}` is `usdate`, kept for 1.x definitions. Declare it `date` with a month-first "
-                "`policy`, such as `MM/dd/yyyy`. [whyqd:usdate-deprecated]",
+                (
+                    f"Field `{self.name}` is `usdate`, which is only for 1.x definitions. Specify `date` with a "
+                    "month-first `policy`, such as `MM/dd/yyyy`. [whyqd:usdate-deprecated]"
+                ),
                 FutureWarning,
                 stacklevel=2,
             )
@@ -123,13 +143,17 @@ class FieldModel(BaseModel):
     def term_list_fits(self) -> FieldModel:
         if self.termList and self.termList.checksum is None:
             raise ValueError(
-                f"Field `{self.name}` references term list `{self.termList.source}` without the checksum of the copy it "
-                "relies on. Reference the list with its checksum. [whyqd:term-list-unpinned]"
+                (
+                    f"Field `{self.name}` references term list `{self.termList.source}` without its checksum. Add the "
+                    "checksum to the reference. [whyqd:term-list-unpinned]"
+                )
             )
         if self.termValue and not self.termList:
             raise ValueError(
-                f"Field `{self.name}` sets `termValue` with no `termList`, whose terms it would write. Remove it, or "
-                "reference a term list. [whyqd:term-value-no-list]"
+                (
+                    f"Field `{self.name}` has a `termValue` but no `termList`, whose terms it would write. Remove it, or "
+                    "reference a term list. [whyqd:term-value-no-list]"
+                )
             )
         return self
 
@@ -139,15 +163,19 @@ class FieldModel(BaseModel):
             return self
         if self.currency not in CurrencyCodes.codes():
             raise ValueError(
-                f"Field `{self.name}` states the currency `{self.currency}`, which is not an ISO 4217 code. Write one "
-                "such as `GBP` or `EUR`. [whyqd:currency-unknown]"
+                (
+                    f"Field `{self.name}` has the currency `{self.currency}`, which is not an ISO 4217 code. Write one "
+                    "such as `GBP` or `EUR`. [whyqd:currency-unknown]"
+                )
             )
         amounts = self.itemType if self.dtype == FieldType.LIST.value else self.dtype
         if amounts not in FieldFamilies.NUMBERS:
             raise ValueError(
-                f"Field `{self.name}` is `{self.dtype}`, which holds no amount for `currency` to name. Remove it, or "
-                f"make the field a `{FieldType.NUMBER.value}`, an `{FieldType.INTEGER.value}`, or a "
-                f"`{FieldType.LIST.value}` of either. [whyqd:currency-type]"
+                (
+                    f"Field `{self.name}` is `{self.dtype}`, which has no amounts for `currency` to describe. Remove it, "
+                    f"or make the field a `{FieldType.NUMBER.value}`, an `{FieldType.INTEGER.value}`, or a `"
+                    f"{FieldType.LIST.value}` of either. [whyqd:currency-type]"
+                )
             )
         return self
 
@@ -155,7 +183,9 @@ class FieldModel(BaseModel):
     def zero_fits(self) -> FieldModel:
         if self.constraints and self.constraints.zeroAsTrue and self.dtype not in FieldFamilies.NUMBERS:
             raise ValueError(
-                f"Field `{self.name}` is `{self.dtype}`, which holds no zero, so `zeroAsTrue` cannot apply. Remove it, "
-                "or change the field's type. [whyqd:constraint-zero-as-true]"
+                (
+                    f"Field `{self.name}` is `{self.dtype}`, which has no zero, so `zeroAsTrue` cannot apply. Remove it, "
+                    "or change the field's type. [whyqd:constraint-zero-as-true]"
+                )
             )
         return self

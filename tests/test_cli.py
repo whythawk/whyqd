@@ -212,7 +212,7 @@ class TestSourceShow:
     @pytest.mark.parametrize("file", [WORLD_BANK, DATA / "term-lists" / "source.csv"], ids=["a workbook", "text"])
     def test_a_file_that_is_no_definition(self, file):
         refused = told("source", "show", file, "--rows", 2, code=1)["error"]
-        assert refused["code"] == "definition-not-json" and "Open the saved definition" in refused["message"]
+        assert refused["code"] == "definition-not-json" and "Specify a saved definition" in refused["message"]
 
 
 class TestSourceValues:

@@ -47,8 +47,10 @@ class EncodingParser:
             if label in encoding.labels:
                 return name
         raise ValueError(
-            f"The dialect's `encoding` `{label}` is not one whyqd decodes. Declare one of "
-            f"{', '.join(settings.ENCODINGS)}, or none. [whyqd:encoding-unknown]"
+            (
+                f"The dialect's `encoding` `{label}` is not one whyqd decodes. Specify one of "
+                f"{', '.join(settings.ENCODINGS)}, or none. [whyqd:encoding-unknown]"
+            )
         )
 
     def decode(
@@ -100,8 +102,9 @@ class EncodingParser:
         if best is None:
             return None
         return names[codecs.lookup(best.encoding).name], (
-            f"Of {', '.join(settings.ENCODING_SHORTLIST)}, its bytes read most cleanly as this, by charset-normalizer: "
-            f"{best.chaos:.1%} of its text looks wrong. Check the accented letters and symbols in the preview."
+            f"Of {', '.join(settings.ENCODING_SHORTLIST)}, this is the most likely for its bytes, by "
+            f"charset-normalizer: {best.chaos:.1%} of its text looks wrong. Check the accented letters and symbols in the "
+            "preview."
         )
 
     def read(self, *, data: bytes, name: str, source: str = UNNAMED) -> str:
@@ -136,8 +139,11 @@ class EncodingParser:
         )
         warnings.warn(
             ReadWarning(
-                f"{source} is declared `{name}`, but {len(replaced)} of its bytes are not, and read as � (commonest: "
-                f"{commonest}). Declare its own encoding, most often `windows-1252`. [whyqd:{self.REPLACED_CODE}]",
+                (
+                    f"{source} is specified as `{name}`, but {len(replaced)} of its bytes are not, and were replaced by � "
+                    f"(most common: {commonest}). Specify its own encoding, most often `windows-1252`. [whyqd:"
+                    f"{self.REPLACED_CODE}]"
+                ),
                 setting="encoding",
             ),
             stacklevel=2,

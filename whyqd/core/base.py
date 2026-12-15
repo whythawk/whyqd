@@ -73,7 +73,7 @@ class BaseDefinition:
           A dictionary conforming to the CitationModel.
         """
         if not self.model.citation:
-            raise ValueError(f"`{self.model.name}` has no citation yet. Give it one first. [whyqd:citation-none]")
+            raise ValueError(f"`{self.model.name}` has no citation yet. Set it first. [whyqd:citation-none]")
         return self.model.citation.model_dump(by_alias=True, exclude_defaults=True, exclude_none=True)
 
     def set_citation(self, *, citation: CitationModel) -> None:

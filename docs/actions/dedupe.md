@@ -1,11 +1,11 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `DEDUPE`: Deduplicate
 
-Remove every duplicated row from a table, keeping the first of each.
+Remove every duplicate row from a table, preserving the first of each.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| morph | None | None | As declared | No |
+| morph | None | None | The field's type | No |
 
 ## Templates
 

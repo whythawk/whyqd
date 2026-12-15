@@ -349,7 +349,7 @@ class TestNestedScripts:
         assert len(collated) == 2 and collated[0] == "1"
 
     def test_a_list_inside_a_collation_is_refused(self):
-        with pytest.raises(ValueError, match=r"`COLLATE` finds a list.*\[whyqd:action-structure\]"):
+        with pytest.raises(ValueError, match=r"`COLLATE` contains a list.*\[whyqd:action-structure\]"):
             numbers().actions.parse(script="COLLATE > 'x' < ['a', ['b', 'c']]")
 
     def test_a_script_nested_two_deep_runs(self):
@@ -372,7 +372,7 @@ class TestNestedScripts:
     @pytest.mark.parametrize(
         "script, says",
         [
-            ("CALCULATE > 'x' < [+ 'a', + [DEDUPE < [+ 'b']]]", "only an action building a column"),
+            ("CALCULATE > 'x' < [+ 'a', + [DEDUPE < [+ 'b']]]", "only an action that produces a column"),
             ("CALCULATE > 'x' < [+ 'a', + [CALCULATE > 'x' < [+ 'b']]]", "with a destination"),
         ],
     )

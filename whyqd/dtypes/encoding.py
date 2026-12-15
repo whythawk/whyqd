@@ -12,10 +12,13 @@ class EncodingMethod(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            BOM: "The file opens with a byte-order mark naming its encoding, which overrides any declaration.",
+            BOM: (
+                "The file starts with a byte-order mark that specifies its encoding, which overrides any other "
+                "specified."
+            ),
             DECLARED: "Declared by the wrangler.",
             UTF8: "The file decodes as strict UTF-8.",
-            WINDOWS_1252: "Read as windows-1252, which decodes any byte and loses none, since no other method determined it.",
+            WINDOWS_1252: "Decoded as windows-1252, which decodes any byte and loses none, since no other method determined it.",
         }
     )
 

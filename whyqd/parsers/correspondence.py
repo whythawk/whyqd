@@ -61,8 +61,10 @@ class CorrespondenceParser(ReferenceParser):
             target = destination.fields.get(name=field)
             if target is None or target.termList is None:
                 raise ValueError(
-                    f"`{field}` is not a destination field of crosswalk `{crosswalk.get.name}` referencing a term list, so "
-                    "its mappings name no list's terms. Name one that does. [whyqd:correspondence-unlisted]"
+                    (
+                        f"`{field}` is not a destination field of crosswalk `{crosswalk.get.name}` that references a term "
+                        "list, so it has no destination terms to map. Specify one that does. [whyqd:correspondence-unlisted]"
+                    )
                 )
             referenced = target.termList
         else:
@@ -81,7 +83,7 @@ class CorrespondenceParser(ReferenceParser):
                     FindingModel(
                         code="correspondence-left-out",
                         kind=FindingKind.FACT,
-                        message=f"Action {place} of crosswalk `{crosswalk.get.name}` {why}, so derive leaves it out.",
+                        message=f"Action {place} of crosswalk `{crosswalk.get.name}` {why}, so the correspondence leaves it out.",
                         action=place,
                     )
                 )
@@ -197,7 +199,7 @@ class CorrespondenceParser(ReferenceParser):
         if action.maps_directly and len(sources) == 1 and len(destinations) == 1:
             return [(sources[0].name, destinations[0].name)], None
         names = FindingModel.listed([f"`{s.name}`" for s in sources])
-        return [], f"`{parsed.action.name}` reads {names} together, not one column into one field"
+        return [], f"`{parsed.action.name}` reads {names} together, instead of one column for one field"
 
     def mapping(
         self, *, subject: str, target: str, field: str | None, schema: SchemaDefinition, reason: ReasonModel

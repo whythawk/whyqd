@@ -24,7 +24,7 @@ class Filled(BaseModel):
 
     field: str = Field(..., description="The destination schema's field.")
     type: str = Field(..., description="Its type.")
-    filled: int = Field(..., description="How many rows hold a value; for a list, at least one item.")
+    filled: int = Field(..., description="How many rows have a value. For a list, at least one item.")
 
 
 class Ran(BaseModel):
@@ -32,10 +32,12 @@ class Ran(BaseModel):
 
     rows: int = Field(..., description="The output's rows.")
     columns: int = Field(..., description="The output's columns.")
-    fields: list[Filled] = Field(..., description="Each field the output holds, in its order.")
-    checks: int = Field(..., description="How many things the run found to check, which `transform diagnose` lists.")
-    codes: list[str] = Field([], description="The code of each kind of thing to check, naming its page.")
-    written: list[str] = Field(..., description="Each file written: the output, its record, and any beside them.")
+    fields: list[Filled] = Field(..., description="Each field in the output, in order.")
+    checks: int = Field(..., description="How many warnings the transform has, which `transform diagnose` lists.")
+    codes: list[str] = Field([], description="The code of each kind of warning, which names its documentation page.")
+    written: list[str] = Field(
+        ..., description="Each file saved: the output, its transform definition, and any others."
+    )
 
 
 class PreviewedAction(BaseModel):
@@ -53,16 +55,18 @@ class Previewed(BaseModel):
     """A run on the first rows, step by step."""
 
     actions: list[PreviewedAction] = Field(..., description="Each action that ran.")
-    conformed: list[dict[str, Any]] | None = Field(None, description="The output's first rows, where the run built it.")
-    stopped: FindingModel | None = Field(None, description="The error that stopped the run at an action.")
-    failed: list[FieldErrors] = Field([], description="Where the run failed, a field at a time.")
+    conformed: list[dict[str, Any]] | None = Field(
+        None, description="The output's first rows, if the transform produced it."
+    )
+    stopped: FindingModel | None = Field(None, description="The error with which an action stopped the transform.")
+    failed: list[FieldErrors] = Field([], description="For a transform that failed, the errors in each field.")
 
 
 class ValidatedTransform(BaseModel):
     """A transform whose source, actions, and output are those recorded."""
 
     validated: str = Field(..., description="The transform's name.")
-    output: str = Field(..., description="The output it builds again.")
+    output: str = Field(..., description="The output it produces again.")
 
 
 def filled(definition: TransformDefinition) -> list[Filled]:
@@ -176,7 +180,7 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, referenc
     """Report every error and warning that performing CROSSWALK on DATA would find, and save nothing. Prints cells of
     the data.
 
-    Invalid values are grouped by pattern, with each digit shown as 9 and everything else as it is in the cell. Each
+    Invalid values are grouped by shape, with each digit shown as 9 and everything else as it is in the cell. Each
     group reports how many cells it has, and the number of the first row.
     """
 

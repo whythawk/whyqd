@@ -12,5 +12,5 @@ class VersionModel(BaseModel):
     name: Optional[str] = Field(None, description="Name of the person who modified the schema or method.")
     description: Optional[str] = Field(None, description="Description of what was done in this version.")
     updated: Optional[UtcTime] = Field(
-        default_factory=UtcParser().now, description="When this version was made, in UTC."
+        default_factory=UtcParser().now, description="When this version was created, in UTC."
     )

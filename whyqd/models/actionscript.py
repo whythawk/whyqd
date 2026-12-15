@@ -16,14 +16,16 @@ class ActionScriptModel(BaseModel):
 
     uuid: Identifier = Field(description="Unique identity for the Action. Automatically generated.")
     script: str = Field(..., description="An action script.")
-    reason: Optional[ReasonModel] = Field(None, description="Why the action holds, covering every mapping in it.")
+    reason: Optional[ReasonModel] = Field(None, description="The reason for the action, covering every mapping in it.")
     correspondence: Optional[ReferenceModel] = Field(
         None, description="The versioned correspondence a `CATEGORISE` action references for its mappings."
     )
     policy: Optional[Union[PolicyModel, dict[str, PolicyModel]]] = Field(
         None,
-        description="How to read the text the action builds: one policy for `UNITE` and `NEW`, and for `SEPARATE` one "
-        "per destination field it writes.",
+        description=(
+            "The policy by which to coerce the text the action produces: one policy for `UNITE` and `NEW`, and "
+            "for `SEPARATE` one per destination field it writes."
+        ),
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
@@ -31,7 +33,9 @@ class ActionScriptModel(BaseModel):
     def correspondence_pinned(self) -> ActionScriptModel:
         if self.correspondence and self.correspondence.checksum is None:
             raise ValueError(
-                f"Action `{self.script}` references correspondence `{self.correspondence.source}` without the checksum of the "
-                "copy it relies on. Reference the correspondence with its checksum. [whyqd:correspondence-unpinned]"
+                (
+                    f"Action `{self.script}` references correspondence `{self.correspondence.source}` without its "
+                    "checksum. Add the checksum to the reference. [whyqd:correspondence-unpinned]"
+                )
             )
         return self

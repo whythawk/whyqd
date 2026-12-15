@@ -1,11 +1,11 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `SEPARATE`: Separate strings
 
-Split the text of one source field at a separator, a part into each destination field.
+Separate the text of one source field at a separator, with one part in each destination field.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| morph | `fields` | None | As declared | No |
+| morph | `fields` | None | The field's type | No |
 
 ## Templates
 

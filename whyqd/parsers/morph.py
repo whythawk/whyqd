@@ -65,16 +65,18 @@ class MorphParser(SchemaPairParser):
             destination = [literal(f) for f in destination]
             destination = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in destination]
         if (source or destination) and MorphTerm.FIELDS not in action.structure:
-            raise ValueError(f"`{action.name}` takes no fields, but names some. Remove them. [whyqd:action-structure]")
+            raise ValueError(f"`{action.name}` accepts no fields, but has some. Remove them. [whyqd:action-structure]")
         if not (source or destination) and MorphTerm.FIELDS in action.structure:
             raise ValueError(
-                f"`{action.name}` names no fields. Write them after `>` or `<`, as its template shows. "
-                "[whyqd:action-structure]"
+                (
+                    f"`{action.name}` has no fields. Write them after `>` or `<`, as its template shows. "
+                    "[whyqd:action-structure]"
+                )
             )
         # The rows are checked against the data source's row count where the crosswalk meets it, in the transform
         if not rows and MorphTerm.ROWS in action.structure:
             raise ValueError(
-                f"`{action.name}` names no rows. Write them after `<`, as `[0, 1]`. [whyqd:action-structure]"
+                f"`{action.name}` has no rows. Write them after `<`, as `[0, 1]`. [whyqd:action-structure]"
             )
         parsed = MorphScriptModel(
             action=action.settings,

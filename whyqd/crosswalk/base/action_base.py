@@ -133,8 +133,10 @@ class BaseSchemaAction(BaseAction):
                     continue
                 found = getattr(term, "name", term)
                 raise ValueError(
-                    f"`{self.name}` finds `{found}` where its source takes another kind of term. Write the source as "
-                    "its template shows. [whyqd:action-structure]"
+                    (
+                        f"`{self.name}` contains `{found}` where its source accepts another kind of term. Write the source as "
+                        "its template shows. [whyqd:action-structure]"
+                    )
                 )
         return True
 

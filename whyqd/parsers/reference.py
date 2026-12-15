@@ -64,8 +64,10 @@ class ReferenceParser:
         source = source or model.iri
         if not source:
             raise ValueError(
-                f"{self.NOUN} `{model.name}` is private, with no IRI, so a reference cannot say where it is. Give its "
-                "`source`, the path where it is kept. [whyqd:reference-source]"
+                (
+                    f"{self.NOUN} `{model.name}` is private, with no IRI, so a reference cannot locate it. Specify its "
+                    "`source`, the path to its file. [whyqd:reference-source]"
+                )
             )
         return ReferenceModel(source=source, version=model.release, checksum=self.checksum(model=model))
 
@@ -89,8 +91,10 @@ class ReferenceParser:
         folder = self.folder(directory=directory)
         if folder is None:
             raise ValueError(
-                f"No folder is named to hold {self.NOUN.lower()} `{model.name}`. Give a `directory`, or set "
-                "`WHYQD_STORE`. [whyqd:reference-folder]"
+                (
+                    f"No folder is specified in which to store {self.NOUN.lower()} `{model.name}`. Specify a `directory`, "
+                    "or set `WHYQD_STORE`. [whyqd:reference-folder]"
+                )
             )
         folder.mkdir(parents=True, exist_ok=True)
         path = self.path(folder=folder, checksum=self.checksum(model=model))
@@ -138,8 +142,10 @@ class ReferenceParser:
             if (model.iri, model.release) == (reference.source, reference.version):
                 self.matching(model=model, reference=reference, where="given")
         raise ValueError(
-            f"{self.NOUN} `{reference.source}`, version `{reference.version}`, is neither given nor stored. Give it, store "
-            "it, or ask for it to be fetched. [whyqd:reference-missing]"
+            (
+                f"{self.NOUN} `{reference.source}`, version `{reference.version}`, is neither specified nor stored. "
+                "Specify it, store it, or request that it is fetched. [whyqd:reference-missing]"
+            )
         )
 
     def load(self, *, path: Path) -> BaseModel:
@@ -153,7 +159,10 @@ class ReferenceParser:
         """
         if self.checksum(model=model) != reference.checksum:
             raise ValueError(
-                f"{self.NOUN} `{reference.source}`, version `{reference.version}`, {where}, is not the copy referenced: its "
-                "checksum differs. Find the copy referenced, or reference this one. [whyqd:reference-changed]"
+                (
+                    f"{self.NOUN} `{reference.source}`, version `{reference.version}`, {where}, is not the copy "
+                    "referenced: its checksum differs. Find the copy referenced, or reference this one. "
+                    "[whyqd:reference-changed]"
+                )
             )
         return model

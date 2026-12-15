@@ -167,8 +167,10 @@ class DiagnosisParser:
         return ProposalModel(
             setting=self.TRIM,
             value=True,
-            evidence=f"{len(padded)} columns hold every text cell at one width, each name padded to it, as a "
-            f"fixed-width export leaves them: `{padded[0]}` among them.",
+            evidence=(
+                f"{len(padded)} columns have every text cell at one width, with each name padded to it, as a "
+                f"fixed-width export writes them: `{padded[0]}` among them."
+            ),
         )
 
     def records(self, *, widths: pl.Series, dialect: DialectModel) -> ProposalModel | None:
@@ -185,8 +187,10 @@ class DiagnosisParser:
         return ProposalModel(
             setting="rowsPerRecord",
             value=fields,
-            evidence=f"All {len(reaches)} rows alternate: one reaching up to {fields[0]} cells, then one up to "
-            f"{fields[1]}, and every first reaches past every second.",
+            evidence=(
+                f"All {len(reaches)} rows alternate: one of up to {fields[0]} cells, then one of up to {fields[1]}, "
+                "and every first is longer than every second."
+            ),
         )
 
     def failed(
@@ -279,7 +283,8 @@ class DiagnosisParser:
         if hidden:
             findings.append(
                 self.fact(
-                    code="hidden-sheet", message=f"Sheet `{sheet}` is hidden by its publisher, and read like any other."
+                    code="hidden-sheet",
+                    message=f"Sheet `{sheet}` is hidden by its publisher, and opened like any other.",
                 )
             )
         cells = reader.facts(source=source, sheet=sheet, types=types)
@@ -287,8 +292,10 @@ class DiagnosisParser:
             findings.append(
                 self.fact(
                     code="merged-range",
-                    message=f"Cells {FindingModel.listed(merged)} are merged; the first of each holds its value, and the "
-                    "rest read as empty.",
+                    message=(
+                        f"Cells {FindingModel.listed(merged)} are merged; the first of each contains its value, and the rest "
+                        "are empty."
+                    ),
                     cells=merged[: settings.REPORT_PLACES],
                 )
             )
@@ -297,7 +304,7 @@ class DiagnosisParser:
                 self.fact(
                     code="error-cells",
                     message=f"Cell{'s' if len(errors) > 1 else ''} {FindingModel.listed(errors)} {self.are(errors)} error "
-                    "cells, each read as its code.",
+                    "cells, each opened as its code.",
                     cells=errors[: settings.REPORT_PLACES],
                 )
             )

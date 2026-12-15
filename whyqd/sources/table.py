@@ -98,8 +98,10 @@ class TableParser:
         frames, places = [f.slice(dialect.headerRowCount) for f in frames], places.slice(dialect.headerRowCount)
         if header.height < dialect.headerRowCount:
             raise ReadError(
-                f"`{source}` ends before its header: `skipRows` {dialect.skipRows} and `headerRowCount` "
-                f"{dialect.headerRowCount} pass every row. Declare where the header starts. [whyqd:header-past-end]",
+                (
+                    f"`{source}` has no rows after `skipRows` {dialect.skipRows} and `headerRowCount` "
+                    f"{dialect.headerRowCount}. Specify the row on which the header starts. [whyqd:header-past-end]"
+                ),
                 setting="skipRows",
             )
         if dialect.skipBlankRows:
@@ -134,16 +136,20 @@ class TableParser:
         if names is not None:
             if len(names) < width:
                 warnings.warn(
-                    f"`names` gives {len(names)} names for the {width} columns of `{source}`, so the rest are named by "
-                    "position. Check the list, and give one per column, in order. [whyqd:names-short]",
+                    (
+                        f"`names` has {len(names)} names for the {width} columns of `{source}`, so the rest are named by "
+                        "position. Check the list, and specify one for each column, in order. [whyqd:names-short]"
+                    ),
                     UserWarning,
                     stacklevel=2,
                 )
                 names = [*names, *(self.UNNAMED.format(i) for i in range(len(names), width))]
         elif dialect.headerRowCount > 1:
             raise ValueError(
-                f"`{source}` has `headerRowCount` {dialect.headerRowCount}, so declare its names in `names`, one for "
-                f"each of its {width} columns, in order. [whyqd:header-names]"
+                (
+                    f"`{source}` has `headerRowCount` {dialect.headerRowCount}, so specify its names in `names`, one for "
+                    f"each of its {width} columns, in order. [whyqd:header-names]"
+                )
             )
         elif dialect.headerRowCount == 0:
             names = [self.grids.COLUMN.format(i) for i in range(width)]
@@ -163,17 +169,21 @@ class TableParser:
             n = fields[i % span]
             if n < width and any(v is not None for v in grid.row(i)[n:]):
                 raise ReadError(
-                    f"`rowsPerRecord` {fields} declares {n} field{'s' if n != 1 else ''} on {place} {lines[i]} of "
-                    f"`{source}`, but it holds more. Check the file there: a record may have lost a row. "
-                    "[whyqd:record-overflow]",
+                    (
+                        f"`rowsPerRecord` {fields} specifies {n} field{'s' if n != 1 else ''} on {place} {lines[i]} of `"
+                        f"{source}`, but it contains more. Check the file there: a record may have lost a row. "
+                        "[whyqd:record-overflow]"
+                    ),
                     setting="rowsPerRecord",
                 )
         if grid.height % span:
             last = grid.height - grid.height % span
             raise ReadError(
-                f"`rowsPerRecord` {fields} declares {span} rows to a record, but the last in `{source}`, from {place} "
-                f"{lines[last]}, has {grid.height - last}. Check the file's end, or declare `rowsPerRecord` again. "
-                "[whyqd:record-short]",
+                (
+                    f"`rowsPerRecord` {fields} specifies {span} rows for each record, but the last in `{source}`, from "
+                    f"{place} {lines[last]}, has {grid.height - last}. Check the file's end, or correct `rowsPerRecord`. "
+                    "[whyqd:record-short]"
+                ),
                 setting="rowsPerRecord",
             )
 

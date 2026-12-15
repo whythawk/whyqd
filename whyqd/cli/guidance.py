@@ -16,7 +16,7 @@ from whyqd.config.settings import settings
 class Topic(BaseModel):
     """One topic of the guide, as `guide TOPIC` prints it."""
 
-    name: str = Field(..., description="Its name, as `guide TOPIC` takes it.")
+    name: str = Field(..., description="Its name, as `guide TOPIC` accepts it.")
     title: str = Field(..., description="Its heading.")
     text: str | None = Field(None, description="Its text, where this topic alone was asked for.")
 

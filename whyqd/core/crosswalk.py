@@ -192,8 +192,10 @@ class CrosswalkDefinition(BaseDefinition):
         """
         if not self.model.schemaSource or not self.model.schemaDestination:
             raise ValueError(
-                f"Crosswalk `{self.model.name}` has no source and destination schemas yet. Set both before its actions. "
-                "[whyqd:crosswalk-schemas]"
+                (
+                    f"Crosswalk `{self.model.name}` needs a source schema and a destination schema. Set both before its "
+                    "actions. [whyqd:crosswalk-schemas]"
+                )
             )
         return self.crud
 
@@ -247,8 +249,10 @@ class CrosswalkDefinition(BaseDefinition):
             raise ValueError(str(first))
         where = "" if first.action is None else f", at action {first.action}"
         raise ValueError(
-            f"Crosswalk `{report.name}` has {count} errors. The first{where}: {first.message} Run `diagnose` to see "
-            f"each. [whyqd:{first.code}]"
+            (
+                f"Crosswalk `{report.name}` has {count} errors. The first{where}: {first.message} Run `diagnose` to "
+                f"report them all. [whyqd:{first.code}]"
+            )
         )
 
     def diagnose(
@@ -371,8 +375,10 @@ class CrosswalkDefinition(BaseDefinition):
         for source, model in moving.items():
             if source not in referenced or (model.iri is not None and model.iri != source):
                 raise ValueError(
-                    f"`moving_to` gives `{model.name}` for `{source}`, which no field references, or which is another list. "
-                    "Give it under the `source` its fields reference. [whyqd:term-list-unmatched]"
+                    (
+                        f"`moving_to` specifies `{model.name}` for `{source}`, which no field references, or which is another "
+                        "list. Specify it under the `source` that its fields reference. [whyqd:term-list-unmatched]"
+                    )
                 )
         kinds = {
             TermChange.REMOVED: FindingKind.ERROR,
@@ -385,7 +391,7 @@ class CrosswalkDefinition(BaseDefinition):
             where = f"Action {place}" if place is not None else f"The default of field `{field.name}`"
             for change, says, instead in schema.lists.named(category=category, named=text, model=model):
                 action = schema.lists.ACTIONS[change]
-                message = f"{where} names `{text}` of field `{field.name}` {says}. {action[0].upper()}{action[1:]}."
+                message = f"{where} uses `{text}` of field `{field.name}` {says}. {action[0].upper()}{action[1:]}."
                 findings.append(
                     FindingModel(code=change.value, kind=kinds[change], message=message, field=field.name, action=place)
                 )
@@ -442,8 +448,10 @@ class CrosswalkDefinition(BaseDefinition):
             found.append(
                 error(
                     "field-pivoted",
-                    f"Action {places[at]} of crosswalk `{name}` reads {names} after {by} turned {them} into rows. Move "
-                    "it before that action.",
+                    (
+                        f"Action {places[at]} of crosswalk `{name}` reads {names} after {by} pivoted {them} into rows. Move "
+                        f"action {places[at]} before it."
+                    ),
                     places[at],
                 )
             )
@@ -453,8 +461,10 @@ class CrosswalkDefinition(BaseDefinition):
             found.append(
                 error(
                     "field-unbuilt",
-                    f"Action {places[at]} of crosswalk `{name}` reads destination {names} before any action builds {them}. "
-                    f"Move it after the action that builds {them}, or name a source field.",
+                    (
+                        f"Action {places[at]} of crosswalk `{name}` reads destination {names} before any action produces "
+                        f"{them}. Move it after the action that produces {them}, or specify a source field."
+                    ),
                     places[at],
                 )
             )
@@ -468,8 +478,10 @@ class CrosswalkDefinition(BaseDefinition):
                 found.append(
                     error(
                         "rows-uncounted",
-                        f"`{source.name}` has no row count, so the rows the crosswalk names cannot be checked. Derive "
-                        "it again.",
+                        (
+                            f"`{source.name}` has no row count, so the rows the crosswalk specifies cannot be validated. Derive "
+                            "it again."
+                        ),
                     )
                 )
             else:
@@ -478,8 +490,10 @@ class CrosswalkDefinition(BaseDefinition):
                         found.append(
                             error(
                                 "row-past-end",
-                                f"Action {places[at]} names row indexes {past} of `{source.name}`, whose {source.index} rows "
-                                "are indexed from 0. Check the rows it names.",
+                                (
+                                    f"Action {places[at]} specifies row indexes {past} of `{source.name}`, whose {source.index} rows are "
+                                    "indexed from 0. Correct the rows it specifies."
+                                ),
                                 places[at],
                             )
                         )
@@ -488,8 +502,10 @@ class CrosswalkDefinition(BaseDefinition):
             found.append(
                 error(
                     "crosswalk-required",
-                    f"Crosswalk `{name}` has no action building required destination fields `{names}`. Add an action for "
-                    "each.",
+                    (
+                        f"Crosswalk `{name}` has no action for the required destination fields `{names}`. Add an action for "
+                        "each."
+                    ),
                 )
             )
         return found

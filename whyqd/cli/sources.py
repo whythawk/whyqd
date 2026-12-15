@@ -37,10 +37,10 @@ class Values(BaseModel):
     """A column's distinct values, the commonest first."""
 
     column: str = Field(..., description="The column's name.")
-    distinct: int = Field(..., description="How many distinct values it holds.")
+    distinct: int = Field(..., description="How many distinct values it has.")
     blank: int = Field(..., description="How many of its cells are empty.")
-    matching: int | None = Field(None, description="How many distinct values hold the text asked for, where one was.")
-    values: list[ValueCount] = Field(..., description="The values shown, up to the limit asked for.")
+    matching: int | None = Field(None, description="How many distinct values contain the text requested, if any.")
+    values: list[ValueCount] = Field(..., description="The values shown, up to the limit.")
 
 
 class ValidatedSource(BaseModel):
@@ -121,8 +121,10 @@ def named_format(path: Path, mimetype: str | None) -> str:
     named = mimetype or path.suffix.removeprefix(".").lower()
     if named not in FORMATS:
         raise ValueError(
-            f"`{path.name}` does not end in a format whyqd reads. Name one with `--format`: {', '.join(FORMATS)}. "
-            "[whyqd:format-unknown]"
+            (
+                f"`{path.name}` does not end in a format that whyqd reads. Specify one by `--format`: "
+                f"{', '.join(FORMATS)}. [whyqd:format-unknown]"
+            )
         )
     return named
 
@@ -188,7 +190,9 @@ def source_derive(
     """
     dialect = declared(given)
     if all_sheets and (sheet or dialect or names or output):
-        raise click.UsageError("`--all-sheets` takes no setting, name, or output: derive a sheet alone to give one.")
+        raise click.UsageError(
+            "`--all-sheets` accepts no setting, name, or output. To specify one, derive a single sheet."
+        )
     several: list[DataStructureModel] = []
 
     def call() -> Derived:

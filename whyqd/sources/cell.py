@@ -48,7 +48,7 @@ class CellParser:
             return CellType.NUMBER, str(value)
         if isinstance(value, float):
             if value != value or value in (float("inf"), float("-inf")):
-                raise ValueError(f"A cell cannot hold the number {value}.")
+                raise ValueError(f"A cell cannot contain the number {value}.")
             return CellType.NUMBER, str(int(value)) if value.is_integer() else repr(value)
         if isinstance(value, datetime):
             if value.time() == time(0) and not value.tzinfo:

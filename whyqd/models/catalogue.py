@@ -14,12 +14,16 @@ class ActionEntryModel(BaseModel):
     description: str = Field(..., description="What the action does.")
     kind: ActionKind = Field(..., description="What it works on: fields, the table's rows, or a field's categories.")
     structure: list[str] = Field(
-        [], description="The terms its source takes, in order and repeated as a group: `modifier`, `field`, `rows`."
+        [], description="The terms its source accepts, in order and repeated as a group: `modifier`, `field`, `rows`."
     )
-    modifiers: list[ModifierModel] = Field([], description="The modifiers a source term may carry, such as `+`.")
-    reads_as: FieldType | None = Field(None, description="The type it reads each source as, whatever it declares.")
-    melts: bool = Field(False, description="Its sources become rows, so no later action can read them as columns.")
-    templates: list[str] = Field(..., description="Its script's forms, each term named for what it holds.")
+    modifiers: list[ModifierModel] = Field([], description="The modifiers a source term may have, such as `+`.")
+    reads_as: FieldType | None = Field(
+        None, description="The type to which it coerces each source field, whatever type it specifies."
+    )
+    melts: bool = Field(
+        False, description="Its source fields become rows, so no later action can read them as columns."
+    )
+    templates: list[str] = Field(..., description="Its script templates, each term named for what it contains.")
     examples: list[str] = Field(..., description="Scripts it parses, as a wrangler would write them.")
     model_config = ConfigDict(use_enum_values=True)
 

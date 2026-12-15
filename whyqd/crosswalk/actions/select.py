@@ -23,7 +23,9 @@ class Action(BaseSchemaAction):
         super().__init__()
         self.name = "SELECT"
         self.title = "Select"
-        self.description = "Fill a destination field from a list of source fields, the last holding a value winning."
+        self.description = (
+            "Select the value for a destination field from the last of a list of source fields that has one."
+        )
         self.structure = [FieldModel]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:

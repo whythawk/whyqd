@@ -48,7 +48,7 @@ class MappingModel(BaseModel):
         EXACT, description="How the subject relates to the object, a SKOS mapping property or another."
     )
     objectId: Optional[str] = Field(
-        None, description=f"The object's IRI, a destination field's among them, or `{NO_TERM}` where it has none."
+        None, description=f"The object's IRI, a destination field's among them, or `{NO_TERM}` if it has none."
     )
     objectCode: Optional[str] = Field(None, description="The object's code, where its list is private.")
     objectLabel: Optional[str] = Field(
@@ -58,7 +58,9 @@ class MappingModel(BaseModel):
     preprocessing: list[str] = Field(
         [], description="How the subject's text was normalised before a lexical match, by SEMAPV term, for a proposal."
     )
-    reason: ReasonModel = Field(default_factory=ReasonModel, description="Why the mapping holds, by whom, and when.")
+    reason: ReasonModel = Field(
+        default_factory=ReasonModel, description="The reason for the mapping, by whom, and when."
+    )
     model_config = ConfigDict(validate_assignment=True)
 
     @field_validator("subjectId", "objectId")
@@ -68,8 +70,10 @@ class MappingModel(BaseModel):
             return v
         if not PythonPatterns.ABSOLUTE_IRI.fullmatch(v):
             raise ValueError(
-                f"`{v}` in `{info.field_name}` is not an absolute IRI, so it would be read as a path. Write a private "
-                f"code as `{cls.CODES[info.field_name]}`. [whyqd:iri-not-absolute]"
+                (
+                    f"`{v}` in `{info.field_name}` is not an absolute IRI, so it would be interpreted as a path. Write a "
+                    f"private code as `{cls.CODES[info.field_name]}`. [whyqd:iri-not-absolute]"
+                )
             )
         return v
 
@@ -102,15 +106,17 @@ class CorrespondenceModel(BaseModel):
         ...,
         description="Machine-readable term to address this correspondence: trimmed, lower case, its spaces underscores.",
     )
-    iri: Optional[str] = Field(None, description="The correspondence's IRI, where it is published; absent if private.")
+    iri: Optional[str] = Field(None, description="The correspondence's IRI, if it is published; absent if private.")
     title: Optional[Text] = Field(None, description="A human-readable name for the correspondence.")
     description: Optional[Text] = Field(None, description="What the correspondence maps, and for what.")
-    release: str = Field(..., description="The correspondence's version, which a reference names, such as `2026-04`.")
+    release: str = Field(
+        ..., description="The correspondence's version, which a reference specifies, such as `2026-04`."
+    )
     subject: Optional[ReferenceModel] = Field(
-        None, description="The list whose terms are mapped; absent where the subjects are a source's own labels."
+        None, description="The term list whose terms are mapped; absent where the subjects are a source's own terms."
     )
     object: ReferenceModel = Field(
-        ..., description="The term list, or destination schema, the subjects are mapped onto."
+        ..., description="The term list, or destination schema, to which the subjects are mapped."
     )
     mappings: list[MappingModel] = Field(..., description="The mappings, and no others.")
     citation: Optional[CitationModel] = Field(None, description="Optional full citation for the correspondence.")
@@ -126,8 +132,10 @@ class CorrespondenceModel(BaseModel):
         ]
         if unnamed:
             raise ValueError(
-                f"Correspondence `{self.name}` has mappings {FindingModel.listed([str(p) for p in unnamed])}, by place "
-                "from 0, without exactly one subject and one object. Name each side once, by a label, an IRI, or a "
-                "code. [whyqd:correspondence-unidentified]"
+                (
+                    f"Correspondence `{self.name}` has mappings {FindingModel.listed([str(p) for p in unnamed])}, by "
+                    "place from 0, without exactly one subject and one object. Specify each once, by a label, an IRI, or "
+                    "a code. [whyqd:correspondence-unidentified]"
+                )
             )
         return self

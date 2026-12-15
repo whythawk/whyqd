@@ -53,9 +53,7 @@ class CRUDBase(Generic[ModelType]):
         if isinstance(term, dict):
             term = self.model(**term)
         if self.get(name=term.name):
-            raise ValueError(
-                f"`{term.name}` is already here. Update it, or give this one another name. [whyqd:term-repeated]"
-            )
+            raise ValueError(f"`{term.name}` already exists. Update it, or use another name. [whyqd:term-repeated]")
         self.multi.append(term)
 
     def add_multi(self, *, terms: list[ModelType | dict]) -> None:
@@ -86,7 +84,9 @@ class CRUDBase(Generic[ModelType]):
         # Create a temporary FieldModel
         old_term = self.get(name=term.name)
         if not old_term:
-            raise ValueError(f"`{term.name}` is not here to update. Add it first. [whyqd:term-missing]")
+            raise ValueError(
+                f"`{term.name}` does not exist, so it cannot be updated. Add it first. [whyqd:term-missing]"
+            )
         # Built anew from what each declares, so the whole is checked, and in its place, since a schema's order is its
         # output's
         updated = self.model(**{"uuid": old_term.uuid, **self.declared(old_term), **self.declared(term)})

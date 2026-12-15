@@ -457,16 +457,20 @@ class TransformDefinition(BaseDefinition):
         if conformance.errors:
             problems, fields = len(conformance.errors), len({f.field for f in conformance.errors})
             raise ConformanceError(
-                f"`{source.name}` cannot conform to `{destination.get.name}`: {problems} "
-                f"problem{'s' if problems > 1 else ''} in {fields} field{'s' if fields > 1 else ''}. Resolve what its "
-                "report lists, and run again. [whyqd:transform-failed]",
+                (
+                    f"`{source.name}` does not conform to `{destination.get.name}`: {problems} error"
+                    f"{'s' if problems > 1 else ''} in {fields} field{'s' if fields > 1 else ''}. Correct each error in "
+                    "the report, and run the transform again. [whyqd:transform-failed]"
+                ),
                 report=self.report,
             )
         if conformance.warnings:
             count = len(conformance.warnings)
             warnings.warn(
-                f"`{source.name}` read with {count} thing{'s' if count > 1 else ''} to check, which its report lists. "
-                "[whyqd:transform-warned]",
+                (
+                    f"`{source.name}` was transformed with {count} warning{'s' if count > 1 else ''}. Check each in the "
+                    "report. [whyqd:transform-warned]"
+                ),
                 UserWarning,
                 stacklevel=2,
             )
@@ -503,9 +507,11 @@ class TransformDefinition(BaseDefinition):
         for field in destination_fields:
             if field.policy and (field.policy.format is not None or field.policy.rules is not None):
                 raise ValueError(
-                    f"Destination field `{field.name}` declares how a publisher wrote it, which a shared schema cannot "
-                    "know. Move its `format` and `rules` to the source field or the action. "
-                    "[whyqd:policy-on-destination]"
+                    (
+                        f"Destination field `{field.name}` specifies how a publisher wrote its values, which a shared schema "
+                        "cannot know. Move its `format` and `rules` to the source field or the action. "
+                        "[whyqd:policy-on-destination]"
+                    )
                 )
         policies, inputs, read_fields, mapped = {}, {}, set(), {}
         for script in self.crosswalk.crud.get_all():
@@ -583,8 +589,10 @@ class TransformDefinition(BaseDefinition):
         listed = {reference.model_dump_json() for reference in self.model.references}
         if listed != {reference.model_dump_json() for reference in self.referenced()}:
             raise ValueError(
-                f"Transform `{self.model.name}` records term lists other than those its crosswalk references, so its record "
-                "has been edited. Run the transform again, and save it. [whyqd:references-unrecorded]"
+                (
+                    f"Transform `{self.model.name}` records term lists other than those its crosswalk references, so the "
+                    "transform has been edited. Run it again, and save it. [whyqd:references-unrecorded]"
+                )
             )
         # Validate source
         model = self.model.dataSource
@@ -600,8 +608,10 @@ class TransformDefinition(BaseDefinition):
         self.reader.verify(source=model)
         if self.model.dataDestination is None:
             raise ValueError(
-                "The transform records no saved output to validate. Run it, and save what it builds. "
-                "[whyqd:transform-unbuilt]"
+                (
+                    "The transform records no saved output to validate. Run it, and save its output. "
+                    "[whyqd:transform-unbuilt]"
+                )
             )
         moved = {"path": str(data_destination)}
         if mimetype_destination:
@@ -650,8 +660,8 @@ class TransformDefinition(BaseDefinition):
         ]
         cause = f" {'; '.join(changed)}." if changed else ""
         return (
-            f"Running the crosswalk again on `{source}` does not build `{output}`.{cause} Find what changed since it "
-            "was saved. [whyqd:output-unreproduced]"
+            f"Performing the crosswalk again on `{source}` does not produce `{output}`.{cause} Find what changed "
+            "since it was saved. [whyqd:output-unreproduced]"
         )
 
     def provenance(self) -> dict:
@@ -719,9 +729,7 @@ class TransformDefinition(BaseDefinition):
             is saved.
         """
         if self.data is None:
-            raise ValueError(
-                "The transform has no output to save. Run it first, and save once it builds. [whyqd:transform-unbuilt]"
-            )
+            raise ValueError("The transform has no output to save. Run it first. [whyqd:transform-unbuilt]")
         if path is not None:
             path = Path(path)
             mimetype = mimetype or path.suffix.removeprefix(".")
@@ -729,8 +737,10 @@ class TransformDefinition(BaseDefinition):
         self.reader.writable(mimetype=mimetype)
         if path is not None and path.suffix != mimetype.suffix:
             raise ValueError(
-                f"`{path.name}` would be written as {mimetype.name}, whose files end `{mimetype.suffix}`. Name it so. "
-                "[whyqd:output-ending]"
+                (
+                    f"`{path.name}` would be saved as {mimetype.name}, whose files end in `{mimetype.suffix}`. Rename it "
+                    "to match. [whyqd:output-ending]"
+                )
             )
         self.destination_mimetype = mimetype
         if directory:

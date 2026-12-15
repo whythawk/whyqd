@@ -59,24 +59,31 @@ class BaseCategoryAction(BaseAction):
         root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) != 2:
             raise ValueError(
-                f"`{self.name}` names no source. Write one after `<`, as `'field'::['term']`. [whyqd:script-form]"
+                f"`{self.name}` has no source field. Write one after `<`, as `'field'::['term']`. [whyqd:script-form]"
             )
         source_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
         if len(source_terms) != 2:
             raise ValueError(
-                f"`{self.name}` names no source terms. Write them after its source, as `'field'::['term']`, or "
-                "`'field'::[True]` for any value. [whyqd:script-form]"
+                (
+                    f"`{self.name}` has no source terms. Write them after its source field, as `'field'::['term']`, or "
+                    "`'field'::[True]` for any value. [whyqd:script-form]"
+                )
             )
         root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
         if len(root) != 2:
             raise ValueError(
-                f"`{self.name}` names no destination. Write one after `>`, as `'field'::'term'`. [whyqd:script-form]"
+                (
+                    f"`{self.name}` has no destination field. Write one after `>`, as `'field'::'term'`. "
+                    "[whyqd:script-form]"
+                )
             )
         destination_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
         if len(destination_terms) != 2:
             raise ValueError(
-                f"`{self.name}` names no destination term. Write one after the field, as `'field'::'term'`. "
-                "[whyqd:script-form]"
+                (
+                    f"`{self.name}` has no destination term. Write one after the field, as `'field'::'term'`. "
+                    "[whyqd:script-form]"
+                )
             )
         return CategoryTermsModel(
             action=root[0],

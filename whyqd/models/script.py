@@ -32,7 +32,7 @@ class SchemaScriptModel(BaseModel):
         None, description="The modifiers and fields it reads, in the order written."
     )
     value: Optional[Union[StrictBool, str]] = Field(
-        None, description="The value an action writes into every row, where it takes one."
+        None, description="The value an action writes into every row, if it has one."
     )
 
 
@@ -43,7 +43,7 @@ class MorphScriptModel(BaseModel):
     action: MorphActionModel = Field(..., description="The morph's settings.")
     destination: Optional[list[FieldModel]] = Field(None, description="The fields it writes.")
     source: Optional[list[FieldModel]] = Field(None, description="The fields it reads.")
-    rows: Optional[list[int]] = Field(None, description="The rows it names, by row index.")
+    rows: Optional[list[int]] = Field(None, description="The rows it specifies, by row index.")
     source_param: Optional[str] = Field(None, description="The parameter before its source list.")
     destination_param: Optional[str] = Field(None, description="The parameter before its destination list.")
 
@@ -67,7 +67,7 @@ class CategoryScriptModel(BaseModel):
     action: CategoryActionModel = Field(..., description="The action's settings.")
     destination: FieldModel = Field(..., description="The field it writes.")
     source: FieldModel = Field(..., description="The field it reads.")
-    category: Optional[CategoryModel] = Field(None, description="The destination's term it assigns.")
-    assigned: Optional[list[CategoryModel]] = Field(None, description="The source's terms assigned to it.")
+    category: Optional[CategoryModel] = Field(None, description="The destination term it assigns.")
+    assigned: Optional[list[CategoryModel]] = Field(None, description="The source terms assigned to it.")
     unassigned: Optional[list[CategoryModel]] = Field(None, description="The source's terms left.")
     rows: Optional[list[int]] = Field(None, description="The header rows a pivot reads its terms from, by row index.")

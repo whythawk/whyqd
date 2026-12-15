@@ -107,7 +107,7 @@ class CRUDField(CRUDBase[FieldModel]):
         """
         field = self.get(name=name)
         if not field:
-            raise ValueError(f"No field `{name}` is in the schema. Correct the name. [whyqd:term-missing]")
+            raise ValueError(f"The schema has no field `{name}`. Correct the name. [whyqd:term-missing]")
         return field
 
     def set_constraints(self, *, name: str | UUID, constraints: dict | None) -> None:
@@ -155,8 +155,10 @@ class CRUDField(CRUDBase[FieldModel]):
         field = self.found(name=name)
         if field.termList:
             raise ValueError(
-                f"Field `{name}` takes its categories from term list `{field.termList.source}`, so none are set here. "
-                "Reference another list, or remove its `termList`. [whyqd:categories-from-list]"
+                (
+                    f"Field `{name}` derives its categories from term list `{field.termList.source}`, so they cannot be "
+                    "set here. Reference another term list, or remove its `termList`. [whyqd:categories-from-list]"
+                )
             )
         if not field.constraints:
             field.constraints = ConstraintsModel()
@@ -232,7 +234,10 @@ class CRUDField(CRUDBase[FieldModel]):
                         f"quotes. Write `'{field.name}'::True` or `'{field.name}'::False`. [whyqd:term-boolean]"
                     )
                 raise ValueError(
-                    f"Field `{field.name}` has no categories. Set them in its schema first. [whyqd:field-no-categories]"
+                    (
+                        f"Field `{field.name}` has no categories. Specify them in its schema first. "
+                        "[whyqd:field-no-categories]"
+                    )
                 )
             return next((f for f in field_categories if category in (f.name, f.uuid.hex, f.iri, f.code)), None)
         return None

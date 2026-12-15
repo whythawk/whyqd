@@ -136,8 +136,10 @@ class SchemaDefinition(BaseDefinition):
             if unread := sorted(declared - reader.reads):
                 named = FindingModel.listed([f"`{part}`" for part in unread], limit=None)
                 raise ValueError(
-                    f"Field `{field.name}` is `{field.dtype}`, which does not read {named}. Remove them from its "
-                    "`policy`. [whyqd:policy-conflict]"
+                    (
+                        f"Field `{field.name}` is `{field.dtype}`, which does not use {named}. Remove them from its `policy`. "
+                        "[whyqd:policy-conflict]"
+                    )
                 )
         return types
 

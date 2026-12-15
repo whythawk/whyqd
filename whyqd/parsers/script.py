@@ -78,12 +78,13 @@ class ScriptParser:
             return action
         if len(name.split()) > 1:
             raise ValueError(
-                f"`{name}` has no `>` or `<`, so it names no action. Write it as `ACTION > destination < source`. "
-                "[whyqd:action-unknown]"
+                (
+                    f"`{name}` has no `>` or `<`, so it is not an action. Write it as `ACTION > destination < source`. "
+                    "[whyqd:action-unknown]"
+                )
             )
         raise ValueError(
-            f"`{name}` is not an action. Start the script with one of those the action catalogue lists. "
-            "[whyqd:action-unknown]"
+            (f"`{name}` is not an action. Start the script with one from the action catalogue. [whyqd:action-unknown]")
         )
 
     def sourced(self, *, script: str, names: list[str] | None = None, rows: list[int] | None = None) -> str:
@@ -112,8 +113,10 @@ class ScriptParser:
         _, begun, written = "".join(script.split(self.QUOTE)[::2]).partition(self.SOURCE)
         if self.OPEN in written:
             raise ValueError(
-                f"The script already lists what it reads, after `{self.SOURCE}`. Name it once: there, or apart from the "
-                "script. [whyqd:action-reads]"
+                (
+                    f"The script already lists what it reads, after `{self.SOURCE}`. Specify it only once: there, or "
+                    "apart from the script. [whyqd:action-reads]"
+                )
             )
         return f"{script.strip()}{self.PARAMETER if begun else f' {self.SOURCE} '}{listed}"
 
@@ -152,10 +155,10 @@ class ScriptParser:
             written = written.replace(known.uuid.hex, known.name)
         if len(schema) == 1:
             raise ValueError(
-                f"`{written}` is not a field of `{schema[0].get.name}`. Name one of its fields. [whyqd:field-unknown]"
+                f"`{written}` is not a field of `{schema[0].get.name}`. Use one of its fields. [whyqd:field-unknown]"
             )
         raise ValueError(
-            f"`{written}` is a field of neither schema. Name a source or destination field. [whyqd:field-unknown]"
+            (f"`{written}` is not a field of either schema. Use a source or destination field. [whyqd:field-unknown]")
         )
 
     def generate_contents(self, *, text: str) -> Iterator[tuple[int, str]]:
@@ -227,7 +230,7 @@ class SchemaPairParser:
     """What every action script's parser shares: the source and destination schemas its terms are found in."""
 
     SCHEMAS_MISSING: ClassVar[str] = (
-        "An action needs source and destination schemas, and has none yet. Set both before its actions. "
+        "An action needs a source schema and a destination schema. Set both before its actions. "
         "[whyqd:crosswalk-schemas]"
     )
 
@@ -239,8 +242,8 @@ class SchemaPairParser:
     def flat_only(self, *, action: str) -> str:
         """The error for a list nested inside the one flat list an action reads."""
         return (
-            f"`{action}` reads one flat list, but finds one inside another. Write its terms as a single list. "
-            "[whyqd:nesting-invalid]"
+            f"`{action}` accepts one flat list, but contains a list inside another. Write its terms as a single "
+            "list. [whyqd:nesting-invalid]"
         )
 
     @property

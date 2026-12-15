@@ -58,6 +58,8 @@ class Reader:
     def unreadable(self, *, source: Path, kind: str) -> ValueError:
         """The error for a file that is not what its format says, for the reader to raise."""
         return ValueError(
-            f"`{source.name}` cannot be opened as {kind}. Check its format, or ask its owner for a valid copy. "
-            "[whyqd:file-unreadable]"
+            (
+                f"`{source.name}` is not {kind}. Check its format, or ask its publisher for a valid copy. "
+                "[whyqd:file-unreadable]"
+            )
         )

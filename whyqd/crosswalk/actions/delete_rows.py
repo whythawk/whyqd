@@ -20,7 +20,7 @@ class Action(BaseMorphAction):
     def __init__(self) -> None:
         self.name = "DELETE_ROWS"
         self.title = "Delete rows"
-        self.description = "Delete the rows a list names by their row indexes, in any order."
+        self.description = "Delete rows by their row indexes, in any order."
         self.structure = [MorphTerm.ROWS]
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:

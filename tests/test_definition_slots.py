@@ -180,7 +180,7 @@ class TestDataSourceSlots:
     @pytest.mark.parametrize("parts", [{"dialect": DIALECT}, {"profile": PROFILE}], ids=["dialect", "profile"])
     def test_1x_save_refused(self, parts):
         definition = qd.DataSourceDefinition(source=data_source(**parts))
-        with pytest.raises(ValueError, match=rf"`{next(iter(parts))}`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=rf"`{next(iter(parts))}`.*1\.x does not support it"):
             definition.get_json(format="1.x")
 
     @pytest.mark.parametrize("dialect", [{"encodingMethod": "guessed"}, {"skipRows": -1}, {"trim": "middle"}], ids=str)
@@ -196,7 +196,7 @@ class TestFieldPolicy:
 
     def test_1x_save_refused(self):
         definition = qd.SchemaDefinition(source=schema(POLICIES[0]))
-        with pytest.raises(ValueError, match=r"`policy`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=r"`policy`.*1\.x does not support it"):
             definition.get_json(format="1.x")
 
     @pytest.mark.parametrize("dtype, policy", FITS, ids=lambda p: p if isinstance(p, str) else "")
@@ -410,7 +410,7 @@ class TestReasonsAndReferences:
     )
     def test_1x_save_refused(self, parts, key, held_reliefs):
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(**parts))
-        with pytest.raises(ValueError, match=rf"`{key}`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=rf"`{key}`.*1\.x does not support it"):
             definition.get_json(format="1.x")
 
 
@@ -431,7 +431,7 @@ class TestRelease:
     def test_1x_save_refused(self):
         model = crosswalk()
         model["schemaDestination"]["release"] = "2026 relief categories"
-        with pytest.raises(ValueError, match=r"`release`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=r"`release`.*1\.x does not support it"):
             qd.CrosswalkDefinition(crosswalk=model).get_json(format="1.x")
 
 
@@ -486,13 +486,15 @@ class TestText:
     def test_1x_save_of_a_map_refused(self):
         model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
         model["fields"][0]["description"] = TITLES
-        with pytest.raises(ValueError, match=r"`description`.*several languages.*1\.x cannot hold"):
+        with pytest.raises(ValueError, match=r"`description`.*several languages.*1\.x does not support"):
             qd.SchemaDefinition(source=model).get_json(format="1.x")
 
     def test_1x_save_of_a_category_title_refused(self):
         model = crosswalk()
         model["schemaDestination"]["fields"][CATEGORY]["constraints"]["enum"][0]["title"] = "Present"
-        with pytest.raises(ValueError, match=r"Category `True` of field `occupation_state`.*`title`.*1\.x cannot hold"):
+        with pytest.raises(
+            ValueError, match=r"Category `True` of field `occupation_state`.*`title`.*1\.x does not support"
+        ):
             qd.CrosswalkDefinition(crosswalk=model).get_json(format="1.x")
 
     def test_a_plain_string_saves_as_1x(self):
@@ -523,7 +525,7 @@ class TestCurrency:
             qd.SchemaDefinition(source=with_currency("GBP", **typed))
 
     def test_1x_save_refused(self):
-        with pytest.raises(ValueError, match=r"states its `currency`.*1\.x cannot hold"):
+        with pytest.raises(ValueError, match=r"has a `currency`.*1\.x does not support"):
             qd.SchemaDefinition(source=with_currency("EUR")).get_json(format="1.x")
 
 
@@ -559,5 +561,5 @@ class TestTransformRecord:
         assert json.loads(qd.TransformDefinition(transform=written).get_json())["references"] == [PINNED]
 
     def test_1x_save_refused(self, transform):
-        with pytest.raises(ValueError, match=r"`started`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=r"`started`.*1\.x does not support it"):
             transform.get_json(format="1.x")

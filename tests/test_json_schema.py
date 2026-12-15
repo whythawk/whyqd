@@ -255,7 +255,7 @@ class TestContext:
 
     def test_any_on_a_1x_definition_refused(self):
         stored = json.loads(SCHEMA.read_text(encoding="utf-8")) | {FormatParser.CONTEXT: CONTEXT}
-        with pytest.raises(ValueError, match=r"format, 1\.x, names none.*\[whyqd:context-foreign\]"):
+        with pytest.raises(ValueError, match=r"format, 1\.x, uses none.*\[whyqd:context-foreign\]"):
             qd.SchemaDefinition(source=stored)
 
     @pytest.mark.parametrize("cited", [slots.RELIEFS, slots.RELIEF_LABELS], ids=["term list", "correspondence"])

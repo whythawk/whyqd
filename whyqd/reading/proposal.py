@@ -86,7 +86,7 @@ class ProposalParser:
             if not (invalid or contradicts.any()):
                 kept.append((policy, readings))
         if not kept:
-            return self.fact(field=field, code="policy-mixed", says="no one declaration reads every cell")
+            return self.fact(field=field, code="policy-mixed", says="no single policy is valid for every cell")
         readings = {}
         for policy, read in kept:
             # A mark and a currency read a cell alike and mean different things, so they never read as one
@@ -96,7 +96,9 @@ class ProposalParser:
         if len(readings) > 1:
             tried = ", ".join(f"`{self.described(group[0][0])}`" for group in readings.values())
             return self.fact(
-                field=field, code="policy-ambiguous", says=f"each of {tried} reads every cell, but differently"
+                field=field,
+                code="policy-ambiguous",
+                says=f"each of {tried} is valid for every cell, but coerces them to different values",
             )
         alike = next(iter(readings.values()))
         policy, read = min(alike, key=lambda kept: self.weight(*kept))
@@ -105,9 +107,11 @@ class ProposalParser:
             return self.fact(
                 field=field,
                 code="policy-language",
-                says=f"`{policy.format}` reads every cell by the month names of "
-                f"{FindingModel.listed([f'`{tag}`' for tag in speakers], limit=None)}, and no cell "
-                "says which language the publisher wrote",
+                says=(
+                    f"`{policy.format}` is valid for every cell with the month names of "
+                    f"{FindingModel.listed([f'`{tag}`' for tag in speakers], limit=None)}, and no cell shows which "
+                    "language the publisher used"
+                ),
             )
         if self.troubled(read) >= troubled:
             return None
@@ -116,8 +120,11 @@ class ProposalParser:
             setting="policy",
             field=field,
             value=policy,
-            evidence=f"Reads all {read.height - blank} cells as `{dtype}`; undeclared, "
-            f"{int(cold[self.reader.REASON].is_not_null().sum())} were invalid and {self.warned(cold)} warned.",
+            evidence=(
+                f"Coerces all {read.height - blank} cells to `{dtype}`; without it, "
+                f"{int(cold[self.reader.REASON].is_not_null().sum())} were invalid and {self.warned(cold)} had a "
+                "warning."
+            ),
         )
 
     def date_candidates(self, *, cells: pl.Series, types: pl.Series | None, cold: pl.DataFrame) -> list[PolicyModel]:
@@ -263,6 +270,6 @@ class ProposalParser:
         return FindingModel(
             code=code,
             kind=FindingKind.FACT,
-            message=f"Field `{field}`: {says}. Next, declare the field's `policy` as the publisher wrote it.",
+            message=f"Field `{field}`: {says}. Specify the field's `policy` to match how the publisher wrote it.",
             field=field,
         )

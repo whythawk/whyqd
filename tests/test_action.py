@@ -245,5 +245,5 @@ class TestSeparateRefuses:
             crosswalk.actions.add(term="SEPARATE > ['p0', 'p1'] < ['s']")
 
     def test_destinations_short_of_the_parts(self):
-        with pytest.raises(ValueError, match=r"up to 3 parts.*names 2 destinations.*\[whyqd:separate-parts\]"):
+        with pytest.raises(ValueError, match=r"up to 3 parts.*has 2 destination fields.*\[whyqd:separate-parts\]"):
             self.separate(sources=["s"], destinations=2, by=";")

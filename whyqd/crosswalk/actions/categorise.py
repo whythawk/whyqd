@@ -28,7 +28,7 @@ class Action(BaseCategoryAction):
         self.name = "CATEGORISE"
         self.title = "Categorise"
         self.description = (
-            "Map terms of a source field to one term of a destination field; on a list field, each action fills the "
-            "list's next place."
+            "Assign terms of a source field to one term of a destination field; for a list field, each action "
+            "adds one item to the list."
         )
         self.structure = ["boolean", "unique"]

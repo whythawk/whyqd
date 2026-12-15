@@ -47,14 +47,16 @@ class PdfParser(Reader):
         try:
             opened = pdfplumber.open(source)
         except PdfminerException as e:
-            raise self.unreadable(source=source, kind="a PDF file") from e
+            raise self.unreadable(source=source, kind="a valid PDF file") from e
         with opened as pdf:
             pages = self.pages(pages=pdf.pages, declared=dialect.pages, source=source)
             if not any(page.chars for page in pages):
                 raise ValueError(
-                    f"`{source.name}` holds no text on {'its pages' if dialect.pages is None else 'pages ' + dialect.pages}, "
-                    "only images: it is a scan. Recognise its text first (OCR), or load the file it was printed from. "
-                    "[whyqd:pdf-scan]"
+                    (
+                        f"`{source.name}` has no text on {'its pages' if dialect.pages is None else 'pages ' + dialect.pages}"
+                        ", only images: it is a scan. Recognise its text first (OCR), or open the file it was printed from. "
+                        "[whyqd:pdf-scan]"
+                    )
                 )
             if dialect.columns:
                 cells = "text"
@@ -79,14 +81,18 @@ class PdfParser(Reader):
                 numbers = range(int(first), int(last or first) + 1)
             except ValueError as e:
                 raise ReadError(
-                    f"`{source.name}`'s `pages` `{declared}` cannot be read. Name pages by number from 1: `5-7`, or "
-                    "`1,3,5-7`. [whyqd:pdf-pages]",
+                    (
+                        f"`{source.name}`'s `pages` `{declared}` cannot be read. Specify pages by number from 1: `5-7`, or "
+                        "`1,3,5-7`. [whyqd:pdf-pages]"
+                    ),
                     setting="pages",
                 ) from e
             if not numbers or numbers.start < 1 or numbers.stop - 1 > len(pages):
                 raise ReadError(
-                    f"`pages` `{declared}` names a page `{source.name}` does not have: it has {len(pages)}. "
-                    "[whyqd:pdf-pages]",
+                    (
+                        f"`pages` `{declared}` specifies a page `{source.name}` does not have: it has {len(pages)}. "
+                        "[whyqd:pdf-pages]"
+                    ),
                     setting="pages",
                 )
             chosen.extend(pages[n - 1] for n in numbers)

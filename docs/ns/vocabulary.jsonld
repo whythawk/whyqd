@@ -70,7 +70,7 @@
         "cells"
       ],
       "rdfs:comment": [
-        "How a PDF's cells are found: by its ruling (`lines`), or by where its text sits (`text`). Read from the file where undeclared: `lines` where its ruling gives a table, else `text`."
+        "How a PDF's cells are found: by its ruled lines (`lines`), or by the position of its text (`text`). By default, `lines` if its ruled lines form a table, else `text`."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -104,7 +104,7 @@
         "columns"
       ],
       "rdfs:comment": [
-        "The left edge of each of a PDF table's columns, in points from the page's left, where its cells are found by `text` and the words do not show the columns."
+        "The left edge of each of a PDF table's columns, in points from the page's left, if its cells are found by `text` and the words do not show the columns."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -206,7 +206,7 @@
         "currency marks"
       ],
       "rdfs:comment": [
-        "Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another is invalid."
+        "The currency marks a number may have, such as `£`, `CHF`, or `¬£`. By default, any mark in Unicode's currency category, or `¬£`, is accepted with a warning. If any is specified, every other is invalid."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -223,7 +223,7 @@
         "data"
       ],
       "rdfs:comment": [
-        "What the extension ran with apart from its code, such as its model's checksum, as it reports it; none where it has none."
+        "What the extension ran with apart from its code, such as its model's checksum, as it reports it; absent if it has none."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -376,7 +376,7 @@
         "hidden"
       ],
       "rdfs:comment": [
-        "The publisher hid this sheet of the workbook; it is read like any other. Absent where visible."
+        "The publisher hid this sheet of the workbook; it is opened like any other. Absent if visible."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -427,7 +427,7 @@
         "item type"
       ],
       "rdfs:comment": [
-        "What a `list`'s items are: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` where none is given."
+        "The type of a `list`'s items: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` by default."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -478,7 +478,7 @@
         "list"
       ],
       "rdfs:comment": [
-        "An ordered list of values of one type, its `itemType`; text where none is declared."
+        "An ordered list of values of one type, its `itemType`; text by default."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -563,7 +563,7 @@
         "origin"
       ],
       "rdfs:comment": [
-        "The publisher's file the list was imported from."
+        "The publisher's file from which the list was derived."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -580,7 +580,7 @@
         "pages"
       ],
       "rdfs:comment": [
-        "A PDF's pages holding the table, counted from 1: `5-7`, or `1,3,5-7`. Absent for every page."
+        "The PDF pages that contain the table, counted from 1: `5-7`, or `1,3,5-7`. Absent for every page."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -597,7 +597,7 @@
         "policy"
       ],
       "rdfs:comment": [
-        "How to read the field's text as its type."
+        "The policy by which the field's text is coerced to its type."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -631,7 +631,7 @@
         "profile"
       ],
       "rdfs:comment": [
-        "What the column holds, as read, in counts."
+        "What the column contains, as read, in counts."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -665,7 +665,7 @@
         "reason"
       ],
       "rdfs:comment": [
-        "Why the action holds, covering every mapping in it."
+        "The reason for the action, covering every mapping in it."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -699,7 +699,7 @@
         "rows per record"
       ],
       "rdfs:comment": [
-        "The fields in each row of one record, header included, where a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent where a record is one row."
+        "The fields in each row of one record, header included, if a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent if a record is one row."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -716,7 +716,7 @@
         "rules"
       ],
       "rdfs:comment": [
-        "whyqd's own reading rules, beyond `base` and `format`."
+        "whyqd's own rules for coercion, beyond `base` and `format`."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -750,7 +750,7 @@
         "sheet"
       ],
       "rdfs:comment": [
-        "The spreadsheet's sheet, where the file has several."
+        "The spreadsheet's sheet, if the file has several."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -784,7 +784,7 @@
         "term list"
       ],
       "rdfs:comment": [
-        "The versioned term list the field's categories come from, by the checksum of the copy relied on, taking precedence over `enum`."
+        "The versioned term list from which the field's categories are derived, by the checksum of its copy, taking precedence over `enum`."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -801,7 +801,7 @@
         "term value"
       ],
       "rdfs:comment": [
-        "What a cell categorised from the field's `termList` holds: the term's `iri`, its `code`, or its `label`; `iri` where none is given."
+        "What a cell categorised from the field's `termList` contains: the term's `iri`, its `code`, or its `label`; `iri` by default."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -869,7 +869,7 @@
         "usdate"
       ],
       "rdfs:comment": [
-        "A 1.x type, read as a `date` whose patterns put the month first, with any separator."
+        "A 1.x type, coerced as a `date` whose patterns have the month first, with any separator."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -886,7 +886,7 @@
         "variant of"
       ],
       "rdfs:comment": [
-        "The published list a private one varies."
+        "The published list of which a private one is a variant."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -954,7 +954,7 @@
         "zero as true"
       ],
       "rdfs:comment": [
-        "Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. A zero is absent by default, and a blank always is."
+        "Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. By default, a zero is absent. A blank is always absent."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -971,7 +971,7 @@
         "marks"
       ],
       "rdfs:comment": [
-        "Other marks a number may carry, such as `#`, each with no meaning."
+        "Other marks a number may have, such as `#`, which have no meaning and are ignored."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -988,7 +988,7 @@
         "negative"
       ],
       "rdfs:comment": [
-        "Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another is invalid, never reading as positive."
+        "Forms of a negative number other than a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. By default, `(x)` and `x-` are accepted with a warning. If any is specified, every other is invalid, and never coerced to a positive number."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1005,7 +1005,7 @@
         "percent"
       ],
       "rdfs:comment": [
-        "The mark of a percent, such as `٪`. `5%` reads as 0.05, with a warning where none is declared."
+        "The percent mark, such as `٪`. `5%` is coerced to 0.05, with a warning if no mark is specified."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1022,7 +1022,7 @@
         "per mille"
       ],
       "rdfs:comment": [
-        "The mark of a per mille, such as `‰`. `5‰` reads as 0.005."
+        "The per mille mark, such as `‰`. `5‰` is coerced to 0.005."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1039,7 +1039,7 @@
         "exponent"
       ],
       "rdfs:comment": [
-        "Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` makes it invalid, so a reference such as `12E4` stays one."
+        "Whether a number may have an exponent, such as `1E3`. By default, it is accepted with a warning. If `false`, it is invalid, so that a reference such as `12E4` is not coerced to a number."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1056,7 +1056,7 @@
         "non finite"
       ],
       "rdfs:comment": [
-        "Whether `NaN`, `INF`, and `-INF` read as numbers."
+        "Whether `NaN`, `INF`, and `-INF` are coerced to numbers."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1073,7 +1073,7 @@
         "alternate formats"
       ],
       "rdfs:comment": [
-        "Further date patterns or boolean pairs, where no cell could match two: `yyyy-MM-dd` beside `dd/MM/yyyy`, or `Yes|No` beside `Y|N`."
+        "Further date patterns or boolean pairs, if no cell could match two: `yyyy-MM-dd` beside `dd/MM/yyyy`, or `Yes|No` beside `Y|N`."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1090,7 +1090,7 @@
         "year start"
       ],
       "rdfs:comment": [
-        "The first year of the 100 years a `yy` pattern reads: `1950` reads `49` as 2049 and `50` as 1950."
+        "The first of the 100 years a `yy` pattern may mean: with `1950`, `49` is 2049 and `50` is 1950."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1107,7 +1107,7 @@
         "language"
       ],
       "rdfs:comment": [
-        "The language of month and weekday names, by its tag, such as `de`: any spelling and any case."
+        "The language of month and weekday names, by its tag, such as `de`. Any spelling and any case are accepted."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1124,7 +1124,7 @@
         "month names"
       ],
       "rdfs:comment": [
-        "Twelve entries from January, each a name or a list of names, read beside any of `language`'s."
+        "Twelve entries from January, each a name or a list of names, accepted as well as any of `language`'s."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1141,7 +1141,7 @@
         "day periods"
       ],
       "rdfs:comment": [
-        "Two entries, morning first, each a name or a list, read beside `AM`, `PM`, and `language`'s."
+        "Two entries, morning first, each a name or a list, accepted as well as `AM`, `PM`, and `language`'s."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1158,7 +1158,7 @@
         "zone"
       ],
       "rdfs:comment": [
-        "The IANA time zone of a datetime's clock where a cell states no offset, such as `Europe/London`."
+        "The IANA time zone of a datetime that has no offset, such as `Europe/London`."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1175,7 +1175,7 @@
         "serial"
       ],
       "rdfs:comment": [
-        "Read a bare number as a date serial, in Excel's `excel-1900` or `excel-1904` system, or as `unix` seconds, beside any patterns: `45295` reads as 2024-01-04 under `excel-1900`. Unset, a bare number reads by `excel-1900` with a warning."
+        "Coerce a bare number to a date, as a serial number in Excel's `excel-1900` or `excel-1904` system, or as `unix` seconds, as well as any patterns: `45295` is 2024-01-04 under `excel-1900`. By default, a bare number is coerced by `excel-1900`, with a warning."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1192,7 +1192,7 @@
         "cell formats"
       ],
       "rdfs:comment": [
-        "For a date, time, or period field, the pattern a workbook's stored date cells (`d`) are read by, where it differs from their text: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose day and month Excel swapped."
+        "For a date, time, or period field, the pattern by which a workbook's stored date cells (`d`) are coerced, if it differs from their text's: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose day and month Excel swapped."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1273,7 +1273,7 @@
         "Calculate"
       ],
       "skos:definition": [
-        "Add and subtract the values of source fields, each read as a number, into a destination field; empty where every source is."
+        "Add and subtract the values of source fields, each coerced to a number, to produce a destination field; empty where every source field is."
       ],
       "skos:inScheme": [
         {
@@ -1293,7 +1293,7 @@
         "Categorise"
       ],
       "skos:definition": [
-        "Map terms of a source field to one term of a destination field; on a list field, each action fills the list's next place."
+        "Assign terms of a source field to one term of a destination field; for a list field, each action adds one item to the list."
       ],
       "skos:inScheme": [
         {
@@ -1313,7 +1313,7 @@
         "Collate"
       ],
       "skos:definition": [
-        "Collate source fields, in order, into a list in a destination field, a missing value kept as an empty item."
+        "Collate source fields, in order, into a list in a destination field, with a missing value as an empty item."
       ],
       "skos:inScheme": [
         {
@@ -1353,7 +1353,7 @@
         "Deduplicate"
       ],
       "skos:definition": [
-        "Remove every duplicated row from a table, keeping the first of each."
+        "Remove every duplicate row from a table, preserving the first of each."
       ],
       "skos:inScheme": [
         {
@@ -1373,7 +1373,7 @@
         "Delete rows"
       ],
       "skos:definition": [
-        "Delete the rows a list names by their row indexes, in any order."
+        "Delete rows by their row indexes, in any order."
       ],
       "skos:inScheme": [
         {
@@ -1393,7 +1393,7 @@
         "New"
       ],
       "skos:definition": [
-        "Create a destination field holding one value in every row."
+        "Create a destination field with the same value in every row."
       ],
       "skos:inScheme": [
         {
@@ -1413,7 +1413,7 @@
         "Pivot categories"
       ],
       "skos:definition": [
-        "Turn the rows of a field that hold category headings into a destination field, each heading given to the rows beneath it."
+        "Pivot the rows of a field that contain category headings into a destination field, assigning each heading to the rows beneath it."
       ],
       "skos:inScheme": [
         {
@@ -1433,7 +1433,7 @@
         "Pivot longer"
       ],
       "skos:definition": [
-        "Pivot source fields into rows, wide to long: their names into one destination field, their values into another."
+        "Pivot source fields into rows, from wide to long: their names into one destination field, their values into another."
       ],
       "skos:inScheme": [
         {
@@ -1453,7 +1453,7 @@
         "Rename"
       ],
       "skos:definition": [
-        "Take a source field's values as a destination field's."
+        "Rename a source field as a destination field, with its values unchanged."
       ],
       "skos:inScheme": [
         {
@@ -1473,7 +1473,7 @@
         "Select"
       ],
       "skos:definition": [
-        "Fill a destination field from a list of source fields, the last holding a value winning."
+        "Select the value for a destination field from the last of a list of source fields that has one."
       ],
       "skos:inScheme": [
         {
@@ -1493,7 +1493,7 @@
         "Select by newest"
       ],
       "skos:definition": [
-        "Fill a destination field from pairs of source fields, each a value and its date, the newest date's value winning."
+        "Select the value with the newest date for a destination field, from pairs of source fields, each a value and its date."
       ],
       "skos:inScheme": [
         {
@@ -1513,7 +1513,7 @@
         "Select by oldest"
       ],
       "skos:definition": [
-        "Fill a destination field from pairs of source fields, each a value and its date, the oldest date's value winning."
+        "Select the value with the oldest date for a destination field, from pairs of source fields, each a value and its date."
       ],
       "skos:inScheme": [
         {
@@ -1533,7 +1533,7 @@
         "Separate strings"
       ],
       "skos:definition": [
-        "Split the text of one source field at a separator, a part into each destination field."
+        "Separate the text of one source field at a separator, with one part in each destination field."
       ],
       "skos:inScheme": [
         {
@@ -1553,7 +1553,7 @@
         "Unite"
       ],
       "skos:definition": [
-        "Join the text of source fields into one destination field, by a separator."
+        "Join the text of source fields into one destination field, with a separator."
       ],
       "skos:inScheme": [
         {

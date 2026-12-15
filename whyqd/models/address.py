@@ -34,15 +34,16 @@ class DataStructureModel(BaseModel):
     sheet: Optional[str] = Field(None, description="The sheet, in a workbook.")
     place: Place = Field(..., description="What the file's rows count: a text file's `line`, a sheet's `row`.")
     header: Optional[SpanModel] = Field(
-        None, description="The header's rows as the file numbers them, from 1; absent where it has none."
+        None, description="The header's row numbers, as the file numbers them, from 1; absent if it has none."
     )
     rows: Optional[SpanModel] = Field(
-        None, description="The table's rows as the file numbers them, from 1; absent where it holds none."
+        None, description="The table's row numbers, as the file numbers them, from 1; absent if it has no rows."
     )
     index: Optional[SpanModel] = Field(
-        None, description="The same rows as a crosswalk action numbers them, from 0; absent where it holds none."
+        None,
+        description="The row indexes of the same rows, as a crosswalk action uses them, from 0; absent if it has no rows.",
     )
-    letters: Optional[LettersModel] = Field(None, description="The columns' letters, as a spreadsheet writes them.")
+    letters: Optional[LettersModel] = Field(None, description="The columns' letters, as a spreadsheet shows them.")
     columns: list[str] = Field([], description="Each column's name, in table order.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
@@ -50,8 +51,8 @@ class DataStructureModel(BaseModel):
 class ShownRowModel(BaseModel):
     """One row of a table, with both its numbers."""
 
-    rows: SpanModel = Field(..., description="Where the file holds it, from 1: one row, or several for one record.")
-    index: int = Field(..., ge=0, description="Its number in a crosswalk action, from 0.")
+    rows: SpanModel = Field(..., description="Its row number in the file, from 1: one, or several for one record.")
+    index: int = Field(..., ge=0, description="Its row index in a crosswalk action, from 0.")
     cells: list[Optional[str]] = Field(..., description="Each cell's text, `null` where empty.")
 
 
@@ -60,7 +61,7 @@ class ShownModel(BaseModel):
 
     name: str = Field(..., description="The data source's name.")
     place: Place = Field(..., description="What the file's rows count: a text file's `line`, a sheet's `row`.")
-    letters: list[str] = Field(..., description="Each column's letters, as a spreadsheet writes them.")
+    letters: list[str] = Field(..., description="Each column's letters, as a spreadsheet shows them.")
     columns: list[str] = Field(..., description="Each column's name, beside its letters.")
-    rows: list[ShownRowModel] = Field([], description="The rows asked for, in the order asked.")
+    rows: list[ShownRowModel] = Field([], description="The rows requested, in the order requested.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

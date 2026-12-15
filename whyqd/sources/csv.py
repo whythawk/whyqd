@@ -97,7 +97,7 @@ class CsvParser(Reader):
                     ProposalModel(
                         setting=error.setting,
                         value=value,
-                        evidence=f"Line {error.rows[0]} cannot be read without it, and the whole file reads with it.",
+                        evidence=f"Line {error.rows[0]} cannot be read without it, and the whole file can be read with it.",
                     )
                 )
             if not found and not any(f.code == self.QUOTE_CODE for f in errors):
@@ -137,12 +137,15 @@ class CsvParser(Reader):
             return []
         delimiter, found = fits.popitem()
         cells = " or ".join(str(w) for w in sorted(found))
-        before = "leaves most of them unsplit" if unsplit else "gives them differing widths"
+        before = "does not separate most of them" if unsplit else "separates them into differing numbers"
         return [
             ProposalModel(
                 setting="delimiter",
                 value=delimiter,
-                evidence=f"It gives each of the first {len(lines)} lines {cells} cells; `{dialect.delimiter}` {before}.",
+                evidence=(
+                    f"It separates each of the first {len(lines)} lines into {cells} cells; `{dialect.delimiter}` {before}"
+                    "."
+                ),
             )
         ]
 
@@ -199,9 +202,9 @@ class CsvParser(Reader):
             escaped = found is not None and f"\\{dialect.quoteChar}" in found.group()
             setting = "doubleQuote" if escaped else "quoteChar"
             advice = (
-                "If a backslash escapes a quote there, declare `doubleQuote` as false."
+                "If a backslash escapes a quote there, set `doubleQuote` to false."
                 if escaped
-                else "If a quote there is text, declare `quoteChar` as null."
+                else "If a quote there is text, set `quoteChar` to null."
             )
             raise ReadError(
                 f"`{source.name}` cannot be read from line {line}: {e}. {advice} [whyqd:{self.QUOTE_CODE}]",

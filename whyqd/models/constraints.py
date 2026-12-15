@@ -31,8 +31,10 @@ class ConstraintsModel(BaseModel):
     maxLength: Optional[int] = Field(None, ge=0, description="The most characters a string may have.")
     zeroAsTrue: Optional[bool] = Field(
         None,
-        description="Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or "
-        "integer field. A zero is absent by default, and a blank always is.",
+        description=(
+            "Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or "
+            "integer field. By default, a zero is absent. A blank is always absent."
+        ),
     )
     model_config = ConfigDict(validate_assignment=True, populate_by_name=True)
 
@@ -55,7 +57,9 @@ class ConstraintsModel(BaseModel):
         repeated = sorted({name for name in names if names.count(name) > 1})
         if repeated:
             raise ValueError(
-                f"Categories {', '.join(f'`{name}`' for name in repeated)} appear more than once. Remove the repeats. "
-                "[whyqd:category-repeated]"
+                (
+                    f"Categories {', '.join((f'`{name}`' for name in repeated))} appear more than once. Remove the "
+                    "duplicates. [whyqd:category-repeated]"
+                )
             )
         return v

@@ -11,11 +11,15 @@ class FindingKind(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            ERROR: "The file could not be read as written, or was read with a loss. Its owner may correct it, or a "
-            "setting may read past it.",
-            WARNING: "A value was read, with something worth checking. It stops nothing.",
-            FACT: "Something the file holds, with no claim of what it means. What to do about it, if anything, is "
-            "for the crosswalk.",
+            ERROR: (
+                "The file could not be read as it is written, or something was lost in reading it. Its publisher may "
+                "correct it, or a setting may resolve it."
+            ),
+            WARNING: "A value was read, with something to check. It stops nothing.",
+            FACT: (
+                "Something the file contains, with no claim about what it means. What to do about it, if anything, "
+                "is for the crosswalk."
+            ),
         }
     )
 
@@ -34,9 +38,9 @@ class ReadingKind(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            VALUE: "The cell fits its field's declaration, and holds this value.",
-            BLANK: "The cell is empty or only whitespace, so it is never a value.",
-            INVALID: "The cell does not fit its field's declaration, and is never read another way.",
+            VALUE: "The cell is valid for its field, and has this value.",
+            BLANK: "The cell is empty or only whitespace, so it has no value.",
+            INVALID: "The cell is invalid for its field, and is never coerced in another way.",
         }
     )
 
@@ -67,32 +71,57 @@ class ReadingWarning(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            CURRENCY: "A currency mark was read past, the number kept. Declaring it in `rules.currency` confirms it.",
-            SIGN: "A negative form such as `(x)` or `x-` was read as negative. Declaring it in `rules.negative` "
-            "confirms it.",
-            PERCENT: "A percent was read as a fraction, `5%` as 0.05. Declaring `rules.percent` confirms it.",
-            MARKS: "Which mark is the decimal was settled by the cell itself: the last of two marks, a repeated "
-            "mark grouping, or a lone mark without three digits after it. Declaring `format` confirms it.",
-            EXPONENT: "An exponent was read, `1e3` as 1000. Setting `rules.exponent` confirms it; a reference "
-            "such as `12E4` belongs in a `string` field.",
-            EXACT_DECIMAL: "More digits than a `Float64` holds, so the column read as exact decimals. Declaring "
-            "`base` as `decimal` confirms it.",
-            ROUNDED: "A fraction rounded half away from zero, `5.5` to 6. A `number` field keeps it.",
-            SERIAL: "A bare number read as a date serial, text by Excel's 1900 system. Declaring `rules.serial` "
-            "confirms it.",
-            MONTH_NAME: "A month's name read with no language declared, being one month in every language whyqd "
-            "holds. Declaring `rules.language` confirms it.",
-            DATE_ORDER: "A date's order was settled by the cell itself, as `13/04/2024`, whose 13 can only be a "
-            "day. Declaring `format` confirms it.",
-            YEAR_BELOW_1000: "The cell read as a year before 1000, which is more often a shortened year: `24` under "
-            "`y` is the year 24. A `yy` pattern with `rules.yearStart` reads a century.",
-            TIME_DROPPED: "A date field's cell also held a time other than midnight, which a date does not keep. A "
-            "`datetime` field keeps it.",
-            REPEATED_HOUR: "The clocks went back, so this time happened twice, and it read as the earlier.",
-            BOOLEAN_AS_NUMBER: "A boolean read as a number, `true` as 1 and `false` as 0, where a boolean field "
-            "maps to a number one or a workbook stores a boolean in a number field.",
-            NUMBER_AS_BOOLEAN: "A number read as a boolean, 1 as `true` and 0 as `false`, where a number field maps "
-            "to a boolean one or a workbook stores a number in a boolean field; any other number is invalid.",
+            CURRENCY: "A currency mark was ignored, and the number preserved. Specify it in `rules.currency` to confirm it.",
+            SIGN: (
+                "A negative form such as `(x)` or `x-` was coerced to a negative number. Specify it in "
+                "`rules.negative` to confirm it."
+            ),
+            PERCENT: "A percentage was coerced to a fraction, `5%` to 0.05. Specify `rules.percent` to confirm it.",
+            MARKS: (
+                "The cell itself determined which mark is the decimal: the last of two marks, a repeated mark being "
+                "the group mark, or a lone mark without three digits after it. Specify `format` to confirm it."
+            ),
+            EXPONENT: (
+                "A number with an exponent was coerced, `1e3` to 1000. Set `rules.exponent` to confirm it. A "
+                "reference such as `12E4` belongs in a `string` field."
+            ),
+            EXACT_DECIMAL: (
+                "The values have more digits than a `Float64` can store, so the column was coerced to exact "
+                "decimals. Specify `base` as `decimal` to confirm it."
+            ),
+            ROUNDED: (
+                "A fraction was rounded to an integer, half away from zero, `5.5` to 6. Use a `number` field to "
+                "preserve it."
+            ),
+            SERIAL: (
+                "A bare number was coerced to a date, as a serial number; text is coerced by Excel's 1900 system. "
+                "Specify `rules.serial` to confirm it."
+            ),
+            MONTH_NAME: (
+                "A month's name was coerced with no language specified, as it is the same month in every language "
+                "whyqd has. Specify `rules.language` to confirm it."
+            ),
+            DATE_ORDER: (
+                "The cell itself determined a date's order, as in `13/04/2024`, whose 13 can only be a day. Specify "
+                "`format` to confirm it."
+            ),
+            YEAR_BELOW_1000: (
+                "The cell was coerced to a year before 1000, which is more often a shortened year: `24` under `y` is "
+                "the year 24. Specify a `yy` pattern with `rules.yearStart` for a shortened year."
+            ),
+            TIME_DROPPED: (
+                "A date field's cell also has a time other than midnight, which was removed. Use a `datetime` field "
+                "to preserve it."
+            ),
+            REPEATED_HOUR: "The clocks went back, so this time occurred twice, and it was coerced to the earlier.",
+            BOOLEAN_AS_NUMBER: (
+                "A boolean was coerced to a number, `true` to 1 and `false` to 0, where a boolean field maps to a "
+                "number one or a workbook stores a boolean in a number field."
+            ),
+            NUMBER_AS_BOOLEAN: (
+                "A number was coerced to a boolean, 1 to `true` and 0 to `false`, where a number field maps to a "
+                "boolean one or a workbook stores a number in a boolean field; any other number is invalid."
+            ),
         }
     )
 
@@ -123,23 +152,30 @@ class InvalidReason(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            NO_NUMBER: "A number field's cell holds no number.",
-            TWO_NUMBERS: "A number field's cell holds two numbers, for a crosswalk action to split.",
-            NUMBER_FORM: "The cell holds a character such as `¹`, `①`, or `½`, which normalising would "
-            "turn into a digit of its number: `43.40¹` would read 43.401.",
-            MIXED_DIGITS: "The cell's digits come from more than one script, such as `٣4`.",
-            UNDECLARED_CHARACTER: "Something beside the number that the field does not declare, such as `£` or `<`.",
-            UNDECLARED_SIGN: "A negative form the field does not declare, which never reads as positive.",
-            UNDECLARED_EXPONENT: "An exponent the field does not declare, so a reference such as `12E4` stays one.",
-            UNDECLARED_NON_FINITE: "`NaN` or `INF`, which the field does not declare.",
-            GROUPING: "Group marks that do not fit the declared group sizes, such as `1,23`.",
-            TOO_MANY_DIGITS: "More digits than the type holds: 38 for an exact decimal, or 18 for an integer.",
-            NOT_IN_FORMAT: "The cell fits neither the declared format nor, if none, any form with one reading.",
-            TWO_READINGS: "The cell fits two readings: two declared patterns, or with none declared two orders, as "
-            "`01/02/2024`, or a month's name meaning different months in different languages.",
-            NO_ZONE: "The cell states no offset, beside cells that do, and the field declares no zone.",
-            IMPOSSIBLE_DATE: "The cell fits the pattern and names no such date or time, such as 31 April.",
-            ERROR_CELL: "A workbook's error cell, such as `#N/A`, which is no value of any type.",
+            NO_NUMBER: "A number field's cell contains no number.",
+            TWO_NUMBERS: "A number field's cell contains two numbers, for a crosswalk action to separate.",
+            NUMBER_FORM: (
+                "The cell contains a character such as `¹`, `①`, or `½`, which normalising would change to a digit "
+                "of its number: `43.40¹` would become 43.401."
+            ),
+            MIXED_DIGITS: "The cell's digits are from more than one script, such as `٣4`.",
+            UNDECLARED_CHARACTER: "Something beside the number that the field does not specify, such as `£` or `<`.",
+            UNDECLARED_SIGN: "A negative form the field does not specify, which is never coerced to a positive number.",
+            UNDECLARED_EXPONENT: "An exponent the field does not specify, so a reference such as `12E4` is not coerced to a number.",
+            UNDECLARED_NON_FINITE: "`NaN` or `INF`, which the field does not specify.",
+            GROUPING: "Group marks that do not match the specified group sizes, such as `1,23`.",
+            TOO_MANY_DIGITS: "More digits than the type can store: 38 for an exact decimal, or 18 for an integer.",
+            NOT_IN_FORMAT: (
+                "The cell matches neither the specified format nor, if none is specified, any form with only one "
+                "meaning."
+            ),
+            TWO_READINGS: (
+                "The cell has two possible meanings: two specified patterns, or with none specified two orders, as "
+                "`01/02/2024`, or a month's name meaning different months in different languages."
+            ),
+            NO_ZONE: "The cell has no offset, although other cells do, and the field specifies no zone.",
+            IMPOSSIBLE_DATE: "The cell matches the pattern, but its date or time does not exist, such as 31 April.",
+            ERROR_CELL: "A workbook's error cell, such as `#N/A`, which has no value of any type.",
         }
     )
 
@@ -167,18 +203,23 @@ class ConformanceFinding(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            TYPE_CONFLICT: "A source field's type cannot become its destination's, found before any cell is read.",
-            CONSTRAINT_REQUIRED: "A destination field requires a value, and these cells hold none.",
-            CONSTRAINT_UNIQUE: "A destination field's values must be unique, and these repeat one.",
+            TYPE_CONFLICT: "A source field's type cannot be coerced to its destination's, found before any cell is read.",
+            CONSTRAINT_REQUIRED: "A destination field requires a value, and these cells have none.",
+            CONSTRAINT_UNIQUE: "A destination field's values must be unique, and these are repeated.",
             CONSTRAINT_MINIMUM: "These values are below the destination field's minimum.",
             CONSTRAINT_MAXIMUM: "These values are above the destination field's maximum.",
-            CONSTRAINT_MIN_LENGTH: "These texts are shorter than the destination field allows.",
-            CONSTRAINT_MAX_LENGTH: "These texts are longer than the destination field allows.",
-            STORED_AS_OTHER_TYPE: "A text field's cells a workbook stores as another type, which Excel may have "
-            "converted on opening, the original gone.",
-            SEVERAL_CURRENCIES: "A number field's amounts are in more than one currency, which read as one number.",
-            UNREAD_INVALID: "A field's cells were invalid, and no action reads the field, so the transform goes on.",
-            TERM_DEPRECATED: "An action assigns a term its field's list has retired, which the version referenced still holds.",
+            CONSTRAINT_MIN_LENGTH: "These texts have fewer characters than the destination field allows.",
+            CONSTRAINT_MAX_LENGTH: "These texts have more characters than the destination field allows.",
+            STORED_AS_OTHER_TYPE: (
+                "A text field's cells that a workbook stores as another type, which Excel may have converted when "
+                "the file was opened, the original being lost."
+            ),
+            SEVERAL_CURRENCIES: "A number field's amounts are in more than one currency, which the numbers alone do not show.",
+            UNREAD_INVALID: "A field's cells were invalid, but no action reads the field, so the transform continues.",
+            TERM_DEPRECATED: (
+                "An action assigns a term its field's term list has retired, which the version referenced still "
+                "contains."
+            ),
         }
     )
 
@@ -205,9 +246,11 @@ class SettingSource(str, Enum):
     DESCRIPTIONS = nonmember(
         {
             DECLARED: "Declared by the wrangler.",
-            DEFAULT: "Not declared, so its fixed default.",
-            FILE: "Settled by what the file shows, by a rule that never depends on anything else: an encoding's "
-            "actions, for one.",
+            DEFAULT: "Not specified, so its fixed default.",
+            FILE: (
+                "Determined by the file's contents, by a rule that never depends on anything else, such as an "
+                "encoding's."
+            ),
         }
     )
 
