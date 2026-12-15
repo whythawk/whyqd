@@ -82,7 +82,7 @@ def filled(definition: TransformDefinition) -> list[Filled]:
 
 @click.group(cls=Group)
 def transform() -> None:
-    """Run a crosswalk on a data source, and validate what it built."""
+    """Perform a crosswalk on source data, and validate the output."""
 
 
 CROSSWALK = click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
@@ -96,12 +96,16 @@ SOURCE = click.argument("data", type=SAVED)
     "--output",
     type=click.Path(dir_okay=False, path_type=Path),
     required=True,
-    help="The output to write, exactly as named, in the format its name ends in: `.parquet`, `.feather`, `.csv`, or "
-    "`.xlsx`.",
+    help=(
+        "The output to save, exactly as named, in the format its name ends in: `.parquet`, `.feather`, `.csv`, or"
+        " `.xlsx`."
+    ),
 )
-@click.option("--strict", is_flag=True, help="Fail on anything a plain run would only say to check.")
-@click.option("--provenance", is_flag=True, help="Also write the record as PROV-O, beside it.")
-@click.option("--name", help="The transform's name; its output's if not given.")
+@click.option("--strict", is_flag=True, help="Fail on anything that is otherwise a warning.")
+@click.option(
+    "--provenance", is_flag=True, help=("Also save the transform's provenance, as PROV-O, in the same folder.")
+)
+@click.option("--name", help="The transform's name. Its output's name by default.")
 @REPLACE
 @AS_JSON
 @referencing
@@ -116,11 +120,12 @@ def transform_run(
     references: References,
     as_json: bool,
 ) -> None:
-    """Run CROSSWALK on DATA, a saved data source, and write the output and its record.
+    """Perform CROSSWALK on DATA, a saved data source, and save the output and its transform definition.
 
-    The output conforms to the destination schema, or nothing is written. Where it cannot, each field with an error is
-    named with how many cells and the first row, and not what they hold: `transform diagnose` shows that. The record,
-    the output's name ending in `.transform`, holds all that built it, for `transform validate`.
+    The output conforms to the destination schema, or nothing is saved. If it does not conform, the error reports each
+    field, how many of its cells are invalid, and the first row, but not their values, which `transform diagnose` shows.
+    The transform definition is saved as the output's name ending in `.transform`, and records everything `transform
+    validate` needs.
     """
 
     def call() -> Ran:
@@ -161,15 +166,18 @@ def transform_run(
 @CROSSWALK
 @SOURCE
 @click.option(
-    "--propose", is_flag=True, help="Also propose how to read each column that takes a type; none is applied."
+    "--propose",
+    is_flag=True,
+    help=("Also propose a policy for each column that is coerced to a type. None is applied."),
 )
 @AS_JSON
 @referencing
 def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, references: References, as_json: bool) -> None:
-    """Report what running CROSSWALK on DATA would find, writing nothing. Prints cells of the data.
+    """Report every error and warning that performing CROSSWALK on DATA would find, and save nothing. Prints cells of
+    the data.
 
-    Invalid cells are grouped by shape, each digit written as 9 and everything else as the cell has it, with how many
-    there are and the first row, as the file numbers it.
+    Invalid values are grouped by pattern, with each digit shown as 9 and everything else as it is in the cell. Each
+    group reports how many cells it has, and the number of the first row.
     """
 
     def render(report: ReportModel) -> str:
@@ -202,9 +210,10 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, referenc
 @AS_JSON
 @referencing
 def transform_preview(crosswalk_file: Path, data: Path, count: int, references: References, as_json: bool) -> None:
-    """Show the first rows after each action of CROSSWALK on DATA, writing nothing. Prints cells of the data.
+    """Show the first rows after each action of CROSSWALK on DATA, and save nothing. Prints cells of the data.
 
-    Each action shows the row key, the columns it read, and those it wrote; then the output, or why the run stopped.
+    For each action, it shows the row key, the columns the action read, and those it wrote. It then shows the output, or
+    the error on which the transform failed.
     """
 
     def first(frame: Any) -> list[dict[str, Any]]:
@@ -242,17 +251,19 @@ def transform_preview(crosswalk_file: Path, data: Path, count: int, references: 
 
 @transform.command("validate")
 @click.argument("file", type=SAVED)
-@click.option("--output", type=SAVED, help="The output to check, where it is not where the record says.")
-@click.option("--source", "origin", type=SAVED, help="The source's file, where it is not where the record says.")
+@click.option("--output", type=SAVED, help="The output to validate, if it is no longer where the transform records.")
+@click.option(
+    "--source", "origin", type=SAVED, help=("The source's file, if it is no longer where the transform records.")
+)
 @AS_JSON
 @referencing
 def transform_validate(
     file: Path, output: Path | None, origin: Path | None, references: References, as_json: bool
 ) -> None:
-    """Prove the transform FILE records: that its source is the file it used, its output the file it wrote, and that
-    running its actions again builds that output.
+    """Validate the transform FILE: that its source and its output are the files it records, and that performing its
+    crosswalk again produces the same output.
 
-    Anything that is not what was recorded ends with exit code 4.
+    If anything differs from what is recorded, the command fails with exit code 4.
     """
 
     def call() -> ValidatedTransform:
@@ -274,7 +285,9 @@ def transform_validate(
 @click.argument("file", type=SAVED)
 @referencing
 def transform_provenance(file: Path, references: References) -> None:
-    """Print the record of the transform FILE as PROV-O, in JSON-LD: what it used, what it made, by what, and when."""
+    """Print the provenance of the transform FILE, as PROV-O in JSON-LD: what it used, what it produced, by what, and
+    when.
+    """
     terminal.run(
         lambda: TransformDefinition(transform=file, **references.every()).provenance(), as_json=True, render=str
     )

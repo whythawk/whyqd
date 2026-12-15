@@ -77,9 +77,11 @@ class Stored(BaseModel):
 DIRECTORY = click.option(
     "--directory",
     type=click.Path(file_okay=False, path_type=Path),
-    help="The folder to keep it in; the one `WHYQD_STORE` names if not given, where every command looks for it.",
+    help="The folder to store it in. By default, the one `WHYQD_STORE` specifies, where every command looks for it.",
 )
-RELEASE = click.option("--release", required=True, help="Its version, which a reference names, such as `2026-12`.")
+RELEASE = click.option(
+    "--release", required=True, help=("Its version, which a reference specifies, such as `2026-12`.")
+)
 
 
 def made_text(made: Made) -> str:
@@ -113,21 +115,24 @@ def kept(definition: TermListDefinition | CorrespondenceDefinition, *, directory
 
 @click.group(cls=Group)
 def termlist() -> None:
-    """Keep the versioned lists of terms that fields take their categories from.
+    """Save versioned lists of terms, from which fields derive their categories.
 
-    A schema references a list by its version and does not hold it, so every command that reads the schema, or a crosswalk
-    made with it, needs the list too. `store` keeps a copy once, where every command looks; `--reference` gives it to one.
+    A schema references a term list by its version, and does not contain it. Every command that imports the schema, or a
+    crosswalk created with it, therefore needs the term list too. Store a copy once by `store`, and every command finds
+    it, or specify it for one command by `--reference`.
     """
 
 
 @termlist.command("derive")
 @click.argument("file", type=SAVED)
-@click.option("--root", "roots", multiple=True, metavar="IRI", help="Keep only this term's branch." + LIST_HELP)
-@click.option("--iri", help="The ontology or concept scheme to read, where FILE holds several.")
-@click.option("--release", help="The list's version, where FILE does not state one.")
-@click.option("--name", help="The list's name; its title if not given.")
+@click.option(
+    "--root", "roots", multiple=True, metavar="IRI", help="Include only this term and those below it." + LIST_HELP
+)
+@click.option("--iri", help="The ontology or concept scheme to derive from, if FILE contains several.")
+@click.option("--release", help="The term list's version, if FILE does not state one.")
+@click.option("--name", help="The term list's name. Its title by default.")
 @click.option("--language", default=OntologyParser.LANGUAGE, show_default=True, help="The language of its labels.")
-@click.option("--media-type", help="FILE's media type, such as `text/turtle`, where its ending does not say it.")
+@click.option("--media-type", help="FILE's media type, such as `text/turtle`, if its name does not indicate it.")
 @OUTPUT
 @REPLACE
 @AS_JSON
@@ -143,9 +148,10 @@ def termlist_derive(
     replace: bool,
     as_json: bool,
 ) -> None:
-    """Make a term list from FILE, an ontology in OWL or a concept scheme in SKOS, as its publisher wrote it.
+    """Derive a term list from FILE, an ontology in OWL or a concept scheme in SKOS, as its publisher wrote it.
 
-    It needs the `rdf` extra. It is written as FILE's name ending in `.termlist`, unless `--output` names it.
+    It needs the `rdf` extra. The term list is saved as FILE's name ending in `.termlist`, unless `--output` specifies
+    another.
     """
 
     def call() -> Made:
@@ -172,7 +178,7 @@ def termlist_derive(
 @LIMIT
 @AS_JSON
 def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -> None:
-    """Show the terms of FILE, a saved term list: each one's code or IRI, its label, and whether it is retired."""
+    """Show the terms of FILE, a saved term list: the code or IRI of each, its label, and whether it is retired."""
 
     def call() -> ShownList:
         model = TermListDefinition(source=file).get
@@ -202,9 +208,9 @@ def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -
 @click.argument("now", type=SAVED)
 @AS_JSON
 def termlist_changes(was: Path, now: Path, as_json: bool) -> None:
-    """List each term that differs between two versions of a list: from WAS, the one referenced, to NOW.
+    """List each term that differs between two versions of a term list: WAS, the one referenced, and NOW.
 
-    A term is retired, removed, relabelled, or added. `crosswalk diagnose --moving-to` says which actions that touches.
+    A term is retired, removed, relabelled, or added. `crosswalk diagnose --moving-to` reports the actions affected.
     """
     terminal.run(
         lambda: TermListDefinition(source=was).changes(to=TermListDefinition(source=now)),
@@ -218,7 +224,7 @@ def termlist_changes(was: Path, now: Path, as_json: bool) -> None:
 @DIRECTORY
 @AS_JSON
 def termlist_store(file: Path, directory: Path | None, as_json: bool) -> None:
-    """Keep a copy of FILE, a saved term list, under its checksum, so a definition referencing it finds it."""
+    """Store a copy of FILE, a saved term list, by its checksum, so that a definition referencing it finds it."""
     terminal.run(
         lambda: kept(TermListDefinition(source=file), directory=directory), as_json=as_json, render=stored_text
     )
@@ -226,13 +232,14 @@ def termlist_store(file: Path, directory: Path | None, as_json: bool) -> None:
 
 @click.group(cls=Group)
 def correspondence() -> None:
-    """Keep the versioned mappings of a source's terms, or of column names, onto a list's terms or a schema's fields.
+    """Save versioned mappings of source terms to a term list, or of columns to a schema.
 
-    A crosswalk action references one as a schema references a term list, so it too is stored by `store`, or given by `--reference`.
+    A crosswalk action references a correspondence as a schema references a term list. Store a copy once by `store`, or
+    specify it for one command by `--reference`.
     """
 
 
-NAME_OUTPUT = click.option("--name", help="Its name; its file's if not given.")
+NAME_OUTPUT = click.option("--name", help="Its name. Its file's name by default.")
 
 
 def save_correspondence(
@@ -249,7 +256,8 @@ def save_correspondence(
 @correspondence.command("derive")
 @click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
 @click.option(
-    "--field", help="A destination field referencing a term list, for its source terms; its columns if not given."
+    "--field",
+    help=("A destination field that references a term list, to map its source terms. By default, columns are mapped."),
 )
 @RELEASE
 @NAME_OUTPUT
@@ -267,10 +275,11 @@ def correspondence_derive(
     references: References,
     as_json: bool,
 ) -> None:
-    """Make a correspondence from what the actions of CROSSWALK already say, so the next source can use it.
+    """Derive a correspondence from the actions of CROSSWALK, for use with the next source.
 
-    With `--field`, each source term its `CATEGORISE` actions assign to a term; without it, each source column an action takes
-    to a destination field. An action reading several columns together is left out, and said to be.
+    With `--field`, it maps each source term that a `CATEGORISE` action assigns to a destination term. Without it, it
+    maps each source column that an action assigns to a destination field. An action that reads several columns together
+    is left out, and reported.
     """
 
     def call() -> Made:
@@ -285,17 +294,17 @@ def correspondence_derive(
 
 @correspondence.command("propose")
 @click.argument("file", type=SAVED)
-@click.option("--data", type=SAVED, help="A saved data source, whose column's terms to map; with `--column`.")
+@click.option("--data", type=SAVED, help="A saved data source, for the terms of one column. Needs `--column`.")
 @click.option("--column", help="The column whose source terms to map.")
-@click.option("--schema", "schema_file", type=SAVED, help="A saved schema, whose column names to map, in their place.")
+@click.option("--schema", "schema_file", type=SAVED, help="A saved schema, to map its column names instead.")
 @click.option(
     "--match",
     type=click.Choice([match.value for match in TermMatch]),
     default=TermMatch.EXACT.value,
     show_default=True,
-    help="How far a source term may differ: not at all, in case, or in case and punctuation.",
+    help="How a source term may differ from a mapped one: not at all, in case, or in case and punctuation.",
 )
-@click.option("--source", "kept", metavar="PATH", help="Where FILE is kept, for its reference; its path if not given.")
+@click.option("--source", "kept", metavar="PATH", help="FILE's location, for its reference. Its path by default.")
 @RELEASE
 @NAME_OUTPUT
 @REQUIRED_OUTPUT
@@ -316,10 +325,10 @@ def correspondence_propose(
     references: References,
     as_json: bool,
 ) -> None:
-    """Propose mappings for a new source's terms from FILE, a correspondence made for another, and write them.
+    """Propose mappings for the terms of a new source from FILE, a correspondence created for another, and save them.
 
-    A proposal is for you to review, and changes no crosswalk. A source term it gives no mapping is listed, so with `--data`
-    it prints cells of the data.
+    Review the proposal before you use it. It changes no crosswalk. Source terms with no mapping are listed, so `--data`
+    prints cells of the data.
     """
     if bool(data and column) == bool(schema_file) or bool(data) != bool(column):
         raise click.UsageError("Give `--data` and `--column`, or `--schema`.")
@@ -348,19 +357,23 @@ def correspondence_propose(
 
 @correspondence.command("add")
 @click.argument("file", type=SAVED)
-@click.option("--source-term", help="A source's term to map.")
-@click.option("--to", "target", metavar="TERM", help="The term it maps to, by its IRI, or its code in a private list.")
+@click.option("--source-term", help="The source term to map.")
 @click.option(
-    "--no-term", is_flag=True, help="Specify instead that it has no term in the list, so its rows take the default."
+    "--to", "target", metavar="TERM", help=("The destination term, by its IRI, or by its code in a private list.")
+)
+@click.option(
+    "--no-term",
+    is_flag=True,
+    help=("Specify instead that it has no destination term, so its rows have the field's default."),
 )
 @click.option(
     "--predicate", default=MappingModel.EXACT, show_default=True, help="How the two relate, such as `skos:broadMatch`."
 )
-@click.option("--reason", help="Why the mapping holds, kept with it.")
+@click.option("--reason", help="The reason for the mapping, saved with it.")
 @click.option(
     "--mappings",
     type=click.File("r", encoding=settings.FILE_ENCODING),
-    help="A JSON file listing mappings to add, each as `describe --definition correspondence` describes one.",
+    help="A JSON file of mappings to add, in the form `describe --definition correspondence` describes.",
 )
 @RELEASE
 @AS_JSON
@@ -375,10 +388,10 @@ def correspondence_add(
     release: str,
     as_json: bool,
 ) -> None:
-    """Add a mapping to FILE, a saved correspondence, or several by `--mappings`, as its next release.
+    """Add a mapping to FILE, a saved correspondence, or several by `--mappings`, and save it as its next version.
 
-    A source term a run fails on is mapped to a term, or said to have none. An action referencing FILE is given again, as it references
-    the release before.
+    If a transform fails on an unmapped term, map it to a destination term, or specify that it has none. An action that
+    references FILE still references the version before, so replace it.
     """
     if bool(mappings) == bool(source_term) or (source_term and bool(target) == no_term):
         raise click.UsageError("Give `--source-term` with `--to` or `--no-term`, or a file of `--mappings`.")
@@ -410,9 +423,10 @@ def correspondence_add(
 @LIMIT
 @AS_JSON
 def correspondence_show(file: Path, matching: str | None, limit: int, as_json: bool) -> None:
-    """Show the mappings of FILE, a saved correspondence: what each takes, how the two relate, and to what.
+    """Show the mappings of FILE, a saved correspondence: each source term or column, what it maps to, and how the two
+    relate.
 
-    A source's terms are cells of its data.
+    Source terms are cells of the data.
     """
 
     def call() -> ShownCorrespondence:
@@ -445,9 +459,11 @@ def correspondence_show(file: Path, matching: str | None, limit: int, as_json: b
 @click.argument("column")
 @AS_JSON
 def correspondence_diagnose(file: Path, data: Path, column: str, as_json: bool) -> None:
-    """Say where the source terms of COLUMN, in the saved data source DATA, fall short of FILE, a saved correspondence.
+    """Report the terms of COLUMN, in the saved data source DATA, that FILE, a saved correspondence, does not map to one
+    destination term.
 
-    A source term it does not map fails a run; one it maps to nothing on purpose does not. Prints cells of the data.
+    An unmapped term makes a transform fail. One that the correspondence specifies as having no term does not. Prints
+    cells of the data.
     """
 
     def call() -> list[FindingModel]:
@@ -462,7 +478,7 @@ def correspondence_diagnose(file: Path, data: Path, column: str, as_json: bool) 
 @DIRECTORY
 @AS_JSON
 def correspondence_store(file: Path, directory: Path | None, as_json: bool) -> None:
-    """Keep a copy of FILE, a saved correspondence, under its checksum, so an action referencing it finds it."""
+    """Store a copy of FILE, a saved correspondence, by its checksum, so that an action referencing it finds it."""
     terminal.run(
         lambda: kept(CorrespondenceDefinition(source=file), directory=directory), as_json=as_json, render=stored_text
     )

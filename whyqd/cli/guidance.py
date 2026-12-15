@@ -50,13 +50,16 @@ def index() -> Guide:
 
 @click.command()
 @click.argument("name", metavar="[TOPIC]", required=False, type=click.Choice(TOPICS))
-@click.option("--path", "where", is_flag=True, help="Print the folder holding the guide's files, to install them from.")
+@click.option(
+    "--path", "where", is_flag=True, help=("Print the folder containing the guide's files, from which to install them.")
+)
 @AS_JSON
 def guide(name: str | None, where: bool, as_json: bool) -> None:
-    """Print the guide to using these commands, step by step, or one TOPIC of it, such as `guide steps`.
+    """Print the guide to these commands, or one TOPIC of it, such as `guide actions`.
 
-    It covers what to ask for, which command does each part, how to check the result, and which commands print cells
-    of the data. With `--json` it prints the guide's name, what it is for, and its topics, or the TOPIC with its text.
+    It describes what to ask the person whose data it is, which command performs each part of a transform, how to
+    validate the output, and which commands print cells of the data. With `--json`, it prints the guide's name,
+    description, and topics, or the TOPIC and its text.
     """
     if where:
         click.echo(GUIDE)

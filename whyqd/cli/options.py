@@ -19,17 +19,23 @@ from whyqd.parsers.reference import ReferenceParser
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.termlist import TermListParser
 
-AS_JSON = click.option("--json", "as_json", is_flag=True, help="Print the result as JSON, for a program to read.")
-REPLACE = click.option("--replace", is_flag=True, help="Write over a file already there.")
+AS_JSON = click.option("--json", "as_json", is_flag=True, help="Print the result as JSON.")
+REPLACE = click.option("--replace", is_flag=True, help="Overwrite an existing file.")
 OUTPUT = click.option(
-    "--output", type=click.Path(dir_okay=False, path_type=Path), help="The file to write, exactly as named."
+    "--output", type=click.Path(dir_okay=False, path_type=Path), help="The file to save, exactly as named."
 )
 SAVED = click.Path(exists=True, dir_okay=False, path_type=Path)
-LIST_HELP = " Give the option once for each."
+LIST_HELP = " Repeat the option for each."
 LIMIT = click.option(
-    "--limit", type=click.IntRange(min=1), default=settings.REPORT_PLACES, show_default=True, help="The most to show."
+    "--limit",
+    type=click.IntRange(min=1),
+    default=settings.REPORT_PLACES,
+    show_default=True,
+    help=("The maximum number to show."),
 )
-MATCHING = click.option("--matching", metavar="TEXT", help="Show only those holding this text, in any case.")
+MATCHING = click.option(
+    "--matching", metavar="TEXT", help=("Show only those containing this text, in upper or lower case.")
+)
 
 
 def holds(text: str | None, *within: Any) -> bool:
@@ -106,15 +112,18 @@ def referencing(command: Callable) -> Callable:
     called = click.option(
         "--fetch",
         is_flag=True,
-        help="Fetch a term list or correspondence referenced, where it is neither given nor stored.",
+        help="Fetch a referenced term list or correspondence that is neither specified nor stored.",
     )(called)
     return click.option(
         "--reference",
         "referenced",
         type=SAVED,
         multiple=True,
-        help="A saved term list or correspondence a definition here references, where the folder `WHYQD_STORE` names does "
-        "not hold it." + LIST_HELP,
+        help=(
+            "A saved term list or correspondence that a definition references, if it is not in the folder "
+            "`WHYQD_STORE` specifies."
+        )
+        + LIST_HELP,
     )(called)
 
 
@@ -124,11 +133,13 @@ def kebab(name: str) -> str:
 
 
 DATA = click.option(
-    "--data", type=SAVED, help="The saved data source the crosswalk runs on, to check its rows, and to find them by."
+    "--data",
+    type=SAVED,
+    help=("The saved data source the crosswalk transforms, by which its rows and columns are found and validated."),
 )
 REQUIRED_OUTPUT = click.option(
     "--output",
     type=click.Path(dir_okay=False, path_type=Path),
     required=True,
-    help="The file to write, exactly as named.",
+    help="The file to save, exactly as named.",
 )

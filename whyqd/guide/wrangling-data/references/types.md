@@ -1,14 +1,14 @@
-# Declaring how a column is written
+# Specifying how a column is written
 
-whyqd never guesses. A column is text until you declare otherwise, and each cell is then read as its destination field's type. Where a cell could mean two things, as `01/02/2024` or `1,234` could, the run fails until the source's schema says which.
+whyqd never guesses. A source field is text until you specify another type, and each of its values is then coerced to the destination field's type. Where a value has two possible meanings, as `01/02/2024` or `1,234` has, the transform fails until the source schema specifies which.
 
-**Declare only what the wrangler told you.** If they did not say how a column is written, run without declaring it: a workbook's own dates and numbers need no declaration, and nor does text with one meaning. If the run fails for it, ask them.
+**Specify only what the wrangler told you.** If they did not describe how a column is written, run the transform without specifying it: a workbook's own dates and numbers need nothing, nor does text with only one meaning. If the transform fails because of it, ask them.
 
-Declare it on the source's field, before the crosswalk is made, or give the crosswalk the schema again afterwards by `crosswalk set --source`. The destination's schema says what a value is, never how one publisher wrote it.
+Specify it in the source schema, before you create the crosswalk. If the crosswalk exists already, update its copy by `crosswalk set --source`. The destination schema defines what a value is, never how one publisher wrote it.
 
 ## Missing values
 
-Text that means nothing is there is declared once, for the whole table, every such text in one command, as each command replaces the last:
+Specify the text that means there is no value once, for the whole schema. Include every such text in one command, as each command replaces the one before:
 
 ```
 whyqd schema set trees.schema --missing-value unknown --missing-value "not measured"
@@ -20,17 +20,17 @@ whyqd schema set trees.schema --missing-value unknown --missing-value "not measu
 whyqd schema field trees.schema Planted --type date --format dd.MM.yyyy
 ```
 
-The pattern is written as the cells are, each letter for a digit it may have:
+Write the pattern as the dates are written, with these letters:
 
-| Letters | Read |
+| Letters | Meaning |
 |---|---|
-| `d`, `dd` | The day, as `4`, or always two digits, as `04` |
-| `M`, `MM` | The month as a number, in the same way. A capital: `mm` is minutes |
-| `MMM`, `MMMM` | The month's name, short or whole; add `--language`, such as `--language de` |
+| `d`, `dd` | The day, as `4`, or always as two digits, as `04` |
+| `M`, `MM` | The month as a number, in the same way. Use capitals: `mm` is minutes |
+| `MMM`, `MMMM` | The month's name, abbreviated or in full. Add `--language`, such as `--language de` |
 | `yyyy` | The year |
-| `yy` | The year by its last two digits; add `--year-start` with the first year they may mean |
+| `yy` | The last two digits of the year. Add `--year-start`, with the first year they may mean |
 
-Where the column holds dates written a second way too, add `--alternate-format` with that pattern.
+If the column also contains dates written in a second way, add `--alternate-format` with that pattern.
 
 ## Numbers
 
@@ -38,25 +38,25 @@ Where the column holds dates written a second way too, add `--alternate-format` 
 whyqd schema field trees.schema Girth --type number --decimal-char , --group-char .
 ```
 
-| The cells hold | Add |
+| The cells contain | Add |
 |---|---|
 | A comma between thousands, as `1,200` | `--group-char ,` |
 | A comma as the decimal mark, as `4,5` | `--decimal-char ,` |
 | A currency's mark | `--currency-mark`, with the mark |
-| Negatives in brackets | `--negative "(x)"` |
+| Negative numbers in brackets | `--negative "(x)"` |
 
-A source's field is a `number` or an `integer` here even where its destination is a list: the list's items are read from it.
+Specify a source field as a `number` or an `integer` even if its destination field is a list, as the list's items are coerced from it.
 
 ## Booleans
 
-Where a column says yes and no in words of its own, give the pair, the true one first:
+If a column has its own words for true and false, specify the pair, with the true one first:
 
 ```
 whyqd schema field trees.schema Pruned --type boolean --format "Y|N"
 ```
 
-Where only some of its codes mean true or false, use a `CATEGORISE` action instead, as `whyqd guide actions` shows.
+If only some of its terms mean true or false, use a `CATEGORISE` action instead, as `whyqd guide actions` describes.
 
-## Anything else
+## Other options
 
-`whyqd schema field --help` lists every option. `--clear-policy` forgets what was declared. A field that must keep its cells exactly as written, such as a reference, is left as text.
+`whyqd schema field --help` lists every option. `--clear-policy` removes what you specified. If a field's values must stay exactly as written, such as a reference number, leave it as text.

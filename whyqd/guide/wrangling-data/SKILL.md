@@ -1,6 +1,6 @@
 ---
 name: wrangling-data
-description: Perform schema-to-schema tabular data transforms from CSV, Excel, Parquet, or Feather source files with the whyqd command line, and validate the results, without reading the data. Derives the source schema, declares how its columns read, writes the crosswalk's actions, runs the transform, and updates categories between versions of a term list. Use when a wrangler asks to restructure, convert, map, clean, or conform a table or spreadsheet to a schema, or names whyqd.
+description: Perform schema-to-schema tabular data transforms from CSV, Excel, Parquet, or Feather source files with the whyqd command line, and validate the results, without reading the data. Derives the source schema, specifies how its columns are written, defines the crosswalk's actions, runs the transform, and updates categories between versions of a term list. Use when a wrangler asks to restructure, convert, map, clean, or conform a table or spreadsheet to a schema, or names whyqd.
 ---
 
 # Wrangling data with whyqd
@@ -9,23 +9,23 @@ whyqd transforms tabular data from a derived source schema into a standardised d
 
 ## Before you open anything
 
-**Do not look at the data unless the wrangler asks you to.** They have it open in an application of their own, and tell you what it holds and what they want. Why this matters:
+**Do not look at the data unless the wrangler asks you to.** They have it open in an application of their own, and tell you what it contains and what they want. Why this matters:
 
 - **Confidentiality.** Whatever you read goes to the provider of the model you run on. The data may name people, and it is not yours to send.
-- **Cost.** Source data can be enormous. What you open is paid for, and sent again at every later turn. It fills the context you need for the rest of the task.
-- **The result does not need it.** whyqd applies the actions to every row, and fails where a value does not fit. A few rows you have seen prove nothing about the others.
+- **Cost.** Source data can be enormous. Whatever you open is paid for, is sent again at every later turn, and fills the context you need for the rest of the task.
+- **The result does not need it.** whyqd performs the actions on every row, and fails if a value is invalid. A few rows you have seen tell you nothing certain about the others.
 
-So never open the source or the output with `cat`, `head`, Python, or any other tool, and leave these commands alone, as they print cells:
+So never open the source or the output with `cat`, `head`, Python, or any other tool, and do not run these commands, as they print cells:
 
 | Command | Prints |
 |---|---|
 | `source show`, `source values` | Rows, and a column's values |
 | `source diagnose` with `--preview` or `--propose` | The file's first and last rows, and evidence for a setting |
 | `transform preview`, `transform diagnose` | Rows after each action, and the invalid cells |
-| `schema show` or `schema field` with `--categories` or `--matching`, on a source's schema | A column's values |
+| `schema show` or `schema field` with `--categories` or `--matching`, on a source schema | A column's values |
 | `correspondence show`, `diagnose`, and `propose` | A column's values |
 
-A source's schema and a crosswalk are files that may hold a column's values too, so read them by `schema show` and `crosswalk show`, not by opening them.
+A source schema and a crosswalk may also contain a column's values, so read them by `schema show` and `crosswalk show`, not by opening them.
 
 Everything you need is elsewhere:
 
@@ -39,23 +39,23 @@ If the wrangler asks you to look at the data, see [Looking at the data when aske
 
 ## Do what the wrangler asked, and no more
 
-Change nothing they did not ask you to change, in their files or in what the data says, and fill in nothing they did not tell you. Where something is missing or looks wrong, leave it as it is and tell them, or ask.
+Change nothing they did not ask you to change, in their files or in the data, and add nothing they did not tell you. If something is missing or looks wrong, leave it as it is and tell them, or ask.
 
-## The steps
+## A complete transform
 
 The examples follow one request:
 
 > trees.xlsx is our survey of street trees, on the sheet Survey, with its headings on row 3. I need it in the shape of inventory.json, saved as inventory.parquet. The city is Leeds. tree_id is Tree No, species is Common name, planted is Planted, and girth is Girth. Condition G or F is good health, and P is poor; D means the tree is no longer standing. The location is the Street and then the Ward, with a comma between. Dates are written like 14.03.1998, and numbers the German way. "unknown" means there's nothing there.
 
-1. **Derive the source.** A workbook of several sheets is listed, and nothing saved, until you name one:
+1. **Derive the data source.** For a workbook of several sheets, specify one. Otherwise, whyqd lists its sheets and saves nothing:
 
    ```
    whyqd source derive trees.xlsx --sheet Survey --skip-rows 2
    ```
 
-   This prints the row its header is on, and its rows and columns as a spreadsheet numbers them. Compare them with what the wrangler said. `--skip-rows 2` is for headings on row 3; for a file with no headings, `--header-row-count 0` names the columns `column_0`, `column_1`, and so on.
+   This prints the header's row, and the row numbers and column letters as a spreadsheet shows them. Compare them with what the wrangler told you. `--skip-rows 2` is for a header on row 3. For a file with no header, `--header-row-count 0` names the columns `column_0`, `column_1`, and so on.
 
-2. **Derive its schema, and look at both schemas**:
+2. **Derive the source schema, and read both schemas**:
 
    ```
    whyqd schema derive trees.data
@@ -63,7 +63,7 @@ The examples follow one request:
    whyqd schema show inventory.json --categories
    ```
 
-3. **Declare what the wrangler told you about how the source is written**, in the source's schema:
+3. **Specify what the wrangler told you about how the source data are written**, in the source schema:
 
    ```
    whyqd schema set trees.schema --missing-value unknown
@@ -72,9 +72,9 @@ The examples follow one request:
    whyqd schema field trees.schema Condition --categories-from trees.data
    ```
 
-   The last is needed for **every source column a `CATEGORISE` action reads**. It takes the column's values into the schema and prints only how many there are. Declare nothing else: a column you leave alone stays text, and is read as its destination's type. `whyqd guide types` covers dates, numbers, booleans, and missing values.
+   The last is needed for **every source column a `CATEGORISE` action reads**. It derives the field's categories from the column's values, and prints only how many there are. Specify nothing else: any other field is text, and its values are coerced to the destination field's type. `whyqd guide types` covers dates, numbers, booleans, and missing values.
 
-4. **Start the crosswalk**, from the source's schema to the destination's:
+4. **Create the crosswalk**, from the source schema to the destination schema:
 
    ```
    whyqd crosswalk new --source trees.schema --destination inventory.json --output trees.crosswalk
@@ -84,7 +84,7 @@ The examples follow one request:
 
    Most actions in a crosswalk have a similar structure: `ACTION > destination_field < source_field`. The destination is on the left, and the source on the right.
 
-   Different types of actions perform different types of transforms. `whyqd guide actions` says which action does what, and how to write rows, columns, lists, and categories.
+   Different types of actions perform different types of transforms. `whyqd guide actions` describes what each action does, and how to write rows, columns, lists, and categories.
 
    This is `actions.txt`:
 
@@ -107,7 +107,7 @@ The examples follow one request:
    whyqd crosswalk validate trees.crosswalk --data trees.data
    ```
 
-   An action with an error names its line, and none is added.
+   If any action has an error, the error reports its line, and no action is added.
 
 6. **Run the transform, and validate it**:
 
@@ -116,7 +116,7 @@ The examples follow one request:
    whyqd transform validate inventory.transform
    ```
 
-   `run` prints how many rows it wrote, and how many of them each field fills.
+   `run` prints the number of rows in the output, and how many of them have a value in each field.
 
 ## Validating the result
 
@@ -137,7 +137,7 @@ Neither requires you to read the output.
 
 ## What to tell the wrangler
 
-- What you built, how many rows it has, and where it is.
+- What the output is, how many rows it has, and where you saved it.
 - What you left out, or could not do, and why.
 - Anything to check, by its code and field, without quoting a cell.
 
@@ -145,28 +145,28 @@ Where the wrangler has asked you to go ahead without stopping, do so, and tell t
 
 ## Commands
 
-- **Run whyqd commands plainly**: no `for` loops, variables, `$?`, `>`, heredocs, or `cp`, and no Python. Many hosts refuse them, and whyqd needs none. A command that fails says why, and its exit code is reported to you anyway.
-- **To change a schema the wrangler gave you, write it to a new file** by `--output`, as `schema field` and `schema set` otherwise change the file they name.
-- **After changing a source's or a destination's schema, give it to the crosswalk again**, as the crosswalk holds a copy: `whyqd crosswalk set trees.crosswalk --source trees.schema`. Its actions are kept.
-- **A file already there is not written over** unless you add `--replace`.
-- **`whyqd COMMAND --help`** describes a command. `whyqd describe` is for programs, and long.
+- **Run whyqd commands plainly**: no `for` loops, variables, `$?`, `>`, heredocs, or `cp`, and no Python. Many hosts refuse them, and whyqd needs none. A command that fails reports the reason, and your host reports its exit code.
+- **To change a schema the wrangler gave you, save it to a new file** by `--output`. Without it, `schema field` and `schema set` change the original.
+- **After changing a source or destination schema, update the crosswalk's copy of it**: `whyqd crosswalk set trees.crosswalk --source trees.schema`. Its actions are preserved.
+- **An existing file is not overwritten** unless you add `--replace`.
+- **`whyqd COMMAND --help`** describes a command. `whyqd describe` prints the same as JSON, and is long.
 
 ## Looking at the data when asked
 
-A wrangler may ask you to look: to find why a file reads wrongly, or what a column holds. First tell them:
+A wrangler may ask you to look at the data, to find why a file does not open correctly, or what a column contains. First tell them:
 
 > Looking at your data sends what I read to the provider of the model I run on, under your account's settings for keeping data and training on it. Check those settings suit this data before I go ahead.
 
-Look once they agree. Where the request itself asks you to look, and to go on without stopping, that is their agreement: say where the data went when you report.
+Look once they agree. Where the request itself asks you to look, and to go on without stopping, that is their agreement. Tell them where the data were sent when you report.
 
-Then look through whyqd, and only at what the question needs. `source diagnose FILE --propose --preview` says what is wrong with how a file reads, shows its first and last rows, and proposes the setting that would read it, such as `--rows-per-record`. Give that setting to `source derive`, which then reads the file as it stands. `source show` takes `--rows`, and `source values` a column.
+Then use whyqd to look, and only at what the question needs. `source diagnose FILE --propose --preview` reports any error in opening a file, shows its first and last rows, and proposes the setting that would correct it, such as `--rows-per-record`. Run `source derive` with that setting, and leave the file unchanged. `source show` shows the rows specified by `--rows`, and `source values` the values of a column.
 
 ## Topics
 
 Each is printed by `whyqd guide TOPIC`, and is `references/TOPIC.md` beside this file:
 
 - [`actions`](references/actions.md): which action to use, and how to write rows, columns, lists, and categories
-- [`types`](references/types.md): declaring how dates, numbers, booleans, and missing values are written
-- [`termlists`](references/termlists.md): taking categories from a published list, and moving to its next version
-- [`errors`](references/errors.md): what a run's codes mean, whether it failed or has something to check, and what to do
+- [`types`](references/types.md): specifying how dates, numbers, booleans, and missing values are written
+- [`termlists`](references/termlists.md): deriving categories from a published term list, and updating to its next version
+- [`errors`](references/errors.md): what each code means, whether the transform failed or has something to check, and what to do
 - [`installing`](references/installing.md): installing this guide as a skill in a host

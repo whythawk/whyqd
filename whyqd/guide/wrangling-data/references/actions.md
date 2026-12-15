@@ -1,37 +1,37 @@
 # Writing actions
 
-An action is `ACTION > destination < source`. Names are in single quotes, exactly as `schema show` prints them, and a list of names is in square brackets. `whyqd crosswalk actions NAME` gives an action's form and examples.
+Most actions have a similar structure: `ACTION > destination_field < source_field`. The three that remove rows, `DELETE_ROWS`, `DEBLANK`, and `DEDUPE`, have no destination or source field. Write names in single quotes, exactly as `schema show` prints them, and a list of names in square brackets. `whyqd crosswalk actions NAME` describes an action, with its script template and examples.
 
 ## Which action
 
 | To | Use |
 |---|---|
-| Take a column as it is | `RENAME > 'species' < ['Common name']` |
-| Put one value on every row | `NEW > 'city' < ['Leeds']` |
-| Turn a column's codes into a category | `CATEGORISE > 'health'::'good' < 'Condition'::['G', 'F']` |
+| Rename a column, with its values unchanged | `RENAME > 'species' < ['Common name']` |
+| Create a field with the same value in every row | `NEW > 'city' < ['Leeds']` |
+| Assign a column's terms to a destination term | `CATEGORISE > 'health'::'good' < 'Condition'::['G', 'F']` |
 | Join the text of several columns | `UNITE > 'location' < ', '::['Street', 'Ward']` |
-| Split one column's text into several fields | `SEPARATE > ['street', 'ward'] < ', '::['Place']` |
-| Fill a field from the last of several columns that holds a value | `SELECT > 'girth' < ['Girth 2022', 'Girth 2023']` |
-| Take the value with the newest date beside it, or the oldest | `SELECT_NEWEST > 'girth' < ['Girth A' + 'Date A', 'Girth B' + 'Date B']`, or `SELECT_OLDEST` |
-| Take the later of two dates | `SELECT_NEWEST`, each date beside itself: `['Planted' + 'Planted', 'Moved' + 'Moved']` |
+| Separate one column's text into several fields | `SEPARATE > ['street', 'ward'] < ', '::['Place']` |
+| Select the value from the last of several columns that has one | `SELECT > 'girth' < ['Girth 2022', 'Girth 2023']` |
+| Select the value with the newest associated date, or the oldest | `SELECT_NEWEST > 'girth' < ['Girth A' + 'Date A', 'Girth B' + 'Date B']`, or `SELECT_OLDEST` |
+| Select the later of two dates | `SELECT_NEWEST`, with each date associated with itself: `['Planted' + 'Planted', 'Moved' + 'Moved']` |
 | Add and subtract columns | `CALCULATE > 'total' < [+ 'Pruning cost', - 'Grant']` |
-| Keep several columns side by side, as a list | `COLLATE > 'works_cost' < ['Pruning cost', 'Staking cost']` |
-| Turn columns into rows, wide to long | `PIVOT_LONGER`, [below](#rows-and-columns) |
-| Turn heading rows into a field of the rows beneath them | `PIVOT_CATEGORIES`, [below](#rows-and-columns) |
+| Collate several columns into a list | `COLLATE > 'works_cost' < ['Pruning cost', 'Staking cost']` |
+| Pivot columns into rows, from wide to long | `PIVOT_LONGER`, [below](#rows-and-columns) |
+| Pivot heading rows into a field of the rows beneath them | `PIVOT_CATEGORIES`, [below](#rows-and-columns) |
 | Delete rows by number | `DELETE_ROWS`, [below](#rows-and-columns) |
-| Remove blank rows, or repeated ones | `DEBLANK`, or `DEDUPE` |
+| Remove blank rows, or duplicate rows | `DEBLANK`, or `DEDUPE` |
 
-**An action names fields of the two schemas and no others.** It writes destination fields, and reads the source's columns, or a destination field that an earlier action built, as a pivot's names can then be split by `SEPARATE`. `CATEGORISE` reads the source's columns alone, and a name in both schemas means the source's. A destination field with no action is left out of the output.
+**An action refers only to fields in the two schemas.** It writes destination fields. It reads source fields, or a destination field that an earlier action produced: `SEPARATE` can read the names a pivot produced, for example. `CATEGORISE` reads only source fields. A name in both schemas refers to the source field. A destination field with no action is left out of the output.
 
 ## A file of actions
 
-Write the actions in a file and add them by `whyqd crosswalk add FILE.crosswalk --file actions.txt`. It is one command in place of many, and a blank line, or one starting with `#`, is passed over.
+Write the actions in a file and add them by `whyqd crosswalk add FILE.crosswalk --file actions.txt`. One command then adds them all. Blank lines, and lines starting with `#`, are ignored.
 
-**Always use a file for an action naming a column that holds `` ` ``, `$`, `"`, or `%`.** A shell changes those inside quotes, and may run what a backtick holds. A column's name was written by whoever made the file, so never put such a name in a command.
+**Always use a file for an action if a column's name contains `` ` ``, `$`, `"`, or `%`.** A shell interprets these inside quotes, and may run the text between backticks. The publisher chose the column's name, so never write such a name in a command.
 
 ## Rows and columns
 
-An action naming many rows or columns is written up to them, and they are named after it, as a spreadsheet numbers and letters them. The command that adds the action then needs `--data`. This is `girths.txt`:
+For an action that reads many rows or columns, write the script without them, and specify them after it, by the row numbers and column letters a spreadsheet shows. The command that adds the action then needs `--data`. This is `girths.txt`:
 
 ```
 DELETE_ROWS --rows 4
@@ -39,7 +39,7 @@ PIVOT_LONGER > ['measured', 'girth'] --columns B:D
 RENAME > 'tree_id' < ['Tree No']
 ```
 
-It is for a sheet with the trees in column A and a year in each of B to D, whose fourth row is a note:
+It is for a sheet with the trees in column A, a year in each of columns B to D, and a note on row 4:
 
 ```
 whyqd source derive trees.xlsx --sheet Girths --output girths.data
@@ -49,28 +49,28 @@ whyqd crosswalk add girths.crosswalk --file girths.txt --data girths.data
 whyqd transform run girths.crosswalk girths.data --output girths.parquet
 ```
 
-- **`--rows`** takes the numbers a spreadsheet shows, as `--rows 2:9,40`, whatever was skipped above the header or deleted by an earlier action.
-- **`--columns`** takes letters, as `--columns B:D`, in place of a list of names in the action.
-- **`PIVOT_LONGER`** names two destinations: the first takes the columns' names, the second their cells. No later action can read a column it pivots.
-- **`PIVOT_CATEGORIES > 'district' < 'Tree No' --rows 2,18,33`** gives each heading to the rows beneath it, up to the next, and removes the heading rows.
+- **`--rows`** specifies row numbers as a spreadsheet shows them, as `--rows 2:9,40`. Rows skipped above the header, or deleted by an earlier action, do not change them.
+- **`--columns`** specifies column letters, as `--columns B:D`, instead of a list of names in the script.
+- **`PIVOT_LONGER`** has two destination fields: the first for the columns' names, and the second for their values. No later action can read a column it pivots.
+- **`PIVOT_CATEGORIES > 'district' < 'Tree No' --rows 2,18,33`** assigns each heading to the rows beneath it, up to the next heading, and removes the heading rows.
 
 ## Categories
 
-- **A source column needs its categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk is already made.
-- **Write a source's terms as the wrangler gave them**, every letter and capital. One that the column does not hold is an error, and the nearest that it does are named.
-- **The destination's term** is one `schema show --categories` lists for the field, in quotes. A boolean's is `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
-- **A term no action names leaves the field empty**, as does an empty cell.
+- **Derive a source field's categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk exists already.
+- **Write source terms exactly as the wrangler wrote them**, including capitals. A term that is not in the column is an error, which lists the nearest that are.
+- **Write a destination term as `schema show --categories` lists it**, in quotes. For a boolean field, write `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
+- **A source term that no action assigns leaves the destination field empty**, as does an empty cell.
 
 ## Lists
 
-A list field holds several values on each row. If the destination's field is not a list and the wrangler wants one, change a copy of the schema:
+A list field contains several values in each row. If the destination field is not a list, and the wrangler wants one, change a copy of the schema:
 
 ```
 whyqd schema field works.json works --type list --output works-lists.json
 whyqd schema field works-lists.json works_cost --type list --item-type number
 ```
 
-`--item-type` says what the items are, and is text if not given. This is `works.txt`, for each tree's works and their costs side by side:
+`--item-type` specifies the type of the items, which is text by default. This is `works.txt`, for a list of each tree's works, and a list of their costs in the same order:
 
 ```
 RENAME > 'tree_id' < ['Tree No']
@@ -79,10 +79,10 @@ CATEGORISE > 'works'::'staked' < 'Staked'::['Y']
 COLLATE > 'works_cost' < ['Pruning cost', 'Staking cost']
 ```
 
-- **Each `CATEGORISE` action on a list fills the next place**, and leaves that place empty on a row it does not match. So every row's list has a place for each action, in the actions' order.
-- **`COLLATE` keeps its columns' order**, an empty cell an empty place. `~` is a place with no column, as `['Pruning cost', ~]`, so two lists can be kept in action.
+- **Each `CATEGORISE` action adds one item to the list**, in the order of the actions. The item is empty in a row whose source term the action does not assign, so every row's list has the same number of items.
+- **`COLLATE` adds one item for each column**, in the order you write them. An empty cell is an empty item. `~` adds an empty item with no column, as `['Pruning cost', ~]`, so that the items of two lists correspond.
 
-The columns are declared before the crosswalk is made, as any others are:
+Define the source fields before you create the crosswalk, as for any other:
 
 ```
 whyqd schema field trees.schema Pruned --categories-from trees.data
@@ -96,4 +96,4 @@ whyqd transform run works.crosswalk trees.data --output works.parquet
 
 ## Changing actions
 
-`whyqd crosswalk show FILE` lists them, each by its place from 0. `crosswalk remove FILE 3` takes one out, and those after it move up one. `crosswalk add --before 3` puts one ahead of the action now at 3; without it, an action goes last.
+`whyqd crosswalk show FILE` lists the actions, each with its place, counted from 0. `crosswalk remove FILE 3` removes the action at 3, and those after it move up one place. `crosswalk add --before 3` adds an action before the one at 3. Without `--before`, an action is added last.
