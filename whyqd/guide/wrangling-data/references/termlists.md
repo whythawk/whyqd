@@ -1,21 +1,21 @@
 # Term lists
 
-A term list is a published list of terms, such as an ontology's, held at one version. A field that takes its categories from one references it, so the output says which version its terms came from.
+A term list is a published list of terms at one version, such as an ontology's. A field that derives its categories from a term list references it, so that the transform records the version its terms came from.
 
-**Do not open the publisher's file.** It may be very long. `whyqd termlist derive` reads it, and `whyqd termlist show FILE --matching TEXT` finds a term in it.
+**Do not open the publisher's file.** It may be very long. `whyqd termlist derive` derives a term list from it, and `whyqd termlist show FILE --matching TEXT` finds a term.
 
-## Every command needs the list
+## Every command needs the term list
 
-A schema that references a list does not hold it. So from then on, **every command that reads that schema, or a crosswalk or a transform made with it, needs the list too**, or fails as `reference-missing`. There are two ways:
+A schema that references a term list does not contain it. **Every command that imports that schema, or a crosswalk or transform created with it, therefore needs the term list too.** Without it, the command fails with `reference-missing`. There are two ways to specify it:
 
 - **Add `--reference FILE.termlist` to each command.** This always works, and the examples here use it.
-- **Store a copy once**, as soon as the list is made: `whyqd termlist store FILE.termlist`. This works only where the wrangler set the environment variable `WHYQD_STORE` to a folder before you started; `store` fails if not.
+- **Store a copy once**, as soon as you have derived it: `whyqd termlist store FILE.termlist`. This needs the environment variable `WHYQD_STORE`, which the wrangler must set to a folder before you start. Without it, `store` fails.
 
-`crosswalk show` and `crosswalk actions` need no list, and take no `--reference`.
+`crosswalk show` and `crosswalk actions` need no term list, and do not accept `--reference`.
 
-## Taking a field's categories from a list
+## Deriving a field's categories from a term list
 
-Here the species in trees.xlsx become terms of a list of species, whose publisher's file for 2025 is species-2025.ttl:
+In this example, the species in trees.xlsx are assigned to the terms of a published list, whose 2025 version is species-2025.ttl:
 
 ```
 whyqd termlist derive species-2025.ttl
@@ -25,11 +25,11 @@ whyqd schema field trees.schema "Common name" --categories-from trees.data
 whyqd crosswalk new --source trees.schema --destination species-2025.json --output species.crosswalk --reference species-2025.termlist
 ```
 
-`derive` needs `--release` where the file does not state its version. The changed schema goes to a new file by `--output`, which leaves the wrangler's own as it was.
+`derive` needs `--release` if the file does not state its version. `--output` saves the changed schema to a new file, and leaves the wrangler's own unchanged.
 
-A cell then holds its term's web address, which does not change when a name does. Where the wrangler wants the name instead, add `--term-value label` to `schema field`.
+Each cell of the output then contains its term's IRI, which stays the same if the publisher changes the term's label. If the wrangler wants the label instead, add `--term-value label` to `schema field`.
 
-An action names a term by its label, or by its address. This is `species.txt`:
+In a script, write a term as its label or its IRI. This is `species.txt`:
 
 ```
 RENAME > 'tree_id' < ['Tree No']
@@ -43,9 +43,9 @@ whyqd transform run species.crosswalk trees.data --output species-2025.parquet -
 whyqd transform validate species-2025.transform --reference species-2025.termlist
 ```
 
-## Moving to the next version
+## Updating to the next version
 
-1. **See what changed**, in the list, and then in the actions:
+1. **List what changed**, in the term list and then in the actions:
 
    ```
    whyqd termlist derive species-2026.ttl
@@ -53,18 +53,18 @@ whyqd transform validate species-2025.transform --reference species-2025.termlis
    whyqd crosswalk diagnose species.crosswalk --moving-to species-2026.termlist --propose --reference species-2025.termlist
    ```
 
-   `diagnose` names each action whose term was retired, removed, or renamed, and proposes the term to use in its place. Tell the wrangler of each.
+   `diagnose` reports each action whose term was retired, removed, or relabelled, and proposes a term to replace it. Tell the wrangler about each one.
 
-2. **Replace those actions**, while the crosswalk still references the version before. Name the new term by its address, as `diagnose` proposes it, since the two versions may give it different names:
+2. **Replace those actions**, while the crosswalk still references the earlier version. Write the new term as its IRI, as `diagnose` proposes it, since its label may differ between the two versions:
 
    ```
    whyqd crosswalk remove species.crosswalk 1 --reference species-2025.termlist
    whyqd crosswalk add species.crosswalk "CATEGORISE > 'species'::'https://example.org/trees/t9' < 'Common name'::['Field maple']" --reference species-2025.termlist
    ```
 
-   A term the version before does not hold is an error here. Then take the action out, go on to 3, and add its replacement afterwards.
+   A term that is not in the earlier version is an error here. If so, remove the action, continue to 3, and add its replacement afterwards.
 
-3. **Give the crosswalk the schema referencing the new version**, and run it. From here, `--reference` names the new list alone:
+3. **Update the crosswalk to the schema that references the new version**, and run the transform. From here, `--reference` specifies only the new version:
 
    ```
    whyqd schema field works.json species --term-list species-2026.termlist --output species-2026.json
@@ -73,8 +73,8 @@ whyqd transform validate species-2025.transform --reference species-2025.termlis
    whyqd transform validate species-2026.transform --reference species-2026.termlist
    ```
 
-The first output and its record stay as they were, and are still validated by the first list.
+The first output and its transform are unchanged, and are still validated with the earlier version.
 
 ## Correspondences
 
-`CATEGORISE` actions, as above, map one source's terms onto a list's. A correspondence saves that mapping, from a crosswalk that already holds it, for the next source with the same terms. `whyqd correspondence --help` gives its commands. An action that uses one references it, so it is stored, or given by `--reference`, as a term list is.
+The `CATEGORISE` actions above map the terms of one source to a term list. A correspondence, derived from that crosswalk, saves the mapping for the next source with the same terms. `whyqd correspondence --help` describes its commands. An action references a correspondence as a schema references a term list, so store it, or specify it by `--reference`, in the same way.

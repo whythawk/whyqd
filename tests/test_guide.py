@@ -131,7 +131,7 @@ class TestExamples:
 
 class TestCommand:
     def test_help_sends_every_caller_to_it(self):
-        assert "Read `whyqd guide` first" in " ".join(run("--help").split())
+        assert "Start with `whyqd guide`" in " ".join(run("--help").split())
 
     def test_it_is_printed_whole_and_by_topic(self):
         assert run("guide").rstrip() == MAIN.read_text(encoding="utf-8").rstrip()

@@ -38,25 +38,25 @@ class Shown(BaseModel):
 CHANGED = click.option(
     "--output",
     type=click.Path(dir_okay=False, path_type=Path),
-    help="Write the changed schema to this file, and leave FILE as it was.",
+    help="Save the changed schema to this file, and leave FILE unchanged.",
 )
 
 
 @click.group(cls=Group)
 def schema() -> None:
-    """Describe the fields data has or must have, and how each reads."""
+    """Define the fields of a source or destination schema, and how their values are coerced."""
 
 
 @schema.command("derive")
 @click.argument("data", type=SAVED)
-@click.option("--name", help="The schema's name; its file's if not given.")
+@click.option("--name", help="The schema's name. Its file's name by default.")
 @OUTPUT
 @REPLACE
 @AS_JSON
 def schema_derive(data: Path, name: str | None, output: Path | None, replace: bool, as_json: bool) -> None:
-    """Make the schema of DATA, a saved data source: a field for each column, each text until declared otherwise.
+    """Derive a source schema from DATA, a saved data source, with a text field for each column.
 
-    It is written as DATA's name ending in `.schema`, unless `--output` names it.
+    The schema is saved as DATA's name ending in `.schema`, unless `--output` specifies another.
     """
 
     def call() -> Written:
@@ -74,7 +74,7 @@ NAMED = click.option(
     "--categories",
     "named",
     is_flag=True,
-    help="Also name each category. Those taken from a source are cells of its data.",
+    help="Also list each category. Those derived from a source are cells of its data.",
 )
 
 
@@ -89,13 +89,13 @@ def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) 
 
 @schema.command("set")
 @click.argument("file", type=SAVED)
-@click.option("--title", help="A name for people to read.")
+@click.option("--title", help="A human-readable title.")
 @click.option("--description", help="What the schema describes.")
 @click.option(
     "--missing-value",
     "missing",
     multiple=True,
-    help="Text that stands for no value, such as `..`, in place of any declared before." + LIST_HELP,
+    help="Text that means there is no value, such as `..`. Replaces any specified before." + LIST_HELP,
 )
 @CHANGED
 @REPLACE
@@ -111,7 +111,7 @@ def schema_set(
     references: References,
     as_json: bool,
 ) -> None:
-    """Declare the text that means no value in FILE, a saved schema, such as `N/A`, or the schema's title or description."""
+    """Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description."""
     change = {"title": title, "description": description, "missingValues": list(missing) or None}
     change = {key: value for key, value in change.items() if value is not None}
     if not change:
@@ -134,7 +134,9 @@ def schema_set(
 @AS_JSON
 @referencing
 def schema_show(file: Path, named: bool, references: References, as_json: bool) -> None:
-    """List the fields of FILE, a saved schema: each one's type, whether it is required, its categories, and how it reads."""
+    """List the fields of FILE, a saved schema: the type of each, whether it is required, its categories, and its
+    policy.
+    """
 
     def render(fields: list[Shown]) -> str:
         rows = [
@@ -212,10 +214,10 @@ def policy_options(command: Callable) -> Callable:
 @click.option(
     "--item-type",
     type=click.Choice(sorted(FieldFamilies.ITEMS)),
-    help="What the items of a `list` field are; text if not given.",
+    help="The type of the items in a `list` field. Text by default.",
 )
-@click.option("--title", help="A name for people to read.")
-@click.option("--description", help="What the field holds.")
+@click.option("--title", help="A human-readable title.")
+@click.option("--description", help="What the field contains.")
 @click.option("--currency", help=FieldModel.model_fields["currency"].description)
 @click.option("--required/--not-required", default=None, help=ConstraintsModel.model_fields["required"].description)
 @click.option(
@@ -228,23 +230,24 @@ def policy_options(command: Callable) -> Callable:
 @click.option(
     "--policy",
     type=click.File("r", encoding=settings.FILE_ENCODING),
-    help="A JSON file holding the whole of how the field reads, in place of what it had; any other option here is "
-    "added to it.",
+    help=(
+        "A JSON file containing the field's whole policy, to replace its existing one. Any other option is added to it."
+    ),
 )
-@click.option("--clear-policy", is_flag=True, help="Forget how the field read, before any other option is applied.")
+@click.option("--clear-policy", is_flag=True, help="Remove the field's policy, before any other option is applied.")
 @click.option(
     "--categories-from",
     type=SAVED,
-    help="Take the field's categories from its column in this saved data source, without printing them.",
+    help="Derive the field's categories from its column in this saved data source, without printing them.",
 )
-@click.option("--categories-as-boolean", is_flag=True, help="Give the field the categories `True` and `False`.")
+@click.option("--categories-as-boolean", is_flag=True, help="Define the field's categories as `True` and `False`.")
 @click.option(
-    "--term-list", type=SAVED, help="Take the field's categories from this saved term list, and reference it."
+    "--term-list", type=SAVED, help="Derive the field's categories from this saved term list, and reference it."
 )
 @click.option(
     "--term-list-source",
     metavar="PATH",
-    help="Where the list is kept, for its reference; its IRI if not given, or for a private list its file.",
+    help="The term list's location, for its reference. Its IRI by default, or the file of a private list.",
 )
 @click.option(
     "--term-value",
@@ -252,7 +255,9 @@ def policy_options(command: Callable) -> Callable:
     help=FieldModel.model_fields["termValue"].description,
 )
 @NAMED
-@click.option("--matching", metavar="TEXT", help="Name only the categories holding this text, in any case.")
+@click.option(
+    "--matching", metavar="TEXT", help=("List only the categories containing this text, in upper or lower case.")
+)
 @CHANGED
 @REPLACE
 @AS_JSON
@@ -283,14 +288,15 @@ def schema_field(
     as_json: bool,
     **given: Any,
 ) -> None:
-    """Show the field NAME of FILE, a saved schema, or change it by the options given.
+    """Show the field NAME of FILE, a saved schema, or change it by the options specified.
 
-    Only what an option gives is changed, and the schema is checked whole before it is saved, so a change with an error
-    leaves FILE as it was. To keep FILE as it is, write the changed schema to another file by `--output`.
+    Only what you specify is changed. The whole schema is validated before it is saved, so a change with an error leaves
+    FILE unchanged. To preserve FILE, save the changed schema to another file by `--output`.
 
-    A field reads as text until `--type` says otherwise. How its text is written is then declared: a date's pattern by
-    `--format`, a number's marks by `--decimal-char` and `--group-char`, and anything else a cell may hold by the other
-    options. Text that means no value, such as `N/A`, is declared for the whole table, by `schema set --missing-value`.
+    A field is text until `--type` specifies another type. Its policy then defines how its text is coerced to that type:
+    `--format` specifies a date's pattern, `--decimal-char` and `--group-char` a number's marks, and the other options
+    anything else a cell may contain. Missing values, such as `N/A`, are specified for the whole schema, by `schema set
+    --missing-value`.
     """
     rules = {key.removeprefix(RULE): value for key, value in given.items() if key.startswith(RULE)}
     rules = {key: list(v) if isinstance(v, tuple) else v for key, v in rules.items() if v not in (None, ())}

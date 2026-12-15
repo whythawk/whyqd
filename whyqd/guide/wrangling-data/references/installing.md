@@ -1,6 +1,6 @@
 # Installing the guide
 
-The guide needs no installing. Which way suits depends on the agent.
+You do not need to install the guide. How an agent reads it depends on the agent.
 
 ## Any agent that can run commands
 
@@ -12,15 +12,15 @@ The guide and each of its topics print on demand.
 
 ## An agent that reads Agent Skills
 
-The guide is a skill in the [Agent Skills](https://agentskills.io) format: a folder, `wrangling-data`, holding `SKILL.md` and `references/`. Put it in your agent's skills folder, which its documentation names, and the agent finds it on its own. `whyqd guide --path` prints where whyqd keeps it.
+The guide is a skill in the [Agent Skills](https://agentskills.io) format: a folder, `wrangling-data`, containing `SKILL.md` and `references/`. Link or copy it to your agent's skills folder, which its documentation specifies, and the agent finds it without being told. `whyqd guide --path` prints the folder's location.
 
-A link follows whyqd's upgrades:
+A link always leads to the installed version:
 
 ```
 ln -s "$(whyqd guide --path)" SKILLS_FOLDER/wrangling-data
 ```
 
-A copy does not, so copy again after upgrading:
+A copy does not, so copy it again after you upgrade whyqd:
 
 ```
 cp -r "$(whyqd guide --path)" SKILLS_FOLDER/
@@ -34,10 +34,10 @@ Add one line to the instructions your agent reads for the project:
 
 > To restructure a table or a spreadsheet, start with `whyqd guide`.
 
-## What the guide cannot promise
+## What the guide cannot prevent
 
-The guide tells an agent not to open your data. It cannot prevent it: an agent does not do the same thing every time, and one that can run commands can open any file you can. Keep data that must not reach a model's provider where the agent cannot read it.
+The guide tells an agent not to open your data. It cannot prevent it: an agent does not act in the same way every time, and one that can run commands can open any file that you can. If data must not be sent to a model's provider, save them where the agent cannot open them.
 
-## Keeping term lists
+## Storing term lists
 
-Where your schemas reference term lists, set the environment variable `WHYQD_STORE` to a folder before you start the agent. It can then store each list once, and every command finds it there.
+If your schemas reference term lists, set the environment variable `WHYQD_STORE` to a folder before you start the agent. It can then store each term list once, and every command finds it there.

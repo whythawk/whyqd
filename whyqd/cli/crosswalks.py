@@ -115,13 +115,13 @@ def actions_text(found: Actions) -> str:
 
 @click.group(cls=Group)
 def crosswalk() -> None:
-    """Write the actions that take a source schema's fields to a destination schema's."""
+    """Define the actions that map a source schema to a destination schema."""
 
 
 @crosswalk.command("new")
 @click.option("--source", "origin", type=SAVED, required=True, help="The source schema, a saved file.")
 @click.option("--destination", type=SAVED, required=True, help="The destination schema, a saved file.")
-@click.option("--name", help="The crosswalk's name; its file's if not given.")
+@click.option("--name", help="The crosswalk's name. Its file's name by default.")
 @click.option(
     "--output",
     type=click.Path(dir_okay=False, path_type=Path),
@@ -140,9 +140,9 @@ def crosswalk_new(
     references: References,
     as_json: bool,
 ) -> None:
-    """Start a crosswalk, with no actions, from a source schema to a destination schema.
+    """Create a crosswalk, with no actions, from a source schema to a destination schema.
 
-    The crosswalk holds a copy of both, so a schema changed afterwards is given to it again by `crosswalk set`.
+    The crosswalk contains a copy of both schemas. If you change either afterwards, update the copy by `crosswalk set`.
     """
 
     def call() -> Actions:
@@ -168,10 +168,10 @@ def crosswalk_new(
 def crosswalk_set(
     file: Path, origin: Path | None, destination: Path | None, references: References, as_json: bool
 ) -> None:
-    """Give the crosswalk FILE a schema again, after the schema's own file has changed, and keep its actions.
+    """Update a schema in the crosswalk FILE, after the schema's own file has changed, and preserve its actions.
 
-    The crosswalk holds a copy of each schema. Its actions are read against the new one, and an action that no longer
-    fits is an error, leaving FILE as it was.
+    The crosswalk contains a copy of each schema. Its actions are validated against the new one. If an action no longer
+    conforms, the command fails, and FILE is unchanged.
     """
     if not (origin or destination):
         raise click.UsageError("Give `--source`, `--destination`, or both.")
@@ -199,32 +199,30 @@ def crosswalk_set(
     "--file",
     "scripts",
     type=click.File("r", encoding="utf-8-sig"),
-    help="Add every action of this text file, an action a line, in order, in place of SCRIPT.",
+    help="Add every action in this text file, in order, instead of SCRIPT. Write one action per line.",
 )
+@click.option("--rows", help="The rows the action reads, by their row numbers, such as `1:15,145:181`. Needs `--data`.")
 @click.option(
-    "--rows", help="The rows the action names, as the file numbers them, such as `1:15,145:181`; with `--data`."
+    "--index", help="The rows the action reads, by their row indexes, from 0 after the header, such as `0:14`."
 )
-@click.option(
-    "--index", help="The rows the action names, as whyqd numbers them, from 0 after the header, such as `0:14`."
-)
-@click.option("--columns", help="The columns the action reads, by their letters, such as `E:BL`; with `--data`.")
+@click.option("--columns", help="The columns the action reads, by their letters, such as `E:BL`. Needs `--data`.")
 @DATA
-@click.option("--before", type=click.IntRange(min=0), help="Add it before the action at this place, and not last.")
-@click.option("--reason", help="Why the action holds, kept with it.")
+@click.option("--before", type=click.IntRange(min=0), help="Add it before the action at this place, instead of last.")
+@click.option("--reason", help="The reason for the action, saved with it.")
 @click.option(
     "--policy",
     type=click.File("r", encoding=settings.FILE_ENCODING),
-    help="A JSON file saying how to read the text the action builds, for `UNITE`, `NEW`, or `SEPARATE`.",
+    help="A JSON file containing the policy by which to coerce the text that `UNITE`, `NEW`, or `SEPARATE` produces.",
 )
 @click.option(
     "--correspondence",
     type=SAVED,
-    help="For `CATEGORISE > 'destination' < 'source'`, the saved correspondence that maps its terms, which it references.",
+    help="For `CATEGORISE > 'destination' < 'source'`, the saved correspondence that maps its terms, to reference.",
 )
 @click.option(
     "--correspondence-source",
     metavar="PATH",
-    help="Where the correspondence is kept, for its reference; its IRI if not given, or for a private one its file.",
+    help="The correspondence's location, for its reference. Its IRI by default, or the file of a private one.",
 )
 @AS_JSON
 @referencing
@@ -244,23 +242,23 @@ def crosswalk_add(
     references: References,
     as_json: bool,
 ) -> None:
-    """Add an action to the crosswalk FILE: SCRIPT, or every action of a text file by `--file`. `crosswalk actions`
-    lists the actions there are.
+    """Add an action to the crosswalk FILE: SCRIPT, or every action in a text file by `--file`. `crosswalk actions`
+    lists the actions available.
 
-    SCRIPT is one argument, so put it in double quotes: "RENAME > 'name' < ['Name']". A shell reads `$`, a backtick, a
-    double quote, and `%` inside them, and may run what a backtick holds: put an action naming a column that holds any
-    of those in a file. Never copy such a name into a command from a file you did not write.
+    SCRIPT is one argument, so write it in double quotes: "RENAME > 'name' < ['Name']". Inside them, a shell interprets
+    `$`, a backtick, a double quote, and `%`, and may run the text between backticks. If a column's name contains any of
+    these, write its action in a file. Never copy such a name into a command from a file you did not write.
 
-    An action naming many rows or columns is written up to them, and they are named apart:
+    For an action that reads many rows or columns, write the script without them, and specify them by an option:
 
     \b
         whyqd crosswalk add rates.crosswalk "DELETE_ROWS" --rows 1:15,145:181 --data rates.data
         whyqd crosswalk add rates.crosswalk "PIVOT_LONGER > ['year', 'value']" --columns E:BL --data rates.data
 
-    In a `--file`, those options follow an action on its line. A blank line is passed over, and one starting with `#`.
-    An action with an error names its line, and none is added.
+    In a file, write these options after the action, on the same line. Blank lines, and lines starting with `#`, are
+    ignored. If any action has an error, the error reports its line, and no action is added.
 
-    An error naming a category lists its field's others, or of many the nearest, which may be cells of the data.
+    An error in a category lists the field's other categories, or the nearest of many, which may be cells of the data.
     """
     if (script is None) == (scripts is None):
         raise click.UsageError("Give SCRIPT, or a file of actions by `--file`.")
@@ -326,7 +324,7 @@ def script_error(error: ValueError, *, line: int | None) -> str:
 @click.argument("file", type=SAVED)
 @AS_JSON
 def crosswalk_show(file: Path, as_json: bool) -> None:
-    """List the actions of the crosswalk FILE, in the order they run, each by its place from 0."""
+    """List the actions of the crosswalk FILE, in the order they are performed, each with its place, counted from 0."""
 
     def call() -> Actions:
         return listed_actions(saved_crosswalk(file))
@@ -346,9 +344,9 @@ def saved_crosswalk(path: Path) -> CrosswalkModel:
 @AS_JSON
 @referencing
 def crosswalk_remove(file: Path, place: int, references: References, as_json: bool) -> None:
-    """Remove an action of the crosswalk FILE. ACTION is its place, from 0, as `crosswalk show` lists it.
+    """Remove an action from the crosswalk FILE. ACTION is its place, counted from 0, as `crosswalk show` lists it.
 
-    Each action after it moves up one.
+    Each action after it moves up one place.
     """
 
     def call() -> Actions:
@@ -369,10 +367,11 @@ def crosswalk_remove(file: Path, place: int, references: References, as_json: bo
 @AS_JSON
 @referencing
 def crosswalk_validate(file: Path, data: Path | None, references: References, as_json: bool) -> None:
-    """Raise an error unless the crosswalk FILE is valid: every action reads, and every required field is built.
+    """Validate the crosswalk FILE: that every action is valid, and that every required field has an action.
 
-    With `--data`, the rows its actions name are checked too, and the source terms of any correspondence it references,
-    which a error may list from the data. `crosswalk diagnose` gives every error at once.
+    With `--data`, it also validates the rows its actions specify, and the source terms of any correspondence it
+    references, so an error may list cells of the data. If the crosswalk is not valid, the command reports the first
+    error, and how many there are. `crosswalk diagnose` reports them all.
     """
 
     def call() -> Valid:
@@ -386,12 +385,14 @@ def crosswalk_validate(file: Path, data: Path | None, references: References, as
 @crosswalk.command("diagnose")
 @click.argument("file", type=SAVED)
 @DATA
-@click.option("--propose", is_flag=True, help="Also propose what would mend an action; nothing is applied.")
+@click.option("--propose", is_flag=True, help="Also propose corrections to an action. None is applied.")
 @click.option(
     "--moving-to",
     type=SAVED,
     multiple=True,
-    help="Another version of a term list a field references, saved: say which actions name a term it changes."
+    help=(
+        "Another saved version of a term list that a field references. Reports the actions that use a term it changes."
+    )
     + LIST_HELP,
 )
 @AS_JSON
@@ -399,13 +400,13 @@ def crosswalk_validate(file: Path, data: Path | None, references: References, as
 def crosswalk_diagnose(
     file: Path, data: Path | None, propose: bool, moving_to: tuple[Path, ...], references: References, as_json: bool
 ) -> None:
-    """Report every error of the crosswalk FILE at once, each with its action, changing nothing.
+    """Report every error in the crosswalk FILE, each with its action, and change nothing.
 
-    An error in a category lists its field's others, or of many the nearest, and with `--data` the source terms a
-    correspondence does not map: either may be cells of the data.
+    An error in a category lists the field's other categories, or the nearest of many. With `--data`, an error lists the
+    source terms that a correspondence does not map. Either may be cells of the data.
 
-    Before a field references a term list's next version, `--moving-to` reads each action in it: a term it removes, or a
-    label it changes, is an error, and a term it retires a warning.
+    Before a field references the next version of a term list, `--moving-to` validates each action against that version.
+    A term it removes, or whose label it changes, is an error. A term it retires is a warning.
     """
 
     def moving() -> dict[str, TermListDefinition]:
@@ -442,7 +443,7 @@ def crosswalk_diagnose(
 @click.argument("name", required=False)
 @AS_JSON
 def crosswalk_actions(name: str | None, as_json: bool) -> None:
-    """List the actions a crosswalk may use, or describe one, NAME, with its template and examples."""
+    """List the actions available to a crosswalk, or describe the action NAME, with its script template and examples."""
 
     def call() -> list[ActionEntryModel]:
         catalogue = CrosswalkDefinition.catalogue()

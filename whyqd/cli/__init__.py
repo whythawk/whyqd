@@ -23,21 +23,28 @@ __all__ = ["whyqd"]
 @click.group(cls=Group)
 @click.version_option(package_name="whyqd")
 def whyqd() -> None:
-    """Move tabular data into a schema, deterministically and verifiably.
+    """Transform tabular data from a source schema to a destination schema, deterministically and verifiably.
 
-    Read `whyqd guide` first: it walks through a whole task, and says which commands print cells of the data.
+    Start with `whyqd guide`. It describes a complete transform, and lists the commands that print cells of the data.
 
-    The steps, in order: `source derive` reads a file and says what can be addressed in it; `schema derive` makes the
-    schema of what it holds, whose fields `schema field` declares; `crosswalk new` joins it to a destination schema,
-    and `crosswalk add` adds its actions; `transform run` builds the output, and `transform validate`
-    validates it.
+    To transform source data:
 
-    Every definition is a file a command names, so the same commands give the same result. Keep the data open in another
-    application as you work: `source derive` gives each sheet's rows and columns as that application numbers them, for
-    comparing the two.
+    \b
+    1. `source derive` derives a data source from a file, and reports its
+       structure.
+    2. `schema derive` derives the source schema from the data source, and
+       `schema field` defines its fields.
+    3. `crosswalk new` creates a crosswalk from the source schema to a destination
+       schema, and `crosswalk add` adds its actions.
+    4. `transform run` performs the crosswalk and saves the destination data, and
+       `transform validate` validates it.
 
-    A schema or a crosswalk that references a term list or a correspondence needs it each time it is read: `whyqd
-    termlist --help` says how to keep a copy.
+    Every definition is saved as a file, so the same commands produce the same output. Source data are never changed.
+    Keep the source open in another application as you work: `source derive` reports row numbers and column letters as a
+    spreadsheet shows them, so that you can compare the two.
+
+    A schema or crosswalk that references a term list or correspondence needs it every time it is imported. `whyqd
+    termlist --help` describes how to store a copy.
     """
 
 

@@ -97,9 +97,12 @@ def dialect_options(command: Callable) -> Callable:
             kind["type"] = click.Choice(choices)
         command = click.option(option, name, **kind)(command)
     command = click.option(
-        "--format", "mimetype", type=click.Choice(FORMATS), help="The file's format, where its name does not say it."
+        "--format",
+        "mimetype",
+        type=click.Choice(FORMATS),
+        help=("The file's format, if its name does not indicate it."),
     )(command)
-    return click.option("--sheet", help="The sheet to read, in a workbook of several.")(command)
+    return click.option("--sheet", help="The sheet to open, in a workbook of several.")(command)
 
 
 def declared(given: dict[str, Any], *, sheet: str | None = None) -> dict[str, Any]:
@@ -149,13 +152,15 @@ def structures_text(structures: list[DataStructureModel]) -> str:
 
 @click.group(cls=Group)
 def source() -> None:
-    """Read a file, say what can be addressed in it, and validate that it has not changed."""
+    """Derive a data source from a file, report its structure, and validate that the file is unchanged."""
 
 
 @source.command("derive")
 @click.argument("file", type=SAVED)
-@click.option("--all-sheets", is_flag=True, help="Save a data source for every sheet, each read by the defaults.")
-@click.option("--name", "names", multiple=True, help="A column's name, in place of the header's." + LIST_HELP)
+@click.option(
+    "--all-sheets", is_flag=True, help=("Save a data source for every sheet, each opened with the default settings.")
+)
+@click.option("--name", "names", multiple=True, help="A column's name, to replace the one in the header." + LIST_HELP)
 @dialect_options
 @OUTPUT
 @REPLACE
@@ -171,15 +176,15 @@ def source_derive(
     as_json: bool,
     **given: Any,
 ) -> None:
-    """Read FILE, say what can be addressed in it, and save its data source.
+    """Derive a data source from FILE, report its structure, and save it.
 
-    For each sheet it prints the header, the rows as the file numbers them, the same rows as a crosswalk action numbers
-    them (the index), and the columns by their letters. Compare them with the file open in another application, and
-    declare what differs, such as `--skip-rows 3`.
+    For each sheet, it prints the header, the row numbers as a spreadsheet shows them, the row indexes a crosswalk
+    action uses for the same rows, and the column letters. Compare them with the file open in another application, and
+    specify whatever differs, such as `--skip-rows 3`.
 
-    A workbook of several sheets needs `--sheet` or `--all-sheets`; without either its sheets are listed and nothing is
-    saved. The data source is written beside where the command runs, as FILE's name ending in `.data`, unless
-    `--output` names it.
+    A workbook of several sheets needs `--sheet` or `--all-sheets`. Without either, its sheets are listed and nothing is
+    saved. The data source is saved in the current folder, as FILE's name ending in `.data`, unless `--output` specifies
+    another.
     """
     dialect = declared(given)
     if all_sheets and (sheet or dialect or names or output):
@@ -223,15 +228,15 @@ def source_derive(
 
 @source.command("show")
 @click.argument("data", type=SAVED)
-@click.option("--rows", help="Rows as the file numbers them, from 1, such as `5:8,12`.")
-@click.option("--index", help="Rows as a crosswalk action numbers them, from 0 after the header, such as `3:6`.")
-@click.option("--columns", "letters", help="Columns by their letters, such as `A:D`; every one if not given.")
+@click.option("--rows", help="Row numbers, from 1 as a spreadsheet shows them, such as `5:8,12`.")
+@click.option("--index", help="Row indexes, from 0 after the header, such as `3:6`.")
+@click.option("--columns", "letters", help="Column letters, such as `A:D`. Every column by default.")
 @AS_JSON
 def source_show(data: Path, rows: str | None, index: str | None, letters: str | None, as_json: bool) -> None:
-    """Show rows of DATA, a saved data source, each with both its numbers. Prints cells of the data.
+    """Show rows of DATA, a saved data source, each with its row number and its row index. Prints cells of the data.
 
-    Name the rows by `--rows` or by `--index`, never both: a spreadsheet counts a file's rows, and so does `--rows`; a
-    program that reads the header apart counts from 0 after it, and so does `--index`.
+    Specify the rows by `--rows` or by `--index`, but not both. `--rows` takes row numbers, counted from 1 as a
+    spreadsheet shows them. `--index` takes row indexes, counted from 0 after the header.
     """
 
     def render(shown: ShownModel) -> str:
@@ -262,9 +267,10 @@ def source_show(data: Path, rows: str | None, index: str | None, letters: str | 
 @LIMIT
 @AS_JSON
 def source_values(data: Path, column: str, matching: str | None, limit: int, as_json: bool) -> None:
-    """Show the distinct values of COLUMN, with how many cells hold each, the commonest first. Prints cells of the data.
+    """Show the distinct values of COLUMN, and how many cells contain each, the most common first. Prints cells of the
+    data.
 
-    DATA is a saved data source, and COLUMN a column's name.
+    DATA is a saved data source, and COLUMN is a column's name.
     """
 
     def call() -> Values:
@@ -305,18 +311,19 @@ def column_terms(data: Path, column: str) -> tuple[dict[str, int], int]:
 
 @source.command("diagnose")
 @click.argument("file", type=SAVED)
-@click.option("--propose", is_flag=True, help="Also propose settings that would read past an error; none is applied.")
+@click.option("--propose", is_flag=True, help="Also propose settings that would correct an error. None is applied.")
 @click.option("--preview", is_flag=True, help="Also show the file's first and last rows. Prints cells of the data.")
 @dialect_options
 @AS_JSON
 def source_diagnose(
     file: Path, propose: bool, preview: bool, sheet: str | None, mimetype: str | None, as_json: bool, **given: Any
 ) -> None:
-    """Report how FILE reads, and what was found there, saving nothing.
+    """Report every error and warning found in opening FILE, and save nothing.
 
-    An error is a file that cannot be read as written, or was read with a loss; a fact is something the file holds, for
-    the crosswalk to act on. Prints cells of the data where it must: the first number or date of a column a
-    spreadsheet shows otherwise than it stores, and, with `--propose`, the evidence for a setting.
+    An error means that the file cannot be read as it is written, or that something was lost in reading it. A fact
+    describes something the file contains, for a crosswalk to act on. Prints cells of the data where a report needs
+    them: the first number or date in a column that a spreadsheet shows differently from how it is stored, and, with
+    `--propose`, the evidence for a setting.
     """
 
     def call() -> list[ReportModel]:
@@ -351,9 +358,10 @@ def report_text(report: ReportModel) -> str:
 @click.argument("data", type=SAVED)
 @AS_JSON
 def source_validate(data: Path, as_json: bool) -> None:
-    """Prove that the file DATA names is the one it was derived from, by its checksum.
+    """Validate that the file DATA references is the one it was derived from, by its checksum.
 
-    A file that differs ends with exit code 4. One saved again with no cell changed is valid, with a warning.
+    If the file differs, the command fails with exit code 4. If it was saved again with no cell changed, it is valid,
+    with a warning.
     """
 
     def call() -> ValidatedSource:

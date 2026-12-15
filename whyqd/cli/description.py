@@ -146,14 +146,14 @@ class Description:
 @click.option(
     "--definition",
     type=click.Choice(list(FormatParser.KINDS)),
-    help="Print in its place the JSON Schema of a definition's file.",
+    help="Print the JSON Schema of a definition's file instead.",
 )
-@click.option("--all", "every", is_flag=True, help="Print every command in full, about 100 KB.")
+@click.option("--all", "every", is_flag=True, help="Describe every command in full, about 100 KB.")
 def describe(path: tuple[str, ...], definition: str | None, every: bool) -> None:
-    """List every command as JSON, for a program that drives them, or describe the one named, as `describe source show`.
+    """Describe every command as JSON, or only the one named, such as `describe source show`.
 
-    For a command named it gives the whole help, the arguments and options, and the JSON Schema of what it prints with
-    `--json`; then the exit codes, and what a command that fails prints.
+    For one command, it describes its help, arguments, and options, the JSON Schema of what it prints with `--json`, the
+    exit codes, and what it prints if it fails.
     """
     if sum(map(bool, (definition, path, every))) > 1:
         raise click.UsageError("Name a command, or give one of `--definition` and `--all`.")
