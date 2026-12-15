@@ -421,8 +421,8 @@ class CrosswalkDefinition(BaseDefinition):
         self, *, places: list[int], data_source: DataSourceModel | dict | Path | str | None
     ) -> list[FindingModel]:
         """The faults of this crosswalk's steps taken together, each by the place `places` gives its step: a field read
-        after it was melted into rows, a row past the end of the data source's file, and a required destination field
-        no step builds."""
+        after it was melted into rows, or before any step built it, a row past the end of the data source's file, and a
+        required destination field no step builds."""
         name, found = self.model.name, []
 
         def fault(code: str, message: str, step: int | None = None) -> FindingModel:
@@ -437,6 +437,17 @@ class CrosswalkDefinition(BaseDefinition):
                     "field-pivoted",
                     f"Step {places[at]} of crosswalk `{name}` reads {names} after {by} turned {them} into rows. Move "
                     "it before that step.",
+                    places[at],
+                )
+            )
+        for at, read in self.crud.unbuilt().items():
+            names = FindingModel.listed([f"`{field}`" for field in read], limit=None)
+            them = "them" if len(read) > 1 else "it"
+            found.append(
+                fault(
+                    "field-unbuilt",
+                    f"Step {places[at]} of crosswalk `{name}` reads destination {names} before any step builds {them}. "
+                    f"Move it after the step that builds {them}, or name a source field.",
                     places[at],
                 )
             )

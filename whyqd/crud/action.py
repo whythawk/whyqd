@@ -503,6 +503,20 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 gone |= {name: step.action.name for name in names}
         return found
 
+    def unbuilt(self) -> dict[int, list[str]]:
+        """The fields of the destination schema, alone, that each step reads and no earlier step built, by the reading
+        step's place among the steps, from 0; a step reading none is left out."""
+        source = {field.uuid for field in self.schema_source.fields.get_all()}
+        waiting = {field.uuid for field in self.schema_destination.fields.get_all()} - source
+        found = {}
+        for place, script in enumerate(self.get_all()):
+            step = self.parse(script=script)
+            read = [term for term in self.flatten(step.source) if isinstance(term, FieldModel)]
+            if names := list(dict.fromkeys(term.name for term in read if term.uuid in waiting)):
+                found[place] = names
+            waiting -= {field.uuid for field in self.flatten(step.destination) if isinstance(field, FieldModel)}
+        return found
+
     def transform_all(
         self, *, df: pl.DataFrame, each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None
     ) -> pl.DataFrame:
