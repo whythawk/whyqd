@@ -19,7 +19,7 @@ from whyqd.models import (
     PolicyModel,
     ReasonModel,
     ReferenceModel,
-    SchemaStepModel,
+    SchemaScriptModel,
 )
 from whyqd.parsers.definition import DefinitionParser
 from whyqd.parsers.format import FormatParser
@@ -230,7 +230,7 @@ class TestUnknownCategory:
         (finding,) = report.findings
         assert finding.code == "category-unknown" and "`nowhere`" in finding.message
         (proposal,) = report.proposals
-        assert (proposal.setting, proposal.value) == ("drop", finding.step)
+        assert (proposal.setting, proposal.value) == ("drop", finding.action)
 
     def test_diagnose_reports_a_coded_refusal_by_its_code(self):
         source, destination = categories()
@@ -238,9 +238,9 @@ class TestUnknownCategory:
         report = qd.CrosswalkDefinition().diagnose(
             crosswalk=stored, schema_source=source, schema_destination=destination
         )
-        assert [(f.code, f.step) for f in report.findings] == [("field-unknown", 1)]
+        assert [(f.code, f.action) for f in report.findings] == [("field-unknown", 1)]
 
-    def test_set_drops_the_steps_named(self):
+    def test_set_drops_the_actions_named(self):
         source, destination = categories()
         stored = {"name": "c", "actions": [{"script": GOOD}, {"script": UNKNOWN}]}
         report = qd.CrosswalkDefinition().diagnose(
@@ -248,9 +248,9 @@ class TestUnknownCategory:
         )
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(
-            crosswalk=stored, schema_source=source, schema_destination=destination, drop=[report.findings[0].step]
+            crosswalk=stored, schema_source=source, schema_destination=destination, drop=[report.findings[0].action]
         )
-        assert [step.script for step in crosswalk.actions.get_all()] == [GOOD]
+        assert [action.script for action in crosswalk.actions.get_all()] == [GOOD]
 
 
 NESTED = "CALCULATE > 'x' < [+ 'a', + [CALCULATE < [+ 'b', + 'c']]]"
@@ -265,7 +265,7 @@ def numbers() -> qd.CrosswalkDefinition:
 
 
 class TestMapped:
-    def test_removing_one_of_two_steps_keeps_the_field_mapped(self):
+    def test_removing_one_of_two_actions_keeps_the_field_mapped(self):
         crosswalk = numbers()
         crosswalk.actions.add_multi(terms=["RENAME > 'x' < ['a']", "RENAME > 'x' < ['b']"])
         first, second = crosswalk.actions.get_all()
@@ -284,7 +284,7 @@ class TestPivotLonger:
         )
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(crosswalk={"name": "pivot"}, schema_source=source, schema_destination=destination)
-        with pytest.raises(ValueError, match=rf"{len(destinations)} destination.*\[whyqd:step-structure\]"):
+        with pytest.raises(ValueError, match=rf"{len(destinations)} destination.*\[whyqd:action-structure\]"):
             crosswalk.actions.add(term=f"PIVOT_LONGER > {destinations} < ['a', 'b']")
 
 
@@ -300,18 +300,18 @@ class TestUpdate:
         return crosswalk
 
     def updated(self, crosswalk: qd.CrosswalkDefinition, **slots) -> ActionScriptModel:
-        (step,) = crosswalk.actions.get_all()
-        crosswalk.actions.update(term=step.model_copy(update=slots))
-        (step,) = crosswalk.actions.get_all()
-        return step
+        (action,) = crosswalk.actions.get_all()
+        crosswalk.actions.update(term=action.model_copy(update=slots))
+        (action,) = crosswalk.actions.get_all()
+        return action
 
     def test_an_update_keeps_a_new_policy(self):
-        step = self.updated(self.dated(), policy=PolicyModel(format="dd/MM-yyyy"))
-        assert step.policy.format == "dd/MM-yyyy"
+        action = self.updated(self.dated(), policy=PolicyModel(format="dd/MM-yyyy"))
+        assert action.policy.format == "dd/MM-yyyy"
 
     def test_an_update_keeps_a_new_reason(self):
-        step = self.updated(self.dated(), reason=ReasonModel(comment="Day and year joined"))
-        assert step.reason.comment == "Day and year joined"
+        action = self.updated(self.dated(), reason=ReasonModel(comment="Day and year joined"))
+        assert action.reason.comment == "Day and year joined"
 
     def test_an_update_checks_a_new_correspondence(self):
         source, destination = categories()
@@ -330,9 +330,9 @@ class TestNestedScripts:
     FRAME = {RowKeyParser.ROW: [0], "a": ["1"], "b": ["2"], "c": ["3"]}
 
     def test_a_nested_script_parses(self):
-        step = numbers().actions.parse(script=NESTED)
-        (nested,) = [term for term in step.source if isinstance(term, SchemaStepModel)]
-        assert [term.name for term in step.source if isinstance(term, FieldModel)] == ["a"]
+        action = numbers().actions.parse(script=NESTED)
+        (nested,) = [term for term in action.source if isinstance(term, SchemaScriptModel)]
+        assert [term.name for term in action.source if isinstance(term, FieldModel)] == ["a"]
         assert nested.action.name == "CALCULATE"
         assert [term.name for term in nested.source if isinstance(term, FieldModel)] == ["b", "c"]
 
@@ -349,7 +349,7 @@ class TestNestedScripts:
         assert len(collated) == 2 and collated[0] == "1"
 
     def test_a_list_inside_a_collation_is_refused(self):
-        with pytest.raises(ValueError, match=r"`COLLATE` finds a list.*\[whyqd:step-structure\]"):
+        with pytest.raises(ValueError, match=r"`COLLATE` finds a list.*\[whyqd:action-structure\]"):
             numbers().actions.parse(script="COLLATE > 'x' < ['a', ['b', 'c']]")
 
     def test_a_script_nested_two_deep_runs(self):

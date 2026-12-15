@@ -29,7 +29,7 @@ def whyqd() -> None:
 
     The steps, in order: `source derive` reads a file and says what can be addressed in it; `schema derive` makes the
     schema of what it holds, whose fields `schema field` declares; `crosswalk new` joins it to a destination schema,
-    and `crosswalk add` writes the steps between them; `transform run` builds the output, and `transform validate`
+    and `crosswalk add` adds its actions; `transform run` builds the output, and `transform validate`
     proves it.
 
     Every definition is a file a command names, so the same commands give the same result. Keep the data open in another

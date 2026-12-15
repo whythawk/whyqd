@@ -6,13 +6,13 @@ from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import MorphStepModel
+    from whyqd.models import MorphScriptModel
 
 
 class Action(BaseMorphAction):
     """A row is judged on its values alone, never the row key, which is never blank.
 
-    Every column stays, a blank one included, so a later step can still read it; only the destination schema's fields
+    Every column stays, a blank one included, so a later action can still read it; only the destination schema's fields
     reach the output, so a blank spacer column never does.
     """
 
@@ -25,7 +25,7 @@ class Action(BaseMorphAction):
         self.description = "Remove every blank row from a table."
         self.structure = []
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
         import polars as pl
 
         from whyqd.sources.row_key import RowKeyParser

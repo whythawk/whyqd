@@ -8,15 +8,15 @@ from whyqd.crud.base import CRUDBase
 from whyqd.dtypes import ExtensionKind, FieldType, FindingKind, LabelGap, TextOutput
 from whyqd.models import (
     ActionScriptModel,
-    CategoryStepModel,
+    CategoryScriptModel,
     CorrespondenceModel,
     ExtensionModel,
     FieldModel,
     FindingModel,
     MappingModel,
-    MorphStepModel,
+    MorphScriptModel,
     ReferenceModel,
-    SchemaStepModel,
+    SchemaScriptModel,
 )
 from whyqd.parsers.action import ActionParser
 from whyqd.parsers.category import CategoryParser
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 
 class CRUDAction(CRUDBase[ActionScriptModel]):
-    """Create, read, update, and delete a crosswalk's steps. Usually instantiated as part of a
+    """Create, read, update, and delete a crosswalk's actions. Usually instantiated as part of a
     [CrosswalkDefinition](crosswalk.md) and accessed as `.actions`.
 
     [Base CRUD operations](basecrud.md) are common for both `CRUDField` and `CRUDAction`.
@@ -100,11 +100,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
 
         Parameters:
           term: A string term, or ActionScriptModel conforming to the script structure for a specific action.
-          before: The place of the step to add it before, from 0; by default it is added last. Steps run in order.
+          before: The place of the action to add it before, from 0; by default it is added last. Actions run in order.
 
         Raises:
           ValueError: If script is invalid. In most cases, you should get reasonable feedback from the error message
-                      as to how to fix the problem. Or if no step is at `before`.
+                      as to how to fix the problem. Or if no action is at `before`.
         """
         if before is not None and not 0 <= before < len(self.multi):
             raise ValueError(self.absent(place=before, count=len(self.multi)))
@@ -122,30 +122,30 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
 
     @staticmethod
     def absent(*, place: int, count: int) -> str:
-        """The refusal of a step's place past the `count` steps there are."""
-        holds = f"Its steps are 0 to {count - 1}" if count else "It has no steps"
-        return f"The crosswalk has no step {place}. {holds}. [whyqd:step-absent]"
+        """The refusal of an action's place past the `count` actions there are."""
+        holds = f"Its actions are 0 to {count - 1}" if count else "It has no actions"
+        return f"The crosswalk has no action {place}. {holds}. [whyqd:action-absent]"
 
     def update(self, *, term: ActionScriptModel | dict) -> None:
-        """Replace a step, found by its `uuid`, with the one given, whole: its script, policy, reason, and
+        """Replace an action, found by its `uuid`, with the one given, whole: its script, policy, reason, and
         correspondence.
 
         Parameters:
-          term: The step, or a dictionary conforming to the ActionScriptModel, with the `uuid` of the one it replaces.
+          term: The action, or a dictionary conforming to the ActionScriptModel, with the `uuid` of the one it replaces.
 
         Raises:
-          ValueError: If no step has its `uuid`, or the step does not parse or fails its own checks.
+          ValueError: If no action has its `uuid`, or the action does not parse or fails its own checks.
         """
-        # Validated whole, so a slot set without validation, as `model_copy` sets one, meets the step's checks
+        # Validated whole, so a slot set without validation, as `model_copy` sets one, meets the action's checks
         term = self.model.model_validate(term if isinstance(term, dict) else term.model_dump(by_alias=True))
         old_term = self.get(name=term.uuid.hex)
         if not old_term:
             raise ValueError(
-                f"No step `{term.uuid}` is in the crosswalk to update (`{term.script}`). Add it first. "
+                f"No action `{term.uuid}` is in the crosswalk to update (`{term.script}`). Add it first. "
                 "[whyqd:term-missing]"
             )
         self.parse(script=term)
-        self.multi[:] = [term if step is old_term else step for step in self.multi]
+        self.multi[:] = [term if action is old_term else action for action in self.multi]
         self.recount()
 
     def remove(self, *, name: str | UUID) -> None:
@@ -159,61 +159,62 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.multi[:] = [m for m in self.multi if m.uuid.hex != script.uuid.hex]
             self.recount()
 
-    def parse(self, *, script: str | ActionScriptModel) -> SchemaStepModel | MorphStepModel | CategoryStepModel:
+    def parse(self, *, script: str | ActionScriptModel) -> SchemaScriptModel | MorphScriptModel | CategoryScriptModel:
         """Parse a script for any action, checking it against the action's structure and the schemas.
 
         Parameters:
           script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
 
         Raises:
-          ValueError: If the script term is not valid, or if the schemas are not set; for a step, if its `policy` or
+          ValueError: If the script term is not valid, or if the schemas are not set; for an action, if its `policy` or
             `correspondence` does not suit its action.
 
         Returns:
-          The step, its kind the action's: a `SchemaStepModel`, `MorphStepModel`, or `CategoryStepModel`.
+          The script as parsed, its kind the action's: a `SchemaScriptModel`, `MorphScriptModel`, or
+          `CategoryScriptModel`.
 
         Examples:
           ```python
-          step = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
-          step.action.name  # "RENAME"
-          [field.name for field in step.source]  # ["Name"]
+          parsed = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
+          parsed.action.name  # "RENAME"
+          [field.name for field in parsed.source]  # ["Name"]
           ```
         """
         if isinstance(script, ActionScriptModel):
-            self.fits(step=script)
-            steps = [self.parse(script=each) for each in self.expand(script=script)]
-            return steps[0]
+            self.fits(script=script)
+            parsed = [self.parse(script=each) for each in self.expand(script=script)]
+            return parsed[0]
         action = self.get_action(script=script)
         return self.get_action_parser(script=script, action=action).parse(script=script, action=action)
 
     def cite(self, *, given: Iterable[CorrespondenceModel] = (), fetch: bool = False) -> None:
-        """The correspondences the steps may cite, looked among before the held copies, and whether to fetch one
+        """The correspondences the actions may cite, looked among before the held copies, and whether to fetch one
         neither given nor held."""
         self.given = list(given)
         self.fetch = fetch
 
     def correspondence(self, *, reference: ReferenceModel) -> CorrespondenceModel:
-        """The correspondence a step cites, found once by its checksum, as `CorrespondenceParser.find` finds it."""
+        """The correspondence an action cites, found once by its checksum, as `CorrespondenceParser.find` finds it."""
         key = reference.checksum.checksumValue
         if key not in self.correspondences:
             self.correspondences[key] = self.cited.find(reference=reference, given=self.given, fetch=self.fetch)
         return self.correspondences[key]
 
-    def steps(self) -> list[tuple[int, ActionScriptModel, str]]:
-        """Each step as it runs, by its place among the steps, from 0, with the step itself: its own script, or a
-        `CATEGORISE` citing a correspondence as the scripts `expand` gives it, each beside the cited step."""
+    def placed(self) -> list[tuple[int, ActionScriptModel, str]]:
+        """Each action as it runs, by its place among the actions, from 0, with the action itself and its script, or,
+        for a `CATEGORISE` citing a correspondence, each script `expand` gives it."""
         return [
             (place, script, each) for place, script in enumerate(self.get_all()) for each in self.expand(script=script)
         ]
 
     def expand(self, *, script: str | ActionScriptModel) -> list[str]:
-        """A step's scripts as it runs: itself, or, for a `CATEGORISE` citing a correspondence, one script for each
+        """An action's scripts as it runs: itself, or, for a `CATEGORISE` citing a correspondence, one script for each
         term the correspondence maps the source field's labels to, naming the term by its identifier and the labels
         mapped to it. A label mapped to `sssom:NoTermFound` assigns nothing, so its rows take the destination's default,
         or nothing; a label it does not cover halts the run (`TransformDefinition.conform`).
 
         Raises:
-          ValueError: If the step writes terms beside its correspondence, the correspondence maps onto another list or
+          ValueError: If the action writes terms beside its correspondence, the correspondence maps onto another list or
             none of the source field's labels, or it maps one of them to several terms.
         """
         if not isinstance(script, ActionScriptModel):
@@ -225,7 +226,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         cited = script.correspondence.source
         if destination.termList is None or model.object.checksum != destination.termList.checksum:
             raise ValueError(
-                f"Step `{script.script}` cites correspondence `{cited}`, which maps onto another list than the one field "
+                f"Action `{script.script}` cites correspondence `{cited}`, which maps onto another list than the one field "
                 f"`{destination.name}` cites. Cite one mapping onto that list. [whyqd:correspondence-mismatched]"
             )
         labels = [str(c.name) for c in (source.constraints.category if source.constraints else None) or []]
@@ -242,7 +243,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 terms.setdefault(mapping.target, []).append(mapping.subject)
         if not any(mapping.subject in labels for mapping in model.mappings):
             raise ValueError(
-                f"Correspondence `{cited}` maps none of the labels of field `{source.name}`, so step `{script.script}` "
+                f"Correspondence `{cited}` maps none of the labels of field `{source.name}`, so action `{script.script}` "
                 "assigns nothing. Cite one mapping that field's labels. [whyqd:correspondence-mismatched]"
             )
         q, action = self.parser.QUOTE, self.get_action(script=script.script).name
@@ -254,12 +255,12 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         ]
 
     def uncovered(self, *, df: pl.DataFrame) -> dict[int, dict[str, int]]:
-        """Each label a step citing a correspondence reads from its source column that the correspondence does not
-        cover, with the cells holding it, by the step's place among the steps, from 0; a step with none left out. A
-        label mapped to `sssom:NoTermFound` is covered, unmapped on purpose.
+        """Each label an action citing a correspondence reads from its source column that the correspondence does not
+        cover, with the cells holding it, by the action's place among the actions, from 0; an action with none left out.
+        A label mapped to `sssom:NoTermFound` is covered, unmapped on purpose.
 
         Parameters:
-          df: The source table, as a run reads it before any step.
+          df: The source table, as a run reads it before any action.
         """
         found = {}
         for place, script in enumerate(self.get_all()):
@@ -273,9 +274,9 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def uncovered_findings(self, *, df: pl.DataFrame, places: list[int] | None = None) -> list[FindingModel]:
-        """A fault for each step citing a correspondence whose source column holds a label it does not cover, as
-        `uncovered` finds them: a run halts on one, as it cannot say what such a label is. Each step by the place
-        `places` gives it, where these steps are a copy's; by its own place otherwise."""
+        """A fault for each action citing a correspondence whose source column holds a label it does not cover, as
+        `uncovered` finds them: a run halts on one, as it cannot say what such a label is. Each action by the place
+        `places` gives it, where these actions are a copy's; by its own place otherwise."""
         findings = []
         for index, labels in self.uncovered(df=df).items():
             place = places[index] if places else index
@@ -287,12 +288,12 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 FindingModel(
                     code=LabelGap.UNCOVERED.value,
                     kind=FindingKind.FAULT,
-                    message=f"Step {place} reads {names} in field `{source.name}`, {cells} cells, which correspondence "
+                    message=f"Action {place} reads {names} in field `{source.name}`, {cells} cells, which correspondence "
                     f"`{script.correspondence.source}` does not cover. Map each in the correspondence, and cite its new "
                     "release.",
                     field=source.name,
                     count=cells,
-                    step=place,
+                    action=place,
                 )
             )
         return findings
@@ -309,7 +310,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         masked, names = self.parser.masked(script=script, names=parser.names)
         if self.parser.PARAMETER in masked:
             raise ValueError(
-                f"Step `{script}` writes terms beside the correspondence it cites, which holds its terms. Write it as "
+                f"Action `{script}` writes terms beside the correspondence it cites, which holds its terms. Write it as "
                 "`CATEGORISE > 'destination' < 'source'`. [whyqd:correspondence-and-terms]"
             )
         root = self.parser.get_split_terms(script=masked, by=self.parser.SOURCE)
@@ -328,35 +329,35 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         )
         return destination, source
 
-    def fits(self, *, step: ActionScriptModel) -> None:
-        """Refuse a step whose `policy` or `correspondence` does not suit its action: a policy only on an action
+    def fits(self, *, script: ActionScriptModel) -> None:
+        """Refuse an action whose `policy` or `correspondence` does not suit it: a policy only on an action
         building text, one per destination field where it builds several, and a correspondence only where the action
         maps by one.
 
         Raises:
           ValueError: Naming what to move or change.
         """
-        action = self.get_action(script=step.script)
-        if step.policy is not None:
+        action = self.get_action(script=script.script)
+        if script.policy is not None:
             if action.outputs is TextOutput.NONE:
                 raise ValueError(
                     f"`{action.name}` builds no text, so a format goes on the source field it reads. Move the "
                     "`policy` there. [whyqd:policy-on-action]"
                 )
             per_field = action.outputs is TextOutput.PER_FIELD
-            if isinstance(step.policy, dict) != per_field:
+            if isinstance(script.policy, dict) != per_field:
                 raise ValueError(
                     f"`{action.name}` needs {'one policy per destination field' if per_field else 'one policy'}, "
                     "as it writes that many outputs. Change its `policy`. [whyqd:policy-on-action]"
                 )
-        if step.correspondence and not action.cites_correspondence:
+        if script.correspondence and not action.cites_correspondence:
             raise ValueError(
-                f"Step `{step.script}` cites a correspondence, which only a `CATEGORISE` step maps by. Remove its "
+                f"Action `{script.script}` cites a correspondence, which only a `CATEGORISE` action maps by. Remove its "
                 "`correspondence`. [whyqd:correspondence-not-categorise]"
             )
 
     def extend(self, *, extensions: list[ExtensionModel]) -> None:
-        """Let the steps' scripts name the extension actions a crosswalk declares, and no others.
+        """Let the scripts name the extension actions a crosswalk declares, and no others.
 
         Parameters:
           extensions: The crosswalk's declarations; any type among them is the schemas' to read.
@@ -391,7 +392,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return [f for f in self.schema_destination.get.fields if f.uuid in self.uncrossed]
 
     def transform(self, *, df: pl.DataFrame, script: str | ActionScriptModel) -> pl.DataFrame:
-        """The table with one step run on it, each destination column under `DESTINATION` until the run ends.
+        """The table with one action run on it, each destination column under `DESTINATION` until the run ends.
 
         Parameters:
           df: The table.
@@ -403,76 +404,77 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         if isinstance(script, ActionScriptModel):
             script = script.script
         action = self.get_action(script=script)
-        step = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
-        df, step = self.unnested(df=df, step=self.namespaced(step=step))
-        return action.transform(df=df, step=step)
+        parsed = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
+        df, parsed = self.unnested(df=df, parsed=self.namespaced(parsed=parsed))
+        return action.transform(df=df, script=parsed)
 
     def unnested(
-        self, *, df: pl.DataFrame, step: SchemaStepModel | MorphStepModel | CategoryStepModel, place: str = ""
-    ) -> tuple[pl.DataFrame, SchemaStepModel | MorphStepModel | CategoryStepModel]:
-        """The table with each step nested in `step` run first, however deep, each into a column named by its place in
-        the tree (`__nested__3`, `__nested__3.1`); and the step, reading those columns where it nested the steps."""
-        if not isinstance(step, SchemaStepModel) or not step.source:
-            return df, step
+        self, *, df: pl.DataFrame, parsed: SchemaScriptModel | MorphScriptModel | CategoryScriptModel, place: str = ""
+    ) -> tuple[pl.DataFrame, SchemaScriptModel | MorphScriptModel | CategoryScriptModel]:
+        """The table with each script nested in `parsed` run first, however deep, each into a column named by its place
+        in the tree (`__nested__3`, `__nested__3.1`); and the script, reading those columns where it nested the
+        others."""
+        if not isinstance(parsed, SchemaScriptModel) or not parsed.source:
+            return df, parsed
         source = []
-        for i, term in enumerate(step.source):
-            if isinstance(term, SchemaStepModel):
+        for i, term in enumerate(parsed.source):
+            if isinstance(term, SchemaScriptModel):
                 here = f"{place}.{i}" if place else str(i)
-                df, nested = self.unnested(df=df, step=term, place=here)
+                df, nested = self.unnested(df=df, parsed=term, place=here)
                 column = FieldModel(name=f"{self.NESTED}{here}", type=FieldType.ANY.value)
                 action = self.parser.get_action_class(actn=nested.action)()
-                df = action.transform(df=df, step=nested.model_copy(update={"destination": column}))
+                df = action.transform(df=df, script=nested.model_copy(update={"destination": column}))
                 term = column
             source.append(term)
-        return df, step.model_copy(update={"source": source})
+        return df, parsed.model_copy(update={"source": source})
 
-    def namespaced(self, *, step: SchemaStepModel | MorphStepModel | CategoryStepModel):
-        """The step with each field of the destination schema, alone, under `DESTINATION`, so it names a column of its
-        own: one the step writes, or one an earlier step wrote; a nested step's terms too."""
+    def namespaced(self, *, parsed: SchemaScriptModel | MorphScriptModel | CategoryScriptModel):
+        """The script with each field of the destination schema, alone, under `DESTINATION`, so it names a column of its
+        own: one it writes, or one an earlier action wrote; a nested script's terms too."""
         source = {field.uuid for field in self.schema_source.fields.get_all()}
         destination = {field.uuid for field in self.schema_destination.fields.get_all()} - source
 
         def named(term):
             if isinstance(term, list):
                 return [named(t) for t in term]
-            if isinstance(term, SchemaStepModel):
+            if isinstance(term, SchemaScriptModel):
                 return term.model_copy(update={"source": named(term.source)})
             if getattr(term, "uuid", None) in destination:
                 return self.destined(term)
             return term
 
-        written = step.destination
+        written = parsed.destination
         if written is not None:
             written = (
                 [self.destined(field) for field in written] if isinstance(written, list) else self.destined(written)
             )
-        return step.model_copy(update={"destination": written, "source": named(step.source)})
+        return parsed.model_copy(update={"destination": written, "source": named(parsed.source)})
 
     def destined(self, field: FieldModel) -> FieldModel:
-        """A field a step writes, under `DESTINATION`."""
+        """A field an action writes, under `DESTINATION`."""
         return field.model_copy(update={"name": f"{self.DESTINATION}{field.name}"})
 
     def rows(self) -> dict[int, list[int]]:
-        """The rows each step names, a morph's or a pivot's header rows, by the step's place among the steps, from
-        0; a step naming none is left out."""
+        """The rows each action names, a morph's or a pivot's header rows, by the action's place among the actions, from
+        0; an action naming none is left out."""
         found = {}
         for place, script in enumerate(self.get_all()):
-            step = self.parse(script=script)
-            if isinstance(step, (MorphStepModel, CategoryStepModel)) and step.rows:
-                found[place] = step.rows
+            parsed = self.parse(script=script)
+            if isinstance(parsed, (MorphScriptModel, CategoryScriptModel)) and parsed.rows:
+                found[place] = parsed.rows
         return found
 
     def named(self) -> set[str]:
-        """The name of every action the steps run, in capitals, a nested step's included."""
+        """The name of every action the crosswalk performs, in capitals, a nested script's included."""
         found = set()
 
         def walk(term) -> None:
             if isinstance(term, list):
                 for t in term:
                     walk(t)
-            elif isinstance(term, (SchemaStepModel, MorphStepModel, CategoryStepModel)):
+            elif isinstance(term, (SchemaScriptModel, MorphScriptModel, CategoryScriptModel)):
                 found.add(term.action.name.upper())
-                if isinstance(term, SchemaStepModel) and term.source:
+                if isinstance(term, SchemaScriptModel) and term.source:
                     walk(term.source)
 
         for script in self.get_all():
@@ -480,58 +482,58 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def flatten(self, terms) -> list:
-        """A step's source terms, however deep an action nested them."""
+        """A script's source terms, however deeply nested."""
         if not terms:
             return []
-        if isinstance(terms, SchemaStepModel):
+        if isinstance(terms, SchemaScriptModel):
             return self.flatten(terms.source)
         if isinstance(terms, (list, tuple)):
             return [found for term in terms for found in self.flatten(term)]
         return [terms]
 
     def melted(self) -> dict[int, dict[str, str]]:
-        """The fields each step reads after an earlier step melted them into rows, each with the action that melted
-        it, by the reading step's place among the steps, from 0; a step reading none is left out."""
+        """The fields each action reads after an earlier action melted them into rows, each with the action that melted
+        it, by the reading action's place among the actions, from 0; an action reading none is left out."""
         gone, found = {}, {}
         for place, script in enumerate(self.get_all()):
-            step = self.parse(script=script)
-            action = self.parser.get_action_class(actn=step.action)
-            names = [term.name for term in self.flatten(step.source) if isinstance(term, FieldModel)]
+            parsed = self.parse(script=script)
+            action = self.parser.get_action_class(actn=parsed.action)
+            names = [term.name for term in self.flatten(parsed.source) if isinstance(term, FieldModel)]
             if read := {name: gone[name] for name in names if name in gone}:
                 found[place] = read
             if action.melts:
-                gone |= {name: step.action.name for name in names}
+                gone |= {name: parsed.action.name for name in names}
         return found
 
     def unbuilt(self) -> dict[int, list[str]]:
-        """The fields of the destination schema, alone, that each step reads and no earlier step built, by the reading
-        step's place among the steps, from 0; a step reading none is left out."""
+        """The fields of the destination schema, alone, that each action reads and no earlier action built, by the
+        reading action's place among the actions, from 0; an action reading none is left out."""
         source = {field.uuid for field in self.schema_source.fields.get_all()}
         waiting = {field.uuid for field in self.schema_destination.fields.get_all()} - source
         found = {}
         for place, script in enumerate(self.get_all()):
-            step = self.parse(script=script)
-            read = [term for term in self.flatten(step.source) if isinstance(term, FieldModel)]
+            parsed = self.parse(script=script)
+            read = [term for term in self.flatten(parsed.source) if isinstance(term, FieldModel)]
             if names := list(dict.fromkeys(term.name for term in read if term.uuid in waiting)):
                 found[place] = names
-            waiting -= {field.uuid for field in self.flatten(step.destination) if isinstance(field, FieldModel)}
+            waiting -= {field.uuid for field in self.flatten(parsed.destination) if isinstance(field, FieldModel)}
         return found
 
     def transform_all(
         self, *, df: pl.DataFrame, each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None
     ) -> pl.DataFrame:
-        """The table with every step run on it in order, each destination column under `DESTINATION`.
+        """The table with every action run on it in order, each destination column under `DESTINATION`.
 
         Parameters:
           df: The table.
-          each: Called after each step with its place, from 0, its script, and the table it left.
+          each: Called after each action with its place, from 0, its script, and the table it left.
 
         Returns:
           The table.
         """
         for place, script in enumerate(self.get_all()):
-            for step in self.expand(script=script):
-                df = self.transform(df=df, script=step)
+            for each_script in self.expand(script=script):
+                df = self.transform(df=df, script=each_script)
             if each:
                 each(place, script, df)
         return df
@@ -539,7 +541,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
     def set_schema(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None
     ) -> None:
-        """Set the schemas the steps map between, every destination field unmapped until a step builds it.
+        """Set the schemas the actions map between, every destination field unmapped until an action builds it.
 
         Parameters:
           schema_source: The source [SchemaDefinition](schema.md).
@@ -599,7 +601,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return parser
 
     def reconcile_crosswalk(self, *, fields: FieldModel | list[FieldModel] | None) -> None:
-        """Mark the destination fields a step builds as mapped."""
+        """Mark the destination fields an action builds as mapped."""
         if fields is None:
             return
         if not isinstance(fields, list):
@@ -610,8 +612,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.uncrossed = self.uncrossed - {target.uuid}
 
     def recount(self) -> None:
-        """Count again, from every step, the destination fields none builds, as a removal or change needs: a field
-        two steps build stays mapped while either remains."""
+        """Count again, from every action, the destination fields none builds, as a removal or change needs: a field
+        two actions build stays mapped while either remains."""
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}
-        for step in self.multi:
-            self.reconcile_crosswalk(fields=self.parse(script=step).destination)
+        for action in self.multi:
+            self.reconcile_crosswalk(fields=self.parse(script=action).destination)

@@ -8,7 +8,7 @@ from whyqd.parsers.script import ScriptParser
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import CategoryActionModel, CategoryStepModel, CategoryTermsModel, FieldModel
+    from whyqd.models import CategoryActionModel, CategoryScriptModel, CategoryTermsModel, FieldModel
 
 
 class BaseCategoryAction(BaseAction):
@@ -90,7 +90,7 @@ class BaseCategoryAction(BaseAction):
         """Whether a field declares a type other than text, so its cells are read as that type."""
         return bool(field.dtype) and field.dtype != FieldType.STRING.value
 
-    def transform(self, *, df: pl.DataFrame, step: CategoryStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: CategoryScriptModel) -> pl.DataFrame:
         """The table with the destination's term set wherever the source holds an assigned term, or, where the one
         assigned term is a boolean, wherever the source holds a value or not; elsewhere the destination's default, or
         what the column already held. A destination of type `list` gains the term, or nothing, in each row's list. A
@@ -98,7 +98,7 @@ class BaseCategoryAction(BaseAction):
 
         Parameters:
           df: The table.
-          step: The action's script as parsed.
+          script: The action's script as parsed.
 
         Returns:
           The table, the destination written.
@@ -107,7 +107,7 @@ class BaseCategoryAction(BaseAction):
 
         from whyqd.parsers.termlist import TermListParser
 
-        destination, source, category, assigned = step.destination, step.source, step.category, step.assigned
+        destination, source, category, assigned = script.destination, script.source, script.category, script.assigned
         written = TermListParser().written
         listed = destination.dtype == FieldType.LIST.value
         held = destination.name in df.columns

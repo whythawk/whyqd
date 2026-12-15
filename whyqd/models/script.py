@@ -12,15 +12,15 @@ from whyqd.models.fields import FieldModel
 from whyqd.models.modifier import ModifierModel
 
 
-class SchemaStepModel(BaseModel):
+class SchemaScriptModel(BaseModel):
     """A schema action's script as parsed: the fields it writes, and the modifiers and fields it reads, a term
-    holding a nested script as a step of its own.
+    holding a nested script as an action of its own.
 
     Examples:
       ```python
-      step = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
-      step.action.name  # "RENAME"
-      step.destination.name  # "name"
+      parsed = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
+      parsed.action.name  # "RENAME"
+      parsed.destination.name  # "name"
       ```
     """
 
@@ -28,7 +28,7 @@ class SchemaStepModel(BaseModel):
     destination: Optional[Union[FieldModel, list[FieldModel]]] = Field(
         None, description="The field it writes, or the fields where the action writes several."
     )
-    source: Optional[list[Union[ModifierModel, FieldModel, SchemaStepModel]]] = Field(
+    source: Optional[list[Union[ModifierModel, FieldModel, SchemaScriptModel]]] = Field(
         None, description="The modifiers and fields it reads, in the order written."
     )
     value: Optional[Union[StrictBool, str]] = Field(
@@ -36,7 +36,7 @@ class SchemaStepModel(BaseModel):
     )
 
 
-class MorphStepModel(BaseModel):
+class MorphScriptModel(BaseModel):
     """A morph's script as parsed: the fields it reads and writes, the rows it names, and the parameters before its
     lists."""
 
@@ -60,7 +60,7 @@ class CategoryTermsModel(BaseModel):
     )
 
 
-class CategoryStepModel(BaseModel):
+class CategoryScriptModel(BaseModel):
     """A category action's script as parsed: the field it writes and that field's term, and the field it reads with
     the terms or rows assigned."""
 

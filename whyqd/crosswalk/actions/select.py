@@ -7,7 +7,7 @@ from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import SchemaStepModel
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
@@ -26,12 +26,12 @@ class Action(BaseSchemaAction):
         self.description = "Fill a destination field from a list of source fields, the last holding a value winning."
         self.structure = [FieldModel]
 
-    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
         import polars as pl
 
-        destination = step.destination.name
+        destination = script.destination.name
         # The last source holding a value wins, then the earlier ones, then what the destination already held
-        ranked = [pl.col(field.name) for field in reversed(step.source)]
+        ranked = [pl.col(field.name) for field in reversed(script.source)]
         if destination in df.columns:
             ranked.append(pl.col(destination))
         return df.with_columns(pl.coalesce(ranked).alias(destination))

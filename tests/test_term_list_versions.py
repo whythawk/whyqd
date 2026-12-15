@@ -36,7 +36,7 @@ def data_source():
     return definition.get
 
 
-def crosswalk(edam_list, steps: list[str], so=None, **defaults) -> qd.CrosswalkDefinition:
+def crosswalk(edam_list, actions: list[str], so=None, **defaults) -> qd.CrosswalkDefinition:
     """The example's crosswalk onto fields citing one EDAM version, and SO where given; `defaults` by field."""
     cited = edam_list.cite().model_dump(exclude_none=True)
     fields = [{"name": "track", "type": "string"}]
@@ -59,11 +59,11 @@ def crosswalk(edam_list, steps: list[str], so=None, **defaults) -> qd.CrosswalkD
         schema_source=source,
         schema_destination=qd.SchemaDefinition(source={"name": "tracks", "fields": fields}, term_lists=lists),
     )
-    built.actions.add_multi(terms=["RENAME > 'track' < ['track']", *steps])
+    built.actions.add_multi(terms=["RENAME > 'track' < ['track']", *actions])
     return built
 
 
-def step(field: str, term: str, label: str) -> str:
+def action(field: str, term: str, label: str) -> str:
     return f"CATEGORISE > '{field}'::'{term}' < '{SOURCE_FIELDS.get(field, 'feature')}'::['{label}']"
 
 
@@ -93,51 +93,51 @@ class TestChanges:
 
 
 class TestMoving:
-    def test_a_step_naming_a_relabelled_term_by_label(self, edam):
+    def test_an_action_naming_a_relabelled_term_by_label(self, edam):
         built = crosswalk(
             edam["1.24"],
-            [step("experiment_technique", "Phylogenetic tree construction", "phylogenetic tree construction")],
+            [action("experiment_technique", "Phylogenetic tree construction", "phylogenetic tree construction")],
         )
         report = built.diagnose(moving_to={EDAM.rstrip("/"): edam["1.25"]}, propose=True)
         (fault,) = by_code(report, "term-relabelled")
-        assert (fault.kind, fault.step, fault.field) == ("fault", 1, "experiment_technique")
+        assert (fault.kind, fault.action, fault.field) == ("fault", 1, "experiment_technique")
         (proposal,) = report.proposals
-        assert (proposal.setting, proposal.step, proposal.value) == ("term", 1, f"{EDAM}operation_0323")
+        assert (proposal.setting, proposal.action, proposal.value) == ("term", 1, f"{EDAM}operation_0323")
 
-    def test_a_step_naming_it_by_iri_untouched(self, edam):
+    def test_an_action_naming_it_by_iri_untouched(self, edam):
         built = crosswalk(
-            edam["1.24"], [step("experiment_technique", f"{EDAM}operation_0323", "phylogenetic tree construction")]
+            edam["1.24"], [action("experiment_technique", f"{EDAM}operation_0323", "phylogenetic tree construction")]
         )
         assert built.diagnose(moving_to={EDAM.rstrip("/"): edam["1.25"]}).findings == []
 
     def test_each_retired_term_warned_its_one_replacement_proposed(self, edam):
-        steps = [
-            step("track_file_format", f"{EDAM}format_3700", "tabix index"),
-            step("study_topic", f"{EDAM}topic_3361", "lab techniques"),
-            step("study_topic", f"{EDAM}topic_3263", "data security"),
+        actions = [
+            action("track_file_format", f"{EDAM}format_3700", "tabix index"),
+            action("study_topic", f"{EDAM}topic_3361", "lab techniques"),
+            action("study_topic", f"{EDAM}topic_3263", "data security"),
         ]
-        report = crosswalk(edam["1.25"], steps).diagnose(moving_to={EDAM.rstrip("/"): edam["live"]}, propose=True)
+        report = crosswalk(edam["1.25"], actions).diagnose(moving_to={EDAM.rstrip("/"): edam["live"]}, propose=True)
         warned = by_code(report, "term-deprecated")
-        assert [(f.kind, f.step) for f in warned] == [("warning", 1), ("warning", 2), ("warning", 3)]
-        assert {(p.step, p.value) for p in report.proposals} == {(1, f"{EDAM}format_3616"), (2, f"{EDAM}topic_3077")}
+        assert [(f.kind, f.action) for f in warned] == [("warning", 1), ("warning", 2), ("warning", 3)]
+        assert {(p.action, p.value) for p in report.proposals} == {(1, f"{EDAM}format_3616"), (2, f"{EDAM}topic_3077")}
         assert f"`{EDAM}topic_4044` and `{EDAM}topic_4045` to consider" in warned[2].message
 
     def test_a_removed_term_a_fault(self, edam):
         later = edam["1.25"].get.model_copy(deep=True)
         later.terms = [t for t in later.terms if t.iri != f"{EDAM}format_1975"]
-        built = crosswalk(edam["1.25"], [step("track_file_format", "GFF3", "GFF3")])
+        built = crosswalk(edam["1.25"], [action("track_file_format", "GFF3", "GFF3")])
         (fault,) = by_code(built.diagnose(moving_to={EDAM.rstrip("/"): later}), "term-removed")
-        assert (fault.kind, fault.step) == ("fault", 1)
+        assert (fault.kind, fault.action) == ("fault", 1)
 
     def test_a_default_read_in_the_version_moved_to(self, edam):
         built = crosswalk(edam["1.24"], [], experiment_technique="Phylogenetic tree construction")
         (fault,) = by_code(built.diagnose(moving_to={EDAM.rstrip("/"): edam["1.25"]}), "term-relabelled")
-        assert fault.step is None and "default of field `experiment_technique`" in fault.message
+        assert fault.action is None and "default of field `experiment_technique`" in fault.message
 
     def test_nothing_rewritten(self, edam):
         built = crosswalk(
             edam["1.24"],
-            [step("experiment_technique", "Phylogenetic tree construction", "phylogenetic tree construction")],
+            [action("experiment_technique", "Phylogenetic tree construction", "phylogenetic tree construction")],
         )
         before = built.get_json()
         built.diagnose(moving_to={EDAM.rstrip("/"): edam["1.25"]}, propose=True)
@@ -153,9 +153,9 @@ class TestMoving:
 
 class TestWithin:
     def test_a_term_retired_in_the_version_cited(self, edam, so):
-        built = crosswalk(edam["1.25"], [step("track_feature", f"{OBO}SO_0001203", "promoter (pol)")], so=so)
+        built = crosswalk(edam["1.25"], [action("track_feature", f"{OBO}SO_0001203", "promoter (pol)")], so=so)
         report = built.diagnose(propose=True)
         (warned,) = by_code(report, "term-deprecated")
         (change,) = KEY["changes"]["so-2026-08-07, within"]
-        assert warned.step == 1 and f"`{change['replacedBy'][0]}`" in warned.message
-        assert [(p.step, p.value) for p in report.proposals] == [(1, change["replacedBy"][0])]
+        assert warned.action == 1 and f"`{change['replacedBy'][0]}`" in warned.message
+        assert [(p.action, p.value) for p in report.proposals] == [(1, change["replacedBy"][0])]

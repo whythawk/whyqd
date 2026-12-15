@@ -7,7 +7,7 @@ from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import SchemaStepModel
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
@@ -44,30 +44,30 @@ class Action(BaseSchemaAction):
         return [ModifierModel(**{"name": "~", "title": "Spacer"})]
 
     def validate(self, *, destination: FieldModel, source: list) -> bool:
-        """Whether each source term is a field, a nested step, or a spacer, in any order and number, unlike the
+        """Whether each source term is a field, a nested script, or a spacer, in any order and number, unlike the
         structure's fixed groups that other actions read.
 
         Raises:
           ValueError: If a term is a list of terms, which a collation cannot hold.
         """
-        from whyqd.models import SchemaStepModel
+        from whyqd.models import SchemaScriptModel
 
         for term in source:
-            if not isinstance(term, (*self.structure, SchemaStepModel)):
+            if not isinstance(term, (*self.structure, SchemaScriptModel)):
                 raise ValueError(
-                    "`COLLATE` finds a list where it takes a field, a nested step, or `~`. Write each term on its "
-                    "own. [whyqd:step-structure]"
+                    "`COLLATE` finds a list where it takes a field, a nested script, or `~`. Write each term on its "
+                    "own. [whyqd:action-structure]"
                 )
         return True
 
-    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
         """A list a row of each source's value in order, a spacer's as an empty item, a list source's items in place,
         after any the destination already holds. A list holds one type, so sources of several are collated as text."""
         import polars as pl
 
-        destination = step.destination.name
+        destination = script.destination.name
         names = [destination] if destination in df.columns else []
-        names += [term.name if isinstance(term, FieldModel) else None for term in step.source]
+        names += [term.name if isinstance(term, FieldModel) else None for term in script.source]
         terms = [pl.col(name) if name else pl.lit(None) for name in names]
         kinds = {self.item_type(df.schema[name]) for name in names if name} - {pl.Null}
         if len(kinds) > 1:

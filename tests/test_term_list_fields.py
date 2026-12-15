@@ -71,7 +71,7 @@ def crosswalk(lists: dict, scripts: list[str], **fields) -> qd.CrosswalkDefiniti
 
 
 def by_label(scripts_for: str, field: str, source: str) -> list[str]:
-    """A step for each source label, naming its term in the key by the form asked for."""
+    """An action for each source label, naming its term in the key by the form asked for."""
     named = {"label": lambda t: t.label, "code": lambda t: t.code, "iri": lambda t: t.iri}[scripts_for]
     return [
         f"CATEGORISE > '{field}'::'{named(term)}' < '{source}'::['{label}']"
@@ -134,7 +134,7 @@ class TestResolved:
 
 class TestCrosswalk:
     @pytest.mark.parametrize("form", ["label", "code", "iri"])
-    def test_steps_name_a_term_by_label_code_or_iri(self, lists, form):
+    def test_actions_name_a_term_by_label_code_or_iri(self, lists, form):
         built = crosswalk(lists, by_label(form, "track_feature", "feature"))
         assert built.validate()
 

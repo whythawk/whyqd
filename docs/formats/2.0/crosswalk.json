@@ -4,7 +4,7 @@
   "description": "A whyqd crosswalk as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "ActionScriptModel": {
-      "description": "One step of a crosswalk: its action script, why it holds, the correspondence a `CATEGORISE` step cites, and how\nto read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is\nchecked where the action is known, as the crosswalk parses the step (`CRUDAction.parse`).",
+      "description": "One action of a crosswalk: its script, why it holds, the correspondence a `CATEGORISE` action cites, and how\nto read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is\nchecked where the action is known, as the crosswalk parses the script (`CRUDAction.parse`).",
       "properties": {
         "uuid": {
           "description": "Unique identity for the Action. Automatically generated.",
@@ -27,7 +27,7 @@
             }
           ],
           "default": null,
-          "description": "Why the step holds, covering every mapping in it."
+          "description": "Why the action holds, covering every mapping in it."
         },
         "correspondence": {
           "anyOf": [
@@ -39,7 +39,7 @@
             }
           ],
           "default": null,
-          "description": "The versioned correspondence a `CATEGORISE` step cites for its mappings."
+          "description": "The versioned correspondence a `CATEGORISE` action cites for its mappings."
         },
         "policy": {
           "anyOf": [
@@ -57,7 +57,7 @@
             }
           ],
           "default": null,
-          "description": "How to read the text the step builds: one policy for `UNITE` and `NEW`, and for `SEPARATE` one per destination field it writes.",
+          "description": "How to read the text the action builds: one policy for `UNITE` and `NEW`, and for `SEPARATE` one per destination field it writes.",
           "title": "Policy"
         }
       },
@@ -817,7 +817,7 @@
       "type": "object"
     },
     "ReasonModel": {
-      "description": "Why a crosswalk step holds, in the terms of an SSSOM mapping's justification\n([SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nIt covers every mapping in its step.\n\nThe justification is a term from the\n[Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/), recording whether a\nperson or a tool made the judgement: `semapv:ManualMappingCuration` for a wrangler's own, `semapv:MappingReview`\nfor a check of someone else's.",
+      "description": "Why a crosswalk action holds, in the terms of an SSSOM mapping's justification\n([SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nIt covers every mapping the action makes.\n\nThe justification is a term from the\n[Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/), recording whether a\nperson or a tool made the judgement: `semapv:ManualMappingCuration` for a wrangler's own, `semapv:MappingReview`\nfor a check of someone else's.",
       "properties": {
         "justification": {
           "default": "semapv:ManualMappingCuration",
@@ -1478,7 +1478,7 @@
     },
     "extensions": {
       "default": [],
-      "description": "The extension actions the crosswalk's steps use.",
+      "description": "The extension actions the crosswalk uses.",
       "items": {
         "$ref": "#/$defs/ExtensionModel"
       },

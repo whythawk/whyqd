@@ -160,7 +160,7 @@ class DataSourceDefinition(BaseDefinition):
         return self.layouts
 
     def row_keys(self, *, rows: str, sheet: str | None = None) -> list[int]:
-        """The row keys of rows named as the file numbers them, for a crosswalk step such as `DELETE_ROWS`.
+        """The row keys of rows named as the file numbers them, for a crosswalk action such as `DELETE_ROWS`.
 
         Parameters:
           rows: Rows as a spreadsheet numbers and writes them, from 1, both ends of a range included: `1:15,145:181`.
@@ -180,7 +180,7 @@ class DataSourceDefinition(BaseDefinition):
         return self.reader.tables.address.keys(rows=rows, places=places, place=place)
 
     def column_names(self, *, letters: str, sheet: str | None = None) -> list[str]:
-        """The names of columns given by their letters, for a crosswalk step.
+        """The names of columns given by their letters, for a crosswalk action.
 
         Parameters:
           letters: Columns as a spreadsheet writes them, both ends of a range included: `E:BL`, or `A,C:F`.
@@ -211,7 +211,7 @@ class DataSourceDefinition(BaseDefinition):
 
         Parameters:
           rows: Rows as the file numbers them, from 1: `5:8,12`. Give this or `keys`.
-          keys: Rows as a crosswalk step numbers them, from 0 after the header: `3:6`.
+          keys: Rows as a crosswalk action numbers them, from 0 after the header: `3:6`.
           letters: The columns to show, by their letters: `A:D`. By default, every one.
           sheet: The sheet, where the data source is a workbook of several.
 
@@ -220,7 +220,7 @@ class DataSourceDefinition(BaseDefinition):
         """
         if (rows is None) == (keys is None):
             raise ValueError(
-                "Name the rows to show once: as the file numbers them, in `rows`, or as a step does, in `keys`. "
+                "Name the rows to show once: as the file numbers them, in `rows`, or as an action does, in `keys`. "
                 "[whyqd:rows-numbering]"
             )
         source = self.one(sheet=sheet)

@@ -12,7 +12,7 @@ class AddressParser:
     """A table's rows and columns as another application names them, and as whyqd does.
 
     A row has two numbers: where the file holds it, counted from 1 as a spreadsheet or a text editor counts, and its
-    row key, counted from 0 after the header, which a crosswalk step names. They differ by the header, the rows
+    row key, counted from 0 after the header, which a crosswalk action names. They differ by the header, the rows
     skipped, blank rows left out, and records over several rows, so one is found from the other by what was read, never
     by subtraction. A column has its letters, as a spreadsheet writes them, and its name.
 

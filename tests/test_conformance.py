@@ -672,7 +672,7 @@ class TestActions:
         run.process()
         assert run.data["z"].to_list() == ["y+x"]
         run = build(tmp_path, given, destination=fields, scripts=[joined, split])
-        with pytest.raises(ValueError, match=r"Step 0 .*`q` and `p` before.*\[whyqd:field-unbuilt\]"):
+        with pytest.raises(ValueError, match=r"Action 0 .*`q` and `p` before.*\[whyqd:field-unbuilt\]"):
             run.process()
 
     def test_a_column_read_before_its_pivot_runs(self, tmp_path):
@@ -903,8 +903,8 @@ class TestUsdate:
 
 
 def test_a_run_leaves_an_action_policy_as_written(tmp_path):
-    step = {"script": "NEW > 'a' < ['01/02/2024 3:30']", "policy": {"format": "dd/MM/yyyy h:mm"}}
-    run = build(tmp_path, [["x"], ["1"]], destination={"a": {"type": "datetime"}}, scripts=[step])
+    action = {"script": "NEW > 'a' < ['01/02/2024 3:30']", "policy": {"format": "dd/MM/yyyy h:mm"}}
+    run = build(tmp_path, [["x"], ["1"]], destination={"a": {"type": "datetime"}}, scripts=[action])
     run.process()
     assert str(run.data["a"][0]) == "2024-02-01 03:30:00"
     assert run.crosswalk.actions.get_all()[0].policy.format == "dd/MM/yyyy h:mm"

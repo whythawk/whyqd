@@ -20,7 +20,7 @@ SCHEMA = {
         {"name": "contact", "type": "string"},
     ],
 }
-STEPS = [
+ACTIONS = [
     "RENAME > 'reference' < ['Propref']",
     "RENAME > 'address' < ['Property Address']",
     "RENAME > 'value' < ['R/V']",
@@ -51,7 +51,7 @@ class TestTutorialDifficultFile:
         # 4. The crosswalk and transform
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(schema_source=schema_source, schema_destination=qd.SchemaDefinition(source=SCHEMA))
-        crosswalk.actions.add_multi(terms=STEPS)
+        crosswalk.actions.add_multi(terms=ACTIONS)
         transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
         transform.process()
         transform.save(path=DIRECTORY / "reliefs.parquet")

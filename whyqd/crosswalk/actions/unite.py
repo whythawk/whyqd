@@ -7,7 +7,7 @@ from whyqd.dtypes import MorphTerm, TextOutput
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import MorphStepModel
+    from whyqd.models import MorphScriptModel
 
 
 class Action(BaseMorphAction):
@@ -32,15 +32,15 @@ class Action(BaseMorphAction):
         self.description = "Join the text of source fields into one destination field, by a separator."
         self.structure = [MorphTerm.FIELDS]
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
         """Each row's values that are not empty, joined by `by` and their ends trimmed; empty text where every source
         is empty."""
         import polars as pl
 
-        by = self.BY if step.source_param is None else step.source_param
-        texts = [self.text(df[field.name]) for field in step.source]
+        by = self.BY if script.source_param is None else script.source_param
+        texts = [self.text(df[field.name]) for field in script.source]
         united = pl.select(pl.concat_str(texts, separator=by, ignore_nulls=True).str.strip_chars()).to_series()
-        return df.with_columns(united.alias(step.destination[0].name))
+        return df.with_columns(united.alias(script.destination[0].name))
 
     def text(self, values: pl.Series) -> pl.Series:
         """A source as text: as it is where it holds text, else each value as a destination list holds it."""

@@ -18,7 +18,7 @@ class ActionEntryModel(BaseModel):
     )
     modifiers: list[ModifierModel] = Field([], description="The modifiers a source term may carry, such as `+`.")
     reads_as: FieldType | None = Field(None, description="The type it reads each source as, whatever it declares.")
-    melts: bool = Field(False, description="Its sources become rows, so no later step can read them as columns.")
+    melts: bool = Field(False, description="Its sources become rows, so no later action can read them as columns.")
     templates: list[str] = Field(..., description="Its script's forms, each term named for what it holds.")
     examples: list[str] = Field(..., description="Scripts it parses, as a wrangler would write them.")
     model_config = ConfigDict(use_enum_values=True)

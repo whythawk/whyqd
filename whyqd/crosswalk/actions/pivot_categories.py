@@ -7,7 +7,7 @@ from whyqd.models import CategoryTermsModel
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import CategoryStepModel
+    from whyqd.models import CategoryScriptModel
 
 
 class Action(BaseCategoryAction):
@@ -81,7 +81,7 @@ class Action(BaseCategoryAction):
             raise ValueError(f"`{self.name}` names no destination. Write one after `>`. [whyqd:script-form]")
         return CategoryTermsModel(action=root[0], destination=root[1], source=source_terms[0], source_category=rows)
 
-    def transform(self, *, df: pl.DataFrame, step: CategoryStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: CategoryScriptModel) -> pl.DataFrame:
         """Each header row's source value written into the destination of every row after it, up to the next header
         row named, or to the end; the header rows removed. Rows are named by their row key, so after `PIVOT_LONGER`
         a header row names every row it became.
@@ -94,14 +94,14 @@ class Action(BaseCategoryAction):
         from whyqd.sources.row_key import RowKeyParser
 
         key = pl.col(RowKeyParser.ROW)
-        destination, source, rows = step.destination, step.source, step.rows
+        destination, source, rows = script.destination, script.source, script.rows
         filled = pl.lit(None, dtype=df[source.name].dtype)
         for i, row in enumerate(rows):
             cells = df.filter(key == row)[source.name]
             if cells.is_empty():
                 raise ValueError(
-                    f"`PIVOT_CATEGORIES` names row key {row} as a header, but an earlier step removed it. Name a row the "
-                    "steps before it keep. [whyqd:pivot-header-missing]"
+                    f"`PIVOT_CATEGORIES` names row key {row} as a header, but an earlier action removed it. Name a row the "
+                    "actions before it keep. [whyqd:pivot-header-missing]"
                 )
             if cells[0] is None:
                 raise ValueError(

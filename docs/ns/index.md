@@ -32,7 +32,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="consider"></a>`whyqd:consider` | Property | The terms to consider instead of a retired one, where none replaces it, by IRI or code. |
 | <a id="constraints"></a>`whyqd:constraints` | Property | A set of optional constraints to define the field. |
 | <a id="content"></a>`whyqd:content` | Property | What was hashed. |
-| <a id="correspondence"></a>`whyqd:correspondence` | Property | The versioned correspondence a `CATEGORISE` step cites for its mappings. |
+| <a id="correspondence"></a>`whyqd:correspondence` | Property | The versioned correspondence a `CATEGORISE` action cites for its mappings. |
 | <a id="crosswalk"></a>`whyqd:crosswalk` | Property | A method defining the source schema to destination schema crosswalk to be applied to tabular source data. |
 | <a id="currencyMarks"></a>`whyqd:currencyMarks` | Property | Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses. |
 | <a id="data"></a>`whyqd:data` | Property | What the extension ran with apart from its code, such as its model's checksum, as it reports it; none where it has none. |
@@ -61,7 +61,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="preserve"></a>`whyqd:preserve` | Property | List of columns where variable type guessing must be prevented and the original data preserved. Critical for foreign key references with weird formats, like integers with leading `0`. |
 | <a id="profile"></a>`whyqd:profile` | Property | What the column holds, as read, in counts. |
 | <a id="quarter"></a>`whyqd:quarter` | Datatype | Any quarter, as quarter end frequency, formatted as YYYY-MM. |
-| <a id="reason"></a>`whyqd:reason` | Property | Why the step holds, covering every mapping in it. |
+| <a id="reason"></a>`whyqd:reason` | Property | Why the action holds, covering every mapping in it. |
 | <a id="reference"></a>`whyqd:reference` | Property | The versioned source the mapping relies on. |
 | <a id="rowsPerRecord"></a>`whyqd:rowsPerRecord` | Property | The fields in each row of one record, header included, where a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent where a record is one row. |
 | <a id="rules"></a>`whyqd:rules` | Property | whyqd's own reading rules, beyond `base` and `format`. |
@@ -99,7 +99,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | Action | Name | What it does |
 |---|---|---|
 | <a id="CALCULATE"></a>`whyqd:CALCULATE` | Calculate | Add and subtract the values of source fields, each read as a number, into a destination field; empty where every source is. |
-| <a id="CATEGORISE"></a>`whyqd:CATEGORISE` | Categorise | Map terms of a source field to one term of a destination field; on a list field, each step fills the list's next place. |
+| <a id="CATEGORISE"></a>`whyqd:CATEGORISE` | Categorise | Map terms of a source field to one term of a destination field; on a list field, each action fills the list's next place. |
 | <a id="COLLATE"></a>`whyqd:COLLATE` | Collate | Collate source fields, in order, into a list in a destination field, a missing value kept as an empty item. |
 | <a id="DEBLANK"></a>`whyqd:DEBLANK` | De-blank | Remove every blank row from a table. |
 | <a id="DEDUPE"></a>`whyqd:DEDUPE` | Deduplicate | Remove every duplicated row from a table, keeping the first of each. |

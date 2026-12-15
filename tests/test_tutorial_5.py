@@ -87,8 +87,8 @@ class TestTutorialFairtracks:
     def test_at_a_shell(self, outputs, shell):
         shell.put(SOURCE_DATA, "diatoms.xlsx")
         shell.put(SCHEMA_DESTINATION, "fairtracks.json")
-        for sheet, steps in CROSSWALK_SCRIPTS.items():
-            shell.write(f"{sheet}.txt", steps)
+        for sheet, actions in CROSSWALK_SCRIPTS.items():
+            shell.write(f"{sheet}.txt", actions)
             shell(f"""
 whyqd source derive diatoms.xlsx --sheet {sheet} --output {sheet}.data
 whyqd schema derive {sheet}.data

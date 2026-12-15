@@ -11,7 +11,7 @@ A schema that cites a list does not hold it. So from then on, **every command th
 - **Add `--cited FILE.termlist` to each command.** This always works, and the examples here use it.
 - **Hold a copy once**, as soon as the list is made: `whyqd termlist hold FILE.termlist`. This works only where the wrangler set the environment variable `WHYQD_HELD` to a folder before you started; `hold` is refused if not.
 
-`crosswalk steps` and `crosswalk actions` need no list, and take no `--cited`.
+`crosswalk show` and `crosswalk actions` need no list, and take no `--cited`.
 
 ## Taking a field's categories from a list
 
@@ -29,7 +29,7 @@ whyqd crosswalk new --source trees.schema --destination species-2025.json --outp
 
 A cell then holds its term's web address, which does not change when a name does. Where the wrangler wants the name instead, add `--term-value label` to `schema field`.
 
-A step names a term by its label, or by its address. This is `species.txt`:
+An action names a term by its label, or by its address. This is `species.txt`:
 
 ```
 RENAME > 'tree_id' < ['Tree No']
@@ -45,7 +45,7 @@ whyqd transform validate species-2025.transform --cited species-2025.termlist
 
 ## Moving to the next version
 
-1. **See what changed**, in the list, and then in the steps:
+1. **See what changed**, in the list, and then in the actions:
 
    ```
    whyqd termlist derive species-2026.ttl
@@ -53,16 +53,16 @@ whyqd transform validate species-2025.transform --cited species-2025.termlist
    whyqd crosswalk diagnose species.crosswalk --moving-to species-2026.termlist --propose --cited species-2025.termlist
    ```
 
-   `diagnose` names each step whose term was retired, removed, or renamed, and proposes the term to use in its place. Tell the wrangler of each.
+   `diagnose` names each action whose term was retired, removed, or renamed, and proposes the term to use in its place. Tell the wrangler of each.
 
-2. **Replace those steps**, while the crosswalk still cites the version before. Name the new term by its address, as `diagnose` proposes it, since the two versions may give it different names:
+2. **Replace those actions**, while the crosswalk still cites the version before. Name the new term by its address, as `diagnose` proposes it, since the two versions may give it different names:
 
    ```
    whyqd crosswalk remove species.crosswalk 1 --cited species-2025.termlist
    whyqd crosswalk add species.crosswalk "CATEGORISE > 'species'::'https://example.org/trees/t9' < 'Common name'::['Field maple']" --cited species-2025.termlist
    ```
 
-   A term the version before does not hold is refused here. Then take the step out, go on to 3, and add its replacement afterwards.
+   A term the version before does not hold is refused here. Then take the action out, go on to 3, and add its replacement afterwards.
 
 3. **Give the crosswalk the schema citing the new version**, and run it. From here, `--cited` names the new list alone:
 
@@ -77,4 +77,4 @@ The first output and its record stay as they were, and are still proved by the f
 
 ## Correspondences
 
-`CATEGORISE` steps, as above, map one source's labels onto terms. A correspondence saves that mapping, from a crosswalk that already holds it, for the next source with the same labels. `whyqd correspondence --help` gives its commands. A step that uses one cites it, so it is held, or given by `--cited`, as a term list is.
+`CATEGORISE` actions, as above, map one source's labels onto terms. A correspondence saves that mapping, from a crosswalk that already holds it, for the next source with the same labels. `whyqd correspondence --help` gives its commands. An action that uses one cites it, so it is held, or given by `--cited`, as a term list is.

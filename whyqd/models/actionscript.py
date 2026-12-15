@@ -10,19 +10,19 @@ from whyqd.models.reference import ReferenceModel
 
 
 class ActionScriptModel(BaseModel):
-    """One step of a crosswalk: its action script, why it holds, the correspondence a `CATEGORISE` step cites, and how
+    """One action of a crosswalk: its script, why it holds, the correspondence a `CATEGORISE` action cites, and how
     to read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is
-    checked where the action is known, as the crosswalk parses the step (`CRUDAction.parse`)."""
+    checked where the action is known, as the crosswalk parses the script (`CRUDAction.parse`)."""
 
     uuid: Identifier = Field(description="Unique identity for the Action. Automatically generated.")
     script: str = Field(..., description="An action script.")
-    reason: Optional[ReasonModel] = Field(None, description="Why the step holds, covering every mapping in it.")
+    reason: Optional[ReasonModel] = Field(None, description="Why the action holds, covering every mapping in it.")
     correspondence: Optional[ReferenceModel] = Field(
-        None, description="The versioned correspondence a `CATEGORISE` step cites for its mappings."
+        None, description="The versioned correspondence a `CATEGORISE` action cites for its mappings."
     )
     policy: Optional[Union[PolicyModel, dict[str, PolicyModel]]] = Field(
         None,
-        description="How to read the text the step builds: one policy for `UNITE` and `NEW`, and for `SEPARATE` one "
+        description="How to read the text the action builds: one policy for `UNITE` and `NEW`, and for `SEPARATE` one "
         "per destination field it writes.",
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
@@ -31,7 +31,7 @@ class ActionScriptModel(BaseModel):
     def correspondence_pinned(self) -> ActionScriptModel:
         if self.correspondence and self.correspondence.checksum is None:
             raise ValueError(
-                f"Step `{self.script}` cites correspondence `{self.correspondence.source}` without the checksum of the "
+                f"Action `{self.script}` cites correspondence `{self.correspondence.source}` without the checksum of the "
                 "copy it relies on. Cite the correspondence with its checksum. [whyqd:correspondence-unpinned]"
             )
         return self

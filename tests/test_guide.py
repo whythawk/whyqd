@@ -104,11 +104,11 @@ class TestExamples:
         # Following the guide shows nothing of the data
         assert not [cell for row in SURVEY[3:] for cell in row if cell and len(cell) > 3 and cell in told]
 
-    @pytest.mark.parametrize("topic", ["steps", "types", "termlists"])
+    @pytest.mark.parametrize("topic", ["actions", "types", "termlists"])
     def test_a_topic_goes_on_from_it(self, trees, topic):
         follow(trees, MAIN.read_text(encoding="utf-8"))
         follow(trees, (REFERENCES / f"{topic}.md").read_text(encoding="utf-8"))
-        if topic == "steps":
+        if topic == "actions":
             assert pl.read_parquet("girths.parquet")["girth"].to_list() == [1190, 1198, 1204.5, 820, 831, 845]
             works = pl.read_parquet("works.parquet")
             assert works["works"].to_list()[:2] == [["pruned", None], [None, "staked"]]
@@ -119,7 +119,7 @@ class TestExamples:
                 assert named[:2] == ["https://example.org/trees/t1", f"https://example.org/trees/{term}"]
 
     def test_every_action_has_its_use(self):
-        table = (REFERENCES / "steps.md").read_text(encoding="utf-8").partition("## A file of steps")[0]
+        table = (REFERENCES / "actions.md").read_text(encoding="utf-8").partition("## A file of actions")[0]
         assert all(f"`{action.name}" in table for action in CrosswalkDefinition.catalogue().actions)
 
     def test_every_code_is_one_whyqd_gives(self):

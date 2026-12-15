@@ -6,17 +6,17 @@ from typing import TYPE_CHECKING
 from whyqd.config.patterns import PythonPatterns
 from whyqd.dtypes import FindingKind, LabelGap, LabelMatch, LabelUnproposed
 from whyqd.models import (
-    CategoryStepModel,
+    CategoryScriptModel,
     ChecksumModel,
     CorrespondenceModel,
     FieldModel,
     FindingModel,
     MappingModel,
-    MorphStepModel,
+    MorphScriptModel,
     ReasonModel,
     ReferenceModel,
     RulesModel,
-    SchemaStepModel,
+    SchemaScriptModel,
 )
 from whyqd.parsers.cited import CitedParser
 from whyqd.parsers.format import FormatParser
@@ -27,8 +27,8 @@ if TYPE_CHECKING:
 
 
 class CorrespondenceParser(CitedParser):
-    """Find the correspondence a step cites, by the checksum it pins, as `CitedParser` finds any cited definition; and
-    derive one from a crosswalk's own steps.
+    """Find the correspondence an action cites, by the checksum it pins, as `CitedParser` finds any cited definition;
+    and derive one from a crosswalk's own actions.
 
     Examples:
       ```python
@@ -48,10 +48,10 @@ class CorrespondenceParser(CitedParser):
     def derive(
         self, *, crosswalk: CrosswalkDefinition, release: str, field: str | None = None
     ) -> tuple[CorrespondenceModel, list[FindingModel]]:
-        """A correspondence from a crosswalk's steps, with each step it leaves out as a fact: given a destination
-        `field` citing a term list, each source label its `CATEGORISE` steps assign to one of the list's terms; without
-        one, each source column a step maps to one destination field, as a `RENAME` does, or a `CATEGORISE` from its
-        source column. Each mapping keeps its step's reason, a wrangler's curation where it has none.
+        """A correspondence from a crosswalk's actions, with each action it leaves out as a fact: given a destination
+        `field` citing a term list, each source label its `CATEGORISE` actions assign to one of the list's terms;
+        without one, each source column an action maps to one destination field, as a `RENAME` does, or a `CATEGORISE`
+        from its source column. Each mapping keeps its action's reason, a wrangler's curation where it has none.
 
         Raises:
           ValueError: If `field` is not a destination field citing a term list.
@@ -68,10 +68,10 @@ class CorrespondenceParser(CitedParser):
         else:
             cited = self.schema(crosswalk=crosswalk)
         mappings, left = {}, []
-        for place, written, script in crosswalk.crud.steps():
-            step = crosswalk.crud.parse(script=script)
+        for place, written, script in crosswalk.crud.placed():
+            parsed = crosswalk.crud.parse(script=script)
             reason = written.reason or ReasonModel()
-            found, why = self.mapped(crosswalk=crosswalk, step=step, field=field)
+            found, why = self.mapped(crosswalk=crosswalk, parsed=parsed, field=field)
             for subject, target in found:
                 key = (subject, target)
                 mapping = self.mapping(subject=subject, target=target, field=field, schema=destination, reason=reason)
@@ -81,8 +81,8 @@ class CorrespondenceParser(CitedParser):
                     FindingModel(
                         code="correspondence-left-out",
                         kind=FindingKind.FACT,
-                        message=f"Step {place} of crosswalk `{crosswalk.get.name}` {why}, so derive leaves it out.",
-                        step=place,
+                        message=f"Action {place} of crosswalk `{crosswalk.get.name}` {why}, so derive leaves it out.",
+                        action=place,
                     )
                 )
         name = f"{crosswalk.get.name} {field or 'columns'}"
@@ -169,32 +169,32 @@ class CorrespondenceParser(CitedParser):
         self,
         *,
         crosswalk: CrosswalkDefinition,
-        step: SchemaStepModel | MorphStepModel | CategoryStepModel,
+        parsed: SchemaScriptModel | MorphScriptModel | CategoryScriptModel,
         field: str | None,
     ) -> tuple[list[tuple[str, str]], str | None]:
-        """A step's mappings as subject and object pairs, and, where it maps nothing derive can read, why: for a
+        """An action's mappings as subject and object pairs, and, where it maps nothing derive can read, why: for a
         `field`, its source labels to the term it assigns; without one, its source column to its destination field."""
-        if isinstance(step, CategoryStepModel):
-            if step.category is None or (field is not None and step.destination.name != field):
+        if isinstance(parsed, CategoryScriptModel):
+            if parsed.category is None or (field is not None and parsed.destination.name != field):
                 return [], None
             if field is None:
-                return [(step.source.name, step.destination.name)], None
-            assigned = step.assigned or []
+                return [(parsed.source.name, parsed.destination.name)], None
+            assigned = parsed.assigned or []
             if len(assigned) == 1 and isinstance(assigned[0].name, bool):
                 return [], "assigns by whether a value is present, not by a label"
-            term = step.category.iri or step.category.code
+            term = parsed.category.iri or parsed.category.code
             return [(str(label.name), term) for label in assigned], None
         if field is not None:
             return [], None
-        action = crosswalk.crud.parser.get_action_class(actn=step.action)
-        sources = [term for term in crosswalk.crud.flatten(step.source) if isinstance(term, FieldModel)]
-        destinations = step.destination if isinstance(step.destination, list) else [step.destination]
+        action = crosswalk.crud.parser.get_action_class(actn=parsed.action)
+        sources = [term for term in crosswalk.crud.flatten(parsed.source) if isinstance(term, FieldModel)]
+        destinations = parsed.destination if isinstance(parsed.destination, list) else [parsed.destination]
         if not sources or not any(destinations):
             return [], None
         if action.maps_directly and len(sources) == 1 and len(destinations) == 1:
             return [(sources[0].name, destinations[0].name)], None
         names = FindingModel.listed([f"`{s.name}`" for s in sources])
-        return [], f"`{step.action.name}` reads {names} together, not one column into one field"
+        return [], f"`{parsed.action.name}` reads {names} together, not one column into one field"
 
     def mapping(
         self, *, subject: str, target: str, field: str | None, schema: SchemaDefinition, reason: ReasonModel

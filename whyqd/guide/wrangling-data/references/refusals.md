@@ -5,7 +5,7 @@ A refused command changes nothing, and its message says what to do, ending with 
 | Exit code | Means |
 |---|---|
 | 0 | Done, though there may be something to check |
-| 1 | The data, a definition, or a step was refused |
+| 1 | The data, a definition, or an action was refused |
 | 2 | The command was written wrongly: read its `--help` |
 | 3 | Part of whyqd is not installed. Tell the wrangler which the message names; they install it |
 | 4 | A file is not the one recorded. Tell the wrangler: something changed after it was made |
@@ -41,4 +41,4 @@ The output is written, and conforms. Pass these on to the wrangler.
 | `integer-rounded` | A fraction was rounded to fit a whole number |
 | `time-dropped` | A date does not keep the time beside it |
 | `several-currencies` | The amounts are in more than one currency |
-| `term-deprecated` | A step uses a term its list has retired: `whyqd guide termlists` |
+| `term-deprecated` | An action uses a term its list has retired: `whyqd guide termlists` |

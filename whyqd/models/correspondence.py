@@ -90,8 +90,8 @@ class CorrespondenceModel(BaseModel):
     mapping set describes it, in whyqd's keys.
 
     `subject` is absent where the subject is a source's own labels; `object` names the list, or the schema, mapped onto.
-    `release` is the correspondence's version, which a step's `correspondence` names beside the checksum of the copy it
-    relies on. A licence, which SSSOM requires of a set, is held in `citation`.
+    `release` is the correspondence's version, which an action's `correspondence` names beside the checksum of the copy
+    it relies on. A licence, which SSSOM requires of a set, is held in `citation`.
     """
 
     # A wrangler's bookkeeping, left out of the checksum a citation pins, so two copies of one correspondence carry one

@@ -5,11 +5,11 @@ from whyqd.crosswalk.base import BaseCategoryAction
 
 
 class Action(BaseCategoryAction):
-    """Each destination term takes a step of its own.
+    """Each destination term takes an action of its own.
 
     - A row holding none of the source terms is left empty, unless the destination field declares a `default`.
-    - Where `destination_field` is a list, each step fills its next place, empty where no source term is found, so four
-      steps give every row a list of four.
+    - Where `destination_field` is a list, each action fills its next place, empty where no source term is found, so
+      four actions give every row a list of four.
     - If `destination_term` is a boolean, `True` or `False` without quotes, each source term found assigns that boolean.
     - If `source_term` is a boolean, any value in the source assigns `True`, and none `False`, conveying the
       `destination_term`; a boolean source term stands alone.
@@ -28,7 +28,7 @@ class Action(BaseCategoryAction):
         self.name = "CATEGORISE"
         self.title = "Categorise"
         self.description = (
-            "Map terms of a source field to one term of a destination field; on a list field, each step fills the "
+            "Map terms of a source field to one term of a destination field; on a list field, each action fills the "
             "list's next place."
         )
         self.structure = ["boolean", "unique"]

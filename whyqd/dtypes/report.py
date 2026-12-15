@@ -178,7 +178,7 @@ class ConformanceFinding(str, Enum):
             "converted on opening, the original gone.",
             SEVERAL_CURRENCIES: "A number field's amounts are in more than one currency, which read as one number.",
             UNREAD_REFUSAL: "A field's cells were refused, and no action reads the field, so the transform goes on.",
-            TERM_DEPRECATED: "A step assigns a term its field's list has retired, which the version cited still holds.",
+            TERM_DEPRECATED: "An action assigns a term its field's list has retired, which the version cited still holds.",
         }
     )
 
@@ -207,7 +207,7 @@ class SettingSource(str, Enum):
             DECLARED: "Declared by the wrangler.",
             DEFAULT: "Not declared, so its fixed default.",
             FILE: "Settled by what the file shows, by a rule that never depends on anything else: an encoding's "
-            "steps, for one.",
+            "actions, for one.",
         }
     )
 

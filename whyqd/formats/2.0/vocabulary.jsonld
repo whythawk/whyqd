@@ -172,7 +172,7 @@
         "correspondence"
       ],
       "rdfs:comment": [
-        "The versioned correspondence a `CATEGORISE` step cites for its mappings."
+        "The versioned correspondence a `CATEGORISE` action cites for its mappings."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -665,7 +665,7 @@
         "reason"
       ],
       "rdfs:comment": [
-        "Why the step holds, covering every mapping in it."
+        "Why the action holds, covering every mapping in it."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1293,7 +1293,7 @@
         "Categorise"
       ],
       "skos:definition": [
-        "Map terms of a source field to one term of a destination field; on a list field, each step fills the list's next place."
+        "Map terms of a source field to one term of a destination field; on a list field, each action fills the list's next place."
       ],
       "skos:inScheme": [
         {
