@@ -11,6 +11,7 @@ import click
 from whyqd.cli.citations import correspondence, termlist
 from whyqd.cli.crosswalks import crosswalk
 from whyqd.cli.description import describe
+from whyqd.cli.guidance import guide
 from whyqd.cli.schemas import schema
 from whyqd.cli.sources import source
 from whyqd.cli.terminal import Group
@@ -23,6 +24,8 @@ __all__ = ["whyqd"]
 @click.version_option(package_name="whyqd")
 def whyqd() -> None:
     """Move tabular data into a schema, deterministically and verifiably.
+
+    Read `whyqd guide` first: it walks through a whole task, and says which commands print cells of the data.
 
     The steps, in order: `source derive` reads a file and says what can be addressed in it; `schema derive` makes the
     schema of what it holds, whose fields `schema field` declares; `crosswalk new` joins it to a destination schema,
@@ -38,6 +41,6 @@ def whyqd() -> None:
     """
 
 
-for command in (source, schema, crosswalk, transform, termlist, correspondence, describe):
+for command in (guide, source, schema, crosswalk, transform, termlist, correspondence, describe):
     whyqd.add_command(command)
 del command
