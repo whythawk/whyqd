@@ -80,7 +80,7 @@ The examples follow one request:
    whyqd crosswalk new --source trees.schema --destination inventory.json --output trees.crosswalk
    ```
 
-5. **Write the actions in a file**, one a line, with your tool for writing files, not with the shell.
+5. **Write the actions in a file**, one a line, with your tool for writing files, not with the shell. If you have no such tool, add each action by its own command, as `whyqd crosswalk add --help` shows.
 
    Most actions in a crosswalk have a similar structure: `ACTION > destination_field < source_field`. The destination is on the left, and the source on the right.
 
@@ -125,7 +125,7 @@ The examples follow one request:
 | `run` reports | Meaning | What to do |
 |---|---|---|
 | An error | The source data do not conform to the destination schema. Nothing is written | Look up each code in `whyqd guide errors`, correct the definition, and run it again |
-| An output, with codes "to check" | The output conforms, but the source data have something the wrangler should know about | Look up each code in `whyqd guide errors`, and include it in your report. Do not run the `transform diagnose` it suggests, which prints cells |
+| An output, with warnings | The output conforms, but the source data have something the wrangler should know about | Look up each code in `whyqd guide errors`, and report it with its fields and how many cells it counts. Do not run the `transform diagnose` it suggests, which prints cells |
 | An output | The output conforms | Continue |
 
 Once there is an output, validate it in two ways:
@@ -139,7 +139,7 @@ Neither requires you to read the output.
 
 - What the output is, how many rows it has, and where you saved it.
 - What you left out, or could not do, and why.
-- Anything to check, by its code and field, without quoting a cell.
+- Any warning, by its code and fields, without quoting a cell.
 
 Where the wrangler has asked you to go ahead without stopping, do so, and tell them all of this at the end.
 
@@ -168,5 +168,5 @@ Each is printed by `whyqd guide TOPIC`, and is `references/TOPIC.md` beside this
 - [`actions`](references/actions.md): which action to use, and how to write rows, columns, lists, and categories
 - [`types`](references/types.md): specifying how dates, numbers, booleans, and missing values are written
 - [`termlists`](references/termlists.md): deriving categories from a published term list, and updating to its next version
-- [`errors`](references/errors.md): what each code means, whether the transform failed or has something to check, and what to do
+- [`errors`](references/errors.md): what each error's and warning's code means, and what to do
 - [`installing`](references/installing.md): installing this guide as a skill in a host

@@ -612,7 +612,7 @@ class TestTransform:
             "urban.data",
         )
         ran = run("transform", "run", "a.crosswalk", "urban.data", "--output", "a.parquet").stdout
-        assert "59 to check (stored-as-other-type)" in ran
+        assert "Warning: `stored-as-other-type` in 59 fields, " in ran and "`1962`, and 56 more." in ran
         found = run("transform", "diagnose", "a.crosswalk", "urban.data").stdout
         assert len(found.splitlines()) == 2 and "The same in 58 other fields" in found and "`2018`" in found
         assert len(told("transform", "diagnose", "a.crosswalk", "urban.data")["findings"]) == 59
@@ -668,7 +668,8 @@ class TestTransform:
         refused = told("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv", "--strict", code=1)
         assert refused["error"]["fields"][0]["codes"] == ["currency-read"]
         plain = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv")
-        assert "1 to check" in plain.stdout and not plain.stderr
+        assert "Warning: `currency-read` in 1 field, 1 cell: `n`." in plain.stdout and not plain.stderr
+        assert "£5" not in plain.stdout
 
     def test_a_preview_of_each_action(self, ready):
         found = told("transform", "preview", ready, "source.data", "--rows", 1)

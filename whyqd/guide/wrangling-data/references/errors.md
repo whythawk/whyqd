@@ -1,10 +1,10 @@
-# Errors, and things to check
+# Errors and warnings
 
 A command that fails changes nothing. Its message describes what to do, and ends with a code, as `[whyqd:category-unknown]`. `transform run` is the exception: it reports its errors only by their codes, which are listed here.
 
 | Exit code | Means |
 |---|---|
-| 0 | The command succeeded, though there may be something to check |
+| 0 | The command succeeded, though it may have warnings |
 | 1 | The data, a definition, or an action has an error |
 | 2 | The command is not written correctly. Read its `--help` |
 | 3 | Part of whyqd is not installed. Tell the wrangler which part, from the message, so that they can install it |
@@ -29,9 +29,9 @@ The message reports each field with an error, how many of its cells are invalid,
 
 If what the wrangler told you does not resolve the error, **do not look at the data, and do not guess**. Tell them the field, how many cells are invalid, and the first row, which they can find in the file, and ask how the values are written.
 
-## An output with something to check
+## An output with warnings
 
-The output is saved, and conforms to the destination schema. Include these in your report to the wrangler.
+The output is saved, and conforms to the destination schema. `transform run` prints each warning's code, how many fields and cells have it, and the first few fields. Include them in your report to the wrangler.
 
 | Code | Means |
 |---|---|

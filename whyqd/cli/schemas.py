@@ -151,7 +151,7 @@ def schema_show(file: Path, named: bool, references: References, as_json: bool) 
             ]
             for shown in fields
         ]
-        return terminal.table(["Field", "Type", "Required", "Categories", "Reads by"], rows)
+        return terminal.table(["Field", "Type", "Required", "Categories", "Policy"], rows)
 
     def call() -> list[Shown]:
         definition = SchemaDefinition(source=file, **references.lists())
@@ -374,6 +374,6 @@ def field_text(shown: Shown, *, named: bool) -> str:
         ("required", "yes" if limits and limits.required else None),
         ("term list", referenced),
         ("categories", categories or None),
-        ("reads by", policy_text(field) or None),
+        ("policy", policy_text(field) or None),
     ]
     return "\n".join([field.name, *(f"  {name}: {value}" for name, value in lines if value is not None)])
