@@ -13,6 +13,7 @@ from pydantic import TypeAdapter
 
 from whyqd.cli.citations import Held, Made, ShownCorrespondence, ShownList
 from whyqd.cli.crosswalks import Sound, Steps
+from whyqd.cli.guidance import Guide, Topic
 from whyqd.cli.schemas import Shown, Written
 from whyqd.cli.sources import Derived, Proved, Values
 from whyqd.cli.terminal import Exit, Refused, summary
@@ -22,6 +23,7 @@ from whyqd.parsers.format import FormatParser
 
 # What each command prints with `--json`, by its path
 OUTPUTS: dict[tuple[str, ...], Any] = {
+    ("guide",): Guide | Topic,
     ("source", "derive"): Derived,
     ("source", "show"): ShownModel,
     ("source", "values"): Values,
