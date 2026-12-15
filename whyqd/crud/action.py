@@ -141,8 +141,10 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         old_term = self.get(name=term.uuid.hex)
         if not old_term:
             raise ValueError(
-                f"No action `{term.uuid}` is in the crosswalk to update (`{term.script}`). Add it first. "
-                "[whyqd:term-missing]"
+                (
+                    f"Action `{term.script}` is not in the crosswalk (`{term.uuid}`), so it cannot be updated. Add it "
+                    "first. [whyqd:term-missing]"
+                )
             )
         self.parse(script=term)
         self.multi[:] = [term if action is old_term else action for action in self.multi]
@@ -229,16 +231,21 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         referenced = script.correspondence.source
         if destination.termList is None or model.object.checksum != destination.termList.checksum:
             raise ValueError(
-                f"Action `{script.script}` references correspondence `{referenced}`, which maps onto another list than the one field "
-                f"`{destination.name}` references. Reference one mapping onto that list. [whyqd:correspondence-mismatched]"
+                (
+                    f"Action `{script.script}` references correspondence `{referenced}`, which maps to a different term "
+                    f"list from the one field `{destination.name}` references. Reference a correspondence for that term "
+                    "list. [whyqd:correspondence-mismatched]"
+                )
             )
         source_terms = [str(c.name) for c in (source.constraints.category if source.constraints else None) or []]
         several = self.correspondence_parser.diagnose(model=model, source_terms=source_terms)[SourceTermFinding.SEVERAL]
         if several:
             names = FindingModel.listed([f"`{source_term}`" for source_term in several])
             raise ValueError(
-                f"Correspondence `{referenced}` maps {names} of field `{source.name}` each to several terms, which no run "
-                f"can apply. Keep one term for each. [whyqd:correspondence-several]"
+                (
+                    f"Correspondence `{referenced}` maps {names} of field `{source.name}` each to several terms, so no "
+                    "transform can use it. Remove all but one mapping for each. [whyqd:correspondence-several]"
+                )
             )
         terms = {}
         for mapping in model.mappings:
@@ -246,8 +253,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 terms.setdefault(mapping.target, []).append(mapping.subject)
         if not any(mapping.subject in source_terms for mapping in model.mappings):
             raise ValueError(
-                f"Correspondence `{referenced}` maps none of the source terms of field `{source.name}`, so action `{script.script}` "
-                "assigns nothing. Reference one mapping that field's terms. [whyqd:correspondence-mismatched]"
+                (
+                    f"Correspondence `{referenced}` maps none of the source terms of field `{source.name}`, so action `"
+                    f"{script.script}` assigns nothing. Reference a correspondence that maps that field's terms. "
+                    "[whyqd:correspondence-mismatched]"
+                )
             )
         q, action = self.parser.QUOTE, self.get_action(script=script.script).name
         return [
@@ -295,9 +305,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 FindingModel(
                     code=SourceTermFinding.UNMAPPED.value,
                     kind=FindingKind.ERROR,
-                    message=f"Action {place} reads {names} in field `{source.name}`, {cells} cells, which correspondence "
-                    f"`{script.correspondence.source}` does not map. Map each in the correspondence, and reference its new "
-                    "release.",
+                    message=(
+                        f"Field `{source.name}` has source terms that correspondence `{script.correspondence.source}` does "
+                        f"not map: {names}, in {cells} cell{'s' if cells != 1 else ''}. Map each term, and reference the correspondence's new version "
+                        f"in action {place}."
+                    ),
                     field=source.name,
                     count=cells,
                     action=place,
@@ -317,15 +329,19 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         masked, names = self.parser.masked(script=script, names=parser.names)
         if self.parser.PARAMETER in masked:
             raise ValueError(
-                f"Action `{script}` writes terms beside the correspondence it references, which holds its terms. Write it as "
-                "`CATEGORISE > 'destination' < 'source'`. [whyqd:correspondence-and-terms]"
+                (
+                    f"Action `{script}` contains terms as well as a reference to a correspondence, which already maps "
+                    "them. Write it as `CATEGORISE > 'destination' < 'source'`. [whyqd:correspondence-and-terms]"
+                )
             )
         root = self.parser.get_split_terms(script=masked, by=self.parser.SOURCE)
         head = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
         if len(root) != 2 or len(head) != 2:
             raise ValueError(
-                f"`{action.name}` referencing a correspondence names its destination and source. Write it as "
-                "`CATEGORISE > 'destination' < 'source'`. [whyqd:script-form]"
+                (
+                    f"`{action.name}` with a correspondence needs only a destination field and a source field. Write it "
+                    "as `CATEGORISE > 'destination' < 'source'`. [whyqd:script-form]"
+                )
             )
         literal = self.parser.get_literal
         destination = parser.get_category_field(
@@ -348,8 +364,10 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         if script.policy is not None:
             if action.outputs is TextOutput.NONE:
                 raise ValueError(
-                    f"`{action.name}` builds no text, so a format goes on the source field it reads. Move the "
-                    "`policy` there. [whyqd:policy-on-action]"
+                    (
+                        f"`{action.name}` produces no text, so it has no use for a `policy`. Move the `policy` to the source "
+                        "field it reads. [whyqd:policy-on-action]"
+                    )
                 )
             per_field = action.outputs is TextOutput.PER_FIELD
             if isinstance(script.policy, dict) != per_field:
@@ -359,8 +377,10 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                 )
         if script.correspondence and not action.references_correspondence:
             raise ValueError(
-                f"Action `{script.script}` references a correspondence, which only a `CATEGORISE` action maps by. Remove its "
-                "`correspondence`. [whyqd:correspondence-not-categorise]"
+                (
+                    f"Action `{script.script}` references a correspondence, which only `CATEGORISE` can use. Remove its "
+                    "`correspondence`. [whyqd:correspondence-not-categorise]"
+                )
             )
 
     def extend(self, *, extensions: list[ExtensionModel]) -> None:
@@ -560,8 +580,10 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             for field in schema.fields.get_all():
                 if prefix := next((p for p in (self.DESTINATION, self.NESTED) if field.name.startswith(p)), None):
                     raise ValueError(
-                        f"Field `{field.name}` of `{schema.get.name}` begins with `{prefix}`, which whyqd keeps for "
-                        "columns it builds. Rename the field. [whyqd:name-reserved]"
+                        (
+                            f"Field `{field.name}` of `{schema.get.name}` begins with `{prefix}`, which whyqd reserves for "
+                            "columns it creates. Rename the field. [whyqd:name-reserved]"
+                        )
                     )
         self.schema_source = schema_source
         self.schema_destination = schema_destination

@@ -100,11 +100,14 @@ class FormatParser:
         self.check(version=version)
         if kind not in self.KINDS:
             raise ValueError(
-                f"`{kind}` is not a kind of definition. Name one of {', '.join(self.KINDS)}. [whyqd:definition-kind]"
+                (
+                    f"`{kind}` is not a kind of definition. Specify one of {', '.join(self.KINDS)}. "
+                    "[whyqd:definition-kind]"
+                )
             )
         if kind not in self.kinds(version=version):
             raise ValueError(
-                f"A `{kind}` is new in 2.0, so 1.x has no JSON Schema for it. Name 2.0. {self.UNSUPPORTED_1X}"
+                f"A `{kind}` is new in 2.0, so 1.x has no JSON Schema for it. Specify 2.0. {self.UNSUPPORTED_1X}"
             )
         return json.loads((self.JSON_SCHEMAS / version / f"{kind}.json").read_text(encoding=settings.FILE_ENCODING))
 
@@ -136,8 +139,10 @@ class FormatParser:
     def check(self, *, version: str) -> None:
         if version not in settings.FORMAT_VERSIONS:
             raise ValueError(
-                f"Definition format `{version}` is not one this whyqd knows ({', '.join(settings.FORMAT_VERSIONS)}); "
-                "a newer one needs a newer whyqd. [whyqd:format-version]"
+                (
+                    f"Definition format `{version}` is not one this version of whyqd recognises ("
+                    f"{', '.join(settings.FORMAT_VERSIONS)}). A newer format needs a newer whyqd. [whyqd:format-version]"
+                )
             )
 
     def context_iri(self, *, version: str) -> str:
@@ -165,8 +170,10 @@ class FormatParser:
         if context is not None and (version == settings.FORMAT_1X or context != self.context_iri(version=version)):
             expected = "none" if version == settings.FORMAT_1X else f"`{self.context_iri(version=version)}`"
             raise ValueError(
-                f"The definition names the JSON-LD context `{context}`, where its format, {version}, names {expected}. "
-                f"Remove `{self.CONTEXT}`, or name whyqd's. [whyqd:context-foreign]"
+                (
+                    f"The definition specifies the JSON-LD context `{context}`, but its format, {version}, uses {expected}"
+                    f". Remove `{self.CONTEXT}`, or specify whyqd's. [whyqd:context-foreign]"
+                )
             )
         if version == settings.FORMAT_1X:
             return self.upgrade(source)
@@ -183,7 +190,7 @@ class FormatParser:
         if version == settings.FORMAT_1X:
             if kind := next((k for k in self.CURRENT_ONLY if isinstance(model, self.KINDS[k])), None):
                 raise ValueError(
-                    f"A `{kind}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.UNSUPPORTED_1X}"
+                    f"A `{kind}` is new in 2.0, so 1.x does not support it. Save in format 2.0. {self.UNSUPPORTED_1X}"
                 )
             return self.downgrade(written)
         return {self.KEY: version} | self.name_schemas(self.drop_empty_attributes(written))
@@ -238,13 +245,18 @@ class FormatParser:
         for key in self.NEW:
             if key in value:
                 raise ValueError(
-                    f"`{key}` on `{where}` is new in 2.0, so 1.x cannot hold it. Save in format 2.0. {self.UNSUPPORTED_1X}"
+                    (
+                        f"`{key}` on `{where}` is new in 2.0, so 1.x does not support it. Save in format 2.0. "
+                        f"{self.UNSUPPORTED_1X}"
+                    )
                 )
         for key in self.TEXTS:
             if isinstance(value.get(key), dict):
                 raise ValueError(
-                    f"`{key}` on `{where}` is in several languages, which 1.x cannot hold. Save in format 2.0. "
-                    f"{self.UNSUPPORTED_1X}"
+                    (
+                        f"`{key}` on `{where}` is in several languages, which 1.x does not support. Save in format 2.0. "
+                        f"{self.UNSUPPORTED_1X}"
+                    )
                 )
         if isinstance(value.get("updated"), str):
             value["updated"] = value["updated"].removesuffix(settings.UTC_DESIGNATOR)
@@ -260,8 +272,10 @@ class FormatParser:
             table = [c for c in value.pop("checksums") if c["content"] == ChecksumContent.TABLE_1X.value]
             if not table:
                 raise ValueError(
-                    f"`{value.get('path')}` has no `table-1x` checksum among its `checksums`, so 1.x cannot hold it. "
-                    f"Save in format 2.0. {self.UNSUPPORTED_1X}"
+                    (
+                        f"`{value.get('path')}` has no `table-1x` checksum among its `checksums`, so 1.x does not support it. "
+                        f"Save in format 2.0. {self.UNSUPPORTED_1X}"
+                    )
                 )
             value["checksum"] = table[0]["checksumValue"]
         return value
@@ -289,24 +303,33 @@ class FormatParser:
         categories = constraints.get("enum", []) + [d for d in [constraints.get("default")] if isinstance(d, dict)]
         if titled := next((c["name"] for c in categories if "title" in c), None):
             raise ValueError(
-                f"Category `{titled}` of field `{name}` has a `title`, which 1.x cannot hold. Save in format 2.0. "
-                f"{self.UNSUPPORTED_1X}"
+                (
+                    f"Category `{titled}` of field `{name}` has a `title`, which 1.x does not support. Save in format "
+                    f"2.0. {self.UNSUPPORTED_1X}"
+                )
             )
         if "currency" in field:
             raise ValueError(
-                f"Field `{name}` states its `currency`, which 1.x cannot hold. Save in format 2.0. {self.UNSUPPORTED_1X}"
+                (
+                    f"Field `{name}` has a `currency`, which 1.x does not support. Save in format 2.0. "
+                    f"{self.UNSUPPORTED_1X}"
+                )
             )
         if kind == FieldType.LIST.value:
             if field.pop("itemType", FieldType.STRING.value) != FieldType.STRING.value:
                 raise ValueError(
-                    f"Field `{name}` is a list of typed items, which 1.x cannot hold: its `array` holds text. Save in "
-                    f"format 2.0. {self.UNSUPPORTED_1X}"
+                    (
+                        f"Field `{name}` is a list of typed items, which 1.x does not support: its `array` contains text. "
+                        f"Save in format 2.0. {self.UNSUPPORTED_1X}"
+                    )
                 )
             field["type"] = FieldFamilies.ARRAY
         if kind == FieldType.TIME.value:
             raise ValueError(
-                f"Field `{name}` is a time of day, which 1.x cannot hold: its `time` is a length of time. Save in "
-                f"format 2.0. {self.UNSUPPORTED_1X}"
+                (
+                    f"Field `{name}` is a time of day, which 1.x does not support: its `time` is a length of time. Save "
+                    f"in format 2.0. {self.UNSUPPORTED_1X}"
+                )
             )
         if kind == FieldType.DURATION.value:
             field["type"] = FieldType.TIME.value
@@ -314,13 +337,17 @@ class FormatParser:
             return
         if kind != FieldType.STRING.value:
             raise ValueError(
-                f"Field `{name}` bounds the length of a `{kind}`, which 1.x cannot hold. Save in format 2.0. "
-                f"{self.UNSUPPORTED_1X}"
+                (
+                    f"Field `{name}` limits the length of a `{kind}`, which 1.x does not support. Save in format 2.0. "
+                    f"{self.UNSUPPORTED_1X}"
+                )
             )
         if any(k in constraints for k in self.LENGTHS):
             raise ValueError(
-                f"String field `{name}` bounds both its value and its length, which 1.x cannot hold. Save in format "
-                f"2.0. {self.UNSUPPORTED_1X}"
+                (
+                    f"String field `{name}` limits both its value and its length, which 1.x does not support. Save in "
+                    f"format 2.0. {self.UNSUPPORTED_1X}"
+                )
             )
         field["constraints"] = {self.VALUES.get(k, k): v for k, v in constraints.items()}
 

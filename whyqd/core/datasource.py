@@ -137,10 +137,12 @@ class DataSourceDefinition(BaseDefinition):
             return by_sheet[sheet]
         path = Path(models[0].path).name
         if None in by_sheet:
-            raise ValueError(f"`{path}` has no sheets. Leave `sheet` out. [whyqd:sheet-unknown]")
+            raise ValueError(f"`{path}` has no sheets. Remove `sheet`. [whyqd:sheet-unknown]")
         named = f"`{'`, `'.join(by_sheet)}`"
         if sheet is None:
-            raise ValueError(f"`{path}` has {len(models)} sheets: {named}. Name one as `sheet`. [whyqd:sheet-several]")
+            raise ValueError(
+                f"`{path}` has {len(models)} sheets: {named}. Specify one as `sheet`. [whyqd:sheet-several]"
+            )
         raise ValueError(f"`{path}` has no sheet `{sheet}`. Its sheets are {named}. [whyqd:sheet-unknown]")
 
     def structure(self) -> list[DataStructureModel]:
@@ -220,8 +222,10 @@ class DataSourceDefinition(BaseDefinition):
         """
         if (rows is None) == (index is None):
             raise ValueError(
-                "Name the rows to show once: as the file numbers them, in `rows`, or as an action does, in `index`. "
-                "[whyqd:rows-numbering]"
+                (
+                    "Specify the rows to show only once: by row number, in `rows`, or by row index, in `index`. "
+                    "[whyqd:rows-numbering]"
+                )
             )
         source = self.one(sheet=sheet)
         table, places, place = self.reader.placed_table(source=source)
@@ -344,7 +348,10 @@ class DataSourceDefinition(BaseDefinition):
         """
         if not self.model:
             raise ValueError(
-                "This data source is empty, so there is nothing to verify. Derive it first. [whyqd:definition-empty]"
+                (
+                    "This data source is empty, so there is nothing to validate. Derive it first. "
+                    "[whyqd:definition-empty]"
+                )
             )
         models = self.model if isinstance(self.model, list) else [self.model]
         for m in models:

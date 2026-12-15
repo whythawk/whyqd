@@ -65,8 +65,10 @@ class AddressParser:
         spans = [self.ends(part=part) for part in text.split(self.SEVERAL)]
         if any(not (first.isdecimal() and last.isdecimal()) or int(first) > int(last) for first, last in spans):
             raise ValueError(
-                f"`{text}` does not name rows. Write a row or a range, several joined by commas, as `5:8,12`. "
-                "[whyqd:rows-form]"
+                (
+                    f"`{text}` does not specify rows. Write a row or a range, several joined by commas, as `5:8,12`. "
+                    "[whyqd:rows-form]"
+                )
             )
         return [(int(first), int(last)) for first, last in spans]
 
@@ -104,8 +106,8 @@ class AddressParser:
         """
         spans = self.spans(text=index)
         if any(last >= height for _, last in spans):
-            holds = f"Its indexes are 0:{height - 1}" if height else "It holds no rows"
-            raise ValueError(f"`{index}` names a row index the table does not have. {holds}. [whyqd:rows-absent]")
+            holds = f"Its indexes are 0:{height - 1}" if height else "It has no rows"
+            raise ValueError(f"`{index}` specifies a row index the table does not have. {holds}. [whyqd:rows-absent]")
         return list(dict.fromkeys(key for first, last in spans for key in range(first, last + 1)))
 
     def absent(self, *, asked: tuple[int, int], places: pl.DataFrame, place: Place) -> str:
@@ -113,11 +115,11 @@ class AddressParser:
         first, last = asked
         named = f"{place} {first}" if first == last else f"{place}s {first}:{last}"
         if places.is_empty():
-            return f"The table has no {named}, as it holds no rows. [whyqd:rows-absent]"
+            return f"The table has no {named}, as it has no rows. [whyqd:rows-absent]"
         holds = f"{places[self.FIRST].min()}:{places[self.LAST].max()}"
         return (
-            f"The table does not hold all of {named}: it holds {place}s {holds}, after any header. Name rows within "
-            "them. [whyqd:rows-absent]"
+            f"The table does not contain all of {named}: it contains {place}s {holds}, after any header. Specify "
+            "rows within them. [whyqd:rows-absent]"
         )
 
     def columns(self, *, letters: str, names: list[str]) -> list[str]:
@@ -148,6 +150,6 @@ class AddressParser:
     def unlettered(self, *, letters: str) -> str:
         """The error for text that does not name columns by their letters."""
         return (
-            f"`{letters}` does not name columns. Write a column's letters or a range, several joined by commas, as "
-            "`A:C,F`. [whyqd:columns-form]"
+            f"`{letters}` does not specify columns. Write a column's letters or a range, several joined by "
+            "commas, as `A:C,F`. [whyqd:columns-form]"
         )

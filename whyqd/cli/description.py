@@ -90,7 +90,7 @@ class Description:
         return {
             "exit": self.EXITS,
             "commands": dict(within(self.root.command, ())),
-            "more": "`whyqd describe` with a command, such as `whyqd describe source derive`, gives its options and the "
+            "more": "`whyqd describe` with a command, such as `whyqd describe source derive`, describes its options and the "
             "JSON Schema of what it prints; with `--all`, every command's.",
         }
 
@@ -156,7 +156,7 @@ def describe(path: tuple[str, ...], definition: str | None, every: bool) -> None
     exit codes, and what it prints if it fails.
     """
     if sum(map(bool, (definition, path, every))) > 1:
-        raise click.UsageError("Name a command, or give one of `--definition` and `--all`.")
+        raise click.UsageError("Specify a command, or one of `--definition` and `--all`.")
     description = Description(click.get_current_context().find_root())
     if definition:
         found = FormatParser().json_schema(kind=definition)

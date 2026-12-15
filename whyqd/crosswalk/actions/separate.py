@@ -37,7 +37,9 @@ class Action(BaseMorphAction):
     def __init__(self):
         self.name = "SEPARATE"
         self.title = "Separate strings"
-        self.description = "Split the text of one source field at a separator, a part into each destination field."
+        self.description = (
+            "Separate the text of one source field at a separator, with one part in each destination field."
+        )
         self.structure = [MorphTerm.FIELDS]
 
     def validate(self, *, script: MorphScriptModel) -> bool:
@@ -51,12 +53,17 @@ class Action(BaseMorphAction):
         names = FindingModel.listed([f"`{field.name}`" for field in script.source or []], limit=None)
         if not script.source_param:
             raise ValueError(
-                f"`SEPARATE` of {names} gives no separator. Write one before its source, as `';'::['field']`. "
-                "[whyqd:action-structure]"
+                (
+                    f"`SEPARATE` of {names} has no separator. Write one before its source field, as `';'::['field']`. "
+                    "[whyqd:action-structure]"
+                )
             )
         if len(script.source or []) != 1:
             raise ValueError(
-                f"`SEPARATE` reads {names}, but splits one field. Name a single source. [whyqd:action-structure]"
+                (
+                    f"`SEPARATE` reads {names}, but separates only one field. Write a single source field. "
+                    "[whyqd:action-structure]"
+                )
             )
         return True
 
@@ -76,8 +83,10 @@ class Action(BaseMorphAction):
             return df
         if len(destination) != most:
             raise ValueError(
-                f"`SEPARATE` splits `{source[0].name}` into up to {most} parts by `{by}`, but names {len(destination)} "
-                "destinations. Name one for each part. [whyqd:separate-parts]"
+                (
+                    f"`SEPARATE` separates `{source[0].name}` into up to {most} parts by `{by}`, but has "
+                    f"{len(destination)} destination fields. Write one for each part. [whyqd:separate-parts]"
+                )
             )
         return df.with_columns(
             parts.list.get(i, null_on_oob=True).alias(field.name) for i, field in enumerate(destination)

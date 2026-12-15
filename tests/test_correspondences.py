@@ -91,7 +91,7 @@ class TestHeld:
 
     def test_no_folder_refused(self, monkeypatch):
         monkeypatch.setattr("whyqd.parsers.reference.settings.WHYQD_STORE", "")
-        with pytest.raises(ValueError, match=r"hold correspondence `lab_features_to_so`.*whyqd:reference-folder"):
+        with pytest.raises(ValueError, match=r"store correspondence `lab_features_to_so`.*whyqd:reference-folder"):
             qd.CorrespondenceDefinition(source=FEATURES).store()
 
     def test_given_found_first(self, tmp_path):
@@ -514,7 +514,9 @@ class TestCiting:
     def test_an_uncovered_label_halts(self, lists, tmp_path, monkeypatch):  # noqa: F811
         mappings = [m.model_dump() for m in features(lists).get.mappings if m.subjectLabel != "CDS"]
         built = citing(lists, features(lists, mappings), tmp_path, monkeypatch)
-        with pytest.raises(ValueError, match=r"Action 1 reads `CDS` in field `feature`, 1 cells.*whyqd:term-unmapped"):
+        with pytest.raises(
+            ValueError, match=r"Field `feature` has source terms .*: `CDS`, in 1 cell\..*whyqd:term-unmapped"
+        ):
             run(built)
 
     def test_no_term_found_writes_nothing(self, lists, tmp_path, monkeypatch):  # noqa: F811
@@ -567,7 +569,7 @@ class TestResolved:
         built = citing(lists, self.without_cds(lists), tmp_path, monkeypatch)
         (found,) = [f for f in built.diagnose(data_source=data_source()).findings if f.code == "term-unmapped"]
         assert (found.kind, found.action) == ("error", 1)
-        assert "Map each in the correspondence" in found.message
+        assert "Map each term" in found.message
 
     def test_mapped_cited_again_and_run(self, lists, tmp_path, monkeypatch):  # noqa: F811
         missing = self.without_cds(lists)

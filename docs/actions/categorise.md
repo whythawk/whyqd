@@ -1,11 +1,11 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `CATEGORISE`: Categorise
 
-Map terms of a source field to one term of a destination field; on a list field, each action fills the list's next place.
+Assign terms of a source field to one term of a destination field; for a list field, each action adds one item to the list.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| category | `boolean` and `unique` | None | As declared | No |
+| category | `boolean` and `unique` | None | The field's type | No |
 
 ## Templates
 

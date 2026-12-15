@@ -27,9 +27,11 @@ class PreviewModel(BaseModel):
 
     actions: list[PreviewActionModel] = Field([], description="Each action that ran, in order.")
     conformed: Any = Field(
-        None, description="A Polars `DataFrame` of the first rows of the conformed table, where the run built it."
+        None, description="A Polars `DataFrame` of the first rows of the conformed table, if the transform produced it."
     )
-    report: ReportModel | None = Field(None, description="What the run found, as `process` leaves it at `report`.")
+    report: ReportModel | None = Field(
+        None, description="What the transform reported, as `process` leaves it at `report`."
+    )
     error: FindingModel | None = Field(
-        None, description="The error an action failed with, which stopped the run there."
+        None, description="The error with which an action failed, which stopped the transform there."
     )

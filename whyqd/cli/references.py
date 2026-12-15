@@ -43,8 +43,8 @@ class ShownList(BaseModel):
     iri: str | None = Field(None, description="Its IRI, where it is published.")
     release: str = Field(..., description="Its version.")
     count: int = Field(..., description="How many terms it has.")
-    matching: int | None = Field(None, description="How many hold the text asked for, where one was.")
-    terms: list[TermModel] = Field(..., description="The terms shown, up to the limit asked for.")
+    matching: int | None = Field(None, description="How many contain the text requested, if any.")
+    terms: list[TermModel] = Field(..., description="The terms shown, up to the limit.")
 
 
 class ShownCorrespondence(BaseModel):
@@ -53,10 +53,10 @@ class ShownCorrespondence(BaseModel):
     name: str = Field(..., description="The correspondence's name.")
     iri: str | None = Field(None, description="Its IRI, where it is published.")
     release: str = Field(..., description="Its version.")
-    onto: str = Field(..., description="The list or the schema it maps onto, by where it is.")
+    onto: str = Field(..., description="The term list or schema it maps to, by its location.")
     count: int = Field(..., description="How many mappings it has.")
-    matching: int | None = Field(None, description="How many hold the text asked for, where one was.")
-    mappings: list[MappingModel] = Field(..., description="The mappings shown, up to the limit asked for.")
+    matching: int | None = Field(None, description="How many contain the text requested, if any.")
+    mappings: list[MappingModel] = Field(..., description="The mappings shown, up to the limit.")
 
 
 class Made(BaseModel):

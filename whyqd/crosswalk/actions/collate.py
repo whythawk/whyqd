@@ -34,8 +34,8 @@ class Action(BaseSchemaAction):
         self.name = "COLLATE"
         self.title = "Collate"
         self.description = (
-            "Collate source fields, in order, into a list in a destination field, a missing value kept as an empty "
-            "item."
+            "Collate source fields, in order, into a list in a destination field, with a missing value as an "
+            "empty item."
         )
         self.structure = [ModifierModel, FieldModel]
 
@@ -55,8 +55,10 @@ class Action(BaseSchemaAction):
         for term in source:
             if not isinstance(term, (*self.structure, SchemaScriptModel)):
                 raise ValueError(
-                    "`COLLATE` finds a list where it takes a field, a nested script, or `~`. Write each term on its "
-                    "own. [whyqd:action-structure]"
+                    (
+                        "`COLLATE` contains a list where it accepts a field, a nested script, or `~`. Write each term on its "
+                        "own. [whyqd:action-structure]"
+                    )
                 )
         return True
 

@@ -48,9 +48,11 @@ class FieldErrors(BaseModel):
     """Why a transform failed at one field, without what its cells hold."""
 
     field: str = Field(..., description="The schema field.")
-    codes: list[str] = Field(..., description="Each error's code, naming its documentation page.")
-    cells: int = Field(0, description="How many cells have one.")
-    first: int | None = Field(None, description="The first row with one, as the file numbers it, from 1.")
+    codes: list[str] = Field(..., description="Each error's code, which names its documentation page.")
+    cells: int = Field(0, description="How many cells have an error.")
+    first: int | None = Field(
+        None, description="The number of the first row with an error, as the file numbers it, from 1."
+    )
 
     @classmethod
     def of(cls, report: ReportModel) -> list[FieldErrors]:
@@ -72,7 +74,7 @@ class FieldErrors(BaseModel):
     def line(self, *, place: str) -> str:
         """The field's errors on a line."""
         where = "" if self.first is None else f", first at {place} {self.first}"
-        return f"`{self.field}`: {self.cells} cells{where} ({', '.join(self.codes)})"
+        return f"`{self.field}`: {self.cells} cell{'s' if self.cells != 1 else ''}{where} ({', '.join(self.codes)})"
 
 
 class CommandError(BaseModel):
@@ -80,10 +82,12 @@ class CommandError(BaseModel):
 
     exit: int = Field(..., description="The exit code.")
     kind: str = Field(..., description="The exit code's name, such as `failed`.")
-    code: str | None = Field(None, description="The message's code, stable across releases, where it has one.")
+    code: str | None = Field(None, description="The error's code, the same in every release, if it has one.")
     message: str = Field(..., description="What the error is, and what to do.")
-    advice: str | None = Field(None, description="The commands or options that do it, where the message names none.")
-    fields: list[FieldErrors] | None = Field(None, description="For a transform that failed, where, a field at a time.")
+    advice: str | None = Field(
+        None, description="The commands or options that correct it, if the message does not specify them."
+    )
+    fields: list[FieldErrors] | None = Field(None, description="For a transform that failed, the errors in each field.")
 
 
 class Failed(BaseModel):
@@ -103,14 +107,18 @@ class Terminal:
     CHECKS: ClassVar[str] = r".*\[whyqd:transform-warned\]$"
     # What to type, by an error's code, where the library's message cannot say it
     ADVICE: ClassVar[dict[str, str]] = {
-        "reference-missing": "A definition names the version of what it references, and does not hold it. Add `--reference FILE`, "
-        "its saved file, to each command; or keep a copy, once, by `whyqd termlist store FILE` or `whyqd "
-        "correspondence store FILE`, in the folder the environment variable `WHYQD_STORE` names, where every command "
-        "looks.",
-        "field-no-categories": "Take a source field's from its data: `whyqd schema field SCHEMA FIELD --categories-from "
-        "DATA`. Then give the crosswalk that schema again, as it keeps a copy: `whyqd crosswalk set CROSSWALK --source "
-        "SCHEMA`.",
-        "rows-numbering": "Add `--rows 5:8`, as the file numbers them from 1, or `--index 3:6`, as an action does from 0.",
+        "reference-missing": (
+            "A definition references a term list or correspondence, but does not contain it. Specify its saved "
+            "file by `--reference FILE` in each command, or store a copy once, by `whyqd termlist store FILE` or "
+            "`whyqd correspondence store FILE`, in the folder the environment variable `WHYQD_STORE` specifies, "
+            "where every command looks."
+        ),
+        "field-no-categories": (
+            "Derive a source field's categories from its data: `whyqd schema field SCHEMA FIELD "
+            "--categories-from DATA`. Then update the crosswalk's copy of that schema: `whyqd crosswalk set "
+            "CROSSWALK --source SCHEMA`."
+        ),
+        "rows-numbering": "Specify `--rows 5:8`, by row number from 1, or `--index 3:6`, by row index from 0.",
     }
     # How many findings of one kind are each given a line; of more, the first is, and the other fields are named
     ALIKE: ClassVar[int] = 3
@@ -164,7 +172,7 @@ class Terminal:
             for field in fields:
                 click.echo(f"  {field.line(place=report.place)}", err=True)
             if fields:
-                click.echo("`whyqd transform diagnose` shows each, with what its cells hold.", err=True)
+                click.echo("`whyqd transform diagnose` shows each, and prints cells of the data.", err=True)
         click.get_current_context().exit(ends.value)
 
     def message(self, error: Exception) -> str:
@@ -225,7 +233,10 @@ class Terminal:
         """
         if path.exists() and not replace:
             raise ValueError(
-                f"`{path}` is already there. Name another `--output`, or add `--replace`. [whyqd:output-exists]"
+                (
+                    f"`{path}` already exists. Specify another `--output`, or add `--replace` to overwrite it. "
+                    "[whyqd:output-exists]"
+                )
             )
         return path
 

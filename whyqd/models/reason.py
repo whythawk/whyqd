@@ -22,7 +22,7 @@ class ReasonModel(BaseModel):
     comment: Optional[str] = Field(None, description="The reason, in words.")
     author: list[str] = Field([], description="Who made the mapping, by name or identifier.")
     date: Optional[datetime.date] = Field(None, description="When the mapping was made.")
-    confidence: Optional[float] = Field(None, ge=0, le=1, description="How sure the author is, from 0 to 1.")
+    confidence: Optional[float] = Field(None, ge=0, le=1, description="How confident the author is, from 0 to 1.")
     seeAlso: list[str] = Field([], description="Where more can be read, by URI.")
     reference: Optional[ReferenceModel] = Field(None, description="The versioned source the mapping relies on.")
     model_config = ConfigDict(validate_assignment=True)

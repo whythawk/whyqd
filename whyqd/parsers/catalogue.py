@@ -60,7 +60,7 @@ class CatalogueParser:
         """An action's documentation page: its entry, then its class's reference, rendered from the docstrings."""
         modifiers = FindingModel.listed([f"`{m.name}` {m.title.lower()}" for m in entry.modifiers], limit=None)
         terms = FindingModel.listed([f"`{term}`" for term in entry.structure], limit=None)
-        reads = f"`{entry.reads_as}`" if entry.reads_as else "As declared"
+        reads = f"`{entry.reads_as}`" if entry.reads_as else "The field's type"
         templates = "\n".join(entry.templates)
         examples = "\n".join(entry.examples)
         return (
@@ -68,7 +68,7 @@ class CatalogueParser:
             f"write the pages again. -->\n"
             f"# `{entry.name}`: {entry.title}\n\n"
             f"{entry.description}\n\n"
-            "| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |\n"
+            "| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |\n"
             "|---|---|---|---|---|\n"
             f"| {entry.kind} | {terms or self.NONE} | {modifiers or self.NONE} | {reads} | "
             f"{'Yes' if entry.melts else 'No'} |\n\n"

@@ -62,8 +62,10 @@ class DefinitionParser:
             built = source
         else:
             raise ValueError(
-                f"A {kind.__name__} cannot be built from `{type(source).__name__}`. Give a saved definition's path, "
-                "a dictionary, or the model. [whyqd:definition-source]"
+                (
+                    f"A {kind.__name__} cannot be created from `{type(source).__name__}`. Specify a saved definition's "
+                    "path, a dictionary, or the model. [whyqd:definition-source]"
+                )
             )
         if model:
             # Merged as dictionaries, so the result is validated anew
@@ -85,13 +87,17 @@ class DefinitionParser:
                 return json.load(f)
             except json.decoder.JSONDecodeError as e:
                 raise ValueError(
-                    f"`{source}` is not JSON ({e.msg}, line {e.lineno}, column {e.colno}), so holds no definition. "
-                    "Open the saved definition. [whyqd:definition-not-json]"
+                    (
+                        f"`{source}` is not JSON ({e.msg}, line {e.lineno}, column {e.colno}), so it is not a definition. "
+                        "Specify a saved definition. [whyqd:definition-not-json]"
+                    )
                 ) from e
             except UnicodeDecodeError as e:
                 raise ValueError(
-                    f"`{source}` is not a text file, so holds no definition. Open the saved definition. "
-                    "[whyqd:definition-not-json]"
+                    (
+                        f"`{source}` is not a text file, so it is not a definition. Specify a saved definition. "
+                        "[whyqd:definition-not-json]"
+                    )
                 ) from e
 
     def directory(self, directory: Path | str | None = None) -> Path:

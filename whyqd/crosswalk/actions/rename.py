@@ -22,7 +22,7 @@ class Action(BaseSchemaAction):
         super().__init__()
         self.name = "RENAME"
         self.title = "Rename"
-        self.description = "Take a source field's values as a destination field's."
+        self.description = "Rename a source field as a destination field, with its values unchanged."
         self.structure = [FieldModel]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:

@@ -38,26 +38,32 @@ class CorrespondenceDefinition(BaseDefinition):
     FINDINGS: ClassVar[dict[SourceTermFinding, tuple[FindingKind, str]]] = {
         SourceTermFinding.UNMAPPED: (
             FindingKind.WARNING,
-            "maps no subject for {names}{held}. Map each, to `sssom:NoTermFound` where it has no term.",
+            "does not map {names}{held}. Map each term, to `sssom:NoTermFound` if it has no destination term.",
         ),
         SourceTermFinding.NO_TERM_FOUND: (
             FindingKind.FACT,
-            "maps {names}{held} to `sssom:NoTermFound`, as having no term on purpose.",
+            "maps {names}{held} to `sssom:NoTermFound`, so each deliberately has no destination term.",
         ),
         SourceTermFinding.SEVERAL: (
             FindingKind.ERROR,
-            "maps {names}{held} each to several objects, which no run can apply. Keep one object for each.",
+            (
+                "maps {names}{held} each to several destination terms, so no transform can use it. Remove all but "
+                "one mapping for each."
+            ),
         ),
     }
     # Each kind of source term a proposal gives no mapping, and what its message says, its source terms and cells filled in
     UNPROPOSED: ClassVar[dict[TermUnproposed, tuple[FindingKind, str]]] = {
         TermUnproposed.UNMATCHED: (
             FindingKind.FACT,
-            "has no subject matching {names}{held}, so none is proposed. Map each by hand.",
+            "has no mapping that matches {names}{held}, so none is proposed. Map each term yourself.",
         ),
         TermUnproposed.MIXED: (
             FindingKind.WARNING,
-            "has subjects matching {names}{held} mapped to different objects, so none is proposed. Map each by hand.",
+            (
+                "has mappings that match {names}{held} to different destination terms, so none is proposed. Map each "
+                "term yourself."
+            ),
         ),
     }
 

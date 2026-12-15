@@ -62,10 +62,10 @@ class DataSourceModel(BaseModel):
         [],
         description="A list of key columns required before merging of multiple data sources into an interim data source.",
     )
-    dialect: Optional[DialectModel] = Field(None, description="How the file is written, so it can be read.")
+    dialect: Optional[DialectModel] = Field(None, description="How the file is written, so that it can be opened.")
     hidden: Optional[bool] = Field(
         None,
-        description="The publisher hid this sheet of the workbook; it is read like any other. Absent where visible.",
+        description="The publisher hid this sheet of the workbook; it is opened like any other. Absent if visible.",
     )
     attributes: Optional[DataSourceAttributeModel] = Field(
         {},
@@ -73,7 +73,10 @@ class DataSourceModel(BaseModel):
     )
     checksums: List[ChecksumModel] = Field(
         ...,
-        description="Checksums proving the source data, each naming what it hashed: the table as 1.x read it, or the file's bytes.",
+        description=(
+            "Checksums that validate the source data, each specifying what it is of: the table as 1.x read it, "
+            "or the file's bytes."
+        ),
     )
     index: Optional[int] = Field(None, description="Count of rows in source data table.")
     citation: Optional[CitationModel] = Field(None, description="Optional full citation for the source data.")
@@ -87,8 +90,10 @@ class DataSourceModel(BaseModel):
         if not columns or absent:
             named = ", ".join(f"`{name}`" for name in sorted(absent or v))
             raise ValueError(
-                f"Data source `{info.data.get('path')}`: `{info.field_name}` names {named}, not among its columns. "
-                f"Correct `{info.field_name}`. [whyqd:columns-unknown]"
+                (
+                    f"Data source `{info.data.get('path')}`: `{info.field_name}` contains {named}, not among its columns. "
+                    f"Correct `{info.field_name}`. [whyqd:columns-unknown]"
+                )
             )
         return v
 

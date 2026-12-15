@@ -23,7 +23,7 @@ class Action(BaseSchemaAction):
         super().__init__()
         self.name = "NEW"
         self.title = "New"
-        self.description = "Create a destination field holding one value in every row."
+        self.description = "Create a destination field with the same value in every row."
         self.structure = ["value"]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:

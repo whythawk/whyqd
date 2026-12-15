@@ -18,7 +18,7 @@ class Action(BaseMorphAction):
     def __init__(self) -> None:
         self.name = "DEDUPE"
         self.title = "Deduplicate"
-        self.description = "Remove every duplicated row from a table, keeping the first of each."
+        self.description = "Remove every duplicate row from a table, preserving the first of each."
         self.structure = []
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:

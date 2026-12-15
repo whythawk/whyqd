@@ -53,7 +53,7 @@ class ScriptLine(BaseModel):
             return self.script
         if len(given) > 1:
             raise ValueError(
-                "Name what an action reads once: by `--rows`, `--index`, or `--columns`. [whyqd:action-reads]"
+                "Specify what an action reads only once: by `--rows`, `--index`, or `--columns`. [whyqd:action-reads]"
             )
         parser = ScriptParser()
         if self.index is not None:
@@ -64,7 +64,10 @@ class ScriptLine(BaseModel):
             return parser.sourced(script=self.script, rows=[key for a, b in spans for key in range(a, b + 1)])
         if source is None:
             raise ValueError(
-                f"`--{given[0]}` names what a file holds, so name its data source in `--data`. [whyqd:action-reads]"
+                (
+                    f"`--{given[0]}` specifies part of a file, so specify its data source by `--data`. "
+                    "[whyqd:action-reads]"
+                )
             )
         if self.rows is not None:
             return parser.sourced(script=self.script, rows=source.row_index(rows=self.rows))
@@ -74,9 +77,9 @@ class ScriptLine(BaseModel):
 class PlacedAction(BaseModel):
     """One action of a crosswalk, by its place."""
 
-    action: int = Field(..., description="Its place among the crosswalk's actions, from 0, as a message names it.")
+    action: int = Field(..., description="Its place among the crosswalk's actions, from 0, as a message refers to it.")
     script: str = Field(..., description="Its script.")
-    reason: str | None = Field(None, description="Why it holds, where that was given.")
+    reason: str | None = Field(None, description="The reason for it, if specified.")
 
 
 class Actions(BaseModel):
@@ -189,7 +192,7 @@ def crosswalk_set(
         definition.save(path=file)
         return listed_actions(definition.get)
 
-    terminal.run(call, as_json=as_json, render=lambda made: f"Wrote {file}, its {len(made.actions)} actions kept.")
+    terminal.run(call, as_json=as_json, render=lambda made: f"Wrote {file}, its {len(made.actions)} actions preserved.")
 
 
 @crosswalk.command("add")
@@ -264,7 +267,7 @@ def crosswalk_add(
         raise click.UsageError("Give SCRIPT, or a file of actions by `--file`.")
     if scripts and any(given is not None for given in (rows, index, columns, reason, policy, correspondence)):
         raise click.UsageError(
-            "With `--file`, name rows and columns on each action's line; it takes no reason, policy, or correspondence."
+            "With `--file`, specify rows and columns on each action's line. It accepts no reason, policy, or correspondence."
         )
 
     def call() -> Actions:

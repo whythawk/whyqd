@@ -27,7 +27,7 @@ class TextParser:
             return value
         if not value:
             raise ValueError(
-                "A text in several languages names none. Give at least one, such as `en`. [whyqd:language-tag]"
+                "A text in several languages specifies none. Specify at least one, such as `en`. [whyqd:language-tag]"
             )
         for tag in value:
             if not PythonPatterns.LANGUAGE_TAG.fullmatch(tag):

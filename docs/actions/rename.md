@@ -1,11 +1,11 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `RENAME`: Rename
 
-Take a source field's values as a destination field's.
+Rename a source field as a destination field, with its values unchanged.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| schema | `field` | None | As declared | No |
+| schema | `field` | None | The field's type | No |
 
 ## Templates
 

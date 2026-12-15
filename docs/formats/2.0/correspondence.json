@@ -225,7 +225,7 @@
             }
           ],
           "default": null,
-          "description": "The object's IRI, a destination field's among them, or `sssom:NoTermFound` where it has none.",
+          "description": "The object's IRI, a destination field's among them, or `sssom:NoTermFound` if it has none.",
           "title": "Objectid"
         },
         "objectCode": {
@@ -278,7 +278,7 @@
         },
         "reason": {
           "$ref": "#/$defs/ReasonModel",
-          "description": "Why the mapping holds, by whom, and when."
+          "description": "The reason for the mapping, by whom, and when."
         }
       },
       "title": "MappingModel",
@@ -341,7 +341,7 @@
             }
           ],
           "default": null,
-          "description": "How sure the author is, from 0 to 1.",
+          "description": "How confident the author is, from 0 to 1.",
           "title": "Confidence"
         },
         "seeAlso": {
@@ -373,7 +373,7 @@
       "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason references.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
       "properties": {
         "source": {
-          "description": "The source's IRI, or its path where it is private.",
+          "description": "The source's IRI, or its path if it is private.",
           "title": "Source",
           "type": "string"
         },
@@ -392,7 +392,7 @@
             }
           ],
           "default": null,
-          "description": "The checksum of the copy relied on, its `definition` content; required on a `termList`."
+          "description": "The checksum of its copy, its `definition` content; required on a `termList`."
         }
       },
       "required": [
@@ -441,7 +441,7 @@
               "type": "null"
             }
           ],
-          "description": "When this version was made, in UTC.",
+          "description": "When this version was created, in UTC.",
           "title": "Updated"
         }
       },
@@ -478,7 +478,7 @@
         }
       ],
       "default": null,
-      "description": "The correspondence's IRI, where it is published; absent if private.",
+      "description": "The correspondence's IRI, if it is published; absent if private.",
       "title": "Iri"
     },
     "title": {
@@ -528,7 +528,7 @@
       "title": "Description"
     },
     "release": {
-      "description": "The correspondence's version, which a reference names, such as `2026-04`.",
+      "description": "The correspondence's version, which a reference specifies, such as `2026-04`.",
       "title": "Release",
       "type": "string"
     },
@@ -542,11 +542,11 @@
         }
       ],
       "default": null,
-      "description": "The list whose terms are mapped; absent where the subjects are a source's own labels."
+      "description": "The term list whose terms are mapped; absent where the subjects are a source's own terms."
     },
     "object": {
       "$ref": "#/$defs/ReferenceModel",
-      "description": "The term list, or destination schema, the subjects are mapped onto."
+      "description": "The term list, or destination schema, to which the subjects are mapped."
     },
     "mappings": {
       "description": "The mappings, and no others.",

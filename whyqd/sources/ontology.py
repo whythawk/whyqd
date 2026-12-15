@@ -88,7 +88,7 @@ class OntologyParser:
         try:
             import rdflib
         except ImportError as e:
-            raise ImportError("Importing a term list needs the extra: pip install whyqd[rdf] [whyqd:rdf-extra]") from e
+            raise ImportError("Deriving a term list needs the extra: pip install whyqd[rdf] [whyqd:rdf-extra]") from e
         return rdflib
 
     def read(
@@ -124,16 +124,20 @@ class OntologyParser:
         if mime not in self.MIMES:
             known = FindingModel.listed([f"`{m}`" for m in self.MIMES], limit=None)
             raise ValueError(
-                f"`{path.name}` is not in a format whyqd reads a term list from, by its media type or its ending. Name "
-                f"its media type: {known}. [whyqd:term-list-format]"
+                (
+                    f"whyqd cannot derive a term list from `{path.name}`, by its media type or its ending. Specify its "
+                    f"media type: {known}. [whyqd:term-list-format]"
+                )
             )
         graph = rdflib.Graph()
         try:
             graph.parse(str(path), format=self.MIMES[mime])
         except Exception as e:
             raise ValueError(
-                f"`{path.name}` cannot be read as `{mime}`: {e}. Check its format, or name its media type. "
-                "[whyqd:term-list-unreadable]"
+                (
+                    f"`{path.name}` is not valid `{mime}`: {e}. Check its format, or specify its media type. "
+                    "[whyqd:term-list-unreadable]"
+                )
             ) from e
         is_skos = (None, rdflib.RDF.type, rdflib.URIRef(f"{self.SKOS}Concept")) in graph
         scheme = self.scheme(graph=graph, is_skos=is_skos, iri=iri, filename=path.name)
@@ -171,8 +175,10 @@ class OntologyParser:
                 f"{len(found)} {kinds}, {FindingModel.listed([f'`{f}`' for f in found])}" if found else f"no {kinds}"
             )
             raise ValueError(
-                f"`{filename}` states {states}, so which list it holds is unsaid. Name it by `iri`. "
-                "[whyqd:term-list-scheme]"
+                (
+                    f"`{filename}` contains {states}, so which term list to derive is not clear. Specify it by `iri`. "
+                    "[whyqd:term-list-scheme]"
+                )
             )
         return URIRef(found[0])
 
@@ -181,13 +187,17 @@ class OntologyParser:
         stated = self.first(graph=graph, subject=scheme, predicates=self.VERSION, language=None)
         if stated and declared and stated != declared:
             raise ValueError(
-                f"`{filename}` states version `{stated}`, and `{declared}` is declared. Declare none, or the one the "
-                "file states. [whyqd:term-list-version]"
+                (
+                    f"`{filename}` states version `{stated}`, but `{declared}` is specified. Specify none, or the one the "
+                    "file states. [whyqd:term-list-version]"
+                )
             )
         if not (stated or declared):
             raise ValueError(
-                f"`{filename}` states no version of its list, so a reference could not pin one. Declare its `release`. "
-                "[whyqd:term-list-version]"
+                (
+                    f"`{filename}` states no version of its list, so a reference could not specify one. Specify its "
+                    "`release`. [whyqd:term-list-version]"
+                )
             )
         return stated or declared
 
@@ -227,8 +237,10 @@ class OntologyParser:
 
         if missing := [root for root in roots if (None, None, URIRef(root)) not in graph and root not in terms]:
             raise ValueError(
-                f"`{filename}` names no {FindingModel.listed([f'`{m}`' for m in missing])} to cut its list to. Name "
-                "roots among its classes or concepts. [whyqd:term-list-root]"
+                (
+                    f"`{filename}` has no {FindingModel.listed([f'`{m}`' for m in missing])} from which to derive a "
+                    "branch. Specify roots among its classes or concepts. [whyqd:term-list-root]"
+                )
             )
         broader = URIRef(f"{self.SKOS}broader") if is_skos else RDFS.subClassOf
         kept = {str(s) for root in roots for s in graph.transitive_subjects(broader, URIRef(root)) if str(s) in terms}

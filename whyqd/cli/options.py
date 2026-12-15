@@ -69,8 +69,11 @@ class References:
         for path in self.paths:
             if path.suffix not in self.KINDS:
                 raise ValueError(
-                    f"`{path.name}` is neither a term list nor a correspondence, whose files end "
-                    f"{' and '.join(f'`{ending}`' for ending in self.KINDS)}. Give one saved so. [whyqd:reference-kind]"
+                    (
+                        f"`{path.name}` is neither a term list nor a correspondence, whose files end "
+                        f"{' and '.join((f'`{ending}`' for ending in self.KINDS))}. Specify one of these. "
+                        "[whyqd:reference-kind]"
+                    )
                 )
             slot, kind = self.KINDS[path.suffix]
             given[slot].append(kind(source=path))
@@ -95,8 +98,8 @@ class References:
         folder = parser.folder()
         if folder is None or not parser.path(folder=folder, checksum=reference.checksum).exists():
             click.echo(
-                f"Note: `{by}` references `{copy}` and does not hold it, so every command that reads `{by}`, or a "
-                f"definition made with it, needs it: add `--reference {copy}`, or run `whyqd {parser.SUFFIX} store {copy}` "
+                f"Note: `{by}` references `{copy}` and does not contain it, so every command that imports `{by}`, or a "
+                f"definition created with it, needs it: add `--reference {copy}`, or run `whyqd {parser.SUFFIX} store {copy}` "
                 "once, with the environment variable `WHYQD_STORE` naming the folder to keep it in.",
                 err=True,
             )

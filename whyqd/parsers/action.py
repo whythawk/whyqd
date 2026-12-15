@@ -52,19 +52,22 @@ class ActionParser(SchemaPairParser):
             value = self.parser.get_literal(text=root[1])
             if len(value) > 1:
                 raise ValueError(
-                    f"`{action.name}` gives {len(value)} values, but writes one. Give a single value, as `['value']`. "
-                    "[whyqd:action-structure]"
+                    (
+                        f"`{action.name}` has {len(value)} values, but writes only one. Write a single value, as `['value']`. "
+                        "[whyqd:action-structure]"
+                    )
                 )
             return SchemaScriptModel(action=action.settings, destination=destination, value=value[0])
         if not source:
             if action.settings.structure:
-                raise ValueError(
-                    f"`{action.name}` names no source. Write its source after `<`. [whyqd:action-structure]"
-                )
+                raise ValueError(f"`{action.name}` has no source field. Write one after `<`. [whyqd:action-structure]")
             return SchemaScriptModel(action=action.settings, destination=destination)
         if not action.settings.structure:
             raise ValueError(
-                f"`{action.name}` takes no source, but names one. Remove everything after `<`. [whyqd:action-structure]"
+                (
+                    f"`{action.name}` accepts no source field, but has one. Remove everything after `<`. "
+                    "[whyqd:action-structure]"
+                )
             )
         source = self.terms(text=source, action=action)
         action.validate(destination=destination, source=source)
@@ -116,13 +119,17 @@ class ActionParser(SchemaPairParser):
         nested = self.parser.get_action_class(actn=model)()
         if not isinstance(nested, BaseSchemaAction):
             raise ValueError(
-                f"`{name}` is nested in a script, but only an action building a column can be. Run it as its own "
-                "script. [whyqd:nesting-invalid]"
+                (
+                    f"`{name}` is nested in a script, but only an action that produces a column can be. Write it as its "
+                    "own script. [whyqd:nesting-invalid]"
+                )
             )
         if self.parser.DESTINATION in head:
             raise ValueError(
-                f"`{name}` is nested in a script with a destination, which it cannot have, since the outer script reads "
-                "its column. Remove its `>` and destination. [whyqd:nesting-invalid]"
+                (
+                    f"`{name}` is nested in a script with a destination field, which it cannot have, since the outer "
+                    "script reads its column. Remove its `>` and destination field. [whyqd:nesting-invalid]"
+                )
             )
         terms = self.terms(text=source, action=nested)
         nested.validate(destination=None, source=terms)

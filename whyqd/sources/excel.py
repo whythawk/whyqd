@@ -120,7 +120,7 @@ class ExcelParser(Reader):
         try:
             return python_calamine.CalamineWorkbook.from_path(str(source))
         except python_calamine.CalamineError as e:
-            raise self.unreadable(source=source, kind="a workbook") from e
+            raise self.unreadable(source=source, kind="a valid workbook") from e
 
     def listed(self, *, workbook: python_calamine.CalamineWorkbook) -> list[tuple[str, bool]]:
         """An open workbook's worksheets, in order, each with whether its publisher hid it."""
@@ -151,8 +151,10 @@ class ExcelParser(Reader):
             sheet = names[0]
         if sheet not in names:
             raise ReadError(
-                f"`{source.name}` has no sheet `{sheet}`. Name one of `{'`, `'.join(names)}` in the dialect's `sheet`. "
-                "[whyqd:sheet-unknown]",
+                (
+                    f"`{source.name}` has no sheet `{sheet}`. Specify one of `{'`, `'.join(names)}` in the dialect's "
+                    "`sheet`. [whyqd:sheet-unknown]"
+                ),
                 setting="sheet",
             )
         worksheet = workbook.get_sheet_by_name(sheet)
@@ -160,9 +162,11 @@ class ExcelParser(Reader):
             rows = worksheet.to_python(skip_empty_area=False)
         except OverflowError as e:
             raise ValueError(
-                f"`{source.name}` sheet `{sheet}` row {self.overflow_row(worksheet=worksheet)} holds a duration too "
-                "large to read. Change that cell's format to a number and derive from that copy. "
-                "[whyqd:duration-range]"
+                (
+                    f"`{source.name}` sheet `{sheet}` row {self.overflow_row(worksheet=worksheet)} contains a duration "
+                    "too large to read. Change that cell's format to a number and derive from that copy. "
+                    "[whyqd:duration-range]"
+                )
             ) from e
         errors = self.errors(source=source, sheet=sheet, start=worksheet.start)
         lost = {}

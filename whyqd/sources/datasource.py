@@ -116,8 +116,10 @@ class DataSourceParser:
                 and table.height != source.index
             ):
                 warnings.warn(
-                    f"`{source.name}` reads as {table.height} rows where 1.x read {source.index}, so its rows are "
-                    "numbered differently. Check any stored action that names rows. [whyqd:rows-renumbered]",
+                    (
+                        f"`{source.name}` has {table.height} rows where 1.x read {source.index}, so its rows are numbered "
+                        "differently. Check any saved action that specifies rows. [whyqd:rows-renumbered]"
+                    ),
                     UserWarning,
                     stacklevel=2,
                 )
@@ -196,9 +198,11 @@ class DataSourceParser:
                 marked = items.list.eval(pl.element().str.contains(self.SEPARATOR, literal=True)).list.any()
                 if (held := df.select(marked.alias(name))[name].fill_null(False)).any():
                     raise ValueError(
-                        f"Column `{name}` holds a list item with `{self.SEPARATOR}` in it, at row "
-                        f"{held.arg_true()[0]}, which a text format uses to separate items. Save as Parquet or Feather, "
-                        "which keep lists. [whyqd:list-separator]"
+                        (
+                            f"Column `{name}` has a list item containing `{self.SEPARATOR}`, at row {held.arg_true()[0]}, which a "
+                            "text format uses to separate items. Save as Parquet or Feather, which preserve lists. "
+                            "[whyqd:list-separator]"
+                        )
                     )
                 column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR).alias(name)
             elif durations and isinstance(dtype, pl.Duration):
@@ -312,8 +316,10 @@ class DataSourceParser:
         if mimetype not in self.WRITES:
             formats = FindingModel.listed(sorted(f"`{m.suffix.removeprefix('.')}`" for m in self.WRITES), limit=None)
             raise ValueError(
-                f"whyqd cannot write `{mimetype.suffix.removeprefix('.')}` files. Save as one of {formats}. "
-                "[whyqd:format-unwritable]"
+                (
+                    f"whyqd cannot save `{mimetype.suffix.removeprefix('.')}` files. Save as one of {formats}. "
+                    "[whyqd:format-unwritable]"
+                )
             )
 
     def declare(self, *, dialect: DialectModel | dict | None) -> DialectModel:
@@ -327,8 +333,10 @@ class DataSourceParser:
         unknown = [k for k in dialect if k not in known]
         if unknown:
             raise ValueError(
-                f"`{'`, `'.join(unknown)}` {'is not a setting' if len(unknown) == 1 else 'are not settings'} whyqd "
-                f"reads a file by. A `dialect`'s settings are {', '.join(known)}. [whyqd:dialect-unknown]"
+                (
+                    f"`{'`, `'.join(unknown)}` {'is not a setting' if len(unknown) == 1 else 'are not settings'} by which "
+                    f"whyqd opens a file. A `dialect`'s settings are {', '.join(known)}. [whyqd:dialect-unknown]"
+                )
             )
         return DialectModel(**dialect)
 
@@ -549,7 +557,7 @@ class DataSourceParser:
             try:
                 from whyqd.sources.v1 import V1ChecksumParser
             except ImportError as e:
-                raise ImportError("Verifying a 1.x checksum needs the extra: pip install whyqd[verify-1x]") from e
+                raise ImportError("Validating a 1.x checksum needs the extra: pip install whyqd[verify-1x]") from e
             self._v1 = V1ChecksumParser()
         return self._v1
 
@@ -565,23 +573,29 @@ class DataSourceParser:
         if table is not None:
             if self.v1.checksum(model=source) != table:
                 raise ValueError(
-                    f"`{source.name}` has changed: its table is not the one 1.x read when its data source was "
-                    "derived. Find the file it was derived from, or derive it again. [whyqd:source-changed]"
+                    (
+                        f"`{source.name}` has changed since its data source was derived in 1.x. Find the original file, or "
+                        "derive the data source again. [whyqd:source-changed]"
+                    )
                 )
             return
         hashed, fp0 = source.get_checksum(ChecksumContent.BYTES), source.get_checksum(ChecksumContent.FP0)
         if hashed is None and fp0 is None:
             raise ValueError(
-                f"`{source.path}` has no checksum whyqd can verify. Derive its data source again to give it one. "
-                "[whyqd:checksum-none]"
+                (
+                    f"`{source.path}` has no checksum whyqd can validate. Derive its data source again to create one. "
+                    "[whyqd:checksum-none]"
+                )
             )
         path = self.location.locate(source=source.path, directory=directory)
         if hashed is not None and self.fingerprints.byte_hash(source=path) == hashed:
             return
         if fp0 is None or self.fingerprint(source=source, path=path) != fp0:
             raise ValueError(
-                f"`{source.name}` has changed: its cells are not those its data source was derived from. Find the file "
-                "it was derived from, or derive it again from this one. [whyqd:source-changed]"
+                (
+                    f"`{source.name}` has changed since its data source was derived. Find the original file, or derive "
+                    "the data source again from this one. [whyqd:source-changed]"
+                )
             )
         warnings.warn(
             f"`{source.name}` was saved again: the file's bytes differ, but its cells (`fp0`) do not. "
@@ -635,7 +649,7 @@ class DataSourceParser:
         if isinstance(names, list):
             if len(order) != 1:
                 raise ValueError(
-                    f"`{Path(source).name}` has {len(order)} sheets, so give `names` by sheet: "
+                    f"`{Path(source).name}` has {len(order)} sheets, so specify `names` by sheet: "
                     f"{{'{order[0]}': [...]}}. [whyqd:names-by-sheet]"
                 )
             names = {order[0]: names}
@@ -680,14 +694,18 @@ class DataSourceParser:
         if not named:
             if given and len(given) != len(sheets):
                 raise ValueError(
-                    f"`{Path(source).name}` has {len(sheets)} sheets but {len(given)} dialects without a `sheet`. "
-                    "Give one a sheet, in order, or name each one's `sheet`. [whyqd:dialects-count]"
+                    (
+                        f"`{Path(source).name}` has {len(sheets)} sheets but {len(given)} dialects without a `sheet`. Specify "
+                        "one for each sheet, in order, or specify each one's `sheet`. [whyqd:dialects-count]"
+                    )
                 )
             return {name: given[i] if given else DialectModel() for i, name in enumerate(sheets)}
         if len(named) != len(given):
             raise ValueError(
-                f"`{Path(source).name}` has dialects naming a `sheet` and dialects naming none. Name every dialect's "
-                "`sheet`, or none. [whyqd:dialects-named]"
+                (
+                    f"`{Path(source).name}` has some dialects that specify a `sheet` and some that do not. Specify every "
+                    "dialect's `sheet`, or none. [whyqd:dialects-named]"
+                )
             )
         by_name = {d.sheet: d for d in named}
         self.check_sheets(given=by_name, sheets=sheets, setting="dialect", source=source)
@@ -697,8 +715,10 @@ class DataSourceParser:
         """Raise an error for a `setting` given by sheet for a sheet the workbook does not have, naming those it has."""
         if unknown := [s for s in given if s not in sheets]:
             raise ValueError(
-                f"`{setting}` is given for `{'`, `'.join(unknown)}`, which `{Path(source).name}` does not have. Its "
-                f"sheets are `{'`, `'.join(sheets)}`. [whyqd:sheet-given]"
+                (
+                    f"`{setting}` is specified for `{'`, `'.join(unknown)}`, which `{Path(source).name}` does not have. "
+                    f"Its sheets are `{'`, `'.join(sheets)}`. [whyqd:sheet-given]"
+                )
             )
 
     def derive_data_model(
@@ -727,15 +747,17 @@ class DataSourceParser:
         """
         if settings:
             raise TypeError(
-                f"`{'`, `'.join(settings)}` {'is a pandas setting' if len(settings) == 1 else 'are pandas settings'}, "
-                "which whyqd no longer reads. Declare the file in `dialect`, and its column names in `names`. "
-                "[whyqd:derive-settings]"
+                (
+                    f"`{'`, `'.join(settings)}` {'is a pandas setting' if len(settings) == 1 else 'are pandas settings'}, "
+                    "which whyqd no longer reads. Specify how the file is written in `dialect`, and its column names in "
+                    "`names`. [whyqd:derive-settings]"
+                )
             )
         mimetype = self.get_mimetype(mimetype=mimetype)
         if self.reader(mime=mimetype).WORKBOOK:
             return self.derive_sheets(source=source, mime=mimetype, dialect=dialect, names=names, sheet=sheet)
         if sheet is not None:
-            raise ValueError(f"`{Path(source).name}` has no sheets. Leave `sheet` out. [whyqd:sheet-unknown]")
+            raise ValueError(f"`{Path(source).name}` has no sheets. Remove `sheet`. [whyqd:sheet-unknown]")
         model, table, structure = self.derive(source=source, mime=mimetype, dialect=dialect, names=names)
         return model, table, [structure]
 

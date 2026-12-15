@@ -215,8 +215,8 @@ class TestReader:
         shapes = {f.shape: (f.code, f.count, f.rows) for f in findings}
         assert shapes["#-9.99"] == ("undeclared-character", 1, [1])
         assert shapes["N/A"] == ("undeclared-character", 1, [4])
-        assert all("Next, " in f.message for f in findings)
-        assert "1 cell shaped `#-9.99`" in findings[0].message and "(`#`)" in findings[0].message
+        assert all(f.message.endswith(".") and ". " in f.message for f in findings)
+        assert "1 cell of shape `#-9.99`" in findings[0].message and "(`#`)" in findings[0].message
 
 
 def same(dtype: str, got, want) -> bool:

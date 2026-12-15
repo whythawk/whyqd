@@ -248,7 +248,7 @@ class TestOutput:
         stored = json.loads(definition.read_text(encoding="utf-8"))
         for action in stored["crosswalk"]["actions"]:
             action["script"] = action["script"].replace("< ['c']", "< ['a']")
-        with pytest.raises(ValueError, match=r"does not build .*\[whyqd:output-unreproduced\]"):
+        with pytest.raises(ValueError, match=r"does not produce .*\[whyqd:output-unreproduced\]"):
             qd.TransformDefinition().validate(transform=stored, data_destination=run.get.dataDestination.path)
 
     def test_each_run_reports_everything_it_can(self, tmp_path):

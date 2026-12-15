@@ -211,7 +211,7 @@ def test_a_file_that_will_not_read_still_gives_a_report():
 
 
 def test_a_backslash_file_is_told_to_declare_double_quote():
-    with pytest.raises(ValueError, match="declare `doubleQuote` as false"):
+    with pytest.raises(ValueError, match="set `doubleQuote` to false"):
         qd.DataSourceDefinition().derive_model(source=LAYOUTS / "backslash-escape.csv", mimetype="CSV")
 
 
@@ -254,7 +254,7 @@ def test_bytes_that_did_not_decode_are_a_fault_naming_the_encoding_setting():
     assert report.findings[0].code == "encoding-replaced"
     assert report.findings[0].kind == "error"
     assert report.findings[0].setting == "encoding"
-    assert "commonest" in report.findings[0].message
+    assert "most common" in report.findings[0].message
 
 
 def test_a_merged_range_reads_the_same_from_both_workbook_formats():

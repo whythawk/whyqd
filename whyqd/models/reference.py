@@ -17,9 +17,9 @@ class ReferenceModel(BaseModel):
     `termList`, also names the checksum of the copy relied on.
     """
 
-    source: str = Field(..., description="The source's IRI, or its path where it is private.")
+    source: str = Field(..., description="The source's IRI, or its path if it is private.")
     version: str = Field(..., description="The version relied on.")
     checksum: Optional[ChecksumModel] = Field(
-        None, description="The checksum of the copy relied on, its `definition` content; required on a `termList`."
+        None, description="The checksum of its copy, its `definition` content; required on a `termList`."
     )
     model_config = ConfigDict(validate_assignment=True)

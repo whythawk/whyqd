@@ -39,20 +39,26 @@ class BaseReadingParser:
     COUNT: ClassVar[str] = "count"
     FIRST: ClassVar[str] = "first"
     ADVICE: ClassVar[dict[str, tuple[str, str]]] = {
-        "no-number": ("holds no number", "declare it in the schema's `missingValues`"),
-        "two-numbers": ("holds two numbers", "split it with a crosswalk action"),
-        "number-form-character": ("holds a character such as `¹` or `½`", "correct the file, or delete the row"),
-        "mixed-digits": ("mixes digits of different scripts", "correct the file, or delete the row"),
-        "undeclared-character": ("holds something undeclared", "declare it in the field's `policy`"),
-        "undeclared-sign": ("has an undeclared negative form", "declare it in `rules.negative`"),
-        "undeclared-exponent": ("has an undeclared exponent", "set `rules.exponent`, if it is a number"),
+        "no-number": ("contains no number", "specify it in the schema's `missingValues`"),
+        "two-numbers": ("contains two numbers", "separate them with a crosswalk action"),
+        "number-form-character": ("contains a character such as `¹` or `½`", "correct the file, or delete the row"),
+        "mixed-digits": ("has digits from different scripts", "correct the file, or delete the row"),
+        "undeclared-character": (
+            "contains something the policy does not specify",
+            "specify it in the field's `policy`",
+        ),
+        "undeclared-sign": ("has a negative form the policy does not specify", "specify it in `rules.negative`"),
+        "undeclared-exponent": (
+            "has an exponent the policy does not specify",
+            "set `rules.exponent`, if it is a number",
+        ),
         "undeclared-non-finite": ("is `NaN` or `INF`", "set `rules.nonFinite`, or use `missingValues`"),
-        "grouping-mismatch": ("does not fit the declared marks", "correct `format`'s `decimalChar` and `groupChar`"),
-        "too-many-digits": ("has more digits than its type holds", "use a `string` field"),
-        "not-in-format": ("does not fit the format", "correct `format`, or add to `rules.alternateFormats`"),
-        "two-readings": ("could be read two ways", "declare `format`"),
-        "no-zone": ("states no offset, beside cells that do", "declare `rules.zone`"),
-        "impossible-date": ("names no such date or time", "correct `format`, or delete the row"),
+        "grouping-mismatch": ("does not match the specified marks", "correct `format`'s `decimalChar` and `groupChar`"),
+        "too-many-digits": ("has more digits than its type can store", "use a `string` field"),
+        "not-in-format": ("does not match the format", "correct `format`, or add to `rules.alternateFormats`"),
+        "two-readings": ("has two possible meanings", "specify `format`"),
+        "no-zone": ("has no offset, although others do", "specify `rules.zone`"),
+        "impossible-date": ("is a date or time that does not exist", "correct `format`, or delete the row"),
         "error-cell": ("is a workbook's error cell", "use `missingValues`, or delete the row"),
     }
 
@@ -190,15 +196,15 @@ class BaseReadingParser:
         if reason == InvalidReason.NOT_IN_FORMAT.value and not shape.strip(f"{self.SHAPE_DIGIT}."):
             does = "set `rules.serial`, if these are Excel date serials"
         cells = (
-            f"1 cell shaped `{shape}`, at {self.where(first)},"
+            f"1 cell of shape `{shape}`, at {self.where(first)},"
             if count == 1
-            else f"{count} cells shaped `{shape}`, first at {self.where(first)}, each"
+            else f"{count} cells of shape `{shape}`, first at {self.where(first)}, each of which"
         )
         named = f" (`{detail}`)" if detail else ""
         return FindingModel(
             code=reason,
             kind=FindingKind.ERROR,
-            message=f"Field `{field}`: {cells} {says}{named}. Next, {does}.",
+            message=f"Field `{field}`: {cells} {says}{named}. {does[0].upper()}{does[1:]}.",
             rows=[first],
             field=field,
             shape=shape,

@@ -60,35 +60,60 @@ class ConformanceParser:
     # A boolean maps to a number and back, each read with a warning, as numbers map to each other
     NUMBERS_OR_BOOLEAN: ClassVar[frozenset[str]] = FieldFamilies.NUMBERS | {FieldType.BOOLEAN.value}
     WARNINGS: ClassVar[dict[str, str]] = {
-        ConformanceFinding.STORED_AS_OTHER_TYPE.value: "a workbook stores these as another type, which Excel may have "
-        "converted on opening; check them against the file's owner",
-        ConformanceFinding.SEVERAL_CURRENCIES.value: "the amounts are in several currencies, and read as one number; "
-        "split them with a crosswalk action before summing",
+        ConformanceFinding.STORED_AS_OTHER_TYPE.value: (
+            "a workbook stores these as another type, which Excel may have converted when the file was opened; "
+            "check them with the publisher"
+        ),
+        ConformanceFinding.SEVERAL_CURRENCIES.value: (
+            "the amounts are in several currencies; separate them with a crosswalk action before you calculate a total"
+        ),
         ConformanceFinding.TERM_DEPRECATED.value: TermListParser.ACTIONS[TermChange.DEPRECATED],
-        "currency-read": "a currency mark was read past; declare it in `rules.currency` to confirm",
-        "sign-read": "a negative form such as `(x)` was read as negative; declare it in `rules.negative` to confirm",
-        "percent-read": "a percent read as a fraction, `5%` as 0.05; declare `rules.percent` to confirm",
-        "marks-read": "which mark is the decimal was settled by the cell itself; declare `format` to confirm",
-        "exponent-read": "an exponent was read, `1e3` as 1000; set `rules.exponent`, or a `string` field if it is a "
-        "reference",
-        "exact-decimal": "more digits than a `Float64` holds, so read as exact decimals; declare `base` as `decimal` "
-        "to confirm",
-        "integer-rounded": "a fraction rounded half away from zero, `5.5` to 6; use a `number` field to keep it",
-        "serial-read": "a bare number read as a date serial, text by Excel's 1900 system; declare `rules.serial` to "
-        "confirm",
-        "month-name-read": "a month's name read with no language declared; declare `rules.language` to confirm",
-        "date-order-read": "a date's order was settled by the cell itself, as `13/04/2024`; declare `format` to "
-        "confirm",
-        "year-below-1000": "these read as a year before 1000; declare `yy` and `rules.yearStart` if the year is "
-        "shortened",
-        "time-dropped": "a date does not keep a time; use a `datetime` field if it matters",
-        "repeated-hour": "the clocks went back, so these read as the earlier time; check them if the hour matters",
-        "boolean-as-number": "a boolean read as a number, `true` as 1 and `false` as 0; check the destination wants "
-        "a number",
-        "number-as-boolean": "a number read as a boolean, 1 as `true` and 0 as `false`; check the destination wants "
-        "a boolean",
-        ConformanceFinding.UNREAD_INVALID.value: "no action reads this field, so it does not stop the transform; "
-        "correct its declaration or remove it",
+        "currency-read": (
+            "the numbers have a currency mark that the policy does not specify; specify it in `rules.currency` "
+            "to confirm it"
+        ),
+        "sign-read": (
+            "a negative form such as `(x)` was coerced to a negative number; specify it in `rules.negative` to "
+            "confirm it"
+        ),
+        "percent-read": "percentages were coerced to fractions, `5%` to 0.05; specify `rules.percent` to confirm it",
+        "marks-read": "the cells themselves determined which mark is the decimal; specify `format` to confirm it",
+        "exponent-read": (
+            "numbers with an exponent were coerced, `1e3` to 1000; set `rules.exponent` to confirm it, or use a "
+            "`string` field for references"
+        ),
+        "exact-decimal": (
+            "the values have more digits than a `Float64` can store, so they were coerced to exact decimals; "
+            "specify `base` as `decimal` to confirm it"
+        ),
+        "integer-rounded": "numbers were rounded to integers, `5.5` to 6; use a `number` field to preserve the fraction",
+        "serial-read": (
+            "bare numbers were coerced to dates, as serial numbers, text by Excel's 1900 system; specify "
+            "`rules.serial` to confirm it"
+        ),
+        "month-name-read": "month names were coerced with no language specified; specify `rules.language` to confirm it",
+        "date-order-read": (
+            "the cells themselves determined the order of the dates, as in `13/04/2024`; specify `format` to confirm it"
+        ),
+        "year-below-1000": (
+            "the values were coerced to years before 1000; specify `yy` and `rules.yearStart` if the year is shortened"
+        ),
+        "time-dropped": "the time was removed from these dates; use a `datetime` field to preserve it",
+        "repeated-hour": (
+            "the clocks went back, so these times occurred twice, and were coerced to the earlier; check them if "
+            "the hour matters"
+        ),
+        "boolean-as-number": (
+            "booleans were coerced to numbers, `true` to 1 and `false` to 0; check that the destination field "
+            "should be a number"
+        ),
+        "number-as-boolean": (
+            "numbers were coerced to booleans, 1 to `true` and 0 to `false`; check that the destination field "
+            "should be a boolean"
+        ),
+        ConformanceFinding.UNREAD_INVALID.value: (
+            "no action reads this field, so it does not stop the transform; correct its type or policy, or remove it"
+        ),
     }
 
     # A list's place in its column, kept beside its items while they are read one by one, so each list is rebuilt
@@ -222,7 +247,9 @@ class ConformanceParser:
         stored = self.reading.stored_types(types)
         if stored:
             first = rows.filter(types.is_in(list(stored)).fill_null(False)).min()
-            says = ", ".join(f"{count} {CellType(tag).name.lower()} cells" for tag, count in stored.items())
+            says = ", ".join(
+                f"{count} {CellType(tag).name.lower()} cell{'s' if count != 1 else ''}" for tag, count in stored.items()
+            )
             self.warn(
                 code=ConformanceFinding.STORED_AS_OTHER_TYPE.value,
                 field=field,
@@ -237,7 +264,11 @@ class ConformanceParser:
         for code in warned.explode().drop_nulls().unique().sort().to_list():
             mask = warned.list.contains(code).fill_null(False)
             self.warn(
-                code=code, field=field, says=f"{mask.sum()} cells", count=mask.sum(), first=rows.filter(mask).min()
+                code=code,
+                field=field,
+                says=f"{mask.sum()} cell{'s' if mask.sum() != 1 else ''}",
+                count=mask.sum(),
+                first=rows.filter(mask).min(),
             )
 
     def settle_source(self, *, df: pl.DataFrame, read_fields: set[str]) -> None:
@@ -262,7 +293,7 @@ class ConformanceParser:
                 self.warn(
                     code=ConformanceFinding.UNREAD_INVALID.value,
                     field=invalid.field,
-                    says=f"{count} cells invalid",
+                    says=f"{count} invalid cell{'s' if count != 1 else ''}",
                     count=count,
                     first=None,
                 )
@@ -393,10 +424,10 @@ class ConformanceParser:
             blank = self.reading.is_blank(column.cast(pl.String))
         failures = {}
         if limits.required:
-            failures[ConformanceFinding.CONSTRAINT_REQUIRED] = (blank & kept, "holds nothing, and is required")
+            failures[ConformanceFinding.CONSTRAINT_REQUIRED] = (blank & kept, "is empty, but must have a value")
         if limits.unique:
             duplicated = column.is_duplicated() & ~blank
-            failures[ConformanceFinding.CONSTRAINT_UNIQUE] = (duplicated & kept, "repeats a value, and must be unique")
+            failures[ConformanceFinding.CONSTRAINT_UNIQUE] = (duplicated & kept, "repeats a value that must be unique")
         numeric = column.dtype.is_numeric()
         if numeric and limits.minimum is not None:
             failures[ConformanceFinding.CONSTRAINT_MINIMUM] = (
@@ -413,12 +444,12 @@ class ConformanceParser:
             if limits.minLength is not None:
                 failures[ConformanceFinding.CONSTRAINT_MIN_LENGTH] = (
                     (lengths < limits.minLength).fill_null(False) & kept,
-                    f"has under {limits.minLength} characters",
+                    f"has fewer than {limits.minLength} characters",
                 )
             if limits.maxLength is not None:
                 failures[ConformanceFinding.CONSTRAINT_MAX_LENGTH] = (
                     (lengths > limits.maxLength).fill_null(False) & kept,
-                    f"has over {limits.maxLength} characters",
+                    f"has more than {limits.maxLength} characters",
                 )
         for code, (failed, says) in failures.items():
             count = int(failed.sum())
@@ -428,8 +459,10 @@ class ConformanceParser:
                     FindingModel(
                         code=code.value,
                         kind=FindingKind.ERROR,
-                        message=f"Field `{field.name}`: {count} cells, first at {self.where(first)}, each {says}. Next, "
-                        "loosen the constraint, or decide about the source.",
+                        message=(
+                            f"Field `{field.name}`: {count} cell{'s' if count != 1 else ''}, first at {self.where(first)}, each of which {says}. Change the "
+                            "constraint, or decide what to do with these cells."
+                        ),
                         rows=[first],
                         field=field.name,
                         count=count,
@@ -453,8 +486,10 @@ class ConformanceParser:
             FindingModel(
                 code=ConformanceFinding.TYPE_CONFLICT.value,
                 kind=FindingKind.ERROR,
-                message=f"Source field `{source.name}` is `{declared}`, and the crosswalk maps it to "
-                f"`{destination.name}`, which is `{wanted}`. Next, change one of the two types.",
+                message=(
+                    f"Source field `{source.name}` is `{declared}`, and the crosswalk maps it to `{destination.name}`, "
+                    f"which is `{wanted}`. Change one of the two types."
+                ),
                 field=source.name,
                 setting=f"type of `{source.name}`",
             )

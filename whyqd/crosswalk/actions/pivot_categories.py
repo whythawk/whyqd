@@ -51,8 +51,8 @@ class Action(BaseCategoryAction):
         self.name = "PIVOT_CATEGORIES"
         self.title = "Pivot categories"
         self.description = (
-            "Turn the rows of a field that hold category headings into a destination field, each heading given to the "
-            "rows beneath it."
+            "Pivot the rows of a field that contain category headings into a destination field, assigning each "
+            "heading to the rows beneath it."
         )
 
     def parse(self, *, script: str) -> CategoryTermsModel:
@@ -64,21 +64,23 @@ class Action(BaseCategoryAction):
         form = "`'field'::[0, 5]`"
         root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) != 2:
-            raise ValueError(f"`{self.name}` names no source. Write one after `<`, as {form}. [whyqd:script-form]")
+            raise ValueError(f"`{self.name}` has no source field. Write one after `<`, as {form}. [whyqd:script-form]")
         source_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
         if len(source_terms) != 2:
             raise ValueError(
-                f"`{self.name}` names no header rows. Write them after its source, as {form}. [whyqd:script-form]"
+                f"`{self.name}` has no header rows. Write them after its source field, as {form}. [whyqd:script-form]"
             )
         rows = self.parser.get_literal(text=source_terms[1])
         if not all([isinstance(x, int) for x in rows]):
             raise ValueError(
-                f"`{self.name}` names header rows that are not whole numbers. Name each by its row number, as {form}. "
-                "[whyqd:script-form]"
+                (
+                    f"`{self.name}` has header rows that are not whole numbers. Write each as its row index, as {form}. "
+                    "[whyqd:script-form]"
+                )
             )
         root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
         if len(root) != 2:
-            raise ValueError(f"`{self.name}` names no destination. Write one after `>`. [whyqd:script-form]")
+            raise ValueError(f"`{self.name}` has no destination field. Write one after `>`. [whyqd:script-form]")
         return CategoryTermsModel(action=root[0], destination=root[1], source=source_terms[0], source_category=rows)
 
     def transform(self, *, df: pl.DataFrame, script: CategoryScriptModel) -> pl.DataFrame:
@@ -100,13 +102,17 @@ class Action(BaseCategoryAction):
             cells = df.filter(key == row)[source.name]
             if cells.is_empty():
                 raise ValueError(
-                    f"`PIVOT_CATEGORIES` names row index {row} as a header, but an earlier action removed it. Name a row the "
-                    "actions before it keep. [whyqd:pivot-header-missing]"
+                    (
+                        f"`PIVOT_CATEGORIES` specifies row index {row} as a header, but an earlier action removed it. Specify "
+                        "a row that no earlier action removes. [whyqd:pivot-header-missing]"
+                    )
                 )
             if cells[0] is None:
                 raise ValueError(
-                    f"`PIVOT_CATEGORIES` names row index {row} as a header, but its `{source.name}` cell is empty. Name a "
-                    "row that holds a category. [whyqd:pivot-header-null]"
+                    (
+                        f"`PIVOT_CATEGORIES` specifies row index {row} as a header, but its `{source.name}` cell is empty. "
+                        "Specify a row that contains a category. [whyqd:pivot-header-null]"
+                    )
                 )
             after = (key > row) if i + 1 == len(rows) else (key > row) & (key < rows[i + 1])
             filled = pl.when(after).then(pl.lit(cells[0])).otherwise(filled)

@@ -21,5 +21,5 @@ class ColumnModel(BaseModel):
         alias="type",
         description="A column must contain values of a specific type. Default is 'string'.",
     )
-    profile: Optional[ProfileModel] = Field(None, description="What the column holds, as read, in counts.")
+    profile: Optional[ProfileModel] = Field(None, description="What the column contains, as read, in counts.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True, populate_by_name=True)

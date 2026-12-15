@@ -97,9 +97,7 @@ class TestDiagnosed:
     def test_validate_gives_a_lone_fault_as_it_is(self):
         loaded = crosswalk()
         loaded.actions.add(term="RENAME > 'label' < ['name']")
-        with pytest.raises(
-            ValueError, match=r"^Crosswalk `faults` has no action building.*\[whyqd:crosswalk-required\]$"
-        ):
+        with pytest.raises(ValueError, match=r"^Crosswalk `faults` has no action for.*\[whyqd:crosswalk-required\]$"):
             loaded.validate()
 
     def test_a_refusal_with_no_code_is_raised_not_reported(self, monkeypatch):
@@ -128,7 +126,7 @@ class TestScript:
             crosswalk().actions.parse(script="DEDUPED")
 
     def test_an_unknown_field_is_named_as_written(self):
-        with pytest.raises(ValueError, match=r"`nowhere` is a field of neither schema"):
+        with pytest.raises(ValueError, match=r"`nowhere` is not a field of either schema"):
             crosswalk().actions.parse(script="RENAME > 'label' < ['nowhere']")
 
     def test_a_nested_action_without_brackets_is_named(self):
@@ -146,11 +144,11 @@ class TestMorph:
     @pytest.mark.parametrize(
         "script, says",
         [
-            ("DEDUPE > ['label']", r"`DEDUPE` takes no fields, but names some\. Remove them\."),
-            ("UNITE", r"`UNITE` names no fields\. Write them after `>` or `<`"),
-            ("DELETE_ROWS", r"`DELETE_ROWS` names no rows\. Write them after `<`, as `\[0, 1\]`\."),
-            ("DELETE_ROWS < [[1, 2]]", r"`DELETE_ROWS` reads one flat list, but finds one inside another"),
-            ("UNITE > 'label' < '-'::['name', ['joined']]", r"`UNITE` reads one flat list"),
+            ("DEDUPE > ['label']", r"`DEDUPE` accepts no fields, but has some\. Remove them\."),
+            ("UNITE", r"`UNITE` has no fields\. Write them after `>` or `<`"),
+            ("DELETE_ROWS", r"`DELETE_ROWS` has no rows\. Write them after `<`, as `\[0, 1\]`\."),
+            ("DELETE_ROWS < [[1, 2]]", r"`DELETE_ROWS` accepts one flat list, but contains a list inside another"),
+            ("UNITE > 'label' < '-'::['name', ['joined']]", r"`UNITE` accepts one flat list"),
         ],
     )
     def test_each_refusal_says_what_to_do(self, script, says):
@@ -161,9 +159,9 @@ class TestMorph:
 
 class TestCategory:
     def test_terms_nested_are_refused(self):
-        with pytest.raises(ValueError, match=r"`CATEGORISE` reads one flat list.*\[whyqd:nesting-invalid\]"):
+        with pytest.raises(ValueError, match=r"`CATEGORISE` accepts one flat list.*\[whyqd:nesting-invalid\]"):
             crosswalk().actions.parse(script="CATEGORISE > 'band'::'low' < 'group'::[['x'], 'y']")
 
     def test_terms_unbracketed_are_refused_as_their_form(self):
-        with pytest.raises(ValueError, match=r"`CATEGORISE` lists no source terms.*\[whyqd:script-form\]"):
+        with pytest.raises(ValueError, match=r"`CATEGORISE` has no source terms.*\[whyqd:script-form\]"):
             crosswalk().actions.parse(script="CATEGORISE > 'band'::'low' < 'group'::'x'")

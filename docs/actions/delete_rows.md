@@ -1,11 +1,11 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `DELETE_ROWS`: Delete rows
 
-Delete the rows a list names by their row indexes, in any order.
+Delete rows by their row indexes, in any order.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| morph | `rows` | None | As declared | No |
+| morph | `rows` | None | The field's type | No |
 
 ## Templates
 

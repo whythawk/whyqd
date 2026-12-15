@@ -23,8 +23,8 @@ class Action(BaseSchemaAction):
         self.name = "PIVOT_LONGER"
         self.title = "Pivot longer"
         self.description = (
-            "Pivot source fields into rows, wide to long: their names into one destination field, their values into "
-            "another."
+            "Pivot source fields into rows, from wide to long: their names into one destination field, their "
+            "values into another."
         )
         self.structure = [FieldModel]
 
@@ -37,8 +37,10 @@ class Action(BaseSchemaAction):
         count = len(destination) if isinstance(destination, list) else 1
         if count != 2:
             raise ValueError(
-                f"`PIVOT_LONGER` names {count} destination{'s' if count > 1 else ''}, but writes two: one for the "
-                "column names, one for their values. Name two. [whyqd:action-structure]"
+                (
+                    f"`PIVOT_LONGER` has {count} destination field{'s' if count > 1 else ''}, but needs two: one for the "
+                    "column names, one for their values. Write two. [whyqd:action-structure]"
+                )
             )
         return super().validate(destination=destination, source=source)
 

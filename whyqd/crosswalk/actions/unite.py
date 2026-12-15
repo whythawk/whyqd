@@ -29,7 +29,7 @@ class Action(BaseMorphAction):
         super().__init__()
         self.name = "UNITE"
         self.title = "Unite"
-        self.description = "Join the text of source fields into one destination field, by a separator."
+        self.description = "Join the text of source fields into one destination field, with a separator."
         self.structure = [MorphTerm.FIELDS]
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:

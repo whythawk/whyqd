@@ -1,11 +1,11 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `PIVOT_CATEGORIES`: Pivot categories
 
-Turn the rows of a field that hold category headings into a destination field, each heading given to the rows beneath it.
+Pivot the rows of a field that contain category headings into a destination field, assigning each heading to the rows beneath it.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| category | None | None | As declared | No |
+| category | None | None | The field's type | No |
 
 ## Templates
 

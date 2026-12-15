@@ -181,7 +181,7 @@ class TestCheck:
             ([declaration(version=">=2,<3")], r"`whyqd-postal` >=2,<3, and 1\.4\.0.*\[whyqd:extension-version\]"),
             (
                 [declaration(), declaration(distribution="whyqd-geo", version=">=2.0.0rc1")],
-                r"declared 2 times.*\[whyqd:extension-repeated\]",
+                r"specified 2 times.*\[whyqd:extension-repeated\]",
             ),
             ([declaration(name="RENAME")], r"`RENAME`.*\[whyqd:extension-prefix\]"),
             ([declaration(name="rename")], r"`rename`.*\[whyqd:extension-prefix\]"),
@@ -219,7 +219,7 @@ class TestCheck:
 
     def test_1x_save_refused(self, installed):
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
-        with pytest.raises(ValueError, match=r"`extensions`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=r"`extensions`.*1\.x does not support it"):
             definition.get_json(format="1.x")
 
 
@@ -247,7 +247,7 @@ class TestLoad:
         "name, refusal",
         [
             ("EXT_UNBASED", r"`whyqd_postal:Unbased`.*does not subclass any of.*\[whyqd:extension-interface\]"),
-            ("EXT_MISNAMED", r"`EXT_MISNAMED`.*names itself `NORMALISE_ADDRESS`.*\[whyqd:extension-name\]"),
+            ("EXT_MISNAMED", r"`EXT_MISNAMED`.*has the name `NORMALISE_ADDRESS`.*\[whyqd:extension-name\]"),
             ("EXT_GEOCODE", r"\[whyqd:extension-not-provided\]"),
         ],
         ids=["no base", "misnamed", "not provided"],
@@ -298,7 +298,7 @@ class TestCrosswalk:
 
     def test_a_policy_checked_against_it(self, installed):
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
-        with pytest.raises(ValueError, match=r"`EXT_NORMALISE_ADDRESS` builds no text.*\[whyqd:policy-on-action\]"):
+        with pytest.raises(ValueError, match=r"`EXT_NORMALISE_ADDRESS` produces no text.*\[whyqd:policy-on-action\]"):
             definition.actions.add(term={"script": NORMALISE, "policy": {"format": "dd/MM/yyyy"}})
 
     def test_catalogued_where_declared(self, installed):
@@ -442,7 +442,7 @@ class TestExtensionType:
             "extensions": [POSTCODE],
             "fields": [{"name": "pc", "type": "ext_postcode", "policy": {"rules": {"zone": "Europe/London"}}}],
         }
-        with pytest.raises(ValueError, match=r"`pc` is `ext_postcode`, which does not read `zone`.*policy-conflict"):
+        with pytest.raises(ValueError, match=r"`pc` is `ext_postcode`, which does not use `zone`.*policy-conflict"):
             qd.SchemaDefinition(source=schema)
 
     def test_a_type_of_no_base_refused(self, installed):

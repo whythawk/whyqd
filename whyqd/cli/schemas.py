@@ -31,7 +31,7 @@ class Written(BaseModel):
 class Shown(BaseModel):
     """A field of a schema, its categories counted and, only where asked for, named."""
 
-    field: FieldModel = Field(..., description="The field, without its categories unless they were asked for.")
+    field: FieldModel = Field(..., description="The field, without its categories unless they were requested.")
     categories: int = Field(0, description="How many categories the field has.")
 
 
@@ -312,7 +312,7 @@ def schema_field(
     changed = changed or term_list is not None
 
     if output and not (changed or categories_from or categories_as_boolean):
-        raise click.UsageError("`--output` is for a changed schema: give something to change.")
+        raise click.UsageError("`--output` is for a changed schema. Specify something to change.")
 
     def call() -> Shown:
         path = terminal.output(output, replace=replace) if output else file
