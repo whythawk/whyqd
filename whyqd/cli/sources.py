@@ -125,7 +125,7 @@ def named_format(path: Path, mimetype: str | None) -> str:
 
 
 def layouts_text(layouts: list[LayoutModel]) -> str:
-    """Each layout on a line: the sheet, its header, its rows as the file numbers them and as a step does, and its
+    """Each layout on a line: the sheet, its header, its rows as the file numbers them and as an action does, and its
     columns."""
     place = layouts[0].place
     rows = [
@@ -173,7 +173,7 @@ def source_derive(
 ) -> None:
     """Read FILE, say what can be addressed in it, and save its data source.
 
-    For each sheet it prints the header, the rows as the file numbers them, the same rows as a crosswalk step numbers
+    For each sheet it prints the header, the rows as the file numbers them, the same rows as a crosswalk action numbers
     them (the keys), and the columns by their letters. Compare them with the file open in another application, and
     declare what differs, such as `--skip-rows 3`.
 
@@ -186,7 +186,7 @@ def source_derive(
         raise click.UsageError("`--all-sheets` takes no setting, name, or output: derive a sheet alone to give one.")
     several: list[LayoutModel] = []
 
-    def step() -> Derived:
+    def call() -> Derived:
         definition = DataSourceDefinition()
         kind = named_format(file, mimetype)
         definition.derive_model(
@@ -215,7 +215,7 @@ def source_derive(
         return "\n".join([layouts_text(result.layouts), *(f"Wrote {path}." for path in result.written)])
 
     try:
-        terminal.run(step, as_json=as_json, render=render)
+        terminal.run(call, as_json=as_json, render=render)
     finally:
         if several and not as_json:
             click.echo(layouts_text(several))
@@ -224,7 +224,7 @@ def source_derive(
 @source.command("show")
 @click.argument("data", type=SAVED)
 @click.option("--rows", help="Rows as the file numbers them, from 1, such as `5:8,12`.")
-@click.option("--keys", help="Rows as a crosswalk step numbers them, from 0 after the header, such as `3:6`.")
+@click.option("--keys", help="Rows as a crosswalk action numbers them, from 0 after the header, such as `3:6`.")
 @click.option("--columns", "letters", help="Columns by their letters, such as `A:D`; every one if not given.")
 @AS_JSON
 def source_show(data: Path, rows: str | None, keys: str | None, letters: str | None, as_json: bool) -> None:
@@ -267,7 +267,7 @@ def source_values(data: Path, column: str, matching: str | None, limit: int, as_
     DATA is a saved data source, and COLUMN a column's name.
     """
 
-    def step() -> Values:
+    def call() -> Values:
         counts, blank = column_labels(data, column)
         kept = {value: count for value, count in counts.items() if holds(matching, value)}
         common = sorted(kept.items(), key=lambda pair: -pair[1])[:limit]
@@ -285,7 +285,7 @@ def source_values(data: Path, column: str, matching: str | None, limit: int, as_
         left = terminal.left(found.distinct if found.matching is None else found.matching, len(found.values))
         return f"{found.column}: {found.distinct} distinct{asked}, {found.blank} empty.\n{shown}{left}"
 
-    terminal.run(step, as_json=as_json, render=render)
+    terminal.run(call, as_json=as_json, render=render)
 
 
 def column_labels(data: Path, column: str) -> tuple[dict[str, int], int]:
@@ -319,7 +319,7 @@ def source_diagnose(
     spreadsheet shows otherwise than it stores, and, with `--propose`, the evidence for a setting.
     """
 
-    def step() -> list[ReportModel]:
+    def call() -> list[ReportModel]:
         reports = DataSourceDefinition().diagnose(
             source=file,
             mimetype=named_format(file, mimetype),
@@ -334,7 +334,7 @@ def source_diagnose(
     def render(reports: list[ReportModel]) -> str:
         return "\n\n".join(report_text(report) for report in reports)
 
-    terminal.run(step, as_json=as_json, render=render)
+    terminal.run(call, as_json=as_json, render=render)
 
 
 def report_text(report: ReportModel) -> str:
@@ -356,9 +356,9 @@ def source_validate(data: Path, as_json: bool) -> None:
     A file that differs ends with exit code 4. One saved again with no cell changed is proved, with a warning.
     """
 
-    def step() -> Proved:
+    def call() -> Proved:
         definition = DataSourceDefinition(source=data)
         definition.validate()
         return Proved(proved=definition.get.name)
 
-    terminal.run(step, as_json=as_json, render=lambda found: f"`{found.proved}` is the file recorded.")
+    terminal.run(call, as_json=as_json, render=lambda found: f"`{found.proved}` is the file recorded.")

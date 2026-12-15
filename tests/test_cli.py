@@ -402,7 +402,7 @@ DESTINATION = {
 
 @pytest.fixture
 def people(folder):
-    """A crosswalk with no steps, and the data source it runs on: six rows, its header on line 3."""
+    """A crosswalk with no actions, and the data source it runs on: six rows, its header on line 3."""
     frame = pl.DataFrame(
         {"Name": list("abcdef"), "Amount": ["1", "2", "x secret", "4", "5", "6"], "Odd, name": ["k"] * 6}
     )
@@ -415,10 +415,10 @@ def people(folder):
 
 
 def scripts(path: Path) -> list[str]:
-    return [step["script"] for step in told("crosswalk", "steps", path)["steps"]]
+    return [action["script"] for action in told("crosswalk", "show", path)["actions"]]
 
 
-class TestCrosswalkSteps:
+class TestCrosswalkActions:
     def test_a_field_without_categories_says_which_commands_give_it_them(self, people):
         refused = told("crosswalk", "add", people, "CATEGORISE > 'name'::'a' < 'Name'::['b']", code=1)["error"]
         assert refused["code"] == "field-no-categories"
@@ -428,34 +428,34 @@ class TestCrosswalkSteps:
     def test_one_at_a_time_in_order_or_before_another(self, people):
         run("crosswalk", "add", people, "RENAME > 'name' < ['Name']", "--reason", "The same")
         run("crosswalk", "add", people, "DEBLANK", "--before", 0)
-        assert told("crosswalk", "steps", people) == {
+        assert told("crosswalk", "show", people) == {
             "crosswalk": "a",
-            "steps": [
-                {"step": 0, "script": "DEBLANK"},
-                {"step": 1, "script": "RENAME > 'name' < ['Name']", "reason": "The same"},
+            "actions": [
+                {"action": 0, "script": "DEBLANK"},
+                {"action": 1, "script": "RENAME > 'name' < ['Name']", "reason": "The same"},
             ],
         }
-        assert told("crosswalk", "add", people, "DEDUPE", "--before", 2, code=1)["error"]["code"] == "step-absent"
+        assert told("crosswalk", "add", people, "DEDUPE", "--before", 2, code=1)["error"]["code"] == "action-absent"
         run("crosswalk", "remove", people, 0)
         assert scripts(people) == ["RENAME > 'name' < ['Name']"]
-        assert told("crosswalk", "remove", people, 1, code=1)["error"]["code"] == "step-absent"
+        assert told("crosswalk", "remove", people, 1, code=1)["error"]["code"] == "action-absent"
 
     def test_rows_as_the_file_numbers_them_or_as_whyqd_does(self, people):
         run("crosswalk", "add", people, "DELETE_ROWS", "--rows", "4:5,9", "--data", "source.data")
         run("crosswalk", "add", people, "DELETE_ROWS", "--keys", "0:1,5")
         assert scripts(people) == ["DELETE_ROWS < [0, 1, 5]"] * 2
         for given in (("--rows", 4), ("--rows", 4, "--keys", 0)):
-            assert told("crosswalk", "add", people, "DELETE_ROWS", *given, code=1)["error"]["code"] == "step-reads"
+            assert told("crosswalk", "add", people, "DELETE_ROWS", *given, code=1)["error"]["code"] == "action-reads"
         header = told("crosswalk", "add", people, "DELETE_ROWS", "--rows", 3, "--data", "source.data", code=1)
         assert header["error"]["code"] == "rows-absent"
 
-    def test_what_a_step_reads_is_named_once(self, people):
-        for step, given in (
+    def test_what_an_action_reads_is_named_once(self, people):
+        for action, given in (
             ("PIVOT_LONGER > ['kind', 'amount'] < ['Amount', 'Odd, name']", ("--columns", "B:C")),
             ("DELETE_ROWS < [0]", ("--rows", 4)),
         ):
-            refused = told("crosswalk", "add", people, step, *given, "--data", "source.data", code=1)["error"]
-            assert refused["code"] == "step-reads" and "once" in refused["message"]
+            refused = told("crosswalk", "add", people, action, *given, "--data", "source.data", code=1)["error"]
+            assert refused["code"] == "action-reads" and "once" in refused["message"]
 
     def test_columns_by_their_letters(self, people):
         run("crosswalk", "add", people, "UNITE > 'kind' < ', '", "--columns", "A,C", "--data", "source.data")
@@ -467,13 +467,13 @@ class TestCrosswalkSteps:
             "PIVOT_LONGER > ['kind', 'amount'] < ['Amount', 'Odd, name']",
         ]
 
-    def test_a_file_of_steps_is_added_whole_or_not_at_all(self, people):
-        written("# a note\n\nDELETE_ROWS --rows 4:5\n  RENAME > 'kind' < ['Nope']\n", "steps.txt")
-        refused = told("crosswalk", "add", people, "--file", "steps.txt", "--data", "source.data", code=1)["error"]
+    def test_a_file_of_actions_is_added_whole_or_not_at_all(self, people):
+        written("# a note\n\nDELETE_ROWS --rows 4:5\n  RENAME > 'kind' < ['Nope']\n", "actions.txt")
+        refused = told("crosswalk", "add", people, "--file", "actions.txt", "--data", "source.data", code=1)["error"]
         assert refused["code"] == "field-unknown" and refused["message"].startswith("Line 4: ")
         assert scripts(people) == []
-        written("﻿DELETE_ROWS --rows 4:5\nUNITE > 'kind' < ', ' --columns A:B\nDEDUPE\n", "steps.txt")
-        run("crosswalk", "add", people, "--file", "steps.txt", "--data", "source.data")
+        written("﻿DELETE_ROWS --rows 4:5\nUNITE > 'kind' < ', ' --columns A:B\nDEDUPE\n", "actions.txt")
+        run("crosswalk", "add", people, "--file", "actions.txt", "--data", "source.data")
         written("DEBLANK\nDEDUPE\n", "more.txt")
         run("crosswalk", "add", people, "--file", "more.txt", "--before", 0)
         assert scripts(people) == [
@@ -484,11 +484,11 @@ class TestCrosswalkSteps:
             "DEDUPE",
         ]
 
-    def test_one_source_of_steps(self, people):
-        written("DEBLANK\n", "steps.txt")
+    def test_one_source_of_actions(self, people):
+        written("DEBLANK\n", "actions.txt")
         run("crosswalk", "add", people, code=2)
-        run("crosswalk", "add", people, "DEBLANK", "--file", "steps.txt", code=2)
-        run("crosswalk", "add", people, "--file", "steps.txt", "--keys", 0, code=2)
+        run("crosswalk", "add", people, "DEBLANK", "--file", "actions.txt", code=2)
+        run("crosswalk", "add", people, "--file", "actions.txt", "--keys", 0, code=2)
 
     def test_a_name_a_shell_may_have_changed(self, people):
         typed = told("crosswalk", "add", people, "RENAME > 'kind' < ['Costs ']", code=1)["error"]
@@ -501,8 +501,8 @@ class TestCrosswalkSteps:
         run("source", "derive", "source.csv")
         run("schema", "derive", "source.data")
         run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
-        written(f"RENAME > 'kind' < ['{name}']\n", "steps.txt")
-        run("crosswalk", "add", "a.crosswalk", "--file", "steps.txt")
+        written(f"RENAME > 'kind' < ['{name}']\n", "actions.txt")
+        run("crosswalk", "add", "a.crosswalk", "--file", "actions.txt")
         run("crosswalk", "add", "a.crosswalk", "RENAME > 'kind'", "--columns", "A", "--data", "source.data")
         assert scripts("a.crosswalk") == [f"RENAME > 'kind' < ['{name}']"] * 2
         run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
@@ -514,12 +514,12 @@ class TestCrosswalkChecks:
         run("crosswalk", "add", people, "DELETE_ROWS", "--keys", "90")
         assert told("crosswalk", "validate", people, code=1)["error"]["code"] == "crosswalk-required"
         found = told("crosswalk", "diagnose", people, "--data", "source.data")["findings"]
-        assert [(f["code"], f.get("step")) for f in found] == [("row-past-end", 0), ("crosswalk-required", None)]
+        assert [(f["code"], f.get("action")) for f in found] == [("row-past-end", 0), ("crosswalk-required", None)]
         run("crosswalk", "remove", people, 0)
         run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
-        assert told("crosswalk", "validate", people, "--data", "source.data") == {"sound": "a", "steps": 1}
+        assert told("crosswalk", "validate", people, "--data", "source.data") == {"sound": "a", "actions": 1}
 
-    def test_a_step_whyqd_refuses_can_be_listed_and_removed(self, people):
+    def test_an_action_whyqd_refuses_can_be_listed_and_removed(self, people):
         run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
         saved = json.loads(people.read_text())
         saved["actions"].append(
@@ -532,7 +532,7 @@ class TestCrosswalkChecks:
         run("crosswalk", "remove", people, 1)
         run("crosswalk", "validate", people)
 
-    def test_a_schema_changed_is_given_again_and_its_steps_kept(self, people):
+    def test_a_schema_changed_is_given_again_and_its_actions_kept(self, people):
         run("crosswalk", "add", people, "RENAME > 'amount' < ['Amount']")
         run("schema", "field", "source.schema", "Amount", "--type", "number", "--currency-mark", "£")
         run("crosswalk", "set", people, "--source", "source.schema")
@@ -577,14 +577,14 @@ class TestTransform:
         for field in ("Code", "Other"):
             run("schema", "field", "source.schema", field, "--categories-from", "source.data")
         run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
-        steps = [
+        actions = [
             "RENAME > 'name' < ['Name']",
             "CATEGORISE > 'empty'::False < 'Code'::['x']",
             # Each fills the list's next place
             "CATEGORISE > 'kinds'::'one' < 'Code'::['x']",
             "CATEGORISE > 'kinds'::'two' < 'Other'::['y']",
         ]
-        run("crosswalk", "add", "a.crosswalk", "--file", written("\n".join(steps), "steps.txt"))
+        run("crosswalk", "add", "a.crosswalk", "--file", written("\n".join(actions), "actions.txt"))
         ran = told("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
         assert [(f["field"], f["type"], f["filled"]) for f in ran["fields"]] == [
             ("name", "string", 3),
@@ -670,9 +670,9 @@ class TestTransform:
         plain = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv")
         assert "1 to check" in plain.stdout and not plain.stderr
 
-    def test_a_preview_of_each_step(self, ready):
+    def test_a_preview_of_each_action(self, ready):
         found = told("transform", "preview", ready, "source.data", "--rows", 1)
-        assert [(s["step"], s["height"], s["rows"]) for s in found["steps"]] == [
+        assert [(s["action"], s["height"], s["rows"]) for s in found["actions"]] == [
             (0, 6, [{"__row__": 0, "Name": "a", "name": "a"}]),
             (1, 6, [{"__row__": 0, "Amount": "1", "amount": "1"}]),
         ]
@@ -685,16 +685,16 @@ class TestTransform:
         written(
             json.dumps({"name": "urban", "fields": [{"name": n, "type": t} for n, t in kinds.items()]}), "urban.json"
         )
-        steps = ["DEBLANK", "DEDUPE", "PIVOT_LONGER > ['year', 'values'] --columns E:BL"]
-        steps += [f"RENAME > '{n.lower().replace(' ', '_')}' < ['{n}']" for n in ("Indicator Code", "Indicator Name")]
-        steps += [f"RENAME > '{n.lower().replace(' ', '_')}' < ['{n}']" for n in ("Country Code", "Country Name")]
-        written("\n".join(steps), "steps.txt")
+        actions = ["DEBLANK", "DEDUPE", "PIVOT_LONGER > ['year', 'values'] --columns E:BL"]
+        actions += [f"RENAME > '{n.lower().replace(' ', '_')}' < ['{n}']" for n in ("Indicator Code", "Indicator Name")]
+        actions += [f"RENAME > '{n.lower().replace(' ', '_')}' < ['{n}']" for n in ("Country Code", "Country Name")]
+        written("\n".join(actions), "actions.txt")
         run("source", "derive", WORLD_BANK, "--sheet", "Data", "--skip-rows", 3, "--output", "urban.data")
         run("schema", "derive", "urban.data")
         run(
             "crosswalk", "new", "--source", "urban.schema", "--destination", "urban.json", "--output", "urban.crosswalk"
         )
-        run("crosswalk", "add", "urban.crosswalk", "--file", "steps.txt", "--data", "urban.data")
+        run("crosswalk", "add", "urban.crosswalk", "--file", "actions.txt", "--data", "urban.data")
         run("transform", "run", "urban.crosswalk", "urban.data", "--output", "urban.parquet")
         run("transform", "validate", "urban.transform")
 
@@ -704,7 +704,7 @@ class TestTransform:
         origin.derive_model(data=source.get)
         crosswalk = qd.CrosswalkDefinition(schema_source=origin, schema_destination=destination)
         years = [c.name for c in source.get.columns][4:]
-        crosswalk.actions.add_multi(terms=[*steps[:2], f"PIVOT_LONGER > ['year', 'values'] < {years}", *steps[3:]])
+        crosswalk.actions.add_multi(terms=[*actions[:2], f"PIVOT_LONGER > ['year', 'values'] < {years}", *actions[3:]])
         transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=source.get)
         transform.process()
         transform.save(path="python.parquet")
@@ -753,9 +753,9 @@ def tracks(folder, monkeypatch):
     new = ["--source", "tracks.schema", "--destination", "fair.json", "--output", "tracks.crosswalk"]
     run("crosswalk", "new", *new, *cited)
     pairs = {"GFF3": "GFF3", "GTF": "GTF", "BED": "BED", "Tabix index file format": "tabix index"}
-    steps = [f"CATEGORISE > 'kind'::'{term}' < 'format'::['{label}']" for term, label in pairs.items()]
-    written("\n".join(steps), "steps.txt")
-    run("crosswalk", "add", "tracks.crosswalk", "--file", "steps.txt", *cited)
+    actions = [f"CATEGORISE > 'kind'::'{term}' < 'format'::['{label}']" for term, label in pairs.items()]
+    written("\n".join(actions), "actions.txt")
+    run("crosswalk", "add", "tracks.crosswalk", "--file", "actions.txt", *cited)
     return cited
 
 
@@ -815,9 +815,9 @@ class TestTermLists:
         assert change["code"] == "term-deprecated"
         ask = ["crosswalk", "diagnose", "tracks.crosswalk", "--moving-to", now, "--propose", *tracks]
         report = told(*ask)
-        assert [(f["code"], f["step"]) for f in report["findings"]] == [("term-deprecated", 3)]
+        assert [(f["code"], f["action"]) for f in report["findings"]] == [("term-deprecated", 3)]
         instead = report["proposals"][0]["value"]
-        assert f"Proposed, step 3: name `{instead}`." in run(*ask).stdout
+        assert f"Proposed, action 3: name `{instead}`." in run(*ask).stdout
         run("crosswalk", "remove", "tracks.crosswalk", 3, *tracks)
         run(
             "crosswalk",
@@ -880,11 +880,11 @@ class TestCorrespondences:
         for wrong in ([], ["--label", "a"], ["--label", "a", "--to", "b", "--no-term"]):
             run("correspondence", "add", "kinds.correspondence", *wrong, "--release", "4", code=2)
 
-    def test_a_step_cites_one(self, mapped):
+    def test_an_action_cites_one(self, mapped):
         new = ["--source", "tracks.schema", "--destination", "fair.json", "--output", "cited.crosswalk"]
         run("crosswalk", "new", *new, *mapped)
-        step = "CATEGORISE > 'kind' < 'format'"
-        added = run("crosswalk", "add", "cited.crosswalk", step, "--correspondence", "kinds.correspondence", *mapped)
+        action = "CATEGORISE > 'kind' < 'format'"
+        added = run("crosswalk", "add", "cited.crosswalk", action, "--correspondence", "kinds.correspondence", *mapped)
         assert "`whyqd correspondence hold kinds.correspondence`" in added.stderr
         both = [*mapped, "--cited", "kinds.correspondence"]
         for name in ("cited", "tracks"):

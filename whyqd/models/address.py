@@ -40,7 +40,7 @@ class LayoutModel(BaseModel):
         None, description="The table's rows as the file numbers them, from 1; absent where it holds none."
     )
     keys: Optional[SpanModel] = Field(
-        None, description="The same rows as a crosswalk step numbers them, from 0; absent where it holds none."
+        None, description="The same rows as a crosswalk action numbers them, from 0; absent where it holds none."
     )
     letters: Optional[LettersModel] = Field(None, description="The columns' letters, as a spreadsheet writes them.")
     columns: list[str] = Field([], description="Each column's name, in table order.")
@@ -51,7 +51,7 @@ class ShownRowModel(BaseModel):
     """One row of a table, with both its numbers."""
 
     rows: SpanModel = Field(..., description="Where the file holds it, from 1: one row, or several for one record.")
-    key: int = Field(..., ge=0, description="Its number in a crosswalk step, from 0.")
+    key: int = Field(..., ge=0, description="Its number in a crosswalk action, from 0.")
     cells: list[Optional[str]] = Field(..., description="Each cell's text, `null` where empty.")
 
 

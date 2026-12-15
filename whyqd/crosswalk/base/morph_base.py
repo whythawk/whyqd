@@ -8,7 +8,7 @@ from whyqd.models import MorphActionModel
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import MorphStepModel
+    from whyqd.models import MorphScriptModel
 
 
 class BaseMorphAction(BaseAction):
@@ -47,22 +47,22 @@ class BaseMorphAction(BaseAction):
         }
         return MorphActionModel(**morph_settings)
 
-    def validate(self, *, step: MorphStepModel) -> bool:
-        """Whether a parsed step fits the morph beyond its structure, checked as the step is written. A morph that
+    def validate(self, *, script: MorphScriptModel) -> bool:
+        """Whether a parsed script fits the morph beyond its structure, checked as the action is written. A morph that
         needs more than its structure overrides this.
 
         Raises:
-          ValueError: If the step does not fit.
+          ValueError: If the script does not fit.
         """
         return True
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
         """The table with the morph run on it, which may add, remove, or reshape its columns and rows. Each morph
         overrides this with what it does.
 
         Parameters:
           df: The table.
-          step: The morph's script as parsed, already checked against its structure.
+          script: The morph's script as parsed, already checked against its structure.
 
         Returns:
           The table, reshaped.

@@ -19,7 +19,7 @@ SCHEMA = {
     ],
 }
 TREE = "CATEGORISE > 'technique'::'{term}' < 'method'::['phylogenetic tree construction']"
-STEPS = [
+ACTIONS = [
     "RENAME > 'track' < ['track']",
     "CATEGORISE > 'technique'::'Genome annotation' < 'method'::['genome annotation']",
     TREE.format(term="Phylogenetic tree construction"),
@@ -30,7 +30,7 @@ class TestTutorialTermListVersion:
     @pytest.fixture(scope="class")
     def outputs(self, tmp_path_factory):
         """Tracks categorised by EDAM, an ontology, whose next version gives one term another label. Demonstrates a
-        term list imported and cited, and a crosswalk moved to its next version, the step that no longer holds found
+        term list imported and cited, and a crosswalk moved to its next version, the action that no longer holds found
         and replaced."""
         DIRECTORY = tmp_path_factory.mktemp("library")
         lists = {}
@@ -43,21 +43,21 @@ class TestTutorialTermListVersion:
         schema_source.derive_model(data=datasource.get)
         schema_source.fields.set_categories(name="method", terms=datasource.get_data())
 
-        def built(version: str, steps: list[str]) -> qd.CrosswalkDefinition:
+        def built(version: str, actions: list[str]) -> qd.CrosswalkDefinition:
             track, technique = SCHEMA["fields"]
             cited = technique | {"termList": lists[version].cite().model_dump(exclude_none=True)}
             destination = qd.SchemaDefinition(source=SCHEMA | {"fields": [track, cited]}, term_lists=[lists[version]])
             crosswalk = qd.CrosswalkDefinition()
             crosswalk.set(schema_source=schema_source, schema_destination=destination)
-            crosswalk.actions.add_multi(terms=steps)
+            crosswalk.actions.add_multi(terms=actions)
             return crosswalk
 
-        crosswalk = built("1.24", STEPS)
+        crosswalk = built("1.24", ACTIONS)
         report = crosswalk.diagnose(moving_to={EDAM: lists["1.25"]}, propose=True)
         (finding,), (proposal,) = report.findings, report.proposals
-        assert (finding.code, finding.step) == ("term-relabelled", 2)
+        assert (finding.code, finding.action) == ("term-relabelled", 2)
         # By its IRI, which a label's change leaves alone
-        crosswalks = {"1.24": crosswalk, "1.25": built("1.25", [*STEPS[:2], TREE.format(term=proposal.value)])}
+        crosswalks = {"1.24": crosswalk, "1.25": built("1.25", [*ACTIONS[:2], TREE.format(term=proposal.value)])}
         outputs = {}
         for version, crosswalk in crosswalks.items():
             transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
@@ -98,7 +98,7 @@ whyqd termlist hold edam-1.25.termlist
             "whyqd termlist changes edam-1.24.termlist edam-1.25.termlist"
         )
         moving = shell("whyqd crosswalk diagnose tracks.crosswalk --moving-to edam-1.25.termlist --propose")
-        assert f"Proposed, step 2: name `{EDAM}/operation_0323`" in moving
+        assert f"Proposed, action 2: name `{EDAM}/operation_0323`" in moving
         shell("""
 whyqd crosswalk remove tracks.crosswalk 2
 whyqd crosswalk add tracks.crosswalk "CATEGORISE > 'technique'::'http://edamontology.org/operation_0323' < 'method'::['phylogenetic tree construction']"

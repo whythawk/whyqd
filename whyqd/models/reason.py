@@ -8,9 +8,9 @@ from whyqd.models.reference import ReferenceModel
 
 
 class ReasonModel(BaseModel):
-    """Why a crosswalk step holds, in the terms of an SSSOM mapping's justification
+    """Why a crosswalk action holds, in the terms of an SSSOM mapping's justification
     ([SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).
-    It covers every mapping in its step.
+    It covers every mapping the action makes.
 
     The justification is a term from the
     [Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/), recording whether a

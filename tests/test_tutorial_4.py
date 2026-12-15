@@ -85,7 +85,7 @@ class TestTutorialVariations:
     def test_at_a_shell(self, transformed, shell):
         shell.put(SOURCE_DATA, "basildon.xlsx")
         shell.put(SCHEMA_DESTINATION, "occupation.json")
-        shell.write("steps.txt", SCRIPTS)
+        shell.write("actions.txt", SCRIPTS)
         shell("""
 whyqd source derive basildon.xlsx
 whyqd schema derive basildon.data
@@ -96,7 +96,7 @@ whyqd schema derive basildon.data
 whyqd schema field occupation.json occupation_state_reliefs --type list
 whyqd schema field occupation.json prop_ba_rates --type list
 whyqd crosswalk new --source basildon.schema --destination occupation.json --output basildon.crosswalk
-whyqd crosswalk add basildon.crosswalk --file steps.txt
+whyqd crosswalk add basildon.crosswalk --file actions.txt
 """)
         # Nothing yet says how the dates are written, so it halts, naming the field and the first row
         halted = shell("whyqd transform run basildon.crosswalk basildon.data --output basildon.csv", code=1)

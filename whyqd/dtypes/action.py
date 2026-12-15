@@ -20,7 +20,7 @@ class MorphTerm(str, Enum):
 
 
 class TextOutput(str, Enum):
-    """How many columns of text an action builds, so how many policies its step may declare to read them."""
+    """How many columns of text an action builds, so how many policies it may declare to read them."""
 
     NONE = "none"
     ONE = "one"

@@ -8,7 +8,7 @@ from whyqd.dtypes import ActionKind
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, SchemaStepModel
+    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, SchemaScriptModel
 
 
 class BaseSchemaAction(BaseAction):
@@ -119,22 +119,22 @@ class BaseSchemaAction(BaseAction):
 
     def validate(self, *, destination: FieldModel | list[FieldModel] | None, source: list) -> bool:
         """Whether a script's source terms follow the action's structure, group by group: `[ModifierModel, FieldModel]`
-        reads `[+, 'a', -, 'b']`. A nested step stands where a field does, checked at its own level.
+        reads `[+, 'a', -, 'b']`. A nested script stands where a field does, checked at its own level.
 
         Raises:
           ValueError: If a term is not of the kind its place in the structure takes.
         """
-        from whyqd.models import FieldModel, SchemaStepModel
+        from whyqd.models import FieldModel, SchemaScriptModel
 
         for chunk in self.chunks(lst=source, n=len(self.structure)):
             for i, kind in enumerate(self.structure):
                 term = chunk[i] if i < len(chunk) else None
-                if isinstance(term, kind) or (kind is FieldModel and isinstance(term, SchemaStepModel)):
+                if isinstance(term, kind) or (kind is FieldModel and isinstance(term, SchemaScriptModel)):
                     continue
                 found = getattr(term, "name", term)
                 raise ValueError(
                     f"`{self.name}` finds `{found}` where its source takes another kind of term. Write the source as "
-                    "its template shows. [whyqd:step-structure]"
+                    "its template shows. [whyqd:action-structure]"
                 )
         return True
 
@@ -149,14 +149,14 @@ class BaseSchemaAction(BaseAction):
         cells = values.cast(pl.String).alias(reading.CELL)
         return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE]
 
-    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
         """The table with the action run on it. Each action overrides this with what it does.
 
         Parameters:
           df: The table.
-          step: The action's script as parsed, already checked against its structure.
+          script: The action's script as parsed, already checked against its structure.
 
         Returns:
-          The table, the step's destination written.
+          The table, the script's destination written.
         """
         return df

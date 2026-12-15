@@ -82,7 +82,7 @@ class ScriptParser:
                 "[whyqd:action-unknown]"
             )
         raise ValueError(
-            f"`{name}` is not an action. Start the step with one of those the action catalogue lists. "
+            f"`{name}` is not an action. Start the script with one of those the action catalogue lists. "
             "[whyqd:action-unknown]"
         )
 
@@ -112,8 +112,8 @@ class ScriptParser:
         _, begun, written = "".join(script.split(self.QUOTE)[::2]).partition(self.SOURCE)
         if self.OPEN in written:
             raise ValueError(
-                f"The step already lists what it reads, after `{self.SOURCE}`. Name it once: there, or apart from the "
-                "step. [whyqd:step-reads]"
+                f"The script already lists what it reads, after `{self.SOURCE}`. Name it once: there, or apart from the "
+                "script. [whyqd:action-reads]"
             )
         return f"{script.strip()}{self.PARAMETER if begun else f' {self.SOURCE} '}{listed}"
 
@@ -227,7 +227,7 @@ class SchemaPairParser:
     """What every action script's parser shares: the source and destination schemas its terms are found in."""
 
     SCHEMAS_MISSING: ClassVar[str] = (
-        "A step needs source and destination schemas, and has none yet. Set both before its steps. "
+        "An action needs source and destination schemas, and has none yet. Set both before its actions. "
         "[whyqd:crosswalk-schemas]"
     )
 

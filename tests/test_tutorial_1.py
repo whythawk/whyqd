@@ -110,8 +110,8 @@ class TestTutorialRates:
         shell.put(SOURCE_DATA, "rates.xlsx")
         shell.put(SCHEMA_DESTINATION, "occupation.json")
         categories = {"Report1": CATEGORY_FIELDS[0], "Report2": CATEGORY_FIELDS[1]}
-        for sheet, steps in SCHEMA_SCRIPTS.items():
-            shell.write(f"{sheet}.txt", steps)
+        for sheet, actions in SCHEMA_SCRIPTS.items():
+            shell.write(f"{sheet}.txt", actions)
             shell(f"""
 whyqd source derive rates.xlsx --sheet {sheet} --output {sheet}.data
 whyqd schema derive {sheet}.data

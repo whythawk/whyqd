@@ -7,11 +7,11 @@ from whyqd.dtypes import MorphTerm
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import MorphStepModel
+    from whyqd.models import MorphScriptModel
 
 
 class Action(BaseMorphAction):
-    """Each `int` is a row key, which never changes, so a later step names the same rows. After `PIVOT_LONGER`, a key
+    """Each `int` is a row key, which never changes, so a later action names the same rows. After `PIVOT_LONGER`, a key
     names every row its source row became."""
 
     templates = ("DELETE_ROWS < [int, int, int, etc.]",)
@@ -23,10 +23,10 @@ class Action(BaseMorphAction):
         self.description = "Delete the rows a list names by their row keys, in any order."
         self.structure = [MorphTerm.ROWS]
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
         """The table without the rows whose row key the script names, a row past the table's end naming none."""
         import polars as pl
 
         from whyqd.sources.row_key import RowKeyParser
 
-        return df.filter(~pl.col(RowKeyParser.ROW).is_in(step.rows))
+        return df.filter(~pl.col(RowKeyParser.ROW).is_in(script.rows))

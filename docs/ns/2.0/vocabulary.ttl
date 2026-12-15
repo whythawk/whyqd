@@ -62,7 +62,7 @@ whyqd:content
 whyqd:correspondence
     rdf:type rdf:Property ;
     rdfs:label "correspondence" ;
-    rdfs:comment "The versioned correspondence a `CATEGORISE` step cites for its mappings." ;
+    rdfs:comment "The versioned correspondence a `CATEGORISE` action cites for its mappings." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:crosswalk
@@ -236,7 +236,7 @@ whyqd:quarter
 whyqd:reason
     rdf:type rdf:Property ;
     rdfs:label "reason" ;
-    rdfs:comment "Why the step holds, covering every mapping in it." ;
+    rdfs:comment "Why the action holds, covering every mapping in it." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:reference
@@ -456,7 +456,7 @@ whyqd:CATEGORISE
     rdf:type skos:Concept ;
     skos:notation "CATEGORISE" ;
     skos:prefLabel "Categorise" ;
-    skos:definition "Map terms of a source field to one term of a destination field; on a list field, each step fills the list's next place." ;
+    skos:definition "Map terms of a source field to one term of a destination field; on a list field, each action fills the list's next place." ;
     skos:inScheme whyqd:actionScheme .
 
 whyqd:COLLATE

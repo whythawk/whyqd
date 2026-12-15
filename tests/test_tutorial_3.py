@@ -175,7 +175,7 @@ class TestTutorialCthulhu:
         valiform.validate(
             transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
         )
-        return {"interim": interim, "report": DESTINATION_DATA, "renames": renames, "steps": schema_scripts}
+        return {"interim": interim, "report": DESTINATION_DATA, "renames": renames, "actions": schema_scripts}
 
     def test_tutorial_cthulhu(self, flow):
         # The sheet's rows, without the 52 deleted and the three headings made categories
@@ -191,7 +191,7 @@ class TestTutorialCthulhu:
             shell.put(flow["report"].parent / schema, schema)
         # Two names hold `$1` and `$2`, which a shell changes and a file does not
         shell.write("renames.txt", ["# The columns, in the order they come", *flow["renames"]])
-        shell.write("steps.txt", flow["steps"])
+        shell.write("actions.txt", flow["actions"])
         shell("""
 whyqd source derive hdr.xlsx --header-row-count 0
 whyqd schema derive hdr.data
@@ -208,7 +208,7 @@ whyqd source derive interim.parquet
 whyqd schema derive interim.data
 whyqd schema set report.json --missing-value ".." --missing-value "<2" --missing-value "HIGH HUMAN DEVELOPMENT" --missing-value "MEDIUM HUMAN DEVELOPMENT" --missing-value "LOW HUMAN DEVELOPMENT"
 whyqd crosswalk new --source interim.schema --destination report.json --output report.crosswalk
-whyqd crosswalk add report.crosswalk --file steps.txt
+whyqd crosswalk add report.crosswalk --file actions.txt
 whyqd transform run report.crosswalk interim.data --output report.parquet
 whyqd transform validate report.transform
 """)

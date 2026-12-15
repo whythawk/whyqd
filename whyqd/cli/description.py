@@ -12,7 +12,7 @@ import click
 from pydantic import TypeAdapter
 
 from whyqd.cli.citations import Held, Made, ShownCorrespondence, ShownList
-from whyqd.cli.crosswalks import Sound, Steps
+from whyqd.cli.crosswalks import Actions, Sound
 from whyqd.cli.guidance import Guide, Topic
 from whyqd.cli.schemas import Shown, Written
 from whyqd.cli.sources import Derived, Proved, Values
@@ -33,11 +33,11 @@ OUTPUTS: dict[tuple[str, ...], Any] = {
     ("schema", "set"): Written,
     ("schema", "show"): list[Shown],
     ("schema", "field"): Shown,
-    ("crosswalk", "new"): Steps,
-    ("crosswalk", "set"): Steps,
-    ("crosswalk", "add"): Steps,
-    ("crosswalk", "steps"): Steps,
-    ("crosswalk", "remove"): Steps,
+    ("crosswalk", "new"): Actions,
+    ("crosswalk", "set"): Actions,
+    ("crosswalk", "add"): Actions,
+    ("crosswalk", "show"): Actions,
+    ("crosswalk", "remove"): Actions,
     ("crosswalk", "validate"): Sound,
     ("crosswalk", "diagnose"): CrosswalkReportModel,
     ("crosswalk", "actions"): list[ActionEntryModel],

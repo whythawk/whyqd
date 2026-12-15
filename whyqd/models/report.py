@@ -41,8 +41,8 @@ class FindingModel(BaseModel):
     field: Optional[str] = Field(None, description="The schema field concerned, for a typing or constraint finding.")
     shape: Optional[str] = Field(None, description="The form the cells share, such as `#-9999.99`.")
     count: Optional[int] = Field(None, ge=0, description="How many cells have this shape; `rows` holds the first.")
-    step: Optional[int] = Field(
-        None, ge=0, description="The crosswalk step concerned, by its place among the crosswalk's steps, from 0."
+    action: Optional[int] = Field(
+        None, ge=0, description="The crosswalk action concerned, by its place among the crosswalk's actions, from 0."
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
@@ -68,17 +68,17 @@ class ProposalModel(BaseModel):
     setting: str = Field(
         ...,
         description="The setting's name in the dialect, `policy` for a field's whole policy, `drop` for a crosswalk "
-        "step to leave out, or `term` for the term a step should name.",
+        "action to leave out, or `term` for the term an action should name.",
     )
     field: Optional[str] = Field(None, description="The schema field the setting is for, if it is not the dialect's.")
-    step: Optional[int] = Field(
+    action: Optional[int] = Field(
         None,
         ge=0,
-        description="The crosswalk step the setting is for, by its place among the crosswalk's steps, from 0.",
+        description="The crosswalk action the setting is for, by its place among the crosswalk's actions, from 0.",
     )
     value: SettingValue | PolicyModel = Field(
         None,
-        description="The value proposed: a setting's value, a term for a step, or the policy the field was read under.",
+        description="The value proposed: a setting's value, a term for an action, or the policy the field was read under.",
     )
     evidence: str = Field(..., description="What in the file supports it.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
@@ -92,12 +92,12 @@ class ProposalModel(BaseModel):
 
 
 class CrosswalkReportModel(BaseModel):
-    """The steps of a saved crosswalk that loading it would refuse, and, where asked, the steps to leave out so it
+    """The actions of a saved crosswalk that loading it would refuse, and, where asked, the actions to leave out so it
     loads. Computed when asked, never stored on a definition."""
 
     name: str = Field(..., description="The crosswalk's name.")
-    findings: list[FindingModel] = Field([], description="Each refused step, by its place in `step`.")
-    proposals: list[ProposalModel] = Field([], description="Steps proposed to leave out, where the wrangler asked.")
+    findings: list[FindingModel] = Field([], description="Each refused action, by its place in `action`.")
+    proposals: list[ProposalModel] = Field([], description="Actions proposed to leave out, where the wrangler asked.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
 

@@ -6,7 +6,7 @@ from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import MorphStepModel
+    from whyqd.models import MorphScriptModel
 
 
 class Action(BaseMorphAction):
@@ -21,7 +21,7 @@ class Action(BaseMorphAction):
         self.description = "Remove every duplicated row from a table, keeping the first of each."
         self.structure = []
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
         from whyqd.sources.row_key import RowKeyParser
 
         row_key = RowKeyParser()

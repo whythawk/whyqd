@@ -59,7 +59,7 @@ def schema_derive(data: Path, name: str | None, output: Path | None, replace: bo
     It is written as DATA's name ending in `.schema`, unless `--output` names it.
     """
 
-    def step() -> Written:
+    def call() -> Written:
         path = terminal.output(output or Path(f"{data.stem}.schema"), replace=replace)
         definition = SchemaDefinition()
         definition.set(schema={"name": name or path.stem})
@@ -67,7 +67,7 @@ def schema_derive(data: Path, name: str | None, output: Path | None, replace: bo
         definition.save(path=path)
         return Written(written=str(path), fields=len(definition.fields.get_all()))
 
-    terminal.run(step, as_json=as_json, render=lambda made: f"{made.fields} fields, each text.\nWrote {made.written}.")
+    terminal.run(call, as_json=as_json, render=lambda made: f"{made.fields} fields, each text.\nWrote {made.written}.")
 
 
 NAMED = click.option(
@@ -117,7 +117,7 @@ def schema_set(
     if not change:
         raise click.UsageError("Give something to change; `schema show` lists the schema.")
 
-    def step() -> Written:
+    def call() -> Written:
         path = terminal.output(output, replace=replace) if output else file
         definition = SchemaDefinition(source=file, **cites.lists())
         for key, value in change.items():
@@ -125,7 +125,7 @@ def schema_set(
         definition.save(path=path)
         return Written(written=str(path), fields=len(definition.fields.get_all()))
 
-    terminal.run(step, as_json=as_json, render=lambda made: f"Wrote {made.written}.")
+    terminal.run(call, as_json=as_json, render=lambda made: f"Wrote {made.written}.")
 
 
 @schema.command("show")
@@ -151,11 +151,11 @@ def schema_show(file: Path, named: bool, cites: Citing, as_json: bool) -> None:
         ]
         return terminal.table(["Field", "Type", "Required", "Categories", "Reads by"], rows)
 
-    def step() -> list[Shown]:
+    def call() -> list[Shown]:
         definition = SchemaDefinition(source=file, **cites.lists())
         return [shown_field(field, named=named) for field in definition.fields.get_all()]
 
-    terminal.run(step, as_json=as_json, render=render)
+    terminal.run(call, as_json=as_json, render=render)
 
 
 def policy_text(field: FieldModel) -> str:
@@ -306,7 +306,7 @@ def schema_field(
     if output and not (changed or categories_from or categories_as_boolean):
         raise click.UsageError("`--output` is for a changed schema: give something to change.")
 
-    def step() -> Shown:
+    def call() -> Shown:
         path = terminal.output(output, replace=replace) if output else file
         cited = [TermListDefinition(source=term_list)] if term_list else []
         lists = cites.lists(*cited)
@@ -347,7 +347,7 @@ def schema_field(
             cites.owed(by=path, copy=term_list, parser=TermListParser(), reference=change["termList"])
         return shown_field(definition.fields.found(name=name), named=named, matching=matching)
 
-    terminal.run(step, as_json=as_json, render=lambda shown: field_text(shown, named=named or matching is not None))
+    terminal.run(call, as_json=as_json, render=lambda shown: field_text(shown, named=named or matching is not None))
 
 
 def field_text(shown: Shown, *, named: bool) -> str:

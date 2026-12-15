@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from whyqd.config.settings import settings
 from whyqd.parsers.script import SchemaPairParser
 from whyqd.parsers.termlist import TermListParser
-from whyqd.models import CategoryModel, CategoryStepModel, FindingModel
+from whyqd.models import CategoryModel, CategoryScriptModel, FindingModel
 
 if TYPE_CHECKING:
     from whyqd.models import FieldModel
@@ -24,12 +24,12 @@ class CategoryParser(SchemaPairParser):
     of the destination field; each term is found in its own schema's field, which must hold categories.
     """
 
-    def parse(self, *, script: str, action: BaseCategoryAction) -> CategoryStepModel:
+    def parse(self, *, script: str, action: BaseCategoryAction) -> CategoryScriptModel:
         """A category script's action, fields, and terms, each found in its schema.
 
         Returns:
-          The step: the destination field and its term, the source field, and the source terms assigned and those
-          left, or, for a pivot, the header rows.
+          The script as parsed: the destination field and its term, the source field, and the source terms assigned and
+          those left, or, for a pivot, the header rows.
 
         Raises:
           ValueError: If a field or term is not in its schema, a source field the action needs to hold categories
@@ -80,7 +80,7 @@ class CategoryParser(SchemaPairParser):
             if category is None:
                 raise ValueError(self.unknown_term(term=parsed_category, field=destination, is_source=False))
             TermListParser().written(field=destination, category=category)
-        return CategoryStepModel(
+        return CategoryScriptModel(
             action=action.settings,
             destination=destination,
             source=source,

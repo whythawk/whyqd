@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""How every command runs a step, prints its result, and reports a refusal."""
+"""How every command makes its call, prints its result, and reports a refusal."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ class Exit(IntEnum):
     """How a command ends, as its exit code. Warnings, and findings a command was asked to report, end `DONE`."""
 
     DONE = 0  # The command did what it was asked
-    REFUSED = 1  # The data, a definition, or a step was refused
+    REFUSED = 1  # The data, a definition, or an action was refused
     USAGE = 2  # The command itself was wrong, as Click reports it
     MISSING = 3  # An extra or an extension is not installed
     UNPROVED = 4  # The file is not the one recorded
@@ -93,7 +93,7 @@ class Refused(BaseModel):
 
 
 class Terminal:
-    """What every command shares: how it runs a step, prints the result, and reports a refusal."""
+    """What every command shares: how it makes its call, prints the result, and reports a refusal."""
 
     # The refusals saying a file, or a record of it, is not what was recorded
     UNPROVED: ClassVar[frozenset[str]] = frozenset(
@@ -110,18 +110,18 @@ class Terminal:
         "field-no-categories": "Take a source field's from its data: `whyqd schema field SCHEMA FIELD --categories-from "
         "DATA`. Then give the crosswalk that schema again, as it keeps a copy: `whyqd crosswalk set CROSSWALK --source "
         "SCHEMA`.",
-        "rows-numbering": "Add `--rows 5:8`, as the file numbers them from 1, or `--keys 3:6`, as a step does from 0.",
+        "rows-numbering": "Add `--rows 5:8`, as the file numbers them from 1, or `--keys 3:6`, as an action does from 0.",
     }
     # How many findings of one kind are each given a line; of more, the first is, and the other fields are named
     ALIKE: ClassVar[int] = 3
 
-    def run(self, step: Callable[[], Any], *, as_json: bool, render: Callable[[Any], str]) -> None:
-        """Call a step, and print what it returns or why it was refused. A warning of whyqd's, which its code marks,
+    def run(self, call: Callable[[], Any], *, as_json: bool, render: Callable[[Any], str]) -> None:
+        """Call `call`, and print what it returns or why it was refused. A warning of whyqd's, which its code marks,
         goes to standard error, so standard output holds the result alone; one of a library whyqd uses is left out,
         as nobody at a shell can act on it.
 
         Parameters:
-          step: The call.
+          call: What to call.
           as_json: Whether to print JSON rather than text.
           render: The result as text.
         """
@@ -129,7 +129,7 @@ class Terminal:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             try:
-                result = step()
+                result = call()
             except (ValueError, TypeError, OSError, ImportError) as error:
                 refused = error
         for warning in caught:
@@ -140,7 +140,7 @@ class Terminal:
         click.echo(self.json(result) if as_json else render(result))
 
     def refuse(self, error: Exception, *, as_json: bool) -> NoReturn:
-        """Print why a step was refused, as text on standard error or as JSON on standard output, and exit."""
+        """Print why a command was refused, as text on standard error or as JSON on standard output, and exit."""
         message = self.message(error)
         coded = PythonPatterns.MESSAGE.match(message)
         text, code = coded.groups() if coded else (message, None)

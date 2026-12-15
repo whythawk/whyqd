@@ -55,7 +55,7 @@ Where a column says yes and no in words of its own, give the pair, the true one 
 whyqd schema field trees.schema Pruned --type boolean --format "Y|N"
 ```
 
-Where only some of its codes mean true or false, use a `CATEGORISE` step instead, as `whyqd guide steps` shows.
+Where only some of its codes mean true or false, use a `CATEGORISE` action instead, as `whyqd guide actions` shows.
 
 ## Anything else
 

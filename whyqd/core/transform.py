@@ -17,14 +17,14 @@ from whyqd.dtypes import (
 )
 from whyqd.models import (
     ActionScriptModel,
-    CategoryStepModel,
+    CategoryScriptModel,
     CorrespondenceModel,
     CrosswalkModel,
     DataSourceModel,
     FieldModel,
     FindingModel,
     PreviewModel,
-    PreviewStepModel,
+    PreviewActionModel,
     ReferenceModel,
     ReportModel,
     TermListModel,
@@ -132,7 +132,7 @@ class TransformDefinition(BaseDefinition):
           crosswalk: A definition, or a dictionary conforming to the CrosswalkModel, or a path to a saved definition.
           data_source: Path to a tabular data source, or a dictionary conforming to a data source model.
           term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
-          correspondences: Correspondences the crosswalk's steps may cite, looked among before the held copies.
+          correspondences: Correspondences the crosswalk's actions may cite, looked among before the held copies.
           fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
         """
         cited = {"term_lists": term_lists, "correspondences": correspondences, "fetch": fetch}
@@ -187,10 +187,12 @@ class TransformDefinition(BaseDefinition):
 
     def cited(self) -> list[ReferenceModel]:
         """Each term list a field of either schema cites, once, in the order the fields name them, then each
-        correspondence a step cites, in the order of the steps: what a run reads, each pinned by its checksum."""
+        correspondence an action cites, in the order of the actions: what a run reads, each pinned by its checksum."""
         fields = [*self.crosswalk.schema_source.fields.get_all(), *self.crosswalk.schema_destination.fields.get_all()]
         cited = [field.termList for field in fields if field.termList is not None]
-        cited += [step.correspondence for step in self.crosswalk.crud.get_all() if step.correspondence is not None]
+        cited += [
+            action.correspondence for action in self.crosswalk.crud.get_all() if action.correspondence is not None
+        ]
         citations = {}
         for reference in cited:
             citations.setdefault(reference.checksum.checksumValue, reference)
@@ -198,7 +200,7 @@ class TransformDefinition(BaseDefinition):
 
     def ran(self) -> list[UsedExtensionModel]:
         """Each extension the run used, at its installed version exact, with what it runs with apart from its code:
-        each action the crosswalk's steps run, a nested step's included, and each type a field of either schema
+        each action the crosswalk performs, a nested script's included, and each type a field of either schema
         names."""
         actions = self.crosswalk.crud
         named = actions.named()
@@ -288,16 +290,16 @@ class TransformDefinition(BaseDefinition):
 
     def preview(self, *, rows: int = settings.PREVIEW_ROWS) -> PreviewModel:
         """The run, step by step, on the first rows after each, so a script is corrected rather than guessed at. Each
-        step runs on the whole table, as `process` runs it, and is then cut to `rows`. Building nothing and changing
+        action runs on the whole table, as `process` runs it, and is then cut to `rows`. Building nothing and changing
         nothing here: `data` and `report` stay as they were.
 
-        Each step shows the row key, the source fields it read, and the destination fields it wrote, by their own
+        Each action shows the row key, the source fields it read, and the destination fields it wrote, by their own
         names; a field both read and written shows as written. Then the conformed table and the run's report, or, where
-        the run halts, the report saying why. A step refused at the run, such as a cell splitting into more parts than
-        `SEPARATE` names, stops the preview there, every step before it shown.
+        the run halts, the report saying why. An action refused at the run, such as a cell splitting into more parts
+        than `SEPARATE` names, stops the preview there, every action before it shown.
 
         Parameters:
-          rows: How many of the first rows to show after each step.
+          rows: How many of the first rows to show after each action.
 
         Returns:
           The preview.
@@ -312,9 +314,9 @@ class TransformDefinition(BaseDefinition):
 
           transform = qd.TransformDefinition(crosswalk=CROSSWALK, data_source=DATASOURCE)
           preview = transform.preview(rows=5)
-          for step in preview.steps:
-              print(step.step, step.script, step.height)
-              print(step.frame)
+          for action in preview.actions:
+              print(action.action, action.script, action.height)
+              print(action.frame)
           ```
         """
         import polars as pl
@@ -327,9 +329,11 @@ class TransformDefinition(BaseDefinition):
         crud, row_key, preview = self.crosswalk.crud, RowKeyParser(), PreviewModel()
 
         def kept(place: int, script: ActionScriptModel, df: pl.DataFrame) -> None:
-            step = crud.parse(script=script)
-            read = list(dict.fromkeys(term.name for term in crud.flatten(step.source) if isinstance(term, FieldModel)))
-            written = step.destination if isinstance(step.destination, list) else [step.destination]
+            parsed = crud.parse(script=script)
+            read = list(
+                dict.fromkeys(term.name for term in crud.flatten(parsed.source) if isinstance(term, FieldModel))
+            )
+            written = parsed.destination if isinstance(parsed.destination, list) else [parsed.destination]
             wrote = [field.name for field in written if field is not None]
             shown = [pl.col(column) for column in df.columns if row_key.is_part(column)]
             shown += [pl.col(name) for name in read if name in df.columns and name not in wrote]
@@ -338,9 +342,9 @@ class TransformDefinition(BaseDefinition):
                 for name in wrote
                 if f"{crud.DESTINATION}{name}" in df.columns
             ]
-            preview.steps.append(
-                PreviewStepModel(
-                    step=place,
+            preview.actions.append(
+                PreviewActionModel(
+                    action=place,
                     script=script.script,
                     read=read,
                     wrote=wrote,
@@ -362,7 +366,7 @@ class TransformDefinition(BaseDefinition):
             if not coded:
                 raise
             preview.refusal = FindingModel(
-                code=coded.group(2), kind=FindingKind.FAULT, message=coded.group(1), step=len(preview.steps)
+                code=coded.group(2), kind=FindingKind.FAULT, message=coded.group(1), action=len(preview.actions)
             )
         finally:
             self.report = held
@@ -408,7 +412,7 @@ class TransformDefinition(BaseDefinition):
         each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None,
     ) -> pl.DataFrame:
         """The table the crosswalk builds from `source`, conforming to the destination schema, or a halt that leaves its
-        reasons in `report`. Under `strict`, every warning is a fault. `each` is called after each step, as
+        reasons in `report`. Under `strict`, every warning is a fault. `each` is called after each action, as
         `CRUDAction.transform_all` calls it.
 
         Raises:
@@ -467,22 +471,22 @@ class TransformDefinition(BaseDefinition):
         return df.select(names)
 
     def warn_retired(self, *, conformance) -> None:
-        """Warn where a step assigns a term its field's list has retired, naming what replaces it or what to consider
+        """Warn where an action assigns a term its field's list has retired, naming what replaces it or what to consider
         instead; a fault under `strict`. The version cited holds the term, so assigning it is not wrong, only dated."""
         destination = self.crosswalk.schema_destination
-        for _, _, script in self.crosswalk.crud.steps():
-            step = self.crosswalk.crud.parse(script=script)
-            if not isinstance(step, CategoryStepModel) or step.category is None:
+        for _, _, script in self.crosswalk.crud.placed():
+            parsed = self.crosswalk.crud.parse(script=script)
+            if not isinstance(parsed, CategoryScriptModel) or parsed.category is None:
                 continue
-            term_list = destination.term_lists.get(step.destination.name)
-            term = destination.lists.term(model=term_list, category=step.category) if term_list else None
+            term_list = destination.term_lists.get(parsed.destination.name)
+            term = destination.lists.term(model=term_list, category=parsed.category) if term_list else None
             if term is None or not term.deprecated:
                 continue
             instead = destination.lists.instead(term=term)
             conformance.warn(
                 code=ConformanceFinding.TERM_DEPRECATED.value,
-                field=step.destination.name,
-                says=f"assigns `{step.category.name}`, retired in `{term_list.name}` {term_list.release}, {instead}",
+                field=parsed.destination.name,
+                says=f"assigns `{parsed.category.name}`, retired in `{term_list.name}` {term_list.release}, {instead}",
                 count=0,
                 first=None,
             )
@@ -502,11 +506,11 @@ class TransformDefinition(BaseDefinition):
                 )
         policies, inputs, read_fields, mapped = {}, {}, set(), {}
         for script in self.crosswalk.crud.get_all():
-            step = self.crosswalk.crud.parse(script=script)
-            action = self.crosswalk.crud.parser.get_action_class(actn=step.action)
-            destinations = step.destination or []
+            parsed = self.crosswalk.crud.parse(script=script)
+            action = self.crosswalk.crud.parser.get_action_class(actn=parsed.action)
+            destinations = parsed.destination or []
             destinations = destinations if isinstance(destinations, list) else [destinations]
-            sources = [term for term in self.crosswalk.crud.flatten(step.source) if isinstance(term, FieldModel)]
+            sources = [term for term in self.crosswalk.crud.flatten(parsed.source) if isinstance(term, FieldModel)]
             read_fields |= {field.name for field in sources}
             if action.reads_as:
                 read = sources[1::2] if action.dated else sources
@@ -520,7 +524,7 @@ class TransformDefinition(BaseDefinition):
             policy = script.policy if isinstance(script, ActionScriptModel) else None
             if policy is not None:
                 outputs = policy if isinstance(policy, dict) else {target.name: policy for target in destinations}
-                # A copy is read, so the step keeps its policy as written
+                # A copy is read, so the action keeps its policy as written
                 outputs = {target: held.model_copy(deep=True) for target, held in outputs.items()}
                 for target, held in outputs.items():
                     if target in by_name:
@@ -559,7 +563,7 @@ class TransformDefinition(BaseDefinition):
             or the path of the same file elsewhere.
           mimetype_source: For a source given by path, its format, where it differs from the stored one.
           term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
-          correspondences: Correspondences the crosswalk's steps may cite, looked among before the held copies.
+          correspondences: Correspondences the crosswalk's actions may cite, looked among before the held copies.
           fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
 
         Raises:

@@ -18,8 +18,8 @@ FIXTURE = json.loads(
 PLACEHOLDER = re.compile(r"[0-9a-f]{32}")
 
 
-def steps(when: str | None) -> list:
-    return [pytest.param(step, id=step["script"]) for step in FIXTURE["steps"] if step["when"] == when]
+def actions(when: str | None) -> list:
+    return [pytest.param(action, id=action["script"]) for action in FIXTURE["actions"] if action["when"] == when]
 
 
 def crosswalk() -> qd.CrosswalkDefinition:
@@ -29,24 +29,24 @@ def crosswalk() -> qd.CrosswalkDefinition:
 
 
 class TestWritten:
-    @pytest.mark.parametrize("step", steps("written"))
-    def test_a_fault_is_refused_with_its_code(self, step):
-        with pytest.raises(ValueError, match=re.escape(f"[whyqd:{step['code']}]")) as refused:
-            crosswalk().actions.parse(script=step["script"])
+    @pytest.mark.parametrize("action", actions("written"))
+    def test_a_fault_is_refused_with_its_code(self, action):
+        with pytest.raises(ValueError, match=re.escape(f"[whyqd:{action['code']}]")) as refused:
+            crosswalk().actions.parse(script=action["script"])
         assert not PLACEHOLDER.search(str(refused.value))
 
-    @pytest.mark.parametrize("step", steps(None))
-    def test_a_good_step_parses(self, step):
-        crosswalk().actions.parse(script=step["script"])
+    @pytest.mark.parametrize("action", actions(None))
+    def test_a_good_action_parses(self, action):
+        crosswalk().actions.parse(script=action["script"])
 
 
-STORED = {"name": "faults", "actions": [{"script": step["script"]} for step in FIXTURE["steps"]]}
-# The destination field `code` is required and built by no step, a fault of the whole crosswalk, with no step
+STORED = {"name": "faults", "actions": [{"script": action["script"]} for action in FIXTURE["actions"]]}
+# The destination field `code` is required and built by no action, a fault of the whole crosswalk, with no action
 UNBUILT = (None, "crosswalk-required")
 
 
 def expected(*whens: str) -> list[tuple[int | None, str]]:
-    return [(place, step["code"]) for place, step in enumerate(FIXTURE["steps"]) if step["when"] in whens]
+    return [(place, action["code"]) for place, action in enumerate(FIXTURE["actions"]) if action["when"] in whens]
 
 
 def faults_source() -> qd.DataSourceDefinition:
@@ -61,13 +61,13 @@ def diagnosed(**kwargs) -> list[tuple[int | None, str]]:
     report = qd.CrosswalkDefinition().diagnose(
         crosswalk=STORED, schema_source=FIXTURE["source"], schema_destination=FIXTURE["destination"], **kwargs
     )
-    return [(finding.step, finding.code) for finding in report.findings]
+    return [(finding.action, finding.code) for finding in report.findings]
 
 
 class TestDiagnosed:
     def test_every_fault_but_the_rows_is_found_without_a_file(self):
-        rows = [step for step in expected("whole") if step[1] == "row-past-end"]
-        assert diagnosed() == [step for step in expected("written", "whole") if step not in rows] + [UNBUILT]
+        rows = [action for action in expected("whole") if action[1] == "row-past-end"]
+        assert diagnosed() == [action for action in expected("written", "whole") if action not in rows] + [UNBUILT]
 
     def test_with_its_file_the_rows_are_found_too(self):
         assert diagnosed(data_source=faults_source().get) == expected("written", "whole") + [UNBUILT]
@@ -76,29 +76,29 @@ class TestDiagnosed:
         source = faults_source().get.model_copy(update={"index": None})
         found = diagnosed(data_source=source)
         assert found.count((None, "rows-uncounted")) == 1
-        assert not [step for step in found if step[1] == "row-past-end"]
+        assert not [action for action in found if action[1] == "row-past-end"]
 
     def test_a_loaded_crosswalk_checks_itself(self):
         loaded = crosswalk()
-        for step in FIXTURE["steps"]:
-            if step["when"] != "written":
-                loaded.actions.add(term=step["script"])
+        for action in FIXTURE["actions"]:
+            if action["when"] != "written":
+                loaded.actions.add(term=action["script"])
         report = loaded.diagnose()
         assert [finding.code for finding in report.findings] == ["field-pivoted", "crosswalk-required"]
 
     def test_validate_refuses_naming_how_many_and_the_first(self):
         loaded = crosswalk()
-        for step in FIXTURE["steps"]:
-            if step["when"] != "written":
-                loaded.actions.add(term=step["script"])
-        with pytest.raises(ValueError, match=r"has 3 faults\. The first, at step \d+:.*\[whyqd:field-pivoted\]$"):
+        for action in FIXTURE["actions"]:
+            if action["when"] != "written":
+                loaded.actions.add(term=action["script"])
+        with pytest.raises(ValueError, match=r"has 3 faults\. The first, at action \d+:.*\[whyqd:field-pivoted\]$"):
             loaded.validate(data_source=faults_source().get)
 
     def test_validate_gives_a_lone_fault_as_it_is(self):
         loaded = crosswalk()
         loaded.actions.add(term="RENAME > 'label' < ['name']")
         with pytest.raises(
-            ValueError, match=r"^Crosswalk `faults` has no step building.*\[whyqd:crosswalk-required\]$"
+            ValueError, match=r"^Crosswalk `faults` has no action building.*\[whyqd:crosswalk-required\]$"
         ):
             loaded.validate()
 
@@ -107,7 +107,7 @@ class TestDiagnosed:
             raise ValueError("A refusal with no code.")
 
         monkeypatch.setattr(CRUDAction, "parse", bare)
-        stored = {"name": "faults", "actions": [{"script": FIXTURE["steps"][0]["script"]}]}
+        stored = {"name": "faults", "actions": [{"script": FIXTURE["actions"][0]["script"]}]}
         with pytest.raises(ValueError, match=r"^A refusal with no code\.$"):
             qd.CrosswalkDefinition().diagnose(
                 crosswalk=stored, schema_source=FIXTURE["source"], schema_destination=FIXTURE["destination"]
@@ -131,7 +131,7 @@ class TestScript:
         with pytest.raises(ValueError, match=r"`nowhere` is a field of neither schema"):
             crosswalk().actions.parse(script="RENAME > 'label' < ['nowhere']")
 
-    def test_a_nested_step_without_brackets_is_named(self):
+    def test_a_nested_action_without_brackets_is_named(self):
         with pytest.raises(ValueError, match=r"`CALCULATE` is nested in a script without brackets"):
             crosswalk().actions.parse(script="CALCULATE > 'total' < [+ 'amount', - CALCULATE < [+ 'credit']]")
 

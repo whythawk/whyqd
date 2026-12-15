@@ -33,24 +33,24 @@ def transform(scripts: list[str]) -> qd.TransformDefinition:
 
 
 class TestPreview:
-    def test_each_step_shows_the_columns_it_read_and_wrote(self):
+    def test_each_action_shows_the_columns_it_read_and_wrote(self):
         preview = transform(SOUND).preview()
-        assert [step.step for step in preview.steps] == [0, 1, 2, 3, 4]
-        first = preview.steps[0]
+        assert [action.action for action in preview.actions] == [0, 1, 2, 3, 4]
+        first = preview.actions[0]
         assert (first.script, first.read, first.wrote) == (SOUND[0], ["name"], ["label"])
         assert first.frame.columns == [RowKeyParser.ROW, "name", "label"]
         assert first.frame["label"].to_list() == ["Ada", "Bea", "Cy", "Di", "Ed"]
-        assert preview.steps[2].wrote == ["part_a", "part_b"]
+        assert preview.actions[2].wrote == ["part_a", "part_b"]
 
-    def test_a_row_level_step_shows_the_rows_it_leaves(self):
+    def test_a_row_level_action_shows_the_rows_it_leaves(self):
         preview = transform(SOUND).preview()
-        rows = preview.steps[3]
+        rows = preview.actions[3]
         assert (rows.height, rows.frame[RowKeyParser.ROW].to_list()) == (4, [1, 2, 3, 4])
 
     def test_each_frame_holds_the_first_rows_only(self):
         preview = transform(SOUND).preview(rows=2)
-        assert all(step.frame.height <= 2 for step in preview.steps)
-        assert preview.steps[4].height == 8
+        assert all(action.frame.height <= 2 for action in preview.actions)
+        assert preview.actions[4].height == 8
 
     def test_the_conformed_table_is_what_a_run_builds(self):
         built = transform(SOUND)
@@ -64,11 +64,11 @@ class TestPreview:
         built.preview()
         assert built.data is None and built.report is None
 
-    def test_a_refusal_at_the_run_shows_the_steps_before_it(self):
+    def test_a_refusal_at_the_run_shows_the_actions_before_it(self):
         scripts = ["RENAME > 'label' < ['name']", "NEW > 'code' < ['c1']", "SEPARATE > ['part_a'] < ';'::['joined']"]
         preview = transform(scripts).preview()
-        assert [step.step for step in preview.steps] == [0, 1]
-        assert (preview.refusal.step, preview.refusal.code) == (2, "separate-parts")
+        assert [action.action for action in preview.actions] == [0, 1]
+        assert (preview.refusal.action, preview.refusal.code) == (2, "separate-parts")
         assert preview.conformed is None
 
     def test_a_fault_of_the_whole_crosswalk_is_refused_first(self):

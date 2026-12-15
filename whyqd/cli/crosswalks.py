@@ -24,8 +24,8 @@ from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.script import ScriptParser
 
 
-class StepLine(BaseModel):
-    """A step as it is given: its script, and the rows or columns it reads where they are named apart from it."""
+class ScriptLine(BaseModel):
+    """An action as it is given: its script, and the rows or columns it reads where they are named apart from it."""
 
     script: str
     rows: str | None = None
@@ -33,10 +33,10 @@ class StepLine(BaseModel):
     columns: str | None = None
 
     @classmethod
-    def read(cls, line: str) -> StepLine:
-        """A step from a line of a file, its options after it as on the command line."""
+    def read(cls, line: str) -> ScriptLine:
+        """An action from a line of a file, its options after it as on the command line."""
         given = {}
-        while found := PythonPatterns.STEP_OPTION.search(line):
+        while found := PythonPatterns.SCRIPT_OPTION.search(line):
             given[found.group(1)] = found.group(2)
             line = line[: found.start()]
         return cls(script=line.strip(), **given)
@@ -52,7 +52,9 @@ class StepLine(BaseModel):
         if not given:
             return self.script
         if len(given) > 1:
-            raise ValueError("Name what a step reads once: by `--rows`, `--keys`, or `--columns`. [whyqd:step-reads]")
+            raise ValueError(
+                "Name what an action reads once: by `--rows`, `--keys`, or `--columns`. [whyqd:action-reads]"
+            )
         parser = ScriptParser()
         if self.keys is not None:
             # It loads Polars, which a command that only reads definitions does without
@@ -62,58 +64,58 @@ class StepLine(BaseModel):
             return parser.sourced(script=self.script, rows=[key for a, b in spans for key in range(a, b + 1)])
         if source is None:
             raise ValueError(
-                f"`--{given[0]}` names what a file holds, so name its data source in `--data`. [whyqd:step-reads]"
+                f"`--{given[0]}` names what a file holds, so name its data source in `--data`. [whyqd:action-reads]"
             )
         if self.rows is not None:
             return parser.sourced(script=self.script, rows=source.row_keys(rows=self.rows))
         return parser.sourced(script=self.script, names=source.column_names(letters=self.columns))
 
 
-class Step(BaseModel):
-    """One step of a crosswalk, by its place."""
+class PlacedAction(BaseModel):
+    """One action of a crosswalk, by its place."""
 
-    step: int = Field(..., description="Its place among the crosswalk's steps, from 0, as a message names it.")
+    action: int = Field(..., description="Its place among the crosswalk's actions, from 0, as a message names it.")
     script: str = Field(..., description="Its script.")
     reason: str | None = Field(None, description="Why it holds, where that was given.")
 
 
-class Steps(BaseModel):
-    """A crosswalk's steps, in the order they run."""
+class Actions(BaseModel):
+    """A crosswalk's actions, in the order they run."""
 
     crosswalk: str = Field(..., description="The crosswalk's name.")
-    steps: list[Step] = Field(..., description="The steps a command lists or added.")
+    actions: list[PlacedAction] = Field(..., description="The actions a command lists or added.")
 
 
 class Sound(BaseModel):
     """A crosswalk with no fault."""
 
     sound: str = Field(..., description="The crosswalk's name.")
-    steps: int = Field(..., description="How many steps it has.")
+    actions: int = Field(..., description="How many actions it has.")
 
 
-def listed_steps(model: CrosswalkModel, *, only: list[ActionScriptModel] | None = None) -> Steps:
-    """A crosswalk's steps, or those of them in `only`, each by its place."""
-    chosen = None if only is None else {step.uuid for step in only}
-    return Steps(
+def listed_actions(model: CrosswalkModel, *, only: list[ActionScriptModel] | None = None) -> Actions:
+    """A crosswalk's actions, or those of them in `only`, each by its place."""
+    chosen = None if only is None else {action.uuid for action in only}
+    return Actions(
         crosswalk=model.name,
-        steps=[
-            Step(step=place, script=step.script, reason=step.reason.comment if step.reason else None)
-            for place, step in enumerate(model.actions)
-            if chosen is None or step.uuid in chosen
+        actions=[
+            PlacedAction(action=place, script=action.script, reason=action.reason.comment if action.reason else None)
+            for place, action in enumerate(model.actions)
+            if chosen is None or action.uuid in chosen
         ],
     )
 
 
-def steps_text(found: Steps) -> str:
-    """Steps for a person, a line each, a long one whole, since a step is corrected from what it says."""
-    if not found.steps:
-        return f"`{found.crosswalk}` has no steps."
-    return "\n".join(f"{s.step}  {s.script}{f'  # {s.reason}' if s.reason else ''}" for s in found.steps)
+def actions_text(found: Actions) -> str:
+    """Actions for a person, a line each, a long one whole, since an action is corrected from its script."""
+    if not found.actions:
+        return f"`{found.crosswalk}` has no actions."
+    return "\n".join(f"{s.action}  {s.script}{f'  # {s.reason}' if s.reason else ''}" for s in found.actions)
 
 
 @click.group(cls=Group)
 def crosswalk() -> None:
-    """Write the steps that take a source schema's fields to a destination schema's."""
+    """Write the actions that take a source schema's fields to a destination schema's."""
 
 
 @crosswalk.command("new")
@@ -132,12 +134,12 @@ def crosswalk() -> None:
 def crosswalk_new(
     origin: Path, destination: Path, name: str | None, output: Path, replace: bool, cites: Citing, as_json: bool
 ) -> None:
-    """Start a crosswalk, with no steps, from a source schema to a destination schema.
+    """Start a crosswalk, with no actions, from a source schema to a destination schema.
 
     The crosswalk holds a copy of both, so a schema changed afterwards is given to it again by `crosswalk set`.
     """
 
-    def step() -> Steps:
+    def call() -> Actions:
         path = terminal.output(output, replace=replace)
         definition = CrosswalkDefinition(
             crosswalk={"name": name or path.stem},
@@ -146,9 +148,9 @@ def crosswalk_new(
             **cites.every(),
         )
         definition.save(path=path)
-        return listed_steps(definition.get)
+        return listed_actions(definition.get)
 
-    terminal.run(step, as_json=as_json, render=lambda made: f"Wrote {output}, with no steps.")
+    terminal.run(call, as_json=as_json, render=lambda made: f"Wrote {output}, with no actions.")
 
 
 @crosswalk.command("set")
@@ -158,15 +160,15 @@ def crosswalk_new(
 @AS_JSON
 @citing
 def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cites: Citing, as_json: bool) -> None:
-    """Give the crosswalk FILE a schema again, after the schema's own file has changed, and keep its steps.
+    """Give the crosswalk FILE a schema again, after the schema's own file has changed, and keep its actions.
 
-    The crosswalk holds a copy of each schema. Its steps are read against the new one, and a step that no longer fits
-    is refused, leaving FILE as it was.
+    The crosswalk holds a copy of each schema. Its actions are read against the new one, and an action that no longer
+    fits is refused, leaving FILE as it was.
     """
     if not (origin or destination):
         raise click.UsageError("Give `--source`, `--destination`, or both.")
 
-    def step() -> Steps:
+    def call() -> Actions:
         # A schema given is laid over the copy held, which would keep what the new one leaves out
         held = saved_crosswalk(file)
         if origin:
@@ -177,32 +179,34 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cit
             crosswalk=held, schema_source=origin, schema_destination=destination, **cites.every()
         )
         definition.save(path=file)
-        return listed_steps(definition.get)
+        return listed_actions(definition.get)
 
-    terminal.run(step, as_json=as_json, render=lambda made: f"Wrote {file}, its {len(made.steps)} steps kept.")
+    terminal.run(call, as_json=as_json, render=lambda made: f"Wrote {file}, its {len(made.actions)} actions kept.")
 
 
 @crosswalk.command("add")
 @click.argument("file", type=SAVED)
-@click.argument("step", required=False)
+@click.argument("script", required=False)
 @click.option(
     "--file",
-    "steps",
+    "scripts",
     type=click.File("r", encoding="utf-8-sig"),
-    help="Add every step of this text file, a step a line, in order, in place of STEP.",
+    help="Add every action of this text file, an action a line, in order, in place of SCRIPT.",
 )
 @click.option(
-    "--rows", help="The rows the step names, as the file numbers them, such as `1:15,145:181`; with `--data`."
+    "--rows", help="The rows the action names, as the file numbers them, such as `1:15,145:181`; with `--data`."
 )
-@click.option("--keys", help="The rows the step names, as whyqd numbers them, from 0 after the header, such as `0:14`.")
-@click.option("--columns", help="The columns the step reads, by their letters, such as `E:BL`; with `--data`.")
+@click.option(
+    "--keys", help="The rows the action names, as whyqd numbers them, from 0 after the header, such as `0:14`."
+)
+@click.option("--columns", help="The columns the action reads, by their letters, such as `E:BL`; with `--data`.")
 @DATA
-@click.option("--before", type=click.IntRange(min=0), help="Add it before the step at this place, and not last.")
-@click.option("--reason", help="Why the step holds, kept with it.")
+@click.option("--before", type=click.IntRange(min=0), help="Add it before the action at this place, and not last.")
+@click.option("--reason", help="Why the action holds, kept with it.")
 @click.option(
     "--policy",
     type=click.File("r", encoding=settings.FILE_ENCODING),
-    help="A JSON file saying how to read the text the step builds, for `UNITE`, `NEW`, or `SEPARATE`.",
+    help="A JSON file saying how to read the text the action builds, for `UNITE`, `NEW`, or `SEPARATE`.",
 )
 @click.option(
     "--correspondence",
@@ -218,8 +222,8 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cit
 @citing
 def crosswalk_add(
     file: Path,
-    step: str | None,
-    steps: Any,
+    script: str | None,
+    scripts: Any,
     rows: str | None,
     keys: str | None,
     columns: str | None,
@@ -232,32 +236,32 @@ def crosswalk_add(
     cites: Citing,
     as_json: bool,
 ) -> None:
-    """Add a step to the crosswalk FILE: STEP, or every step of a text file by `--file`. `crosswalk actions` lists what
-    a step may say.
+    """Add an action to the crosswalk FILE: SCRIPT, or every action of a text file by `--file`. `crosswalk actions`
+    lists the actions there are.
 
-    STEP is one argument, so put it in double quotes: "RENAME > 'name' < ['Name']". A shell reads `$`, a backtick, a
-    double quote, and `%` inside them, and may run what a backtick holds: put a step naming a column that holds any of
-    those in a file. Never copy such a name into a command from a file you did not write.
+    SCRIPT is one argument, so put it in double quotes: "RENAME > 'name' < ['Name']". A shell reads `$`, a backtick, a
+    double quote, and `%` inside them, and may run what a backtick holds: put an action naming a column that holds any
+    of those in a file. Never copy such a name into a command from a file you did not write.
 
-    A step naming many rows or columns is written up to them, and they are named apart:
+    An action naming many rows or columns is written up to them, and they are named apart:
 
     \b
         whyqd crosswalk add rates.crosswalk "DELETE_ROWS" --rows 1:15,145:181 --data rates.data
         whyqd crosswalk add rates.crosswalk "PIVOT_LONGER > ['year', 'value']" --columns E:BL --data rates.data
 
-    In a `--file`, those options follow a step on its line. A blank line is passed over, and one starting with `#`. A
-    step refused names its line, and none is added.
+    In a `--file`, those options follow an action on its line. A blank line is passed over, and one starting with `#`.
+    An action refused names its line, and none is added.
 
     A refusal naming a category lists its field's others, or of many the nearest, which may be cells of the data.
     """
-    if (step is None) == (steps is None):
-        raise click.UsageError("Give STEP, or a file of steps by `--file`.")
-    if steps and any(given is not None for given in (rows, keys, columns, reason, policy, correspondence)):
+    if (script is None) == (scripts is None):
+        raise click.UsageError("Give SCRIPT, or a file of actions by `--file`.")
+    if scripts and any(given is not None for given in (rows, keys, columns, reason, policy, correspondence)):
         raise click.UsageError(
-            "With `--file`, name rows and columns on each step's line; it takes no reason, policy, or correspondence."
+            "With `--file`, name rows and columns on each action's line; it takes no reason, policy, or correspondence."
         )
 
-    def call() -> Steps:
+    def call() -> Actions:
         source = DataSourceDefinition(source=data) if data else None
         given, cited = cites.every(), None
         if correspondence:
@@ -265,11 +269,11 @@ def crosswalk_add(
             given["correspondences"].append(held)
             cited = held.cite(source=correspondence_source or held.get.iri or str(correspondence))
         definition = CrosswalkDefinition(crosswalk=file, **given)
-        lines = [(None, StepLine(script=step or "", rows=rows, keys=keys, columns=columns))]
-        if steps:
+        lines = [(None, ScriptLine(script=script or "", rows=rows, keys=keys, columns=columns))]
+        if scripts:
             lines = [
-                (number, StepLine.read(line))
-                for number, line in enumerate(steps.read().splitlines(), 1)
+                (number, ScriptLine.read(line))
+                for number, line in enumerate(scripts.read().splitlines(), 1)
                 if line.strip() and not line.lstrip().startswith("#")
             ]
         added = []
@@ -283,21 +287,21 @@ def crosswalk_add(
                 )
                 definition.actions.add(term=term, before=None if before is None else before + place)
             except ValueError as error:
-                raise ValueError(step_refusal(error, line=number)) from error
+                raise ValueError(script_refusal(error, line=number)) from error
             added.append(term)
         definition.save(path=file)
         if cited:
             cites.owed(by=file, copy=correspondence, parser=CorrespondenceParser(), reference=cited)
-        return listed_steps(definition.get, only=added)
+        return listed_actions(definition.get, only=added)
 
     terminal.run(
-        call, as_json=as_json, render=lambda made: f"Added:\n{steps_text(made)}" if made.steps else "No steps."
+        call, as_json=as_json, render=lambda made: f"Added:\n{actions_text(made)}" if made.actions else "No actions."
     )
 
 
-def step_refusal(error: ValueError, *, line: int | None) -> str:
-    """Why a step was refused, with its line in a file of steps, or, for a field not found in a step given to a shell,
-    what the shell may have done."""
+def script_refusal(error: ValueError, *, line: int | None) -> str:
+    """Why an action was refused, with its line in a file of actions, or, for a field not found in an action given to a
+    shell, what the shell may have done."""
     message = terminal.message(error)
     coded = PythonPatterns.MESSAGE.match(message)
     if not coded:
@@ -306,49 +310,49 @@ def step_refusal(error: ValueError, *, line: int | None) -> str:
     if line is not None:
         text = f"Line {line}: {text}"
     elif code == "field-unknown":
-        text += " If it is right as you typed it, a shell may have changed it: add the step by `--file`."
+        text += " If it is right as you typed it, a shell may have changed it: add the action by `--file`."
     return f"{text} [whyqd:{code}]"
 
 
-@crosswalk.command("steps")
+@crosswalk.command("show")
 @click.argument("file", type=SAVED)
 @AS_JSON
-def crosswalk_steps(file: Path, as_json: bool) -> None:
-    """List the steps of the crosswalk FILE, in the order they run, each by its place from 0."""
+def crosswalk_show(file: Path, as_json: bool) -> None:
+    """List the actions of the crosswalk FILE, in the order they run, each by its place from 0."""
 
-    def step() -> Steps:
-        return listed_steps(saved_crosswalk(file))
+    def call() -> Actions:
+        return listed_actions(saved_crosswalk(file))
 
-    terminal.run(step, as_json=as_json, render=steps_text)
+    terminal.run(call, as_json=as_json, render=actions_text)
 
 
 def saved_crosswalk(path: Path) -> CrosswalkModel:
-    """A saved crosswalk as it stands, its steps unread, so one with a step whyqd would refuse can still be listed and
-    mended."""
+    """A saved crosswalk as it stands, its actions unread, so one with an action whyqd would refuse can still be listed
+    and mended."""
     return CrosswalkDefinition().definitions.build(kind=CrosswalkModel, source=path)
 
 
 @crosswalk.command("remove")
 @click.argument("file", type=SAVED)
-@click.argument("place", type=click.IntRange(min=0), metavar="STEP")
+@click.argument("place", type=click.IntRange(min=0), metavar="ACTION")
 @AS_JSON
 @citing
 def crosswalk_remove(file: Path, place: int, cites: Citing, as_json: bool) -> None:
-    """Remove a step of the crosswalk FILE. STEP is its place, from 0, as `crosswalk steps` lists it.
+    """Remove an action of the crosswalk FILE. ACTION is its place, from 0, as `crosswalk show` lists it.
 
-    Each step after it moves up one.
+    Each action after it moves up one.
     """
 
-    def step() -> Steps:
+    def call() -> Actions:
         count = len(saved_crosswalk(file).actions)
         if place >= count:
             raise ValueError(CRUDAction.absent(place=place, count=count))
         definition = CrosswalkDefinition()
         definition.set(crosswalk=file, drop=[place], **cites.every())
         definition.save(path=file)
-        return listed_steps(definition.get)
+        return listed_actions(definition.get)
 
-    terminal.run(step, as_json=as_json, render=steps_text)
+    terminal.run(call, as_json=as_json, render=actions_text)
 
 
 @crosswalk.command("validate")
@@ -357,42 +361,42 @@ def crosswalk_remove(file: Path, place: int, cites: Citing, as_json: bool) -> No
 @AS_JSON
 @citing
 def crosswalk_validate(file: Path, data: Path | None, cites: Citing, as_json: bool) -> None:
-    """Refuse the crosswalk FILE unless it is sound: every step reads, and every required field is built.
+    """Refuse the crosswalk FILE unless it is sound: every action reads, and every required field is built.
 
-    With `--data`, the rows its steps name are checked too, and the labels of any correspondence it cites, which a
+    With `--data`, the rows its actions name are checked too, and the labels of any correspondence it cites, which a
     refusal may list from the data. `crosswalk diagnose` gives every fault at once.
     """
 
-    def step() -> Sound:
+    def call() -> Sound:
         definition = CrosswalkDefinition(crosswalk=file, **cites.every())
         definition.validate(data_source=data)
-        return Sound(sound=definition.get.name, steps=len(definition.get.actions))
+        return Sound(sound=definition.get.name, actions=len(definition.get.actions))
 
-    terminal.run(step, as_json=as_json, render=lambda found: f"`{found.sound}` is sound: {found.steps} steps.")
+    terminal.run(call, as_json=as_json, render=lambda found: f"`{found.sound}` is sound: {found.actions} actions.")
 
 
 @crosswalk.command("diagnose")
 @click.argument("file", type=SAVED)
 @DATA
-@click.option("--propose", is_flag=True, help="Also propose what would mend a step; nothing is applied.")
+@click.option("--propose", is_flag=True, help="Also propose what would mend an action; nothing is applied.")
 @click.option(
     "--moving-to",
     type=SAVED,
     multiple=True,
-    help="Another version of a term list a field cites, saved: say which steps name a term it changes." + LIST_HELP,
+    help="Another version of a term list a field cites, saved: say which actions name a term it changes." + LIST_HELP,
 )
 @AS_JSON
 @citing
 def crosswalk_diagnose(
     file: Path, data: Path | None, propose: bool, moving_to: tuple[Path, ...], cites: Citing, as_json: bool
 ) -> None:
-    """Report every fault of the crosswalk FILE at once, each with its step, changing nothing.
+    """Report every fault of the crosswalk FILE at once, each with its action, changing nothing.
 
     A fault in a category lists its field's others, or of many the nearest, and with `--data` the labels a
     correspondence does not cover: either may be cells of the data.
 
-    Before a field cites a term list's next version, `--moving-to` reads each step in it: a term it removes, or a label
-    it changes, is a fault, and a term it retires a warning.
+    Before a field cites a term list's next version, `--moving-to` reads each action in it: a term it removes, or a
+    label it changes, is a fault, and a term it retires a warning.
     """
 
     def moving() -> dict[str, TermListDefinition]:
@@ -404,10 +408,14 @@ def crosswalk_diagnose(
         return {t.get.iri or (next(iter(private)) if len(private) == 1 else t.get.name): t for t in lists}
 
     def render(report: CrosswalkReportModel) -> str:
-        lines = [f"{f.kind.capitalize()}{'' if f.step is None else f', step {f.step}'}: {f}" for f in report.findings]
-        # A step to leave out is proposed by its place alone, and a term by the one to name in its step
+        lines = [
+            f"{f.kind.capitalize()}{'' if f.action is None else f', action {f.action}'}: {f}" for f in report.findings
+        ]
+        # An action to leave out is proposed by its place alone, and a term by the one to name in its action
         lines += [
-            f"Proposed, step {p.value}: remove it." if p.step is None else f"Proposed, step {p.step}: name `{p.value}`."
+            f"Proposed, action {p.value}: remove it."
+            if p.action is None
+            else f"Proposed, action {p.action}: name `{p.value}`."
             for p in report.proposals
         ]
         return "\n".join(lines) or f"`{report.name}` has no fault."
@@ -425,9 +433,9 @@ def crosswalk_diagnose(
 @click.argument("name", required=False)
 @AS_JSON
 def crosswalk_actions(name: str | None, as_json: bool) -> None:
-    """List the actions a step may start with, or say how one, NAME, is written, with examples."""
+    """List the actions a crosswalk may use, or describe one, NAME, with its template and examples."""
 
-    def step() -> list[ActionEntryModel]:
+    def call() -> list[ActionEntryModel]:
         catalogue = CrosswalkDefinition.catalogue()
         if name is None:
             return catalogue.actions
@@ -443,4 +451,4 @@ def crosswalk_actions(name: str | None, as_json: bool) -> None:
         parts = [entry.name, f"  {entry.description}", "", "Written as:", *(f"  {t}" for t in entry.templates)]
         return "\n".join([*parts, "", "For example:", *(f"  {e}" for e in entry.examples)])
 
-    terminal.run(step, as_json=as_json, render=render)
+    terminal.run(call, as_json=as_json, render=render)

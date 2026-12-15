@@ -17,8 +17,8 @@ class CorrespondenceDefinition(BaseDefinition):
     """One version of a correspondence: a source's labels, or one list's terms, mapped onto a term list's terms or a
     destination schema's fields, each mapping with its reason, in the shape of an SSSOM mapping set.
 
-    A `CATEGORISE` step cites a correspondence by its `correspondence`: where it is published or kept, its release, and
-    the checksum of the copy relied on. whyqd reads that copy from those given to it, then from those it holds, and
+    A `CATEGORISE` action cites a correspondence by its `correspondence`: where it is published or kept, its release,
+    and the checksum of the copy relied on. whyqd reads that copy from those given to it, then from those it holds, and
     fetches one only when asked; a held copy whose checksum differs from the citation is refused.
 
     Parameters:
@@ -30,7 +30,7 @@ class CorrespondenceDefinition(BaseDefinition):
 
       features = qd.CorrespondenceDefinition(source="lab-features-2026-12.correspondence")
       features.hold(directory="held")
-      step["correspondence"] = features.cite(source="correspondences/lab-features.correspondence")
+      action["correspondence"] = features.cite(source="correspondences/lab-features.correspondence")
       ```
     """
 
@@ -79,7 +79,7 @@ class CorrespondenceDefinition(BaseDefinition):
 
     def add(self, *, mappings: Iterable[MappingModel | dict], release: str | None = None) -> None:
         """Add mappings, each a label to a term, or to `sssom:NoTermFound` where it has none, as a crosswalk's
-        `uncovered` asks; the correspondence checked again whole. Its checksum changes with its mappings, so a step
+        `uncovered` asks; the correspondence checked again whole. Its checksum changes with its mappings, so an action
         citing it is cited again: give it a new `release` here or with `set`.
 
         A label meaningless for the list, or with no term in it, maps to `sssom:NoTermFound`, its `reason.comment`
@@ -108,12 +108,12 @@ class CorrespondenceDefinition(BaseDefinition):
     def derive_model(
         self, *, crosswalk: CrosswalkDefinition, release: str, field: str | None = None
     ) -> list[FindingModel]:
-        """Derive a correspondence from a crosswalk's own steps, so a stored crosswalk seeds one.
+        """Derive a correspondence from a crosswalk's own actions, so a stored crosswalk seeds one.
 
-        Given a destination `field` citing a term list, each source label the crosswalk's `CATEGORISE` steps assign to
-        one of the list's terms; without one, each source column a step maps to one destination field, as `RENAME`
+        Given a destination `field` citing a term list, each source label the crosswalk's `CATEGORISE` actions assign to
+        one of the list's terms; without one, each source column an action maps to one destination field, as `RENAME`
         does, or a `CATEGORISE` from its source column, the destination schema the object. Each mapping keeps its
-        step's reason. A step reading several columns together maps no one column, and is left out.
+        action's reason. An action reading several columns together maps no one column, and is left out.
 
         Parameters:
           crosswalk: The crosswalk, its schemas read.
@@ -124,7 +124,7 @@ class CorrespondenceDefinition(BaseDefinition):
           ValueError: If `field` is not a destination field citing a term list.
 
         Returns:
-          Each step left out, as a fact naming its place and why.
+          Each action left out, as a fact naming its place and why.
 
         Examples:
           ```python
@@ -178,7 +178,7 @@ class CorrespondenceDefinition(BaseDefinition):
         objects is given none.
 
         A proposal is evidence, never applied. Each mapping cites the correspondence given in `reason.reference`, which
-        a step categorising by a mapping taken from it cites too; a mapping taken is the wrangler's curation, its
+        an action categorising by a mapping taken from it cites too; a mapping taken is the wrangler's curation, its
         `reason.justification` changed to say so.
 
         Parameters:
@@ -247,7 +247,7 @@ class CorrespondenceDefinition(BaseDefinition):
         return self.correspondences.checksum(model=self.model)
 
     def cite(self, *, source: str | None = None) -> ReferenceModel:
-        """A citation of the correspondence, for a step's `correspondence`.
+        """A citation of the correspondence, for an action's `correspondence`.
 
         Parameters:
           source: Where a private correspondence is kept; a published one is cited by its IRI.

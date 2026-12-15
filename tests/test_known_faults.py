@@ -20,7 +20,7 @@ from whyqd.crosswalk.actions.pivot_longer import Action as PivotLonger
 from whyqd.crosswalk.actions.select_newest import Action as SelectNewest
 from whyqd.crosswalk.actions.select_oldest import Action as SelectOldest
 from whyqd.crosswalk.actions.separate import Action as Separate
-from whyqd.models import CategoryModel, CategoryStepModel, FieldModel, MorphStepModel, SchemaStepModel
+from whyqd.models import CategoryModel, CategoryScriptModel, FieldModel, MorphScriptModel, SchemaScriptModel
 from whyqd.sources.row_key import RowKeyParser
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -31,7 +31,7 @@ class TestKnownFaults:
     def test_dedupe_ignores_the_row_key(self):
         df = pl.DataFrame({RowKeyParser.ROW: [0, 1, 2, 3], "a": ["x", "y", "x", "z"], "b": ["1", "2", "1", "3"]})
         action = Dedupe()
-        df = action.transform(df=df, step=MorphStepModel(action=action.settings))
+        df = action.transform(df=df, script=MorphScriptModel(action=action.settings))
         assert df[RowKeyParser.ROW].to_list() == [0, 1, 3]
 
     def test_deblank_ignores_the_row_key(self):
@@ -40,7 +40,7 @@ class TestKnownFaults:
             schema_overrides={"c": pl.String},
         )
         action = Deblank()
-        df = action.transform(df=df, step=MorphStepModel(action=action.settings))
+        df = action.transform(df=df, script=MorphScriptModel(action=action.settings))
         assert df[RowKeyParser.ROW].to_list() == [0, 2]
         assert df.columns == [RowKeyParser.ROW, "a", "b", "c"]
 
@@ -48,14 +48,14 @@ class TestKnownFaults:
         cases = TYPING["categorise"]["groups"]["string"]["cases"]
         df = pl.DataFrame({"code": [c["text"] for c in cases]}, schema={"code": pl.String})
         action = Categorise()
-        step = CategoryStepModel(
+        script = CategoryScriptModel(
             action=action.settings,
             destination=FieldModel(name="flag", type="string"),
             source=FieldModel(name="code", type="string"),
             category=CategoryModel(name="yes"),
             assigned=[CategoryModel(name=True)],
         )
-        df = action.transform(df=df, step=step)
+        df = action.transform(df=df, script=script)
         assert [v == "yes" for v in df["flag"]] == [c["outcome"] == "present" for c in cases]
 
     def test_pivot_longer_keeps_columns_in_source_order(self):
@@ -65,7 +65,7 @@ class TestKnownFaults:
         source = [FieldModel(name="a", type="string"), FieldModel(name="b", type="string")]
         action = PivotLonger()
         df = action.transform(
-            df=df, step=SchemaStepModel(action=action.settings, destination=destination, source=source)
+            df=df, script=SchemaScriptModel(action=action.settings, destination=destination, source=source)
         )
         assert df.columns == [*kept, "name", "value", f"{RowKeyParser.ROW}1"]
 
@@ -74,8 +74,8 @@ class TestKnownFaults:
         destination = [FieldModel(name="p", type="string"), FieldModel(name="q", type="string")]
         action = Separate()
         source = [FieldModel(name="s", type="string")]
-        step = MorphStepModel(action=action.settings, destination=destination, source=source, source_param=";")
-        df = action.transform(df=df, step=step)
+        script = MorphScriptModel(action=action.settings, destination=destination, source=source, source_param=";")
+        df = action.transform(df=df, script=script)
         assert df.select("p", "q").rows() == [("a", "b"), (None, None), ("c", "d")]
 
     @pytest.mark.parametrize("by", ["..", "||"])
@@ -84,21 +84,21 @@ class TestKnownFaults:
         destination = [FieldModel(name="p", type="string"), FieldModel(name="q", type="string")]
         action = Separate()
         source = [FieldModel(name="s", type="string")]
-        step = MorphStepModel(action=action.settings, destination=destination, source=source, source_param=by)
-        df = action.transform(df=df, step=step)
+        script = MorphScriptModel(action=action.settings, destination=destination, source=source, source_param=by)
+        df = action.transform(df=df, script=script)
         assert df.select("p", "q").rows() == [("a", "b"), ("c", "d"), ("e.f", None)]
 
     def test_pivot_categories_refuses_a_null_header(self):
         df = pl.DataFrame({RowKeyParser.ROW: [0, 1, 2, 3], "c": ["Cat1", "t2", None, "t4"]})
         action = PivotCategories()
-        step = CategoryStepModel(
+        script = CategoryScriptModel(
             action=action.settings,
             destination=FieldModel(name="cat", type="string"),
             source=FieldModel(name="c", type="string"),
             rows=[0, 2],
         )
         with pytest.raises(ValueError, match=r"row key 2\b.*\[whyqd:pivot-header-null\]"):
-            action.transform(df=df, step=step)
+            action.transform(df=df, script=script)
 
     @pytest.mark.parametrize(
         ("action", "chosen"),
@@ -118,5 +118,7 @@ class TestKnownFaults:
         links = action.get_modifier(term=action.LINKS)
         d1, y, d2, x, d3 = (FieldModel(name=name, type="string") for name in ["d1", "y", "d2", "x", "d3"])
         source = [d1, links, d1, y, links, d2, x, links, d3]
-        step = SchemaStepModel(action=action.settings, destination=FieldModel(name="z", type="string"), source=source)
-        assert action.transform(df=df, step=step)["z"].to_list() == chosen
+        script = SchemaScriptModel(
+            action=action.settings, destination=FieldModel(name="z", type="string"), source=source
+        )
+        assert action.transform(df=df, script=script)["z"].to_list() == chosen

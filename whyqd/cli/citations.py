@@ -148,7 +148,7 @@ def termlist_derive(
     It needs the `rdf` extra. It is written as FILE's name ending in `.termlist`, unless `--output` names it.
     """
 
-    def step() -> Made:
+    def call() -> Made:
         path = terminal.output(output or Path(f"{file.stem}.termlist"), replace=replace)
         definition = TermListDefinition()
         definition.derive_model(
@@ -163,7 +163,7 @@ def termlist_derive(
         definition.save(path=path)
         return Made(written=str(path), release=definition.get.release, count=len(definition.get.terms))
 
-    terminal.run(step, as_json=as_json, render=made_text)
+    terminal.run(call, as_json=as_json, render=made_text)
 
 
 @termlist.command("show")
@@ -174,7 +174,7 @@ def termlist_derive(
 def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -> None:
     """Show the terms of FILE, a saved term list: each one's code or IRI, its label, and whether it is retired."""
 
-    def step() -> ShownList:
+    def call() -> ShownList:
         model = TermListDefinition(source=file).get
         kept = [t for t in model.terms if holds(matching, t.label, t.code, t.iri)]
         return ShownList(
@@ -194,7 +194,7 @@ def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -
         )
         return f"{head}.\n{terminal.table(['Term', 'Label', ''], rows)}{terminal.left(asked, len(rows))}"
 
-    terminal.run(step, as_json=as_json, render=render)
+    terminal.run(call, as_json=as_json, render=render)
 
 
 @termlist.command("changes")
@@ -204,7 +204,7 @@ def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -
 def termlist_changes(was: Path, now: Path, as_json: bool) -> None:
     """List each term that differs between two versions of a list: from WAS, the one cited, to NOW.
 
-    A term is retired, removed, relabelled, or added. `crosswalk diagnose --moving-to` says which steps that touches.
+    A term is retired, removed, relabelled, or added. `crosswalk diagnose --moving-to` says which actions that touches.
     """
     terminal.run(
         lambda: TermListDefinition(source=was).changes(to=TermListDefinition(source=now)),
@@ -226,7 +226,7 @@ def termlist_hold(file: Path, directory: Path | None, as_json: bool) -> None:
 def correspondence() -> None:
     """Keep the versioned mappings of a source's labels, or of column names, onto a list's terms or a schema's fields.
 
-    A crosswalk step cites one as a schema cites a term list, so it too is held by `hold`, or given by `--cited`.
+    A crosswalk action cites one as a schema cites a term list, so it too is held by `hold`, or given by `--cited`.
     """
 
 
@@ -263,20 +263,20 @@ def correspondence_derive(
     cites: Citing,
     as_json: bool,
 ) -> None:
-    """Make a correspondence from what the steps of CROSSWALK already say, so the next source can use it.
+    """Make a correspondence from what the actions of CROSSWALK already say, so the next source can use it.
 
-    With `--field`, each label its `CATEGORISE` steps assign to a term; without it, each source column a step takes to a
-    destination field. A step reading several columns together is left out, and said to be.
+    With `--field`, each label its `CATEGORISE` actions assign to a term; without it, each source column an action takes
+    to a destination field. An action reading several columns together is left out, and said to be.
     """
 
-    def step() -> Made:
+    def call() -> Made:
         path = terminal.output(output, replace=replace)
         definition = CorrespondenceDefinition()
         source = CrosswalkDefinition(crosswalk=crosswalk_file, **cites.every())
         left = definition.derive_model(crosswalk=source, release=release, field=field)
         return save_correspondence(definition, path=path, name=name, findings=left)
 
-    terminal.run(step, as_json=as_json, render=made_text)
+    terminal.run(call, as_json=as_json, render=made_text)
 
 
 @correspondence.command("propose")
@@ -320,7 +320,7 @@ def correspondence_propose(
     if bool(data and column) == bool(schema_file) or bool(data) != bool(column):
         raise click.UsageError("Give `--data` and `--column`, or `--schema`.")
 
-    def step() -> Made:
+    def call() -> Made:
         path = terminal.output(output, replace=replace)
         given = CorrespondenceDefinition(source=file)
         if schema_file:
@@ -337,7 +337,7 @@ def correspondence_propose(
         )
         return save_correspondence(definition, path=path, name=name, findings=left)
 
-    terminal.run(step, as_json=as_json, render=made_text)
+    terminal.run(call, as_json=as_json, render=made_text)
 
 
 @correspondence.command("add")
@@ -369,13 +369,13 @@ def correspondence_add(
 ) -> None:
     """Add a mapping to FILE, a saved correspondence, or several by `--mappings`, as its next release.
 
-    A label a run halts on is mapped to a term, or said to have none. A step citing FILE is given again, as it cites
+    A label a run halts on is mapped to a term, or said to have none. An action citing FILE is given again, as it cites
     the release before.
     """
     if bool(mappings) == bool(label) or (label and bool(target) == no_term):
         raise click.UsageError("Give `--label` with `--to` or `--no-term`, or a file of `--mappings`.")
 
-    def step() -> Made:
+    def call() -> Made:
         definition = CorrespondenceDefinition(source=file)
         added = json.load(mappings) if mappings else []
         if label:
@@ -393,7 +393,7 @@ def correspondence_add(
         definition.save(path=file)
         return Made(written=str(file), release=release, count=len(definition.get.mappings))
 
-    terminal.run(step, as_json=as_json, render=made_text)
+    terminal.run(call, as_json=as_json, render=made_text)
 
 
 @correspondence.command("show")
@@ -407,7 +407,7 @@ def correspondence_show(file: Path, matching: str | None, limit: int, as_json: b
     A source's labels are cells of its data.
     """
 
-    def step() -> ShownCorrespondence:
+    def call() -> ShownCorrespondence:
         model = CorrespondenceDefinition(source=file).get
         kept = [m for m in model.mappings if holds(matching, m.subject, m.target)]
         return ShownCorrespondence(
@@ -428,7 +428,7 @@ def correspondence_show(file: Path, matching: str | None, limit: int, as_json: b
         table = terminal.table(["From", "Relation", "To", "Reason"], rows)
         return f"{head}.\n{table}{terminal.left(asked, len(rows))}"
 
-    terminal.run(step, as_json=as_json, render=render)
+    terminal.run(call, as_json=as_json, render=render)
 
 
 @correspondence.command("gaps")
@@ -442,11 +442,11 @@ def correspondence_gaps(file: Path, data: Path, column: str, as_json: bool) -> N
     A label it does not cover halts a run; one it maps to nothing on purpose does not. Prints cells of the data.
     """
 
-    def step() -> list[FindingModel]:
+    def call() -> list[FindingModel]:
         labels, _ = column_labels(data, column)
         return CorrespondenceDefinition(source=file).gaps(labels=labels)
 
-    terminal.run(step, as_json=as_json, render=findings_text)
+    terminal.run(call, as_json=as_json, render=findings_text)
 
 
 @correspondence.command("hold")
@@ -454,7 +454,7 @@ def correspondence_gaps(file: Path, data: Path, column: str, as_json: bool) -> N
 @DIRECTORY
 @AS_JSON
 def correspondence_hold(file: Path, directory: Path | None, as_json: bool) -> None:
-    """Keep a copy of FILE, a saved correspondence, under its checksum, so a step citing it finds it."""
+    """Keep a copy of FILE, a saved correspondence, under its checksum, so an action citing it finds it."""
     terminal.run(
         lambda: kept(CorrespondenceDefinition(source=file), directory=directory), as_json=as_json, render=held_text
     )

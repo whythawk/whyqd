@@ -39,13 +39,13 @@ class Action(BaseSchemaAction):
         self.description = "Take a source field's address in one form as a destination field's."
         self.structure = [FieldModel]
 
-    def transform(self, *, df, step):
+    def transform(self, *, df, script):
         import polars as pl
 
-        normalised = pl.col(step.source[0].name).str.to_uppercase()
+        normalised = pl.col(script.source[0].name).str.to_uppercase()
         if DATA:
             normalised = normalised + pl.lit(DATA)
-        return df.with_columns(normalised.alias(step.destination.name))
+        return df.with_columns(normalised.alias(script.destination.name))
 
     def data(self):
         return DATA
@@ -278,10 +278,10 @@ class TestCrosswalk:
 
     def test_it_nests(self, installed):
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
-        step = definition.actions.parse(
+        action = definition.actions.parse(
             script="RENAME > 'postcode' < [[EXT_NORMALISE_ADDRESS < ['Full Property Address']]]"
         )
-        assert step.source[0].action.name == "EXT_NORMALISE_ADDRESS"
+        assert action.source[0].action.name == "EXT_NORMALISE_ADDRESS"
 
     def test_an_undeclaring_crosswalk_refuses_it(self, installed):
         definition = qd.CrosswalkDefinition(crosswalk=CROSSWALK)
@@ -294,7 +294,7 @@ class TestCrosswalk:
         assert not qd.CrosswalkDefinition().diagnose(crosswalk=model).findings
         model["extensions"] = []
         (finding,) = qd.CrosswalkDefinition().diagnose(crosswalk=model).findings
-        assert (finding.code, finding.step) == ("action-unknown", 0)
+        assert (finding.code, finding.action) == ("action-unknown", 0)
 
     def test_a_policy_checked_against_it(self, installed):
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(declaration()))
@@ -329,7 +329,8 @@ class TestRunRecord:
     def run(self, script: str = NORMALISE) -> qd.TransformDefinition:
         model = crosswalk(declaration())
         model["actions"] = [
-            step if "'postcode'" not in step["script"] else step | {"script": script} for step in model["actions"]
+            action if "'postcode'" not in action["script"] else action | {"script": script}
+            for action in model["actions"]
         ]
         transform = qd.TransformDefinition(crosswalk=model, data_source=self.DATA_SOURCE)
         transform.process()
