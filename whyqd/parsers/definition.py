@@ -88,6 +88,11 @@ class DefinitionParser:
                     f"`{source}` is not JSON ({e.msg}, line {e.lineno}, column {e.colno}), so holds no definition. "
                     "Open the saved definition. [whyqd:definition-not-json]"
                 ) from e
+            except UnicodeDecodeError as e:
+                raise ValueError(
+                    f"`{source}` is not a text file, so holds no definition. Open the saved definition. "
+                    "[whyqd:definition-not-json]"
+                ) from e
 
     def directory(self, directory: Path | str | None = None) -> Path:
         """The directory to save into, `settings.WHYQD_DIRECTORY` by default, made if it does not exist."""

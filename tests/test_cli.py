@@ -209,6 +209,11 @@ class TestSourceShow:
         run("source", "derive", WORLD_BANK, "--sheet", "Data", "--skip-rows", 3, "--output", "urban.data")
         assert told("source", "show", "urban.data", *given, code=1)["error"]["code"] == code
 
+    @pytest.mark.parametrize("file", [WORLD_BANK, DATA / "term-lists" / "source.csv"], ids=["a workbook", "text"])
+    def test_a_file_that_is_no_definition(self, file):
+        refused = told("source", "show", file, "--rows", 2, code=1)["error"]
+        assert refused["code"] == "definition-not-json" and "Open the saved definition" in refused["message"]
+
 
 class TestSourceValues:
     def test_the_commonest_first_up_to_the_limit(self):
