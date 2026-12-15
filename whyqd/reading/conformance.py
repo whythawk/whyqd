@@ -183,9 +183,11 @@ class ConformanceParser:
         fields: list[FieldModel],
         missing: list[str],
         inputs: dict[str, str],
+        text: set[str] | None = None,
     ) -> pl.DataFrame:
         """The table for the actions: each declared field read, the rest kept as text. `inputs` names an undeclared field
-        an action reads as a type, whose invalid cells are recorded and whose text is left for that action."""
+        an action reads as a type, whose invalid cells are recorded and whose text is left for that action. `text` names
+        the fields used as text, the only ones where a cell stored as another type matters; every field, if not given."""
         rows = table[self.row_key.ROW]
         columns = []
         for field in fields:
@@ -200,7 +202,7 @@ class ConformanceParser:
                 columns.append(read[self.reading.VALUE].alias(field.name))
                 continue
             columns.append(cells.alias(field.name))
-            if tags is not None:
+            if tags is not None and (text is None or field.name in text):
                 self.warn_stored(field=field.name, types=tags, rows=rows)
             if field.name in inputs:
                 read = self.reading.column(cells=cells, dtype=inputs[field.name], types=tags)

@@ -433,7 +433,12 @@ class TransformDefinition(BaseDefinition):
         table, types, places, place = self.reader.typed_table(source=source)
         conformance.locate(places=places, place=place)
         df = conformance.source(
-            table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
+            table=table,
+            types=types,
+            fields=origin.fields.get_all(),
+            missing=origin.get.missingValues,
+            inputs=inputs,
+            text=self.crosswalk.crud.used_as_text(),
         )
         df = self.crosswalk.crud.transform_all(df=df, each=each)
         conformance.settle_source(df=df, read_fields=read_fields)

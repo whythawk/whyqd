@@ -598,19 +598,15 @@ class TestTransform:
     def test_findings_alike_in_many_fields_are_told_once(self):
         run("source", "derive", WORLD_BANK, "--sheet", "Data", "--skip-rows", 3, "--output", "urban.data")
         run("schema", "derive", "urban.data")
-        fields = [{"name": "year", "type": "year"}, {"name": "values", "type": "number"}]
-        written(json.dumps({"name": "d", "fields": fields}), "d.json")
-        run("crosswalk", "new", "--source", "urban.schema", "--destination", "d.json", "--output", "a.crosswalk")
-        run(
-            "crosswalk",
-            "add",
-            "a.crosswalk",
-            "PIVOT_LONGER > ['year', 'values']",
-            "--columns",
-            "E:BL",
-            "--data",
-            "urban.data",
-        )
+        pivot = ("PIVOT_LONGER > ['year', 'values']", "--columns", "E:BL", "--data", "urban.data")
+        for name, dtype in (("a", "string"), ("b", "number")):
+            fields = [{"name": "year", "type": "year"}, {"name": "values", "type": dtype}]
+            written(json.dumps({"name": name, "fields": fields}), f"{name}.json")
+            files = ("--destination", f"{name}.json", "--output", f"{name}.crosswalk")
+            run("crosswalk", "new", "--source", "urban.schema", *files)
+            run("crosswalk", "add", f"{name}.crosswalk", *pivot)
+        # A workbook's numbers kept as text may have lost something, and as numbers have not
+        assert told("transform", "run", "b.crosswalk", "urban.data", "--output", "b.parquet")["warnings"] == []
         ran = run("transform", "run", "a.crosswalk", "urban.data", "--output", "a.parquet").stdout
         assert "Warning: `stored-as-other-type` in 59 fields, " in ran and "`1962`, and 56 more." in ran
         found = run("transform", "diagnose", "a.crosswalk", "urban.data").stdout

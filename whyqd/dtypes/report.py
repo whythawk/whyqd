@@ -211,8 +211,8 @@ class ConformanceFinding(str, Enum):
             CONSTRAINT_MIN_LENGTH: "These texts have fewer characters than the destination field allows.",
             CONSTRAINT_MAX_LENGTH: "These texts have more characters than the destination field allows.",
             STORED_AS_OTHER_TYPE: (
-                "A text field's cells that a workbook stores as another type, which Excel may have converted when "
-                "the file was opened, the original being lost."
+                "Cells used as text that a workbook stores as another type, which Excel may have converted when the "
+                "file was opened, the original being lost."
             ),
             SEVERAL_CURRENCIES: "A number field's amounts are in more than one currency, which the numbers alone do not show.",
             UNREAD_INVALID: "A field's cells were invalid, but no action reads the field, so the transform continues.",
