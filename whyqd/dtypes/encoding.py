@@ -2,8 +2,8 @@
 from enum import Enum, nonmember
 
 
-class EncodingStep(str, Enum):
-    """What settled a file's encoding, the steps a read takes in order."""
+class EncodingMethod(str, Enum):
+    """How a file's encoding was determined, the methods a read tries in order."""
 
     BOM = "bom"
     DECLARED = "declared"
@@ -15,7 +15,7 @@ class EncodingStep(str, Enum):
             BOM: "The file opens with a byte-order mark naming its encoding, which overrides any declaration.",
             DECLARED: "Declared by the wrangler.",
             UTF8: "The file decodes as strict UTF-8.",
-            WINDOWS_1252: "Read as windows-1252, which decodes any byte and loses none, since no other step settled it.",
+            WINDOWS_1252: "Read as windows-1252, which decodes any byte and loses none, since no other method determined it.",
         }
     )
 

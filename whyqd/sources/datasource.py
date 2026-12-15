@@ -323,7 +323,7 @@ class DataSourceParser:
             return DialectModel()
         if isinstance(dialect, DialectModel):
             return dialect
-        known = [k for k in DialectModel.model_fields if k != "encodingStep"]
+        known = [k for k in DialectModel.model_fields if k != "encodingMethod"]
         unknown = [k for k in dialect if k not in known]
         if unknown:
             raise ValueError(

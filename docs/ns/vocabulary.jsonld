@@ -283,12 +283,12 @@
       ]
     },
     {
-      "@id": "whyqd:encodingStep",
+      "@id": "whyqd:encodingMethod",
       "@type": [
         "rdf:Property"
       ],
       "rdfs:label": [
-        "encoding step"
+        "encoding method"
       ],
       "rdfs:comment": [
         "What settled the encoding."

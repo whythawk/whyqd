@@ -92,7 +92,7 @@ class TestHelp:
                 assert all(summary(sub) in printed_help for sub in command.commands.values())
 
     def test_every_setting_of_the_dialect_and_rule_has_an_option_or_another_way(self):
-        assert set(DialectModel.model_fields) - set(DIALECT) == {"sheet", "encodingStep"}
+        assert set(DialectModel.model_fields) - set(DIALECT) == {"sheet", "encodingMethod"}
         assert set(RulesModel.model_fields) - set(RULED) == {"monthNames", "dayPeriods", "cellFormats"}
         derive = {opt for p in whyqd.commands["source"].commands["derive"].params for opt in p.opts}
         assert {f"--{kebab(name)}" for name in DIALECT} | {"--sheet"} <= derive

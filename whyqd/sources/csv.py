@@ -9,7 +9,7 @@ import polars as pl
 
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
-from whyqd.dtypes import EncodingStep, MimeType, Place
+from whyqd.dtypes import EncodingMethod, MimeType, Place
 from whyqd.models import DialectModel, FindingModel, ProposalModel
 from whyqd.sources.encoding import EncodingParser
 from whyqd.sources.grid import GridParser, ReadError
@@ -28,7 +28,7 @@ class CsvParser(Reader):
     """
 
     PLACE: ClassVar[Place] = Place.LINE
-    DIALECT: ClassVar[tuple[str, ...]] = ("encoding", "encodingStep", "delimiter", "quoteChar", "doubleQuote")
+    DIALECT: ClassVar[tuple[str, ...]] = ("encoding", "encodingMethod", "delimiter", "quoteChar", "doubleQuote")
     QUOTE_CODE: ClassVar[str] = "csv-quote"
     # What a `csv-quote` error's setting takes, to read past it
     PAST_QUOTE: ClassVar[dict[str, str | bool | None]] = {"quoteChar": None, "doubleQuote": False}
@@ -48,23 +48,23 @@ class CsvParser(Reader):
           source: The file.
           mime: Not read; every reader takes it.
           dialect: How the file is written. Its encoding is read as declared where the wrangler declared it; otherwise
-            the ladder settles it, and the dialect returned records which step did.
+            the ladder settles it, and the dialect returned records which method did.
 
         Raises:
           ValueError: Where the file cannot be read as the dialect describes it, naming the line and the setting.
         """
-        text, encoding, step = self.decoded(source=source, dialect=dialect)
-        dialect = dialect.model_copy(update={"encoding": encoding, "encodingStep": step})
+        text, encoding, method = self.decoded(source=source, dialect=dialect)
+        dialect = dialect.model_copy(update={"encoding": encoding, "encodingMethod": method})
         rows, lines = self.rows(text=text, dialect=dialect, source=source)
         grid, types = self.grids.from_rows(rows=rows)
         return grid, types, lines[: grid.height], dialect
 
-    def decoded(self, *, source: Path, dialect: DialectModel) -> tuple[str, str, EncodingStep]:
-        """The file's text, the encoding it was read in, and the step that settled it: the dialect's encoding where it
+    def decoded(self, *, source: Path, dialect: DialectModel) -> tuple[str, str, EncodingMethod]:
+        """The file's text, the encoding it was read in, and the method that determined it: the dialect's encoding where it
         was declared, or was by the definition this dialect comes from; otherwise the ladder's."""
         declared = None
-        if dialect.encodingStep == EncodingStep.DECLARED or (
-            dialect.encodingStep is None and "encoding" in dialect.model_fields_set
+        if dialect.encodingMethod == EncodingMethod.DECLARED or (
+            dialect.encodingMethod is None and "encoding" in dialect.model_fields_set
         ):
             declared = dialect.encoding
         return self.encoding.decode(data=source.read_bytes(), declared=declared, source=f"`{source.name}`")
@@ -157,8 +157,8 @@ class CsvParser(Reader):
         """
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            _, read, step = self.decoded(source=source, dialect=dialect)
-        if step != EncodingStep.WINDOWS_1252 and not any(f.code == self.encoding.REPLACED_CODE for f in errors):
+            _, read, method = self.decoded(source=source, dialect=dialect)
+        if method != EncodingMethod.WINDOWS_1252 and not any(f.code == self.encoding.REPLACED_CODE for f in errors):
             return None
         detected = self.encoding.detect(data=source.read_bytes())
         if detected is None or detected[0] == read:

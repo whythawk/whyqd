@@ -101,9 +101,9 @@ whyqd:editor
     rdfs:comment "Name of the person who modified the schema or method." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
-whyqd:encodingStep
+whyqd:encodingMethod
     rdf:type rdf:Property ;
-    rdfs:label "encoding step" ;
+    rdfs:label "encoding method" ;
     rdfs:comment "What settled the encoding." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 

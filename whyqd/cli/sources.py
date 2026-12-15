@@ -51,7 +51,7 @@ class ValidatedSource(BaseModel):
 
 FORMATS = sorted(m.name.lower() for m in MimeType)
 # The dialect's settings a person declares: what settled an encoding is whyqd's to record
-DIALECT = {name: field for name, field in DialectModel.model_fields.items() if name not in ("sheet", "encodingStep")}
+DIALECT = {name: field for name, field in DialectModel.model_fields.items() if name not in ("sheet", "encodingMethod")}
 # What is typed for a setting's value where a shell cannot pass the value itself
 TYPED = {"trim": ("both", True), "quoteChar": ("null", None), "delimiter": (r"\t", "\t")}
 

@@ -4,13 +4,13 @@ from typing import Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field
 
 from whyqd.config.settings import settings
-from whyqd.dtypes import EncodingStep
+from whyqd.dtypes import EncodingMethod
 
 
 class DialectModel(BaseModel):
     """How a file is written, so it can be read: the dialect of the W3C's CSV on the Web metadata vocabulary
     ([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),
-    with its names and defaults, and whyqd's own: `encodingStep`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`,
+    with its names and defaults, and whyqd's own: `encodingMethod`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`,
     `pages`, and `columns`.
 
     One default differs: CSV on the Web trims each cell, and whyqd keeps it as written (`trim` false). A blank line is
@@ -20,7 +20,7 @@ class DialectModel(BaseModel):
     encoding: str = Field(
         settings.ENCODING_DEFAULT, description="The file's encoding, as the WHATWG Encoding Standard names it."
     )
-    encodingStep: Optional[EncodingStep] = Field(None, description="What settled the encoding.")
+    encodingMethod: Optional[EncodingMethod] = Field(None, description="What settled the encoding.")
     delimiter: str = Field(",", description="The character between cells.")
     quoteChar: Optional[str] = Field('"', description="The character quoting a cell; `null` for none.")
     doubleQuote: bool = Field(True, description="A quote inside a quoted cell is doubled; if false, escaped by `\\`.")
