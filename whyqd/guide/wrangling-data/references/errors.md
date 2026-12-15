@@ -1,20 +1,20 @@
-# Refusals, and things to check
+# Errors, and things to check
 
-A refused command changes nothing, and its message says what to do, ending with a code, as `[whyqd:category-unknown]`. A refused run is the exception: it names its faults by code alone, and they are listed here.
+A command that fails changes nothing, and its message says what to do, ending with a code, as `[whyqd:category-unknown]`. A run that fails is the exception: it names its errors by code alone, and they are listed here.
 
 | Exit code | Means |
 |---|---|
 | 0 | Done, though there may be something to check |
-| 1 | The data, a definition, or an action was refused |
+| 1 | The data, a definition, or an action has an error |
 | 2 | The command was written wrongly: read its `--help` |
 | 3 | Part of whyqd is not installed. Tell the wrangler which the message names; they install it |
 | 4 | A file is not the one recorded. Tell the wrangler: something changed after it was made |
 
 A host may refuse a command before whyqd sees it, for how it is written and not for what it does: run the whyqd command alone.
 
-## A run refused: `transform-halted`
+## A run that fails: `transform-failed`
 
-It names each field at fault, how many cells, the first row, and these codes. The cause is nearly always how the source is written, and the cure a declaration in its schema: `whyqd guide types`. Then `crosswalk set --source`, and run again.
+It names each field with an error, how many cells, the first row, and these codes. The cause is nearly always how the source is written, and the cure a declaration in its schema: `whyqd guide types`. Then `crosswalk set --source`, and run again.
 
 | Code | Means | Do |
 |---|---|---|

@@ -193,7 +193,7 @@ class CategoryParser(SchemaPairParser):
         return f"{root_split[0]} {d} {p.join(destination)} {s} {p.join(source)}"
 
     def unknown_term(self, *, term: str | bool, field: FieldModel, is_source: bool) -> str:
-        """The refusal of a term a field lacks: the field's terms, where they are few; of many, those spelt nearest to
+        """The error for a term a field lacks: the field's terms, where they are few; of many, those spelt nearest to
         it, in any case, and how many there are."""
         names = [str(category.name) for category in field.constraints.category]
         if len(names) <= settings.REPORT_TERMS:
@@ -209,7 +209,7 @@ class CategoryParser(SchemaPairParser):
         )
 
     def unknown(self, *, action: str, name: str, is_source: bool) -> str:
-        """The refusal of a field a script names that its schema lacks."""
+        """The error for a field a script names that its schema lacks."""
         role = self.role(is_source)
         return (
             f"`{action}` names {role} field `{name}`, which the {role} schema lacks. Name one of its fields. "

@@ -12,7 +12,7 @@ class SerialDate(str, Enum):
     DESCRIPTIONS = nonmember(
         {
             EXCEL_1900: "Days counted as most workbooks count them, serial 1 being 1900-01-01. Serial 60 is a 29 "
-            "February 1900 that never happened, so it refuses, as does serial 0.",
+            "February 1900 that never happened, so it is invalid, as is serial 0.",
             EXCEL_1904: "Days counted as a workbook in the 1904 date system counts them, serial 0 being 1904-01-01.",
             UNIX: "Seconds since 1970-01-01 UTC.",
         }

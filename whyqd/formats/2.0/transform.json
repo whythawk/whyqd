@@ -647,7 +647,7 @@
     },
     "DataSourceAttributeModel": {
       "additionalProperties": true,
-      "description": "1.x's pandas reading keywords, kept so a 1.x data source loads and is refused by name: 2.0 reads by `dialect`.",
+      "description": "1.x's pandas reading keywords, kept so a 1.x data source loads, with an error by name: 2.0 reads by `dialect`.",
       "title": "DataSourceAttributeModel",
       "type": "object"
     },
@@ -1601,11 +1601,11 @@
     },
     "RulesModel": {
       "additionalProperties": false,
-      "description": "What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so\nnothing here is assumed of a file, and a rule whyqd does not know is refused rather than ignored.",
+      "description": "What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so\nnothing here is assumed of a file, and a rule whyqd does not know is an error rather than ignored.",
       "properties": {
         "currency": {
           "default": [],
-          "description": "Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses.",
+          "description": "Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another is invalid.",
           "items": {
             "type": "string"
           },
@@ -1623,7 +1623,7 @@
         },
         "negative": {
           "default": [],
-          "description": "Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another refuses, never reading as positive.",
+          "description": "Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another is invalid, never reading as positive.",
           "items": {
             "type": "string"
           },
@@ -1666,7 +1666,7 @@
             }
           ],
           "default": null,
-          "description": "Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` refuses it, so a reference such as `12E4` stays one.",
+          "description": "Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` makes it invalid, so a reference such as `12E4` stays one.",
           "title": "Exponent"
         },
         "nonFinite": {

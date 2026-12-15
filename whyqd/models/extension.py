@@ -31,7 +31,7 @@ class ExtensionModel(BaseModel):
     @field_validator("name")
     @classmethod
     def is_prefixed(cls, v: str) -> str:
-        """Refuse a name without the prefix that sets an extension's names apart from whyqd's own."""
+        """Raise an error for a name without the prefix that sets an extension's names apart from whyqd's own."""
         if not v.lower().startswith(cls.PREFIX):
             raise ValueError(
                 f"Extension `{v}` does not begin with `{cls.PREFIX}`, which sets an extension apart from whyqd's own "

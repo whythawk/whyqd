@@ -206,7 +206,7 @@
         "currency marks"
       ],
       "rdfs:comment": [
-        "Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses."
+        "Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another is invalid."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -988,7 +988,7 @@
         "negative"
       ],
       "rdfs:comment": [
-        "Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another refuses, never reading as positive."
+        "Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another is invalid, never reading as positive."
       ],
       "rdfs:isDefinedBy": [
         {
@@ -1039,7 +1039,7 @@
         "exponent"
       ],
       "rdfs:comment": [
-        "Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` refuses it, so a reference such as `12E4` stays one."
+        "Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` makes it invalid, so a reference such as `12E4` stays one."
       ],
       "rdfs:isDefinedBy": [
         {

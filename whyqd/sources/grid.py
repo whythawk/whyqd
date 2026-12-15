@@ -6,7 +6,7 @@ import polars as pl
 from whyqd.dtypes import CellType
 
 
-class ReadFault(ValueError):
+class ReadError(ValueError):
     """A file that cannot be read as its dialect describes, saying where, and which setting addresses it."""
 
     def __init__(self, message: str, *, rows: list[int] | None = None, setting: str | None = None) -> None:

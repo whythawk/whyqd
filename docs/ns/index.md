@@ -34,7 +34,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="content"></a>`whyqd:content` | Property | What was hashed. |
 | <a id="correspondence"></a>`whyqd:correspondence` | Property | The versioned correspondence a `CATEGORISE` action cites for its mappings. |
 | <a id="crosswalk"></a>`whyqd:crosswalk` | Property | A method defining the source schema to destination schema crosswalk to be applied to tabular source data. |
-| <a id="currencyMarks"></a>`whyqd:currencyMarks` | Property | Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses. |
+| <a id="currencyMarks"></a>`whyqd:currencyMarks` | Property | Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another is invalid. |
 | <a id="data"></a>`whyqd:data` | Property | What the extension ran with apart from its code, such as its model's checksum, as it reports it; none where it has none. |
 | <a id="distribution"></a>`whyqd:distribution` | Property | The installed package that provides it. |
 | <a id="doi"></a>`whyqd:doi` | Property | The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link. |
@@ -80,10 +80,10 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="whyqd"></a>`whyqd:whyqd` | Property | The version of whyqd that ran it. |
 | <a id="zeroAsTrue"></a>`whyqd:zeroAsTrue` | Property | Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. A zero is absent by default, and a blank always is. |
 | <a id="marks"></a>`whyqd:marks` | Property | Other marks a number may carry, such as `#`, each with no meaning. |
-| <a id="negative"></a>`whyqd:negative` | Property | Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another refuses, never reading as positive. |
+| <a id="negative"></a>`whyqd:negative` | Property | Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another is invalid, never reading as positive. |
 | <a id="percent"></a>`whyqd:percent` | Property | The mark of a percent, such as `٪`. `5%` reads as 0.05, with a warning where none is declared. |
 | <a id="perMille"></a>`whyqd:perMille` | Property | The mark of a per mille, such as `‰`. `5‰` reads as 0.005. |
-| <a id="exponent"></a>`whyqd:exponent` | Property | Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` refuses it, so a reference such as `12E4` stays one. |
+| <a id="exponent"></a>`whyqd:exponent` | Property | Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` makes it invalid, so a reference such as `12E4` stays one. |
 | <a id="nonFinite"></a>`whyqd:nonFinite` | Property | Whether `NaN`, `INF`, and `-INF` read as numbers. |
 | <a id="alternateFormats"></a>`whyqd:alternateFormats` | Property | Further date patterns or boolean pairs, where no cell could match two: `yyyy-MM-dd` beside `dd/MM/yyyy`, or `Yes\|No` beside `Y\|N`. |
 | <a id="yearStart"></a>`whyqd:yearStart` | Property | The first year of the 100 years a `yy` pattern reads: `1950` reads `49` as 2049 and `50` as 1950. |

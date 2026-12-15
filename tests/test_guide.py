@@ -123,7 +123,7 @@ class TestExamples:
         assert all(f"`{action.name}" in table for action in CrosswalkDefinition.catalogue().actions)
 
     def test_every_code_is_one_whyqd_gives(self):
-        listed = re.findall(r"^\| (`.*?`)(?:,? and others)? \|", (REFERENCES / "refusals.md").read_text("utf-8"), re.M)
+        listed = re.findall(r"^\| (`.*?`)(?:,? and others)? \|", (REFERENCES / "errors.md").read_text("utf-8"), re.M)
         code = "\n".join(path.read_text(encoding="utf-8") for path in GUIDE.parents[1].rglob("*.py"))
         assert len(listed) > 10
         assert not [name for names in listed for name in re.findall(r"`([a-z-]+)`", names) if name not in code]

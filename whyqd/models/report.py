@@ -21,11 +21,12 @@ class SettingModel(BaseModel):
 
 class FindingModel(BaseModel):
     """Something found in a file, shaped as a compiler's diagnostic is: a stable code with a page of its own, what was
-    found, where, and, for a fault, what addresses it. A code is shared with the refusal or warning for the same thing.
+    found, where, and, for an error, what addresses it. A code is shared with the error or warning raised for the same
+    thing.
     """
 
     code: str = Field(..., description="Short, stable, and kebab-case, naming the finding's documentation page.")
-    kind: FindingKind = Field(..., description="A fault in the file, or a plain fact about it.")
+    kind: FindingKind = Field(..., description="An error or a warning, or a plain fact about the file.")
     message: str = Field(..., description="What was found and where, without its code.")
     rows: list[int] = Field(
         [],
@@ -37,7 +38,7 @@ class FindingModel(BaseModel):
     )
     columns: list[int] = Field([], description="The columns concerned, by position in the grid, from 0.")
     cells: list[str] = Field([], description="The cells or ranges concerned, as a workbook names them: `B2:C3`.")
-    setting: Optional[str] = Field(None, description="For a fault, the setting or policy slot that addresses it.")
+    setting: Optional[str] = Field(None, description="For an error, the setting or policy slot that addresses it.")
     field: Optional[str] = Field(None, description="The schema field concerned, for a typing or constraint finding.")
     shape: Optional[str] = Field(None, description="The form the cells share, such as `#-9999.99`.")
     count: Optional[int] = Field(None, ge=0, description="How many cells have this shape; `rows` holds the first.")
@@ -92,11 +93,11 @@ class ProposalModel(BaseModel):
 
 
 class CrosswalkReportModel(BaseModel):
-    """The actions of a saved crosswalk that loading it would refuse, and, where asked, the actions to leave out so it
-    loads. Computed when asked, never stored on a definition."""
+    """The invalid actions of a saved crosswalk, and, where asked, the actions to leave out
+    so it loads. Computed when asked, never stored on a definition."""
 
     name: str = Field(..., description="The crosswalk's name.")
-    findings: list[FindingModel] = Field([], description="Each refused action, by its place in `action`.")
+    findings: list[FindingModel] = Field([], description="Each action with an error, by its place in `action`.")
     proposals: list[ProposalModel] = Field([], description="Actions proposed to leave out, where the wrangler asked.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
@@ -119,7 +120,7 @@ class ReportModel(BaseModel):
         description="The grid's rows by how far each reaches: its last filled cell, counted from 1, so `0` is a blank "
         "row. Evidence of a file's shape, with no claim of what it means.",
     )
-    findings: list[FindingModel] = Field([], description="What was found, faults first.")
+    findings: list[FindingModel] = Field([], description="What was found, errors first.")
     proposals: list[ProposalModel] = Field([], description="Settings proposed, where the wrangler asked for them.")
     preview: Optional[str] = Field(None, description="A short text of the grid as read, each row numbered by `place`.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

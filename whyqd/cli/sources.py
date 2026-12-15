@@ -305,7 +305,7 @@ def column_labels(data: Path, column: str) -> tuple[dict[str, int], int]:
 
 @source.command("diagnose")
 @click.argument("file", type=SAVED)
-@click.option("--propose", is_flag=True, help="Also propose settings that would read past a fault; none is applied.")
+@click.option("--propose", is_flag=True, help="Also propose settings that would read past an error; none is applied.")
 @click.option("--preview", is_flag=True, help="Also show the file's first and last rows. Prints cells of the data.")
 @dialect_options
 @AS_JSON
@@ -314,7 +314,7 @@ def source_diagnose(
 ) -> None:
     """Report how FILE reads, and what was found there, saving nothing.
 
-    A fault is a file that cannot be read as written, or was read with a loss; a fact is something the file holds, for
+    An error is a file that cannot be read as written, or was read with a loss; a fact is something the file holds, for
     the crosswalk to act on. Prints cells of the data where it must: the first number or date of a column a
     spreadsheet shows otherwise than it stores, and, with `--propose`, the evidence for a setting.
     """

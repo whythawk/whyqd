@@ -56,7 +56,7 @@ class BaseDatedAction(BaseSchemaAction):
 
     def date(self, values: pl.Series, field: FieldModel) -> pl.Series:
         """A source's dates: as it is where it holds them, else its text read by the field's declaration, a cell that
-        cannot be read left empty, since the transform has already recorded its refusal."""
+        cannot be read left empty, since the transform has already recorded it as invalid."""
         import polars as pl
 
         if isinstance(values.dtype, (pl.Date, pl.Datetime)):

@@ -18,9 +18,9 @@ from whyqd.sources.table import TableParser
 class DiagnosisParser:
     """How a file was read, and what was found there, for the wrangler to review before going on.
 
-    It interprets nothing. A fault is a file that could not be read as written, or was read with a loss; a fact is
+    It interprets nothing. An error is a file that could not be read as written, or was read with a loss; a fact is
     something the file holds, with no claim of what it means, which the crosswalk may act on. Each finding's `code` is
-    the one a refusal or warning for the same thing carries, and every number counts as the wrangler would look for it.
+    the one an error or warning for the same thing carries, and every number counts as the wrangler would look for it.
     The file's read and its dialect are left as they were.
     """
 
@@ -60,7 +60,7 @@ class DiagnosisParser:
           given: The dialect as the wrangler declared it.
           sheet: The sheet to read, where the wrangler did not name it.
           hidden: Whether the workbook's publisher hid the sheet.
-          propose: Also propose settings that would read past a fault. Never applied.
+          propose: Also propose settings that would read past an error. Never applied.
         """
         dialect = given.model_copy(update={"sheet": sheet}) if sheet else given
         with warnings.catch_warnings(record=True) as caught:
@@ -68,7 +68,7 @@ class DiagnosisParser:
             try:
                 grid, types, lines, read = reader.grid(source=source, mime=mime, dialect=dialect)
             except ValueError as e:
-                report = self.refused(source=source, mime=mime, reader=reader, error=e, sheet=dialect.sheet)
+                report = self.failed(source=source, mime=mime, reader=reader, error=e, sheet=dialect.sheet)
                 return (
                     self.propose(report=report, source=source, mime=mime, reader=reader, dialect=dialect)
                     if propose
@@ -131,12 +131,12 @@ class DiagnosisParser:
         grid: pl.DataFrame | None = None,
         types: pl.DataFrame | None = None,
     ) -> ReportModel:
-        """A report with the settings that would read past the file's faults added, and `trim` for a fixed-width
+        """A report with the settings that would read past the file's errors added, and `trim` for a fixed-width
         export. Without the extra one needs, a finding says so, in place of that proposal."""
-        faults = report.findings
-        proposals = reader.proposals(source=source, mime=mime, dialect=dialect, faults=faults)
+        errors = report.findings
+        proposals = reader.proposals(source=source, mime=mime, dialect=dialect, errors=errors)
         try:
-            if encoding := reader.encoding_proposal(source=source, dialect=dialect, faults=faults):
+            if encoding := reader.encoding_proposal(source=source, dialect=dialect, errors=errors):
                 proposals.append(encoding)
         except ImportError as e:
             message = self.patterns.MESSAGE.match(str(e))
@@ -189,7 +189,7 @@ class DiagnosisParser:
             f"{fields[1]}, and every first reaches past every second.",
         )
 
-    def refused(
+    def failed(
         self, *, source: Path, mime: MimeType, reader: Reader, error: ValueError, sheet: str | None = None
     ) -> ReportModel:
         """The report on a file that could not be read: what failed and where, since no grid exists."""
@@ -198,8 +198,8 @@ class DiagnosisParser:
         )
 
     def finding(self, *, error: ValueError | Warning) -> FindingModel | None:
-        """A refusal or warning as a fault, with the setting that addresses it where it names one. A message with no
-        code is whyqd's own, not the file's: `None` for a warning, and an error is raised again, so a fault in the code
+        """An error or warning as a finding, with the setting that addresses it where it names one. A message with no
+        code is whyqd's own, not the file's: `None` for a warning, and an error is raised again, so a bug in the code
         is not reported as one in the file.
         """
         message = self.patterns.MESSAGE.match(str(error))
@@ -209,7 +209,7 @@ class DiagnosisParser:
             raise error
         return FindingModel(
             code=message.group(2),
-            kind=FindingKind.FAULT,
+            kind=FindingKind.ERROR,
             message=message.group(1),
             rows=getattr(error, "rows", []),
             setting=getattr(error, "setting", None),

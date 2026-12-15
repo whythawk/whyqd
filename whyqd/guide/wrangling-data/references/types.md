@@ -1,8 +1,8 @@
 # Declaring how a column is written
 
-whyqd never guesses. A column is text until you declare otherwise, and each cell is then read as its destination field's type. Where a cell could mean two things, as `01/02/2024` or `1,234` could, the run is refused until the source's schema says which.
+whyqd never guesses. A column is text until you declare otherwise, and each cell is then read as its destination field's type. Where a cell could mean two things, as `01/02/2024` or `1,234` could, the run fails until the source's schema says which.
 
-**Declare only what the wrangler told you.** If they did not say how a column is written, run without declaring it: a workbook's own dates and numbers need no declaration, and nor does text with one meaning. If the run is refused for it, ask them.
+**Declare only what the wrangler told you.** If they did not say how a column is written, run without declaring it: a workbook's own dates and numbers need no declaration, and nor does text with one meaning. If the run fails for it, ask them.
 
 Declare it on the source's field, before the crosswalk is made, or give the crosswalk the schema again afterwards by `crosswalk set --source`. The destination's schema says what a value is, never how one publisher wrote it.
 

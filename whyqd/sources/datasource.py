@@ -159,7 +159,7 @@ class DataSourceParser:
         if mimetype == MimeType.PARQUET:
             df.write_parquet(source)
         elif mimetype == MimeType.FEATHER:
-            # Polars' newer layouts (a list of `string_view`) are refused by other Arrow readers, pandas' among them
+            # Polars' newer layouts (a list of `string_view`) are not read by other Arrow readers, pandas' among them
             df.write_ipc(source, compat_level=pl.CompatLevel.oldest())
         elif mimetype == MimeType.XLSX:
             text = self.as_text(df=df, durations=False, writers=writers)
@@ -304,7 +304,7 @@ class DataSourceParser:
         return self.fingerprint(source=saved, path=path) == self.fingerprint(source=saved, path=again)
 
     def writable(self, *, mimetype: MimeType) -> None:
-        """Refuse a format whyqd does not write a transform's output as.
+        """Raise an error for a format whyqd does not write a transform's output as.
 
         Raises:
           ValueError: Naming the formats it writes.
@@ -317,7 +317,8 @@ class DataSourceParser:
             )
 
     def declare(self, *, dialect: DialectModel | dict | None) -> DialectModel:
-        """A dialect as the wrangler declares it, refusing a setting whyqd does not know, naming those it does."""
+        """A dialect as the wrangler declares it, with an error for a setting whyqd does not know, naming those it
+        does."""
         if dialect is None:
             return DialectModel()
         if isinstance(dialect, DialectModel):
@@ -334,7 +335,7 @@ class DataSourceParser:
     def dialect(self, *, source: DataSourceModel) -> DialectModel:
         """The dialect a data source is read by: its own, or, for a 1.x data source built without one, the one that
         reads its rows as 1.x read them (`FormatParser.dialect_1x`). Its `attributes` were pandas' keywords, which no
-        dialect holds, so a data source with any is refused.
+        dialect holds, so a data source with any is an error.
         """
         if source.dialect is not None:
             return source.dialect
@@ -613,7 +614,7 @@ class DataSourceParser:
         sheet: str | None = None,
     ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame], list[LayoutModel]]:
         """A workbook's data sources, one a sheet, every sheet read and a hidden one flagged; their tables; and their
-        layouts. With `sheet`, that sheet's alone, no other read, so a fault in another does not stop it.
+        layouts. With `sheet`, that sheet's alone, no other read, so an error in another does not stop it.
 
         Each sheet is its own table, with its own dialect, names, and `fp0`. A list of dialects names each one's
         `sheet`, a sheet named by none taking the defaults; or names none, giving one a sheet in workbook order. `names`
@@ -693,7 +694,7 @@ class DataSourceParser:
         return {name: by_name.get(name, DialectModel()) for name in sheets}
 
     def check_sheets(self, *, given: dict | list[str], sheets: list[str], setting: str, source: Path | str) -> None:
-        """Refuse a `setting` given by sheet for a sheet the workbook does not have, naming those it has."""
+        """Raise an error for a `setting` given by sheet for a sheet the workbook does not have, naming those it has."""
         if unknown := [s for s in given if s not in sheets]:
             raise ValueError(
                 f"`{setting}` is given for `{'`, `'.join(unknown)}`, which `{Path(source).name}` does not have. Its "
@@ -750,7 +751,7 @@ class DataSourceParser:
         the sheet the dialect names. A file that cannot be read gives a report saying so, rather than raising.
 
         Raises:
-          ValueError: For a declaration whyqd cannot read, or a format it does not: neither is a fault in the file.
+          ValueError: For a declaration whyqd cannot read, or a format it does not: neither is an error in the file.
           FileNotFoundError: For a file that is not there.
         """
         mime = self.get_mimetype(mimetype=mimetype)
@@ -760,7 +761,7 @@ class DataSourceParser:
         try:
             sheets = reader.sheets(source=path)
         except ValueError as e:
-            return [self.diagnoses.refused(source=path, mime=mime, reader=reader, error=e)]
+            return [self.diagnoses.failed(source=path, mime=mime, reader=reader, error=e)]
         if given.sheet is not None:
             sheets = [(given.sheet, dict(sheets).get(given.sheet, False))]
         return [

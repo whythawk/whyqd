@@ -112,7 +112,7 @@ class CrosswalkDefinition(BaseDefinition):
           schema_source: Path to a saved schema, or a dictionary conforming to one, or a definition.
           schema_destination: Path to a saved schema, or a dictionary conforming to one, or a definition.
           drop: The actions of `crosswalk` to leave out, by their place among its actions, from 0, as `diagnose`
-            proposes for an action that would be refused. Save the crosswalk to keep it without them.
+            proposes for an invalid action. Save the crosswalk to keep it without them.
           term_lists: Term lists either schema's fields may cite, looked among before the held copies.
           correspondences: Correspondences its `CATEGORISE` actions may cite, looked among before the held copies.
           fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
@@ -148,7 +148,7 @@ class CrosswalkDefinition(BaseDefinition):
     def uncovered(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[int, dict[str, int]]:
         """Each label an action citing a correspondence reads from its source column, in `data_source`, that the
         correspondence does not cover, with the cells holding it, by the action's place among the actions, from 0: what
-        a run halts on, as data, nothing cut short. Map each in the correspondence, to a term or to `sssom:NoTermFound`
+        a run fails on, as data, nothing cut short. Map each in the correspondence, to a term or to `sssom:NoTermFound`
         where it has none, give the correspondence a new release, and cite that release on the action, whose checksum
         has changed with its mappings.
 
@@ -221,30 +221,30 @@ class CrosswalkDefinition(BaseDefinition):
         return CatalogueParser().build(actions=actions.parser.known)
 
     def validate(self, *, data_source: DataSourceModel | dict | Path | str | None = None) -> bool:
-        """Refuse the crosswalk unless it is sound: every action parses, every required destination field is built, no
-        action reads a field an earlier action melted into rows, and, given a data source, every row an action names is
-        in its file. The refusal is `diagnose`'s first fault, saying how many it found; a warning, such as an action
-        assigning a retired term, never refuses.
+        """Raise an error unless the crosswalk is sound: every action parses, every required destination field is built,
+        no action reads a field an earlier action melted into rows, and, given a data source, every row an action names
+        is in its file. The error raised is `diagnose`'s first, saying how many it found; a warning, such as an action
+        assigning a retired term, never raises one.
 
         Parameters:
           data_source: The data source the crosswalk will run on, so the rows its actions name are checked.
 
         Raises:
-          ValueError: If `diagnose` finds any fault.
+          ValueError: If `diagnose` finds any error.
 
         Returns:
           A boolean `True` if the crosswalk is sound.
         """
         report = self.diagnose(data_source=data_source)
-        faults = [finding for finding in report.findings if finding.kind == FindingKind.FAULT.value]
-        if not faults:
+        errors = [finding for finding in report.findings if finding.kind == FindingKind.ERROR.value]
+        if not errors:
             return True
-        first, count = faults[0], len(faults)
+        first, count = errors[0], len(errors)
         if count == 1:
             raise ValueError(str(first))
         where = "" if first.action is None else f", at action {first.action}"
         raise ValueError(
-            f"Crosswalk `{report.name}` has {count} faults. The first{where}: {first.message} Run `diagnose` to see "
+            f"Crosswalk `{report.name}` has {count} errors. The first{where}: {first.message} Run `diagnose` to see "
             f"each. [whyqd:{first.code}]"
         )
 
@@ -261,15 +261,15 @@ class CrosswalkDefinition(BaseDefinition):
         fetch: bool = False,
         moving_to: dict[str, TermListModel | TermListDefinition] | None = None,
     ) -> CrosswalkReportModel:
-        """Every fault of a crosswalk, found without refusing and without running it: each action that does not parse,
-        each action reading a field an earlier action melted into rows, each required destination field no action
+        """Every error of a crosswalk, found without raising one and without running it: each action that does not
+        parse, each action reading a field an earlier action melted into rows, each required destination field no action
         builds, and, given a data source, each action naming a row past the end of its file. Each finding names its
         action, but for an unbuilt field, which has none. Nothing is applied, and this definition does not change:
         correct the actions, or load a saved crosswalk with `set`'s `drop`, naming the actions to leave out.
 
         An action naming a term its field's list retires is warned of, as a run warns. Given `moving_to`, another
         version of a list its fields cite, each action and default naming a term is read in that version: a term it
-        removes, or a label it changes where an action names the term by its label, is a fault; a term it retires, a
+        removes, or a label it changes where an action names the term by its label, is an error; a term it retires, a
         warning. Nothing is moved: the wrangler cites the version and changes the actions.
 
         Parameters:
@@ -288,7 +288,7 @@ class CrosswalkDefinition(BaseDefinition):
           The report, its findings in the order of the actions, an unbuilt field's last.
 
         Raises:
-          ValueError: Where an action's refusal carries no code, which is a fault in whyqd, not in the crosswalk; or a
+          ValueError: Where an action's error carries no code, which is a bug in whyqd, not in the crosswalk; or a
             list in `moving_to` is not another version of the one its `source` names.
 
         Examples:
@@ -333,7 +333,7 @@ class CrosswalkDefinition(BaseDefinition):
                 if not coded:
                     raise
                 code, message = coded.group(2), coded.group(1)
-                report.findings.append(FindingModel(code=code, kind=FindingKind.FAULT, message=message, action=place))
+                report.findings.append(FindingModel(code=code, kind=FindingKind.ERROR, message=message, action=place))
                 if propose:
                     report.proposals.append(
                         ProposalModel(setting="drop", value=place, evidence=f"`{action.script}`: {message}")
@@ -369,8 +369,8 @@ class CrosswalkDefinition(BaseDefinition):
                     "Give it under the `source` its fields cite. [whyqd:term-list-unmatched]"
                 )
         kinds = {
-            TermChange.REMOVED: FindingKind.FAULT,
-            TermChange.RELABELLED: FindingKind.FAULT,
+            TermChange.REMOVED: FindingKind.ERROR,
+            TermChange.RELABELLED: FindingKind.ERROR,
             TermChange.DEPRECATED: FindingKind.WARNING,
         }
         findings, proposals = [], []
@@ -421,20 +421,20 @@ class CrosswalkDefinition(BaseDefinition):
     def whole(
         self, *, places: list[int], data_source: DataSourceModel | dict | Path | str | None
     ) -> list[FindingModel]:
-        """The faults of this crosswalk's actions taken together, each by the place `places` gives its action: a field
+        """The errors of this crosswalk's actions taken together, each by the place `places` gives its action: a field
         read after it was melted into rows, or before any action built it, a row past the end of the data source's file,
         and a required destination field no action builds."""
         name, found = self.model.name, []
 
-        def fault(code: str, message: str, action: int | None = None) -> FindingModel:
-            return FindingModel(code=code, kind=FindingKind.FAULT, message=message, action=action)
+        def error(code: str, message: str, action: int | None = None) -> FindingModel:
+            return FindingModel(code=code, kind=FindingKind.ERROR, message=message, action=action)
 
         for at, read in self.crud.melted().items():
             names = FindingModel.listed([f"`{field}`" for field in read], limit=None)
             by = FindingModel.listed(sorted({f"`{action}`" for action in read.values()}), limit=None)
             them = "them" if len(read) > 1 else "it"
             found.append(
-                fault(
+                error(
                     "field-pivoted",
                     f"Action {places[at]} of crosswalk `{name}` reads {names} after {by} turned {them} into rows. Move "
                     "it before that action.",
@@ -445,7 +445,7 @@ class CrosswalkDefinition(BaseDefinition):
             names = FindingModel.listed([f"`{field}`" for field in read], limit=None)
             them = "them" if len(read) > 1 else "it"
             found.append(
-                fault(
+                error(
                     "field-unbuilt",
                     f"Action {places[at]} of crosswalk `{name}` reads destination {names} before any action builds {them}. "
                     f"Move it after the action that builds {them}, or name a source field.",
@@ -460,7 +460,7 @@ class CrosswalkDefinition(BaseDefinition):
             )
             if source.index is None:
                 found.append(
-                    fault(
+                    error(
                         "rows-uncounted",
                         f"`{source.name}` has no row count, so the rows the crosswalk names cannot be checked. Derive "
                         "it again.",
@@ -470,7 +470,7 @@ class CrosswalkDefinition(BaseDefinition):
                 for at, rows in named.items():
                     if past := sorted({r for r in rows if not 0 <= r < source.index}):
                         found.append(
-                            fault(
+                            error(
                                 "row-past-end",
                                 f"Action {places[at]} names row keys {past} of `{source.name}`, whose {source.index} rows "
                                 "have keys from 0. Check the rows it names.",
@@ -480,7 +480,7 @@ class CrosswalkDefinition(BaseDefinition):
         if required := self.crud.validate(required=True):
             names = "`, `".join(field.name for field in required)
             found.append(
-                fault(
+                error(
                     "crosswalk-required",
                     f"Crosswalk `{name}` has no action building required destination fields `{names}`. Add an action for "
                     "each.",

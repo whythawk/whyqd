@@ -377,7 +377,7 @@ class TestNestedScripts:
         ],
     )
     def test_a_nesting_it_cannot_run_is_refused(self, script, says):
-        with pytest.raises(ValueError, match=rf"{says}.*\[whyqd:nesting-refused\]"):
+        with pytest.raises(ValueError, match=rf"{says}.*\[whyqd:nesting-invalid\]"):
             numbers().actions.parse(script=script)
 
     @pytest.mark.parametrize("prefix", [CRUDAction.NESTED, CRUDAction.DESTINATION])

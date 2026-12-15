@@ -267,7 +267,7 @@ class DataSourceDefinition(BaseDefinition):
                  mapping of sheet to names. Names past the file's last filled column are added as empty columns;
                  columns past the last name are named by position, with a warning.
           sheet: For a workbook, the one sheet to derive, `dialect` and `names` then its own. No other sheet is read.
-          settings: Refused, naming the dialect: `header` and pandas' keywords are no longer read.
+          settings: An error, naming the dialect: `header` and pandas' keywords are no longer read.
 
         Returns:
           The data source, or one a sheet of a workbook.
@@ -292,18 +292,18 @@ class DataSourceDefinition(BaseDefinition):
         definition does not change: declare what you decide in `derive_model`'s `dialect`.
 
         With a `schema`, the report also reads each field it declares, so a declaration can be checked before any
-        crosswalk exists. A cell that does not fit is a fault here, and stops nothing.
+        crosswalk exists. A cell that does not fit is an error here, and stops nothing.
 
-        A report says which setting took which value, and whether you declared it. A fault is a file that cannot be read
-        as written, or was read with a loss; a fact is something the file holds, with no claim of what it means, for the
-        crosswalk to act on. A file that cannot be read gives a report saying why, rather than raising.
+        A report says which setting took which value, and whether you declared it. An error is a file that cannot be
+        read as written, or was read with a loss; a fact is something the file holds, with no claim of what it means,
+        for the crosswalk to act on. A file that cannot be read gives a report saying why, rather than raising.
 
         Parameters:
           source:  Source filename.
           mimetype:  **whyqd** supports `xls`, `xlsx`, `csv`, `parquet`, `feather`, and, with its extra, `pdf`.
           dialect: How the file is written, as in `derive_model`. For a workbook, one naming its `sheet` reports on that
                    sheet alone; otherwise each sheet reads by it, and has its own report.
-          propose: Also propose settings that would read past a fault, each with its evidence.
+          propose: Also propose settings that would read past an error, each with its evidence.
           schema: A source schema whose declared fields to read against the file.
 
         Returns:

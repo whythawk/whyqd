@@ -6,17 +6,17 @@ from typing import ClassVar
 import polars as pl
 
 from whyqd.config.patterns import PolarsPatterns
-from whyqd.dtypes import CellType, FindingKind, ReadingKind, ReadingWarning, RefusalReason
+from whyqd.dtypes import CellType, FindingKind, ReadingKind, ReadingWarning, InvalidReason
 from whyqd.models import FindingModel, PolicyModel, RulesModel
 
 
 class BaseReadingParser:
-    """What every type's reader shares: a cell's fixed steps, its digits, a reading's five columns, and how refusals
-    are reported. Each type's reader inherits it."""
+    """What every type's reader shares: a cell's fixed steps, its digits, a reading's five columns, and how invalid
+    cells are reported. Each type's reader inherits it."""
 
     CELL: ClassVar[str] = "cell"
     NORMAL: ClassVar[str] = RulesModel.NORMAL
-    # What a refusal's shape writes for each digit, so cells differing only in their digits group together
+    # What an invalid cell's shape writes for each digit, so cells differing only in their digits group together
     SHAPE_DIGIT: ClassVar[str] = "9"
     # A boolean's text for `true`, in any case: a stored boolean renders `TRUE`
     TRUE: ClassVar[str] = "true"
@@ -58,7 +58,7 @@ class BaseReadingParser:
 
     def __init__(self) -> None:
         self.patterns = PolarsPatterns()
-        # What each extension type's refusals hold and the thing to do, beside `ADVICE`, as `extend` gives them
+        # What each extension type's invalid cells hold and the thing to do, beside `ADVICE`, as `extend` gives them
         self.advised: dict[str, tuple[str, str]] = {}
 
     def where(self, row: int) -> str:
@@ -100,35 +100,35 @@ class BaseReadingParser:
         written = pl.Series(self.CELL, [latin.get(cell, cell) for cell in text.to_list()], dtype=pl.String)
         return written.fill_null(""), written.is_null() & text.is_not_null()
 
-    def refusal(self, refusals: tuple[tuple[pl.Expr, RefusalReason | str | None], ...]) -> pl.Expr:
-        """Why a cell is refused: the reason of the first condition that holds, `None` meaning it reads; an extension
+    def invalid(self, reasons: tuple[tuple[pl.Expr, InvalidReason | str | None], ...]) -> pl.Expr:
+        """Why a cell is invalid: the reason of the first condition that holds, `None` meaning it reads; an extension
         type's reasons are its own text."""
         reason = pl.lit(None, dtype=pl.String)
-        for condition, refused in reversed(refusals):
-            text = refused.value if isinstance(refused, RefusalReason) else refused
-            written = pl.lit(None, dtype=pl.String) if refused is None else pl.lit(text)
+        for condition, given in reversed(reasons):
+            text = given.value if isinstance(given, InvalidReason) else given
+            written = pl.lit(None, dtype=pl.String) if given is None else pl.lit(text)
             reason = pl.when(condition).then(written).otherwise(reason)
         return reason.alias(self.REASON)
 
     def outcome(self, read: pl.DataFrame, value: pl.Series) -> pl.DataFrame:
         """The five columns of a reading, from each cell's reason and value, and a column of its own for each warning a
-        reader found, so a value's warnings are a list and a refusal or a blank has none; and a number's marks, where
-        its reader kept them."""
-        refused = pl.col(self.REASON).is_not_null()
+        reader found, so a value's warnings are a list and an invalid cell or a blank has none; and a number's marks,
+        where its reader kept them."""
+        invalid = pl.col(self.REASON).is_not_null()
         blank = pl.col(self.BLANK) & (pl.col(self.TYPE) == CellType.STRING.value)
-        undeclared = pl.col(self.REASON) == RefusalReason.UNDECLARED_CHARACTER.value
+        undeclared = pl.col(self.REASON) == InvalidReason.UNDECLARED_CHARACTER.value
         empty = pl.lit(None, dtype=pl.String)
         detail = pl.when(undeclared).then(self.DETAIL) if self.DETAIL in read.columns else empty
         listed = pl.List(pl.String)
-        warnings = pl.when(refused | blank).then(pl.lit([], dtype=listed)).otherwise(self.warned(read))
+        warnings = pl.when(invalid | blank).then(pl.lit([], dtype=listed)).otherwise(self.warned(read))
         return read.with_columns(value.alias(self.VALUE)).select(
-            pl.when(refused)
-            .then(pl.lit(ReadingKind.REFUSED.value))
+            pl.when(invalid)
+            .then(pl.lit(ReadingKind.INVALID.value))
             .when(blank)
             .then(pl.lit(ReadingKind.BLANK.value))
             .otherwise(pl.lit(ReadingKind.VALUE.value))
             .alias(self.KIND),
-            pl.when(refused | blank).then(None).otherwise(self.VALUE).alias(self.VALUE),
+            pl.when(invalid | blank).then(None).otherwise(self.VALUE).alias(self.VALUE),
             pl.col(self.REASON),
             detail.alias(self.DETAIL),
             warnings.alias(self.WARNINGS),
@@ -151,7 +151,7 @@ class BaseReadingParser:
         return combination.replace_strict(lists, return_dtype=pl.List(pl.String))
 
     def read_string(self, *, cells: pl.Series, types: pl.Series, policy: PolicyModel) -> pl.DataFrame:
-        """A text field keeps a cell exactly as written. A blank is a blank, and nothing can be refused."""
+        """A text field keeps a cell exactly as written. A blank is a blank, and nothing can be invalid."""
         read = pl.DataFrame({self.BLANK: self.is_blank(cells) & (types == CellType.STRING.value), self.TYPE: types})
         return self.outcome(read.with_columns(pl.lit(None, dtype=pl.String).alias(self.REASON)), cells)
 
@@ -164,10 +164,10 @@ class BaseReadingParser:
     def findings(
         self, *, field: str, cells: pl.Series, readings: pl.DataFrame, rows: pl.Series | None = None
     ) -> list[FindingModel]:
-        """A column's refusals grouped by reason and shape, digits written as `9`, so ten thousand exceptions become a
-        handful of decisions: `#-9999.99`, 365 cells, first at row 12."""
+        """A column's invalid cells grouped by reason and shape, digits written as `9`, so ten thousand exceptions
+        become a handful of decisions: `#-9999.99`, 365 cells, first at row 12."""
         rows = pl.int_range(1, cells.len() + 1, eager=True) if rows is None else rows
-        refused = pl.DataFrame(
+        invalid = pl.DataFrame(
             {
                 self.SHAPE: cells.alias(self.CELL).str.replace_all(self.patterns.ANY_DIGIT, self.SHAPE_DIGIT),
                 self.REASON: readings[self.REASON],
@@ -175,7 +175,7 @@ class BaseReadingParser:
                 self.ROW: rows.alias(self.CELL),
             }
         ).filter(pl.col(self.REASON).is_not_null())
-        grouped = refused.group_by(self.REASON, self.SHAPE).agg(
+        grouped = invalid.group_by(self.REASON, self.SHAPE).agg(
             pl.len().alias(self.COUNT), pl.col(self.ROW).min().alias(self.FIRST), pl.col(self.DETAIL).first()
         )
         ordered = grouped.sort(self.COUNT, self.REASON, self.SHAPE, descending=[True, False, False])
@@ -184,10 +184,10 @@ class BaseReadingParser:
     def finding(
         self, *, field: str, reason: str, shape: str, count: int, first: int, detail: str | None
     ) -> FindingModel:
-        """One group of a column's refusals as a finding: the field, how many cells of this shape, the first row, what
-        they hold, and the one thing to do."""
+        """One group of a column's invalid cells as a finding: the field, how many cells of this shape, the first row,
+        what they hold, and the one thing to do."""
         says, does = (self.ADVICE | self.advised)[reason]
-        if reason == RefusalReason.NOT_IN_FORMAT.value and not shape.strip(f"{self.SHAPE_DIGIT}."):
+        if reason == InvalidReason.NOT_IN_FORMAT.value and not shape.strip(f"{self.SHAPE_DIGIT}."):
             does = "set `rules.serial`, if these are Excel date serials"
         cells = (
             f"1 cell shaped `{shape}`, at {self.where(first)},"
@@ -197,7 +197,7 @@ class BaseReadingParser:
         named = f" (`{detail}`)" if detail else ""
         return FindingModel(
             code=reason,
-            kind=FindingKind.FAULT,
+            kind=FindingKind.ERROR,
             message=f"Field `{field}`: {cells} {says}{named}. Next, {does}.",
             rows=[first],
             field=field,

@@ -16,7 +16,7 @@ from whyqd.cli.crosswalks import Actions, Sound
 from whyqd.cli.guidance import Guide, Topic
 from whyqd.cli.schemas import Shown, Written
 from whyqd.cli.sources import Derived, Proved, Values
-from whyqd.cli.terminal import Exit, Refused, summary
+from whyqd.cli.terminal import Exit, Failed, summary
 from whyqd.cli.transforms import Previewed, Ran, Reproduced
 from whyqd.models import ActionEntryModel, CrosswalkReportModel, FindingModel, ReportModel, ShownModel
 from whyqd.parsers.format import FormatParser
@@ -95,7 +95,7 @@ class Description:
         }
 
     def described(self, *, path: tuple[str, ...]) -> dict[str, Any]:
-        """The command `path` names, or every command, with the exit codes and what a refusal prints.
+        """The command `path` names, or every command, with the exit codes and what a command that fails prints.
 
         Raises:
           UsageError: For a command there is none of.
@@ -107,7 +107,7 @@ class Description:
             command, info = command.commands[name], info["commands"][name]
         printed = [(at, self.MODE, TypeAdapter(kind)) for at, kind in OUTPUTS.items() if at[: len(path)] == path]
         schemas, shared = TypeAdapter.json_schemas(
-            [*printed, (self.ERROR, self.MODE, TypeAdapter(Refused))], by_alias=True
+            [*printed, (self.ERROR, self.MODE, TypeAdapter(Failed))], by_alias=True
         )
         return {
             "exit": self.EXITS,
@@ -153,7 +153,7 @@ def describe(path: tuple[str, ...], definition: str | None, every: bool) -> None
     """List every command as JSON, for a program that drives them, or describe the one named, as `describe source show`.
 
     For a command named it gives the whole help, the arguments and options, and the JSON Schema of what it prints with
-    `--json`; then the exit codes, and what a refused command prints.
+    `--json`; then the exit codes, and what a command that fails prints.
     """
     if sum(map(bool, (definition, path, every))) > 1:
         raise click.UsageError("Name a command, or give one of `--definition` and `--all`.")

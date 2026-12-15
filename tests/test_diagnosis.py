@@ -205,7 +205,7 @@ def test_a_declared_setting_is_reported_as_declared():
 
 def test_a_file_that_will_not_read_still_gives_a_report():
     report = diagnose("stray-quote.csv", "CSV", {})
-    assert report.findings[0].kind == "fault"
+    assert report.findings[0].kind == "error"
     assert report.findings[0].code == "csv-quote"
     assert report.settings == []
 
@@ -252,7 +252,7 @@ def test_a_declaration_whyqd_cannot_read_is_refused_not_reported():
 def test_bytes_that_did_not_decode_are_a_fault_naming_the_encoding_setting():
     report = diagnose_source(SYNTHETIC / "fixture-windows-1252.csv", "CSV", {"encoding": "utf-8"})
     assert report.findings[0].code == "encoding-replaced"
-    assert report.findings[0].kind == "fault"
+    assert report.findings[0].kind == "error"
     assert report.findings[0].setting == "encoding"
     assert "commonest" in report.findings[0].message
 

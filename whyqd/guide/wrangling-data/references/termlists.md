@@ -6,10 +6,10 @@ A term list is a published list of terms, such as an ontology's, held at one ver
 
 ## Every command needs the list
 
-A schema that cites a list does not hold it. So from then on, **every command that reads that schema, or a crosswalk or a transform made with it, needs the list too**, or is refused as `cited-missing`. There are two ways:
+A schema that cites a list does not hold it. So from then on, **every command that reads that schema, or a crosswalk or a transform made with it, needs the list too**, or fails as `cited-missing`. There are two ways:
 
 - **Add `--cited FILE.termlist` to each command.** This always works, and the examples here use it.
-- **Hold a copy once**, as soon as the list is made: `whyqd termlist hold FILE.termlist`. This works only where the wrangler set the environment variable `WHYQD_HELD` to a folder before you started; `hold` is refused if not.
+- **Hold a copy once**, as soon as the list is made: `whyqd termlist hold FILE.termlist`. This works only where the wrangler set the environment variable `WHYQD_HELD` to a folder before you started; `hold` fails if not.
 
 `crosswalk show` and `crosswalk actions` need no list, and take no `--cited`.
 
@@ -62,7 +62,7 @@ whyqd transform validate species-2025.transform --cited species-2025.termlist
    whyqd crosswalk add species.crosswalk "CATEGORISE > 'species'::'https://example.org/trees/t9' < 'Common name'::['Field maple']" --cited species-2025.termlist
    ```
 
-   A term the version before does not hold is refused here. Then take the action out, go on to 3, and add its replacement afterwards.
+   A term the version before does not hold is an error here. Then take the action out, go on to 3, and add its replacement afterwards.
 
 3. **Give the crosswalk the schema citing the new version**, and run it. From here, `--cited` names the new list alone:
 

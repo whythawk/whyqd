@@ -63,7 +63,7 @@ class Action(BaseSchemaAction):
 
     def number(self, values: pl.Series, field: FieldModel) -> pl.Series:
         """A source as numbers: as it is where it holds them, else its text read by the field's declaration, a cell
-        that cannot be read left empty, since the transform has already recorded its refusal."""
+        that cannot be read left empty, since the transform has already recorded it as invalid."""
         import polars as pl
 
         if values.dtype.is_numeric():

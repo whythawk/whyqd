@@ -140,7 +140,7 @@ class BaseSchemaAction(BaseAction):
 
     def read(self, values: pl.Series, field: FieldModel) -> pl.Series:
         """A source's text read as `reads_as` by its field's declaration, a cell that cannot be read left empty, since
-        the transform has already recorded its refusal."""
+        the transform has already recorded it as invalid."""
         import polars as pl
 
         from whyqd.reading.reading import ReadingParser

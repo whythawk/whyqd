@@ -74,7 +74,8 @@ class ExtensionParser:
         )
 
     def check(self, *, model: BaseModel) -> None:
-        """Refuse a definition whose extensions, or those of any schema or crosswalk it holds, cannot be used here."""
+        """Raise an error for a definition whose extensions, or those of any schema or crosswalk it holds, cannot be
+        used here."""
         declared = self.declared(model)
         names = Counter((e.kind, e.name) for e in declared)
         for (kind, name), count in names.items():

@@ -66,7 +66,7 @@ class FieldModel(BaseModel):
     @field_validator("dtype", mode="before")
     @classmethod
     def is_known(cls, v, info: ValidationInfo):
-        """Refuse a type that is neither whyqd's nor an extension's."""
+        """Raise an error for a type that is neither whyqd's nor an extension's."""
         if isinstance(v, FieldType) or v in {t.value for t in FieldType}:
             return v
         if isinstance(v, str) and v.lower().startswith(ExtensionModel.PREFIX):

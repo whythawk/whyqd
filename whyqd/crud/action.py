@@ -122,7 +122,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
 
     @staticmethod
     def absent(*, place: int, count: int) -> str:
-        """The refusal of an action's place past the `count` actions there are."""
+        """The error for an action's place past the `count` actions there are."""
         holds = f"Its actions are 0 to {count - 1}" if count else "It has no actions"
         return f"The crosswalk has no action {place}. {holds}. [whyqd:action-absent]"
 
@@ -211,7 +211,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         """An action's scripts as it runs: itself, or, for a `CATEGORISE` citing a correspondence, one script for each
         term the correspondence maps the source field's labels to, naming the term by its identifier and the labels
         mapped to it. A label mapped to `sssom:NoTermFound` assigns nothing, so its rows take the destination's default,
-        or nothing; a label it does not cover halts the run (`TransformDefinition.conform`).
+        or nothing; a label it does not cover fails the run (`TransformDefinition.conform`).
 
         Raises:
           ValueError: If the action writes terms beside its correspondence, the correspondence maps onto another list or
@@ -274,8 +274,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def uncovered_findings(self, *, df: pl.DataFrame, places: list[int] | None = None) -> list[FindingModel]:
-        """A fault for each action citing a correspondence whose source column holds a label it does not cover, as
-        `uncovered` finds them: a run halts on one, as it cannot say what such a label is. Each action by the place
+        """An error for each action citing a correspondence whose source column holds a label it does not cover, as
+        `uncovered` finds them: a run fails on one, as it cannot say what such a label is. Each action by the place
         `places` gives it, where these actions are a copy's; by its own place otherwise."""
         findings = []
         for index, labels in self.uncovered(df=df).items():
@@ -287,7 +287,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             findings.append(
                 FindingModel(
                     code=LabelGap.UNCOVERED.value,
-                    kind=FindingKind.FAULT,
+                    kind=FindingKind.ERROR,
                     message=f"Action {place} reads {names} in field `{source.name}`, {cells} cells, which correspondence "
                     f"`{script.correspondence.source}` does not cover. Map each in the correspondence, and cite its new "
                     "release.",
@@ -330,7 +330,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return destination, source
 
     def fits(self, *, script: ActionScriptModel) -> None:
-        """Refuse an action whose `policy` or `correspondence` does not suit it: a policy only on an action
+        """Raise an error for an action whose `policy` or `correspondence` does not suit it: a policy only on an action
         building text, one per destination field where it builds several, and a correspondence only where the action
         maps by one.
 

@@ -91,7 +91,7 @@ class TestDiagnosed:
         for action in FIXTURE["actions"]:
             if action["when"] != "written":
                 loaded.actions.add(term=action["script"])
-        with pytest.raises(ValueError, match=r"has 3 faults\. The first, at action \d+:.*\[whyqd:field-pivoted\]$"):
+        with pytest.raises(ValueError, match=r"has 3 errors\. The first, at action \d+:.*\[whyqd:field-pivoted\]$"):
             loaded.validate(data_source=faults_source().get)
 
     def test_validate_gives_a_lone_fault_as_it_is(self):
@@ -161,7 +161,7 @@ class TestMorph:
 
 class TestCategory:
     def test_terms_nested_are_refused(self):
-        with pytest.raises(ValueError, match=r"`CATEGORISE` reads one flat list.*\[whyqd:nesting-refused\]"):
+        with pytest.raises(ValueError, match=r"`CATEGORISE` reads one flat list.*\[whyqd:nesting-invalid\]"):
             crosswalk().actions.parse(script="CATEGORISE > 'band'::'low' < 'group'::[['x'], 'y']")
 
     def test_terms_unbracketed_are_refused_as_their_form(self):

@@ -6,7 +6,7 @@ import polars as pl
 
 from whyqd.dtypes import MimeType, Place
 from whyqd.models import DialectModel
-from whyqd.sources.grid import GridParser, ReadFault
+from whyqd.sources.grid import GridParser, ReadError
 from whyqd.sources.reader import Reader
 
 
@@ -78,13 +78,13 @@ class PdfParser(Reader):
             try:
                 numbers = range(int(first), int(last or first) + 1)
             except ValueError as e:
-                raise ReadFault(
+                raise ReadError(
                     f"`{source.name}`'s `pages` `{declared}` cannot be read. Name pages by number from 1: `5-7`, or "
                     "`1,3,5-7`. [whyqd:pdf-pages]",
                     setting="pages",
                 ) from e
             if not numbers or numbers.start < 1 or numbers.stop - 1 > len(pages):
-                raise ReadFault(
+                raise ReadError(
                     f"`pages` `{declared}` names a page `{source.name}` does not have: it has {len(pages)}. "
                     "[whyqd:pdf-pages]",
                     setting="pages",

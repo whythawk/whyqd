@@ -21,7 +21,7 @@ import pytest
 
 import whyqd as qd
 from tests.test_locale import machine_locale  # noqa: F401
-from whyqd.dtypes import CellType, MimeType, RefusalReason
+from whyqd.dtypes import CellType, MimeType, InvalidReason
 from whyqd.config.names import NameTables
 from whyqd.models import FieldModel, PolicyModel, RulesModel
 from whyqd.reading.reading import ReadingParser
@@ -54,7 +54,7 @@ class TestKeys:
     def test_a_refusal_has_a_known_reason(self, dtype, name):
         for case in TYPING[dtype][name]["cases"]:
             if case["outcome"] == "refuse":
-                RefusalReason(case["reason"])
+                InvalidReason(case["reason"])
 
     @pytest.mark.parametrize("name", list(LOCALES["files"]))
     def test_a_files_declarations_are_declarable(self, name):
@@ -81,7 +81,7 @@ def check_reading(dtype: str, name: str, index: int) -> None:
     reading = readings(
         cells=[case["text"]], cell_types=[case.get("cell_type", "s")], dtype=group["type"], policy=policy
     )[0]
-    assert reading["kind"] == {"refuse": "refused"}.get(case["outcome"], case["outcome"]), (case, reading)
+    assert reading["kind"] == {"refuse": "invalid"}.get(case["outcome"], case["outcome"]), (case, reading)
     if case["outcome"] == "refuse":
         assert reading["reason"] == case["reason"], (case, reading)
     if case["outcome"] == "value":
@@ -97,7 +97,7 @@ class TestReader:
     def test_a_column_reads_each_cell_by_the_one_declaration(self):
         policy = PolicyModel(format={"decimalChar": ",", "groupChar": "."}, rules={"currency": ["€"]})
         read = readings(cells=["1.234,50 €", "1,234.50", "", "٣٤"], dtype="number", policy=policy)
-        assert [r["kind"] for r in read] == ["value", "refused", "blank", "value"]
+        assert [r["kind"] for r in read] == ["value", "invalid", "blank", "value"]
         assert read[0]["value"] == 1234.5 and read[3]["value"] == 34
 
     def test_a_decimal_column_takes_its_scale_from_its_cells(self):
@@ -150,7 +150,7 @@ class TestReader:
     def test_a_columns_name_never_changes_its_reading(self, name):
         cells = pl.Series(name, ["1", "x"], dtype=pl.String)
         read = ReadingParser().column(cells=cells, dtype="number")
-        assert read["kind"].to_list() == ["value", "refused"]
+        assert read["kind"].to_list() == ["value", "invalid"]
 
     def test_each_combination_of_warnings_lists_in_order(self):
         reader = ReadingParser()
@@ -161,7 +161,7 @@ class TestReader:
             {
                 reader.BLANK: [False] * count + [True, False],
                 reader.TYPE: [CellType.STRING.value] * (count + 2),
-                reader.REASON: [None] * count + [None, RefusalReason.NO_NUMBER.value],
+                reader.REASON: [None] * count + [None, InvalidReason.NO_NUMBER.value],
                 **{
                     code: [combination[i] for combination in combinations] + [True, True]
                     for i, code in enumerate(codes)
@@ -358,7 +358,7 @@ class TestConversion:
                     run.process()
                 counts = {}
                 for found in run.report.findings:
-                    if found.kind == "fault":
+                    if found.kind == "error":
                         counts[found.field] = counts.get(found.field, 0) + found.count
                 assert counts == round_["halts"]
                 continue

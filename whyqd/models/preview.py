@@ -30,4 +30,6 @@ class PreviewModel(BaseModel):
         None, description="A Polars `DataFrame` of the first rows of the conformed table, where the run built it."
     )
     report: ReportModel | None = Field(None, description="What the run found, as `process` leaves it at `report`.")
-    refusal: FindingModel | None = Field(None, description="An action's refusal at the run, which stopped it there.")
+    error: FindingModel | None = Field(
+        None, description="The error an action failed with, which stopped the run there."
+    )

@@ -30,8 +30,8 @@ from whyqd.sources.row_key import RowKeyParser
 
 
 @dataclass
-class Refused:
-    """One source field's refused cells, kept until the actions have run, since only a surviving row can halt."""
+class InvalidCells:
+    """One source field's invalid cells, kept until the actions have run, since only a surviving row fails a run."""
 
     field: str
     cells: pl.Series
@@ -42,10 +42,10 @@ class Refused:
 class ConformanceParser:
     """Make a table conform to its destination schema, or say why it cannot.
 
-    A field with a declared type is read at the source. Every refusal is carried through the actions by the row key, and
-    a destination field is then read from whatever the crosswalk built and its constraints checked. A refused cell halts
-    only where the crosswalk reads it, in a row that survives. Each run finishes reading first, so one report holds
-    everything found, and a transform either has a table that conforms or has none.
+    A field with a declared type is read at the source. Every invalid cell is carried through the actions by the row
+    key, and a destination field is then read from whatever the crosswalk built and its constraints checked. An invalid
+    cell fails the transform only where the crosswalk reads it, in a row that survives. Each run finishes reading
+    first, so one report holds everything found, and a transform either has a table that conforms or has none.
 
     Examples:
       ```python
@@ -87,7 +87,7 @@ class ConformanceParser:
         "a number",
         "number-as-boolean": "a number read as a boolean, 1 as `true` and 0 as `false`; check the destination wants "
         "a boolean",
-        ConformanceFinding.UNREAD_REFUSAL.value: "no action reads this field, so it does not stop the transform; "
+        ConformanceFinding.UNREAD_INVALID.value: "no action reads this field, so it does not stop the transform; "
         "correct its declaration or remove it",
     }
 
@@ -106,9 +106,9 @@ class ConformanceParser:
         self.reading = ReadingParser()
         self.cell = CellParser()
         self.row_key = RowKeyParser()
-        self.refused: list[Refused] = []
+        self.invalid: list[InvalidCells] = []
         self.conflicted: set[str] = set()
-        self.faults: list[FindingModel] = []
+        self.errors: list[FindingModel] = []
         self.warnings: list[FindingModel] = []
         self.places: list[int] | None = None
         self.place = Place.ROW
@@ -128,8 +128,8 @@ class ConformanceParser:
         return f"row {row}" if self.places is None else f"{self.place} {self.places[row]}"
 
     def found(self) -> list[FindingModel]:
-        """Everything found, what halts first, each finding's rows given by the file's numbers too."""
-        every = [*self.faults, *self.warnings]
+        """Everything found, errors first, each finding's rows given by the file's numbers too."""
+        every = [*self.errors, *self.warnings]
         if self.places is None:
             return every
         return [f.model_copy(update={"fileRows": [self.places[row] for row in f.rows]}) for f in every]
@@ -160,7 +160,7 @@ class ConformanceParser:
         inputs: dict[str, str],
     ) -> pl.DataFrame:
         """The table for the actions: each declared field read, the rest kept as text. `inputs` names an undeclared field
-        an action reads as a type, whose refusals are recorded and whose text is left for that action."""
+        an action reads as a type, whose invalid cells are recorded and whose text is left for that action."""
         rows = table[self.row_key.ROW]
         columns = []
         for field in fields:
@@ -183,8 +183,8 @@ class ConformanceParser:
         return table.with_columns(columns)
 
     def keep(self, *, field: str, cells: pl.Series, readings: pl.DataFrame, rows: pl.Series) -> None:
-        """Hold a field's refusals until the rows that survive are known, and report what warns."""
-        self.refused.append(Refused(field=field, cells=cells, readings=readings, rows=rows))
+        """Hold a field's invalid cells until the rows that survive are known, and report what warns."""
+        self.invalid.append(InvalidCells(field=field, cells=cells, readings=readings, rows=rows))
         self.warn_cells(field=field, readings=readings, rows=rows)
 
     def warn_currencies(self, *, field: str, readings: pl.DataFrame, dtype: str, policy: PolicyModel | None) -> None:
@@ -241,32 +241,32 @@ class ConformanceParser:
             )
 
     def settle_source(self, *, df: pl.DataFrame, read_fields: set[str]) -> None:
-        """Turn the source's refusals into findings: a surviving row in a field the crosswalk reads is a fault, and an
-        unread field only warns."""
+        """Turn the source's invalid cells into findings: a surviving row in a field the crosswalk reads is an error,
+        and an unread field only warns."""
         surviving = df[self.row_key.ROW].cast(pl.UInt32)
-        for refused in self.refused:
-            kept = refused.rows.is_in(surviving.implode()).fill_null(False)
-            readings = refused.readings.filter(kept)
+        for invalid in self.invalid:
+            kept = invalid.rows.is_in(surviving.implode()).fill_null(False)
+            readings = invalid.readings.filter(kept)
             if readings[self.reading.REASON].null_count() == readings.height:
                 continue
             found = self.reading.findings(
-                field=refused.field,
-                cells=refused.cells.filter(kept),
+                field=invalid.field,
+                cells=invalid.cells.filter(kept),
                 readings=readings,
-                rows=refused.rows.filter(kept).cast(pl.Int64),
+                rows=invalid.rows.filter(kept).cast(pl.Int64),
             )
-            if refused.field in read_fields:
-                self.faults += found
+            if invalid.field in read_fields:
+                self.errors += found
             else:
                 count = readings[self.reading.REASON].drop_nulls().len()
                 self.warn(
-                    code=ConformanceFinding.UNREAD_REFUSAL.value,
-                    field=refused.field,
-                    says=f"{count} cells refused",
+                    code=ConformanceFinding.UNREAD_INVALID.value,
+                    field=invalid.field,
+                    says=f"{count} cells invalid",
                     count=count,
                     first=None,
                 )
-        self.refused = []
+        self.invalid = []
 
     def destination(
         self, *, df: pl.DataFrame, fields: list[FieldModel], missing: list[str], policies: dict[str, PolicyModel]
@@ -295,17 +295,17 @@ class ConformanceParser:
             read = self.reading.column(cells=cells, dtype=field.dtype, policy=policy, types=tags)
             self.warn_cells(field=field.name, readings=read, rows=rows)
             self.warn_currencies(field=field.name, readings=read, dtype=field.dtype, policy=policy)
-            self.faults += self.reading.findings(field=field.name, cells=cells, readings=read, rows=rows)
+            self.errors += self.reading.findings(field=field.name, cells=cells, readings=read, rows=rows)
             # A text field keeps a whitespace-only cell as written, though it counts as blank when a value is required
             value = cells if field.dtype == self.TEXT else read[self.reading.VALUE]
             df = df.with_columns(value.alias(field.name))
-            refused = read[self.reading.KIND] == ReadingKind.REFUSED.value
-            self.check_constraints(field=field, column=df[field.name], rows=rows, skip=refused)
+            invalid = read[self.reading.KIND] == ReadingKind.INVALID.value
+            self.check_constraints(field=field, column=df[field.name], rows=rows, skip=invalid)
         return df
 
     def items(self, *, field: FieldModel, column: pl.Series, rows: pl.Series) -> pl.Series:
         """A list's items, each read as its `itemType` in that type's canonical form, as Table Schema reads a list, a
-        list field holding no policy; an item that cannot be read is refused as a cell is, at its row, and kept empty.
+        list field holding no policy; an item that cannot be read is invalid as a cell is, at its row, and kept empty.
 
         Returns:
           The lists, each item of its type, a missing list kept missing.
@@ -317,7 +317,7 @@ class ConformanceParser:
         read = self.reading.column(cells=cells, dtype=field.itemType)
         at = rows.gather(flat[place])
         self.warn_cells(field=field.name, readings=read, rows=at)
-        self.faults += self.reading.findings(field=field.name, cells=cells, readings=read, rows=at)
+        self.errors += self.reading.findings(field=field.name, cells=cells, readings=read, rows=at)
         values = flat.with_columns(read[self.reading.VALUE].alias(self.reading.CELL))
         rebuilt = values.group_by(place, maintain_order=True).agg(pl.col(self.reading.CELL))[self.reading.CELL]
         return rebuilt.zip_with(column.is_not_null(), pl.Series([None] * column.len(), dtype=rebuilt.dtype)).alias(
@@ -382,7 +382,7 @@ class ConformanceParser:
     def check_constraints(
         self, *, field: FieldModel, column: pl.Series, rows: pl.Series, skip: pl.Series | None = None
     ) -> None:
-        """Check each constraint the field applies. A refused cell has already been reported, so it is not counted
+        """Check each constraint the field applies. An invalid cell has already been reported, so it is not counted
         again. An unmapped category term is not yet checked, since whyqd cannot yet say what to do with one."""
         limits = field.constraints
         if limits is None:
@@ -424,10 +424,10 @@ class ConformanceParser:
             count = int(failed.sum())
             if count:
                 first = rows.filter(failed).min()
-                self.faults.append(
+                self.errors.append(
                     FindingModel(
                         code=code.value,
-                        kind=FindingKind.FAULT,
+                        kind=FindingKind.ERROR,
                         message=f"Field `{field.name}`: {count} cells, first at {self.where(first)}, each {says}. Next, "
                         "loosen the constraint, or decide about the source.",
                         rows=[first],
@@ -449,10 +449,10 @@ class ConformanceParser:
         if {declared, wanted} <= FieldFamilies.DATES or {declared, wanted} <= self.NUMBERS_OR_BOOLEAN:
             return
         self.conflicted.add(destination.name)
-        self.faults.append(
+        self.errors.append(
             FindingModel(
                 code=ConformanceFinding.TYPE_CONFLICT.value,
-                kind=FindingKind.FAULT,
+                kind=FindingKind.ERROR,
                 message=f"Source field `{source.name}` is `{declared}`, and the crosswalk maps it to "
                 f"`{destination.name}`, which is `{wanted}`. Next, change one of the two types.",
                 field=source.name,
@@ -461,5 +461,5 @@ class ConformanceParser:
         )
 
     def report(self, *, path: str, mime: MimeType) -> ReportModel:
-        """Everything a run found, what halts it first."""
+        """Everything a run found, errors first."""
         return ReportModel(path=path, mime=mime, place=self.place, findings=self.found())

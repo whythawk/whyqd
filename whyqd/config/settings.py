@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     # What a report shows, so the same file gives the same report anywhere: its places named in a finding, and its
     # preview's rows from the top and the end, the length of a cell, and the length of a line
     REPORT_PLACES: ClassVar[int] = 100
-    # The most terms a refusal lists of those a field has: every one of so few, and of more the nearest to the one named
+    # The most terms an error lists of those a field has: every one of so few, and of more the nearest to the one named
     REPORT_TERMS: ClassVar[int] = 10
     REPORT_PREVIEW_HEAD: ClassVar[int] = 15
     REPORT_PREVIEW_TAIL: ClassVar[int] = 5

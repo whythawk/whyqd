@@ -7,7 +7,7 @@ import polars as pl
 from whyqd.dtypes import Place
 from whyqd.models import DialectModel
 from whyqd.sources.address import AddressParser
-from whyqd.sources.grid import GridParser, ReadFault
+from whyqd.sources.grid import GridParser, ReadError
 from whyqd.sources.row_key import RowKeyParser
 
 
@@ -97,7 +97,7 @@ class TableParser:
         header = frames[0].head(dialect.headerRowCount)
         frames, places = [f.slice(dialect.headerRowCount) for f in frames], places.slice(dialect.headerRowCount)
         if header.height < dialect.headerRowCount:
-            raise ReadFault(
+            raise ReadError(
                 f"`{source}` ends before its header: `skipRows` {dialect.skipRows} and `headerRowCount` "
                 f"{dialect.headerRowCount} pass every row. Declare where the header starts. [whyqd:header-past-end]",
                 setting="skipRows",
@@ -162,7 +162,7 @@ class TableParser:
         for i in range(grid.height):
             n = fields[i % span]
             if n < width and any(v is not None for v in grid.row(i)[n:]):
-                raise ReadFault(
+                raise ReadError(
                     f"`rowsPerRecord` {fields} declares {n} field{'s' if n != 1 else ''} on {place} {lines[i]} of "
                     f"`{source}`, but it holds more. Check the file there: a record may have lost a row. "
                     "[whyqd:record-overflow]",
@@ -170,7 +170,7 @@ class TableParser:
                 )
         if grid.height % span:
             last = grid.height - grid.height % span
-            raise ReadFault(
+            raise ReadError(
                 f"`rowsPerRecord` {fields} declares {span} rows to a record, but the last in `{source}`, from {place} "
                 f"{lines[last]}, has {grid.height - last}. Check the file's end, or declare `rowsPerRecord` again. "
                 "[whyqd:record-short]",

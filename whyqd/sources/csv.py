@@ -12,7 +12,7 @@ from whyqd.config.settings import settings
 from whyqd.dtypes import EncodingStep, MimeType, Place
 from whyqd.models import DialectModel, FindingModel, ProposalModel
 from whyqd.sources.encoding import EncodingParser
-from whyqd.sources.grid import GridParser, ReadFault
+from whyqd.sources.grid import GridParser, ReadError
 from whyqd.sources.reader import Reader
 
 
@@ -30,7 +30,7 @@ class CsvParser(Reader):
     PLACE: ClassVar[Place] = Place.LINE
     DIALECT: ClassVar[tuple[str, ...]] = ("encoding", "encodingStep", "delimiter", "quoteChar", "doubleQuote")
     QUOTE_CODE: ClassVar[str] = "csv-quote"
-    # What a `csv-quote` fault's setting takes, to read past it
+    # What a `csv-quote` error's setting takes, to read past it
     PAST_QUOTE: ClassVar[dict[str, str | bool | None]] = {"quoteChar": None, "doubleQuote": False}
 
     def __init__(self) -> None:
@@ -70,9 +70,9 @@ class CsvParser(Reader):
         return self.encoding.decode(data=source.read_bytes(), declared=declared, source=f"`{source.name}`")
 
     def proposals(
-        self, *, source: Path, mime: MimeType, dialect: DialectModel, faults: list[FindingModel]
+        self, *, source: Path, mime: MimeType, dialect: DialectModel, errors: list[FindingModel]
     ) -> list[ProposalModel]:
-        """The settings that would read past this file's faults, each with its evidence: what lets the file read at all,
+        """The settings that would read past this file's errors, each with its evidence: what lets the file read at all,
         or else a delimiter that fits its lines where the one read by does not.
 
         A quote setting is proposed only once the whole file has read with it. A delimiter may be any character that is
@@ -85,22 +85,22 @@ class CsvParser(Reader):
         found = []
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            for fault in faults:
-                if fault.code != self.QUOTE_CODE or fault.setting not in self.PAST_QUOTE:
+            for error in errors:
+                if error.code != self.QUOTE_CODE or error.setting not in self.PAST_QUOTE:
                     continue
-                value = self.PAST_QUOTE[fault.setting]
+                value = self.PAST_QUOTE[error.setting]
                 try:
-                    self.grid(source=source, mime=mime, dialect=dialect.model_copy(update={fault.setting: value}))
+                    self.grid(source=source, mime=mime, dialect=dialect.model_copy(update={error.setting: value}))
                 except ValueError:
                     continue
                 found.append(
                     ProposalModel(
-                        setting=fault.setting,
+                        setting=error.setting,
                         value=value,
-                        evidence=f"Line {fault.rows[0]} cannot be read without it, and the whole file reads with it.",
+                        evidence=f"Line {error.rows[0]} cannot be read without it, and the whole file reads with it.",
                     )
                 )
-            if not found and not any(f.code == self.QUOTE_CODE for f in faults):
+            if not found and not any(f.code == self.QUOTE_CODE for f in errors):
                 text = self.decoded(source=source, dialect=dialect)[0]
                 found += self.delimiter(text=text, dialect=dialect)
         return found
@@ -147,7 +147,7 @@ class CsvParser(Reader):
         ]
 
     def encoding_proposal(
-        self, *, source: Path, dialect: DialectModel, faults: list[FindingModel]
+        self, *, source: Path, dialect: DialectModel, errors: list[FindingModel]
     ) -> ProposalModel | None:
         """The encoding this file more likely is, where its read could only fall back on `windows-1252`, or replaced
         bytes it could not decode. A file that decoded as itself is never second-guessed.
@@ -158,7 +158,7 @@ class CsvParser(Reader):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             _, read, step = self.decoded(source=source, dialect=dialect)
-        if step != EncodingStep.WINDOWS_1252 and not any(f.code == self.encoding.REPLACED_CODE for f in faults):
+        if step != EncodingStep.WINDOWS_1252 and not any(f.code == self.encoding.REPLACED_CODE for f in errors):
             return None
         detected = self.encoding.detect(data=source.read_bytes())
         if detected is None or detected[0] == read:
@@ -183,7 +183,7 @@ class CsvParser(Reader):
             # lines matched from the text, since `io.StringIO` copies it at four bytes a character
             reader = csv.reader((m.group() for m in self.patterns.LINE.finditer(text)), **options)
         except TypeError as e:
-            raise ReadFault(
+            raise ReadError(
                 f"`{source.name}` cannot be read with `delimiter` {dialect.delimiter!r} and `quoteChar` "
                 f"{dialect.quoteChar!r}: each must be one character ({e}). [whyqd:csv-character]",
                 setting="delimiter",
@@ -203,7 +203,7 @@ class CsvParser(Reader):
                 if escaped
                 else "If a quote there is text, declare `quoteChar` as null."
             )
-            raise ReadFault(
+            raise ReadError(
                 f"`{source.name}` cannot be read from line {line}: {e}. {advice} [whyqd:{self.QUOTE_CODE}]",
                 rows=[line],
                 setting=setting,

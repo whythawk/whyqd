@@ -26,7 +26,7 @@ class NumberFormatModel(BaseModel):
 
 class RulesModel(BaseModel):
     """What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so
-    nothing here is assumed of a file, and a rule whyqd does not know is refused rather than ignored."""
+    nothing here is assumed of a file, and a rule whyqd does not know is an error rather than ignored."""
 
     NUMBER: ClassVar[frozenset[str]] = frozenset(
         {"currency", "marks", "negative", "percent", "perMille", "exponent", "nonFinite"}
@@ -44,13 +44,13 @@ class RulesModel(BaseModel):
     currency: list[str] = Field(
         [],
         description="Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of "
-        "Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses.",
+        "Unicode's currency category, or `¬£`, reads with a warning; with any declared, another is invalid.",
     )
     marks: list[str] = Field([], description="Other marks a number may carry, such as `#`, each with no meaning.")
     negative: list[str] = Field(
         [],
         description="Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With "
-        "none declared, `(x)` and `x-` read with a warning; with any declared, another refuses, never reading as "
+        "none declared, `(x)` and `x-` read with a warning; with any declared, another is invalid, never reading as "
         "positive.",
     )
     percent: Optional[str] = Field(
@@ -61,7 +61,7 @@ class RulesModel(BaseModel):
     exponent: Optional[bool] = Field(
         None,
         description="Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` "
-        "refuses it, so a reference such as `12E4` stays one.",
+        "makes it invalid, so a reference such as `12E4` stays one.",
     )
     nonFinite: bool = Field(False, description="Whether `NaN`, `INF`, and `-INF` read as numbers.")
     alternateFormats: list[str] = Field(
@@ -222,8 +222,8 @@ class PolicyModel(BaseModel):
         )
 
     def check(self, *, name: str, dtype: str) -> None:
-        """Refuse a policy that cannot read a field `name` of type `dtype`, when it is declared rather than at a read.
-        Its date patterns are checked as `standardise` writes them, so that runs first. It changes nothing.
+        """Raise an error for a policy that cannot read a field `name` of type `dtype`, when it is declared rather than
+        at a read. Its date patterns are checked as `standardise` writes them, so that runs first. It changes nothing.
 
         Raises:
           ValueError: Naming what does not fit, with its code.
@@ -277,8 +277,8 @@ class PolicyModel(BaseModel):
             rules.cellFormats = {tag: pattern.standard_pattern(p, dtype) for tag, p in rules.cellFormats.items()}
 
     def check_patterns(self, *, name: str, dtype: str, patterns: list[str], rules: RulesModel) -> None:
-        """Refuse a pattern whyqd cannot read, one that needs a rule not declared, and two patterns giving one cell
-        different readings."""
+        """Raise an error for a pattern whyqd cannot read, one that needs a rule not declared, and two patterns giving
+        one cell different readings."""
         grammar = self.PATTERN
         fields = [{text for is_field, text in grammar.parts(pattern) if is_field} for pattern in patterns]
         for pattern, held in zip(patterns, fields, strict=True):

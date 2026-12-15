@@ -15,10 +15,10 @@ from whyqd.reading.reader import BaseReadingParser
 
 
 class ReadingParser(BaseReadingParser):
-    """Read a column's cells as the type its field declares: each a value, a blank, or a refusal with its reason.
+    """Read a column's cells as the type its field declares: each a value, a blank, or invalid with its reason.
 
     A cell reads by the declaration alone, never by another cell or the machine's locale, and a cell it cannot read is
-    refused, never read another way. A workbook's stored cell is already a value, so a policy's text rules read only
+    invalid, never read another way. A workbook's stored cell is already a value, so a policy's text rules read only
     text cells. A cell without a type is text. Each type has its own reader, which this sends the column to, an extension
     type's among them once `extend` gives it.
 
@@ -31,7 +31,7 @@ class ReadingParser(BaseReadingParser):
 
       policy = PolicyModel(format={"decimalChar": ",", "groupChar": "."}, rules={"currency": ["€"]})
       cells = pl.Series(["1.234,50 €", "1,234.50", ""])
-      ReadingParser().column(cells=cells, dtype="number", policy=policy)["kind"]   # value, refused, blank
+      ReadingParser().column(cells=cells, dtype="number", policy=policy)["kind"]   # value, invalid, blank
       ```
     """
 

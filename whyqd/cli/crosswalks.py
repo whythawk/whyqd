@@ -87,7 +87,7 @@ class Actions(BaseModel):
 
 
 class Sound(BaseModel):
-    """A crosswalk with no fault."""
+    """A crosswalk with no error."""
 
     sound: str = Field(..., description="The crosswalk's name.")
     actions: int = Field(..., description="How many actions it has.")
@@ -163,7 +163,7 @@ def crosswalk_set(file: Path, origin: Path | None, destination: Path | None, cit
     """Give the crosswalk FILE a schema again, after the schema's own file has changed, and keep its actions.
 
     The crosswalk holds a copy of each schema. Its actions are read against the new one, and an action that no longer
-    fits is refused, leaving FILE as it was.
+    fits is an error, leaving FILE as it was.
     """
     if not (origin or destination):
         raise click.UsageError("Give `--source`, `--destination`, or both.")
@@ -250,9 +250,9 @@ def crosswalk_add(
         whyqd crosswalk add rates.crosswalk "PIVOT_LONGER > ['year', 'value']" --columns E:BL --data rates.data
 
     In a `--file`, those options follow an action on its line. A blank line is passed over, and one starting with `#`.
-    An action refused names its line, and none is added.
+    An action with an error names its line, and none is added.
 
-    A refusal naming a category lists its field's others, or of many the nearest, which may be cells of the data.
+    An error naming a category lists its field's others, or of many the nearest, which may be cells of the data.
     """
     if (script is None) == (scripts is None):
         raise click.UsageError("Give SCRIPT, or a file of actions by `--file`.")
@@ -287,7 +287,7 @@ def crosswalk_add(
                 )
                 definition.actions.add(term=term, before=None if before is None else before + place)
             except ValueError as error:
-                raise ValueError(script_refusal(error, line=number)) from error
+                raise ValueError(script_error(error, line=number)) from error
             added.append(term)
         definition.save(path=file)
         if cited:
@@ -299,9 +299,9 @@ def crosswalk_add(
     )
 
 
-def script_refusal(error: ValueError, *, line: int | None) -> str:
-    """Why an action was refused, with its line in a file of actions, or, for a field not found in an action given to a
-    shell, what the shell may have done."""
+def script_error(error: ValueError, *, line: int | None) -> str:
+    """The error in an action's script, with its line in a file of actions, or, for a field not found in an action
+    given to a shell, what the shell may have done."""
     message = terminal.message(error)
     coded = PythonPatterns.MESSAGE.match(message)
     if not coded:
@@ -327,7 +327,7 @@ def crosswalk_show(file: Path, as_json: bool) -> None:
 
 
 def saved_crosswalk(path: Path) -> CrosswalkModel:
-    """A saved crosswalk as it stands, its actions unread, so one with an action whyqd would refuse can still be listed
+    """A saved crosswalk as it stands, its actions unread, so one with an invalid action can still be listed
     and mended."""
     return CrosswalkDefinition().definitions.build(kind=CrosswalkModel, source=path)
 
@@ -361,10 +361,10 @@ def crosswalk_remove(file: Path, place: int, cites: Citing, as_json: bool) -> No
 @AS_JSON
 @citing
 def crosswalk_validate(file: Path, data: Path | None, cites: Citing, as_json: bool) -> None:
-    """Refuse the crosswalk FILE unless it is sound: every action reads, and every required field is built.
+    """Raise an error unless the crosswalk FILE is sound: every action reads, and every required field is built.
 
     With `--data`, the rows its actions name are checked too, and the labels of any correspondence it cites, which a
-    refusal may list from the data. `crosswalk diagnose` gives every fault at once.
+    error may list from the data. `crosswalk diagnose` gives every error at once.
     """
 
     def call() -> Sound:
@@ -390,13 +390,13 @@ def crosswalk_validate(file: Path, data: Path | None, cites: Citing, as_json: bo
 def crosswalk_diagnose(
     file: Path, data: Path | None, propose: bool, moving_to: tuple[Path, ...], cites: Citing, as_json: bool
 ) -> None:
-    """Report every fault of the crosswalk FILE at once, each with its action, changing nothing.
+    """Report every error of the crosswalk FILE at once, each with its action, changing nothing.
 
-    A fault in a category lists its field's others, or of many the nearest, and with `--data` the labels a
+    An error in a category lists its field's others, or of many the nearest, and with `--data` the labels a
     correspondence does not cover: either may be cells of the data.
 
     Before a field cites a term list's next version, `--moving-to` reads each action in it: a term it removes, or a
-    label it changes, is a fault, and a term it retires a warning.
+    label it changes, is an error, and a term it retires a warning.
     """
 
     def moving() -> dict[str, TermListDefinition]:
@@ -418,7 +418,7 @@ def crosswalk_diagnose(
             else f"Proposed, action {p.action}: name `{p.value}`."
             for p in report.proposals
         ]
-        return "\n".join(lines) or f"`{report.name}` has no fault."
+        return "\n".join(lines) or f"`{report.name}` has no error."
 
     terminal.run(
         lambda: CrosswalkDefinition().diagnose(

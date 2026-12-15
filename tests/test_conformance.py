@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """A transform conforms to its destination schema or is not built, and says why.
 
-A refused cell halts only where the crosswalk reads it, in a row that survives; each run finishes reading first, so one
-report holds everything found; and a constraint applied is checked. Everywhere before the transform, a problem warns.
+An invalid cell fails a transform only where the crosswalk reads it, in a row that survives; each run finishes reading
+first, so one report holds everything found; and a constraint applied is checked. Everywhere before the
+transform, a problem warns.
 """
 
 import csv
@@ -56,15 +57,15 @@ def build(tmp_path, rows, source=None, destination=None, scripts=None, missing=N
     return qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
 
 
-def faults(transform) -> list[tuple]:
-    return sorted((f.field, f.code, f.count) for f in transform.report.findings if f.kind == "fault")
+def errors(transform) -> list[tuple]:
+    return sorted((f.field, f.code, f.count) for f in transform.report.findings if f.kind == "error")
 
 
 def warned(transform) -> list[tuple]:
     return sorted((f.field, f.code) for f in transform.report.findings if f.kind == "warning")
 
 
-class TestHalting:
+class TestFailing:
     def test_a_conforming_file_builds_and_reports_nothing(self, tmp_path):
         run = build(
             tmp_path, [["a", "b"], ["1", "2024-04-13"]], destination={"a": {"type": "number"}, "b": {"type": "date"}}
@@ -76,10 +77,10 @@ class TestHalting:
 
     def test_a_refusal_at_the_destination_halts_and_builds_nothing(self, tmp_path):
         run = build(tmp_path, [["a"], ["<5"], ["7"]], destination={"a": {"type": "number"}})
-        with pytest.raises(ValueError, match=r"\[whyqd:transform-halted\]"):
+        with pytest.raises(ValueError, match=r"\[whyqd:transform-failed\]"):
             run.process()
         assert run.data is None
-        assert faults(run) == [("a", "undeclared-character", 1)]
+        assert errors(run) == [("a", "undeclared-character", 1)]
 
     def test_a_halt_is_a_conformance_error(self, tmp_path):
         assert issubclass(ConformanceError, ValueError)
@@ -89,10 +90,10 @@ class TestHalting:
 
     def test_strict_halts_on_a_warning(self, tmp_path):
         run = build(tmp_path, [["a"], ["£5"]], destination={"a": {"type": "number"}})
-        with pytest.raises(ConformanceError, match=r"\[whyqd:transform-halted\]"):
+        with pytest.raises(ConformanceError, match=r"\[whyqd:transform-failed\]"):
             run.process(strict=True)
         assert run.data is None
-        assert [f[:2] for f in faults(run)] == [("a", "currency-read")]
+        assert [f[:2] for f in errors(run)] == [("a", "currency-read")]
 
     def test_a_halt_leaves_nothing_to_save(self, tmp_path):
         run = build(tmp_path, [["a"], ["<5"]], destination={"a": {"type": "number"}})
@@ -256,8 +257,8 @@ class TestOutput:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert {f[0] for f in faults(run)} == {"a", "b"}
-        assert sum(f[2] for f in faults(run)) == 3
+        assert {f[0] for f in errors(run)} == {"a", "b"}
+        assert sum(f[2] for f in errors(run)) == 3
 
     def test_a_deleted_row_cannot_halt(self, tmp_path):
         rows = [["a"], ["1"], ["Total"]]
@@ -278,8 +279,8 @@ class TestOutput:
             destination={"a": {"type": "number"}},
         )
         run.process()
-        assert faults(run) == []
-        assert warned(run) == [("b", "unread-refusal")]
+        assert errors(run) == []
+        assert warned(run) == [("b", "unread-invalid")]
 
     def test_a_declared_field_is_named_at_its_source(self, tmp_path):
         run = build(
@@ -290,7 +291,7 @@ class TestOutput:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert [f[:2] for f in faults(run)] == [("a", "undeclared-character")]
+        assert [f[:2] for f in errors(run)] == [("a", "undeclared-character")]
 
     def test_a_missing_value_is_not_a_refusal(self, tmp_path):
         run = build(
@@ -358,7 +359,7 @@ class TestTypes:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "not-in-format", 1)]
+        assert errors(run) == [("a", "not-in-format", 1)]
 
     def test_a_datetime_mapped_to_a_date_drops_its_time_and_says_so(self, tmp_path):
         run = build(
@@ -445,7 +446,7 @@ class TestTypes:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "constraint-required", 1)]
+        assert errors(run) == [("a", "constraint-required", 1)]
 
     def test_a_date_reads_as_its_period(self, tmp_path):
         run = build(
@@ -482,7 +483,7 @@ class TestConstraints:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", code, count)]
+        assert errors(run) == [("a", code, count)]
 
     @pytest.mark.parametrize(
         "constraints, code", [({"minimum": 2}, "constraint-minimum"), ({"maximum": 2}, "constraint-maximum")]
@@ -493,7 +494,7 @@ class TestConstraints:
         run = build(tmp_path, rows, destination={"key": {"type": "string"}, "a": exact})
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", code, 1)]
+        assert errors(run) == [("a", code, 1)]
 
     @pytest.mark.parametrize(
         "constraints, code", [({"minLength": 2}, "constraint-min-length"), ({"maxLength": 2}, "constraint-max-length")]
@@ -503,13 +504,13 @@ class TestConstraints:
         run = build(tmp_path, [["a"], [cell]], destination={"a": {"type": "string", "constraints": constraints}})
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", code, 1)]
+        assert errors(run) == [("a", code, 1)]
 
     def test_a_refused_cell_is_not_counted_again_by_required(self, tmp_path):
         run = build(tmp_path, [["a"], ["x"]], destination={"a": {"type": "number", "constraints": {"required": True}}})
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "undeclared-character", 1)]
+        assert errors(run) == [("a", "undeclared-character", 1)]
 
 
 class TestWarnings:
@@ -578,7 +579,7 @@ class TestActions:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("when", "two-readings", 1)]
+        assert errors(run) == [("when", "two-readings", 1)]
         script = run.crosswalk.crud.get_all()[0]
         script.policy = PolicyModel(format="dd/mm/yyyy")
         run.crosswalk.crud.get_all()[0].policy = script.policy
@@ -622,7 +623,7 @@ class TestActions:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "undeclared-character", 1)]
+        assert errors(run) == [("a", "undeclared-character", 1)]
 
     def test_select_newest_reads_its_dates_by_their_declaration(self, tmp_path):
         run = build(
@@ -738,8 +739,8 @@ class TestListItems:
         run = self.run(tmp_path, [["p", "q"], ["5", "7"], ["8", "TBC"]], "integer")
         with pytest.raises(ConformanceError):
             run.process()
-        (fault,) = [f for f in run.report.findings if f.kind == "fault"]
-        assert (fault.field, fault.rows) == ("z", [1])
+        (error,) = [f for f in run.report.findings if f.kind == "error"]
+        assert (error.field, error.rows) == ("z", [1])
 
 
 class TestDiagnose:
@@ -752,7 +753,7 @@ class TestDiagnose:
         schema.derive_model(data=datasource.get)
         schema.fields.get(name="a").dtype = "number"
         report = qd.DataSourceDefinition().diagnose(source=path, mimetype="CSV", schema=schema)[0]
-        assert [(f.field, f.code, f.count) for f in report.findings if f.kind == "fault"] == [
+        assert [(f.field, f.code, f.count) for f in report.findings if f.kind == "error"] == [
             ("a", "undeclared-character", 1)
         ]
 
@@ -856,7 +857,7 @@ class TestBarkingAndDagenham:
                     want[name] = want.get(name, 0) + 1
         got = {}
         for found in run.report.findings:
-            if found.kind == "fault" and found.code == "two-readings" and found.field.strip() in self.RELIEFS:
+            if found.kind == "error" and found.code == "two-readings" and found.field.strip() in self.RELIEFS:
                 got[found.field.strip()] = got.get(found.field.strip(), 0) + found.count
         assert got == want
 

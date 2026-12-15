@@ -12,7 +12,7 @@ import click
 from pydantic import BaseModel, Field
 
 from whyqd.cli.options import AS_JSON, REPLACE, SAVED, Citing, citing
-from whyqd.cli.terminal import NOTHING, FieldFaults, Group, terminal
+from whyqd.cli.terminal import NOTHING, FieldErrors, Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core.transform import TransformDefinition
 from whyqd.dtypes import MimeType
@@ -54,8 +54,8 @@ class Previewed(BaseModel):
 
     actions: list[PreviewedAction] = Field(..., description="Each action that ran.")
     conformed: list[dict[str, Any]] | None = Field(None, description="The output's first rows, where the run built it.")
-    stopped: FindingModel | None = Field(None, description="The refusal that stopped the run at an action.")
-    halted: list[FieldFaults] = Field([], description="Where the run halted, a field at a time.")
+    stopped: FindingModel | None = Field(None, description="The error that stopped the run at an action.")
+    failed: list[FieldErrors] = Field([], description="Where the run failed, a field at a time.")
 
 
 class Reproduced(BaseModel):
@@ -99,7 +99,7 @@ SOURCE = click.argument("data", type=SAVED)
     help="The output to write, exactly as named, in the format its name ends in: `.parquet`, `.feather`, `.csv`, or "
     "`.xlsx`.",
 )
-@click.option("--strict", is_flag=True, help="Halt on anything a plain run would only say to check.")
+@click.option("--strict", is_flag=True, help="Fail on anything a plain run would only say to check.")
 @click.option("--provenance", is_flag=True, help="Also write the record as PROV-O, beside it.")
 @click.option("--name", help="The transform's name; its output's if not given.")
 @REPLACE
@@ -118,9 +118,9 @@ def transform_run(
 ) -> None:
     """Run CROSSWALK on DATA, a saved data source, and write the output and its record.
 
-    The output conforms to the destination schema, or nothing is written. Where it cannot, each field at fault is named
-    with how many cells and the first row, and not what they hold: `transform diagnose` shows that. The record, the
-    output's name ending in `.transform`, holds all that built it, for `transform validate`.
+    The output conforms to the destination schema, or nothing is written. Where it cannot, each field with an error is
+    named with how many cells and the first row, and not what they hold: `transform diagnose` shows that. The record,
+    the output's name ending in `.transform`, holds all that built it, for `transform validate`.
     """
 
     def call() -> Ran:
@@ -168,7 +168,7 @@ def transform_run(
 def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, cites: Citing, as_json: bool) -> None:
     """Report what running CROSSWALK on DATA would find, writing nothing. Prints cells of the data.
 
-    Cells at fault are grouped by shape, each digit written as 9 and everything else as the cell has it, with how many
+    Invalid cells are grouped by shape, each digit written as 9 and everything else as the cell has it, with how many
     there are and the first row, as the file numbers it.
     """
 
@@ -220,8 +220,8 @@ def transform_preview(crosswalk_file: Path, data: Path, count: int, cites: Citin
                 for s in found.actions
             ],
             conformed=None if found.conformed is None else first(found.conformed),
-            stopped=found.refusal,
-            halted=FieldFaults.of(found.report) if found.report else [],
+            stopped=found.error,
+            failed=FieldErrors.of(found.report) if found.report else [],
         )
 
     def shown(rows: list[dict[str, Any]]) -> str:
@@ -233,8 +233,8 @@ def transform_preview(crosswalk_file: Path, data: Path, count: int, cites: Citin
             parts.append(f"Output\n{shown(found.conformed)}")
         if found.stopped is not None:
             parts.append(f"Stopped: {found.stopped}")
-        if found.halted:
-            parts.append("\n".join(["Halted", *(f"  {field.line(place='row')}" for field in found.halted)]))
+        if found.failed:
+            parts.append("\n".join(["Failed", *(f"  {field.line(place='row')}" for field in found.failed)]))
         return "\n\n".join(parts)
 
     terminal.run(call, as_json=as_json, render=render)
