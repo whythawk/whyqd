@@ -75,6 +75,8 @@ class FieldFamilies:
     NO_POLICY: ClassVar[frozenset[str]] = frozenset({FieldType.STRING.value, FieldType.LIST.value, FieldType.ANY.value})
     # Never read cell by cell, being structures rather than values
     NOT_READ: ClassVar[frozenset[str]] = frozenset({FieldType.LIST.value, FieldType.ANY.value})
+    # Coerced to a value that is not text, so how a workbook stores it loses nothing that the text had
+    CONVERTED: ClassVar[frozenset[str]] = frozenset(dtype.value for dtype in FieldType) - NO_POLICY
     # What a list's items may be, the item types Table Schema v2 allows a `list`
     ITEMS: ClassVar[frozenset[str]] = frozenset(
         {

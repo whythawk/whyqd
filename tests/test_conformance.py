@@ -420,6 +420,56 @@ class TestTypes:
         assert [str(v)[:10] for v in confirmed.data["a"].to_list()] == ["2024-01-04", "2024-04-13"]
         assert warned(confirmed) == []
 
+    @pytest.mark.parametrize(
+        "scripts, expected",
+        [
+            (["RENAME > 'text' < ['n']"], ["n"]),
+            (["RENAME > 'number' < ['n']", "RENAME > 'date' < ['d']"], []),
+            # One use as text is enough
+            (["RENAME > 'number' < ['n']", "RENAME > 'text' < ['n']"], ["n"]),
+            (["UNITE > 'text' < ', '::['n', 'd']"], ["d", "n"]),
+            (["CALCULATE > 'number' < [+ 'n']"], []),
+            (["COLLATE > 'texts' < ['n']"], ["n"]),
+            (["COLLATE > 'numbers' < ['n']"], []),
+            # A value's date is compared, and only the value is written
+            (["SELECT_NEWEST > 'text' < ['n' + 'd']"], ["n"]),
+            # A pivot's first field has the columns' names, and its second their values
+            (["PIVOT_LONGER > ['text', 'number'] < ['n']"], []),
+            (["PIVOT_LONGER > ['number', 'text'] < ['n']"], ["n"]),
+            # Through a field that a later action reads
+            (["RENAME > 'number' < ['n']", "UNITE > 'text' < ', '::['number']"], ["n"]),
+            (["CATEGORISE > 'kind'::'five' < 'n'::['5']"], ["n"]),
+            (["CATEGORISE > 'present'::True < 'n'::[True]"], []),
+        ],
+    )
+    def test_a_cell_stored_as_another_type_warns_only_where_it_is_used_as_text(self, tmp_path, scripts, expected):
+        path = tmp_path / "source.xlsx"
+        book = openpyxl.Workbook()
+        for row in (["n", "d"], [5, date(2024, 4, 13)]):
+            book.active.append(row)
+        book.save(path)
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=path, mimetype="XLSX")
+        source = _derived(datasource)
+        if "CATEGORISE" in scripts[0]:
+            source.fields.set_categories(name="n", **({"terms": ["5"]} if "'5'" in scripts[0] else {"as_bool": True}))
+        destination = qd.SchemaDefinition()
+        destination.set(schema={"name": "destination"})
+        types = {"text": "string", "number": "number", "date": "date", "texts": "list", "kind": "string"}
+        destination.fields.add_multi(
+            terms=[
+                *({"name": name, "type": dtype} for name, dtype in types.items()),
+                {"name": "numbers", "type": "list", "itemType": "number"},
+                {"name": "present", "type": "boolean"},
+            ]
+        )
+        destination.fields.set_categories(name="kind", terms=["five"])
+        destination.fields.set_categories(name="present", as_bool=True)
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(schema_source=source, schema_destination=destination)
+        crosswalk.actions.add_multi(terms=scripts)
+        assert crosswalk.crud.used_as_text() == set(expected)
+
     def test_a_number_becomes_an_integer_rounding_half_away_from_zero(self, tmp_path):
         run = build(
             tmp_path,

@@ -35,7 +35,7 @@ The output is saved, and conforms to the destination schema. `transform run` pri
 
 | Code | Means |
 |---|---|
-| `stored-as-other-type` | The workbook stores some cells of a text column as numbers or dates, as Excel does with a reference that looks like a number. The publisher can confirm whether anything was lost, such as a leading zero |
+| `stored-as-other-type` | The crosswalk uses some cells as text that the workbook stores as numbers or dates, as Excel does with a reference that looks like a number. The publisher can confirm whether anything was lost, such as a leading zero |
 | `currency-read`, `sign-read`, `percent-read`, `marks-read` | A number was coerced although it has a mark that the source schema does not specify. Specify the mark to confirm it |
 | `date-order-read`, `month-name-read`, `serial-read` | A date was coerced although the source schema does not specify how it is written. Specify it to confirm it |
 | `integer-rounded` | A number with a fraction was rounded to an integer |

@@ -5,7 +5,7 @@ from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
-from whyqd.dtypes import ExtensionKind, FieldType, FindingKind, SourceTermFinding, TextOutput
+from whyqd.dtypes import ExtensionKind, FieldFamilies, FieldType, FindingKind, SourceTermFinding, TextOutput
 from whyqd.models import (
     ActionScriptModel,
     CategoryScriptModel,
@@ -544,6 +544,43 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             if names := list(dict.fromkeys(term.name for term in read if term.uuid in waiting)):
                 found[place] = names
             waiting -= {field.uuid for field in self.flatten(parsed.destination) if isinstance(field, FieldModel)}
+        return found
+
+    def used_as_text(self) -> set[str]:
+        """The source fields whose values these actions use as text: assigned to a text field, joined or separated as
+        text, or matched as source terms, whether directly or through a destination field a later action reads."""
+        source = {field.uuid for field in self.schema_source.fields.get_all()}
+        text = {
+            field.uuid
+            for field in self.schema_destination.fields.get_all()
+            if (field.itemType if field.dtype == FieldType.LIST.value else field.dtype) not in FieldFamilies.CONVERTED
+        }
+        found = set()
+        # From the last action to the first, so what a later action does with a field is known where it is produced
+        for script in reversed(self.get_all()):
+            parsed = self.parse(script=script)
+            action = self.parser.get_action_class(actn=parsed.action)
+            read = [term for term in self.flatten(parsed.source) if isinstance(term, FieldModel)]
+            written = [term for term in self.flatten(parsed.destination) if isinstance(term, FieldModel)]
+            if action.dated:
+                # Each value is followed by its date, which is compared and never written
+                read = read[::2]
+            elif action.reads_as:
+                continue
+            if action.melts:
+                # The first field is for the columns' names, and the second for their values
+                written = written[1:]
+            terms = parsed.assigned or [] if isinstance(parsed, CategoryScriptModel) else []
+            matched = any(not isinstance(term.name, bool) for term in terms)
+            by_correspondence = isinstance(script, ActionScriptModel) and script.correspondence is not None
+            if (
+                matched
+                or by_correspondence
+                or action.outputs is not TextOutput.NONE
+                or (not terms and any(field.uuid in text for field in written))
+            ):
+                found |= {field.name for field in read if field.uuid in source}
+                text |= {field.uuid for field in read if field.uuid not in source}
         return found
 
     def transform_all(
