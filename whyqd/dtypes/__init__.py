@@ -4,7 +4,7 @@ from .action import ActionKind, MorphTerm, TextOutput
 from .field import FieldFamilies, FieldType
 from .cell import CellType, FormatClass, SerialDate
 from .checksum import ChecksumContent
-from .encoding import EncodingStep
+from .encoding import EncodingMethod
 from .extension import ExtensionKind
 from .term import SourceTermFinding, TermMatch, TermUnproposed, TermChange, TermValue
 from .report import (

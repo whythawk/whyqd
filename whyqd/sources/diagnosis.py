@@ -7,7 +7,7 @@ import polars as pl
 
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
-from whyqd.dtypes import CellType, EncodingStep, FindingKind, MimeType, Place, SettingSource
+from whyqd.dtypes import CellType, EncodingMethod, FindingKind, MimeType, Place, SettingSource
 from whyqd.models import DialectModel, FindingModel, ProposalModel, ReportModel, SettingModel
 from whyqd.sources.number_format import NumberFormatParser
 from whyqd.sources.profile import ProfileParser
@@ -28,7 +28,7 @@ class DiagnosisParser:
     TRIM: ClassVar[str] = "trim"
     TABLE: ClassVar[tuple[str, ...]] = ("skipRows", "headerRowCount", "skipBlankRows", TRIM, "rowsPerRecord")
     # Those a read can settle from the file where they are not declared
-    SETTLED: ClassVar[tuple[str, ...]] = ("encoding", "encodingStep", "cells", "sheet")
+    SETTLED: ClassVar[tuple[str, ...]] = ("encoding", "encodingMethod", "cells", "sheet")
     # How many columns of padded names, each at one width, make a fixed-width export rather than a stray space
     PADDED: ClassVar[int] = 2
     # A column's cells by their number format: each cell's code and text
@@ -217,12 +217,12 @@ class DiagnosisParser:
 
     def settings(self, *, given: DialectModel, read: DialectModel, names: tuple[str, ...]) -> list[SettingModel]:
         """Each setting the read used, and where its value came from. A byte-order mark overrides a declared encoding,
-        so an encoding is declared only where the step that settled it says so."""
+        so an encoding is declared only where the method that determined it says so."""
         models = []
         for name in names:
             declared = name in given.model_fields_set
             if name == "encoding":
-                declared = read.encodingStep == EncodingStep.DECLARED
+                declared = read.encodingMethod == EncodingMethod.DECLARED
             if declared:
                 source = SettingSource.DECLARED
             elif name in self.SETTLED and getattr(read, name) is not None:

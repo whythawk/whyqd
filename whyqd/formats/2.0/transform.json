@@ -878,7 +878,7 @@
       "type": "object"
     },
     "DialectModel": {
-      "description": "How a file is written, so it can be read: the dialect of the W3C's CSV on the Web metadata vocabulary\n([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),\nwith its names and defaults, and whyqd's own: `encodingStep`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`,\n`pages`, and `columns`.\n\nOne default differs: CSV on the Web trims each cell, and whyqd keeps it as written (`trim` false). A blank line is\na row (`skipBlankRows` false), in both.",
+      "description": "How a file is written, so it can be read: the dialect of the W3C's CSV on the Web metadata vocabulary\n([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),\nwith its names and defaults, and whyqd's own: `encodingMethod`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`,\n`pages`, and `columns`.\n\nOne default differs: CSV on the Web trims each cell, and whyqd keeps it as written (`trim` false). A blank line is\na row (`skipBlankRows` false), in both.",
       "properties": {
         "encoding": {
           "default": "utf-8",
@@ -886,10 +886,10 @@
           "title": "Encoding",
           "type": "string"
         },
-        "encodingStep": {
+        "encodingMethod": {
           "anyOf": [
             {
-              "$ref": "#/$defs/EncodingStep"
+              "$ref": "#/$defs/EncodingMethod"
             },
             {
               "type": "null"
@@ -1039,15 +1039,15 @@
       "title": "DialectModel",
       "type": "object"
     },
-    "EncodingStep": {
-      "description": "What settled a file's encoding, the steps a read takes in order.",
+    "EncodingMethod": {
+      "description": "How a file's encoding was determined, the methods a read tries in order.",
       "enum": [
         "bom",
         "declared",
         "utf-8",
         "windows-1252"
       ],
-      "title": "EncodingStep",
+      "title": "EncodingMethod",
       "type": "string"
     },
     "ExtensionKind": {

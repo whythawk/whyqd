@@ -249,7 +249,7 @@
     "skipRows": "csvw:skipRows",
     "skipBlankRows": "csvw:skipBlankRows",
     "trim": "csvw:trim",
-    "encodingStep": "wq:encodingStep",
+    "encodingMethod": "wq:encodingMethod",
     "rowsPerRecord": "wq:rowsPerRecord",
     "sheet": "wq:sheet",
     "cells": "wq:cells",

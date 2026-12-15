@@ -39,7 +39,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="distribution"></a>`whyqd:distribution` | Property | The installed package that provides it. |
 | <a id="doi"></a>`whyqd:doi` | Property | The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link. |
 | <a id="editor"></a>`whyqd:editor` | Property | Name of the person who modified the schema or method. |
-| <a id="encodingStep"></a>`whyqd:encodingStep` | Property | What settled the encoding. |
+| <a id="encodingMethod"></a>`whyqd:encodingMethod` | Property | What settled the encoding. |
 | <a id="enum"></a>`whyqd:enum` | Property | The set of unique category terms permitted in this field,  with `name` & (optional) `description`. |
 | <a id="extensions"></a>`whyqd:extensions` | Property | The extensions a definition uses, each with the package and versions it accepts. |
 | <a id="formatVersion"></a>`whyqd:formatVersion` | Property | The format version a definition is written in; a definition without one is 1.x. |

@@ -62,14 +62,14 @@ class TestLadder:
     )
     def test_a_file_reads_to_its_key_and_records_the_step(self, name, step, encoding):
         model, df = read(name)
-        assert (model.dialect.encodingStep, model.dialect.encoding) == (step, encoding)
+        assert (model.dialect.encodingMethod, model.dialect.encoding) == (step, encoding)
         assert [c.name for c in model.columns] == KEY[name]["header"]
         assert rows(df, KEY[name]["header"]) == cells(KEY[name]["rows"])
 
     @pytest.mark.parametrize("name", ["fixture-windows-1252.csv", "fixture-latin-1.csv", "fixture-mac-roman.csv"])
     def test_bytes_not_utf8_are_read_as_windows_1252_and_every_byte_kept(self, name):
         model, df = read(name)
-        assert (model.dialect.encodingStep, model.dialect.encoding) == ("windows-1252", "windows-1252")
+        assert (model.dialect.encodingMethod, model.dialect.encoding) == ("windows-1252", "windows-1252")
         header, *expected = list(csv.reader(io.StringIO(windows_1252((SYNTHETIC / name).read_bytes()))))
         assert rows(df, header) == cells(expected)
 
@@ -91,13 +91,13 @@ class TestDeclared:
     )
     def test_a_declared_encoding_reads_to_the_key(self, name, encoding):
         model, df = read(name, {"encoding": encoding})
-        assert (model.dialect.encodingStep, model.dialect.encoding) == ("declared", encoding)
+        assert (model.dialect.encodingMethod, model.dialect.encoding) == ("declared", encoding)
         assert rows(df, KEY[name]["header"]) == cells(KEY[name]["rows"])
 
     def test_a_byte_order_mark_overrides_the_declaration(self):
         name = "fixture-utf8-bom.csv"
         model, df = read(name, {"encoding": "windows-1252"})
-        assert (model.dialect.encodingStep, model.dialect.encoding) == ("bom", "utf-8")
+        assert (model.dialect.encodingMethod, model.dialect.encoding) == ("bom", "utf-8")
         assert rows(df, KEY[name]["header"]) == cells(KEY[name]["rows"])
 
     def test_bytes_a_declared_encoding_cannot_decode_are_replaced_with_one_warning(self):
@@ -116,11 +116,11 @@ class TestDeclared:
             assert len(messages) == 1
             assert str(text.count("�")) in messages[0] and "windows-1252" in messages[0]
         model = datasource.get
-        assert (model.dialect.encodingStep, model.dialect.encoding) == ("declared", "utf-8")
+        assert (model.dialect.encodingMethod, model.dialect.encoding) == ("declared", "utf-8")
         header, *expected = list(csv.reader(io.StringIO(text)))
         assert rows(DataSourceParser().get(source=model), header) == cells(expected)
 
     def test_detected_is_not_a_step(self):
         # A detected encoding is a proposal, recorded as `declared` once the wrangler accepts it
         with pytest.raises(ValueError):
-            DialectModel(encodingStep="detected")
+            DialectModel(encodingMethod="detected")

@@ -17,7 +17,7 @@ SCHEMA = DIRECTORY / "test_schema.schema"
 
 DIALECT = {
     "encoding": "windows-1252",
-    "encodingStep": "declared",
+    "encodingMethod": "declared",
     "delimiter": ";",
     "quoteChar": None,
     "doubleQuote": False,
@@ -183,7 +183,7 @@ class TestDataSourceSlots:
         with pytest.raises(ValueError, match=rf"`{next(iter(parts))}`.*1\.x cannot hold it"):
             definition.get_json(format="1.x")
 
-    @pytest.mark.parametrize("dialect", [{"encodingStep": "guessed"}, {"skipRows": -1}, {"trim": "middle"}], ids=str)
+    @pytest.mark.parametrize("dialect", [{"encodingMethod": "guessed"}, {"skipRows": -1}, {"trim": "middle"}], ids=str)
     def test_dialect_refuses_what_it_does_not_know(self, dialect):
         with pytest.raises(ValueError):
             qd.DataSourceDefinition(source=data_source(dialect=dialect))
