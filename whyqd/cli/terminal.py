@@ -118,6 +118,11 @@ class Terminal:
             "--categories-from DATA`. Then update the crosswalk's copy of that schema: `whyqd crosswalk set "
             "CROSSWALK --source SCHEMA`."
         ),
+        "definition-other-kind": (
+            "Each command saves one kind: `whyqd source derive` a data source, `whyqd schema derive` a source schema "
+            "from that data source, `whyqd crosswalk new` a crosswalk between two schemas, and `whyqd transform run` a "
+            "transform."
+        ),
         "rows-numbering": "Specify `--rows 5:8`, by row number from 1, or `--index 3:6`, by row index from 0.",
     }
     # How many findings of one kind are each given a line; of more, the first is, and the other fields are named

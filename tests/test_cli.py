@@ -214,6 +214,24 @@ class TestSourceShow:
         refused = told("source", "show", file, "--rows", 2, code=1)["error"]
         assert refused["code"] == "definition-not-json" and "Specify a saved definition" in refused["message"]
 
+    def test_a_definition_of_another_kind(self, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        run("transform", "run", people, "source.data", "--output", "a.parquet")
+        run("termlist", "derive", DATA / "term-lists" / "edam-1.25.owl", "--output", "edam.termlist")
+        kinds = {
+            "data source": ("source.data", ("schema", "derive", "--output", "b.schema")),
+            "schema": ("source.schema", ("schema", "show")),
+            "crosswalk": ("a.crosswalk", ("crosswalk", "show")),
+            "transform": ("a.transform", ("transform", "validate")),
+            "term list": ("edam.termlist", ("termlist", "show")),
+        }
+        for wanted, (_, command) in kinds.items():
+            for found, (file, _) in kinds.items():
+                if found != wanted:
+                    refused = told(*command, file, code=1)["error"]
+                    assert refused["message"] == f"`{file}` is a {found}, not a {wanted}. Specify a saved {wanted}."
+                    assert refused["code"] == "definition-other-kind" and "`whyqd schema derive`" in refused["advice"]
+
 
 class TestSourceValues:
     def test_the_commonest_first_up_to_the_limit(self):
