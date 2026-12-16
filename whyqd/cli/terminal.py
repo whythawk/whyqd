@@ -197,12 +197,16 @@ class Terminal:
             return result.model_dump(mode="json", by_alias=True, exclude_none=True)
         return [self.plain(item) for item in result] if isinstance(result, list) else result
 
-    def table(self, head: list[str], rows: list[list[Any]]) -> str:
-        """Rows under a heading, each column as wide as its widest cell, a cell cut to a report's width and its line
-        breaks shown as `\\n`."""
+    def line(self, value: Any) -> str:
+        """A value on one line, its line breaks shown as `\\n`."""
+        return str("" if value is None else value).replace("\r", "\\r").replace("\n", "\\n")
+
+    def table(self, head: list[str], rows: list[list[Any]], *, whole: bool = False) -> str:
+        """Rows under a heading, each on one line and each column as wide as its widest cell, a cell cut to a report's
+        width unless `whole`."""
         width = settings.REPORT_CELL_WIDTH
-        cells = [[str("" if c is None else c).replace("\r", "\\r").replace("\n", "\\n") for c in row] for row in rows]
-        cells = [head, *([c if len(c) <= width else f"{c[: width - 1]}…" for c in row] for row in cells)]
+        cells = [[self.line(c) for c in row] for row in rows]
+        cells = [head, *([c if whole or len(c) <= width else f"{c[: width - 1]}…" for c in row] for row in cells)]
         widths = [max(len(row[i]) for row in cells) for i in range(len(head))]
         return "\n".join("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip() for row in cells)
 

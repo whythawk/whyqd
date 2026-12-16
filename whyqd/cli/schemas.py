@@ -17,7 +17,7 @@ from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
 from whyqd.dtypes import FieldFamilies, FieldType, SerialDate, TermValue
-from whyqd.models import ConstraintsModel, FieldModel, NumberFormatModel, PolicyModel, RulesModel
+from whyqd.models import ConstraintsModel, FieldModel, FindingModel, NumberFormatModel, PolicyModel, RulesModel
 from whyqd.parsers.termlist import TermListParser
 
 
@@ -131,33 +131,59 @@ def schema_set(
 @schema.command("show")
 @click.argument("file", type=SAVED)
 @NAMED
+@click.option(
+    "--all",
+    "every",
+    is_flag=True,
+    help="Show each name and policy whole, and, with `--categories`, each category on a line of its own.",
+)
 @AS_JSON
 @referencing
-def schema_show(file: Path, named: bool, references: References, as_json: bool) -> None:
+def schema_show(file: Path, named: bool, every: bool, references: References, as_json: bool) -> None:
     """List the fields of FILE, a saved schema: the type of each, whether it is required, its categories, and its
     policy.
+
+    A long name or list of categories is cut, unless you add `--all`. To find a category among many, use `schema field
+    FILE NAME --matching TEXT`.
     """
 
     def render(fields: list[Shown]) -> str:
-        rows = [
-            [
-                shown.field.name,
-                shown.field.dtype,
-                "yes" if shown.field.constraints and shown.field.constraints.required else "",
-                ", ".join(str(c.name) for c in shown.field.constraints.category)
-                if named and shown.categories
-                else shown.categories or "",
-                policy_text(shown.field),
-            ]
-            for shown in fields
-        ]
-        return terminal.table(["Field", "Type", "Required", "Categories", "Policy"], rows)
+        head, rows, listed = ["Field", "Type", "Required", "Categories", "Policy"], [], []
+        for shown in fields:
+            names = [str(c.name) for c in shown.field.constraints.category] if named and shown.categories else []
+            listed.append([f"    {terminal.line(name)}" for name in names] if every else [])
+            rows.append(
+                [
+                    shown.field.name,
+                    shown.field.dtype,
+                    "yes" if shown.field.constraints and shown.field.constraints.required else "",
+                    ", ".join(names) if names and not every else shown.categories or "",
+                    policy_text(shown.field),
+                ]
+            )
+        top, *lines = terminal.table(head, rows, whole=every).split("\n")
+        text = "\n".join([top, *(line for row, below in zip(lines, listed, strict=True) for line in (row, *below))])
+        return text if every else text + cut(rows)
 
     def call() -> list[Shown]:
         definition = SchemaDefinition(source=file, **references.lists())
         return [shown_field(field, named=named) for field in definition.fields.get_all()]
 
     terminal.run(call, as_json=as_json, render=render)
+
+
+def cut(rows: list[list[Any]]) -> str:
+    """A line saying how many names, lists of categories, and policies a schema's table cuts, or nothing."""
+    width, found = settings.REPORT_CELL_WIDTH, []
+    for place, one, many in (
+        (0, "name", "names"),
+        (3, "list of categories", "lists of categories"),
+        (4, "policy", "policies"),
+    ):
+        if count := sum(len(terminal.line(row[place])) > width for row in rows):
+            found.append(f"{count} {one if count == 1 else many}")
+    listed = FindingModel.listed(found, limit=None)
+    return f"\nCut at {width} characters: {listed}. Add `--all` to show them whole." if found else ""
 
 
 def policy_text(field: FieldModel) -> str:
