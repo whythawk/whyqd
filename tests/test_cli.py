@@ -3,6 +3,7 @@
 prints no cell of the data unless its help says so."""
 
 import json
+import re
 import shlex
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from whyqd.cli.description import OUTPUTS
 from whyqd.cli.options import kebab
 from whyqd.cli.schemas import RULED
 from whyqd.cli.sources import DIALECT
-from whyqd.cli.terminal import summary
+from whyqd.cli.terminal import NOTHING, summary
 from whyqd.config.settings import settings
 from whyqd.models import DialectModel, RulesModel
 
@@ -93,7 +94,7 @@ class TestHelp:
 
     def test_every_setting_of_the_dialect_and_rule_has_an_option_or_another_way(self):
         assert set(DialectModel.model_fields) - set(DIALECT) == {"sheet", "encodingMethod"}
-        assert set(RulesModel.model_fields) - set(RULED) == {"monthNames", "dayPeriods", "cellFormats"}
+        assert set(RulesModel.model_fields) - set(RULED) == {"monthNames", "dayPeriods"}
         derive = {opt for p in whyqd.commands["source"].commands["derive"].params for opt in p.opts}
         assert {f"--{kebab(name)}" for name in DIALECT} | {"--sheet"} <= derive
 
@@ -635,6 +636,35 @@ class TestTransform:
         assert pl.read_parquet("a.parquet")["kinds"].to_list() == [["one", None], [None, "two"], [None, None]]
         plain = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet", "--replace").stdout
         assert "Rows filled" in plain and "secret" not in plain
+
+    @pytest.mark.parametrize(
+        "dtype, cells, options",
+        [
+            ("date", ["31.12.2024", "04.01.1997"], "--type date --format dd.MM.yyyy"),
+            (
+                "number",
+                ["€1.234,50", "€1.234.567,5"],
+                '--type number --decimal-char , --group-char . --currency-mark "€"',
+            ),
+            ("number", ["1e3", "5%"], "--type number --percent % --exponent --decimal-char ."),
+        ],
+        ids=["date", "marks", "rules"],
+    )
+    def test_a_proposed_policy_is_typed_as_it_is_printed(self, folder, dtype, cells, options):
+        name = 'The "$US" price'
+        rows = "\n".join([name.replace('"', '""').join('""'), *(f'"{cell}"' for cell in cells)])
+        written(rows + "\n")
+        written(json.dumps({"name": "d", "fields": [{"name": "a", "type": dtype}]}), "d.json")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run("crosswalk", "add", "a.crosswalk", f"RENAME > 'a' < ['{name}']")
+        ask = ["transform", "diagnose", "a.crosswalk", "source.data", "--propose"]
+        (typed,) = re.findall(r"Proposed: `whyqd (.*?)`\. ", run(*ask).stdout)
+        assert set(shlex.split(options)) == set(shlex.split(typed)[4:])
+        run(*shlex.split(typed.replace("SCHEMA", "source.schema")))
+        run("crosswalk", "set", "a.crosswalk", "--source", "source.schema")
+        assert run(*ask).stdout.strip() == NOTHING
 
     def test_blank_text_fills_no_row(self, folder):
         written("Code,Space\na, \nb,x\n")

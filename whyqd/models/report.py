@@ -87,6 +87,10 @@ class ProposalModel(BaseModel):
             "The value proposed: a setting's value, a term for an action, or the policy by which the field was coerced."
         ),
     )
+    type: Optional[str] = Field(
+        None,
+        description="The field type a policy is proposed for, which the field needs before it can have the policy.",
+    )
     evidence: str = Field(..., description="What in the file supports it.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
