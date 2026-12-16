@@ -34,6 +34,8 @@ Write the pattern as the dates are written, with these letters:
 
 If the column also contains dates written in a second way, add `--alternate-format` with that pattern.
 
+If the wrangler tells you that Excel swapped the day and month of a column's dates, add `--cell-format yyyy-dd-MM`. It corrects the dates that the workbook stores, and leaves those it has as text, which are right. `--alternate-format` does not correct them, as it is for text. `whyqd guide errors` describes how whyqd warns of swapped dates that the wrangler has not mentioned.
+
 ## Numbers
 
 ```
