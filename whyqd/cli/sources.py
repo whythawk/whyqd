@@ -11,9 +11,9 @@ from typing import Any, get_args
 import click
 from pydantic import BaseModel, Field
 
-from whyqd.cli.options import AS_JSON, LIMIT, LIST_HELP, MATCHING, OUTPUT, REPLACE, SAVED, holds, kebab
+from whyqd.cli.options import AS_JSON, LIMIT, LIST_HELP, MATCHING, OUTPUT, REPLACE, SAVED, holds, kebab, quoted
+from whyqd.cli.schemas import policy_proposed
 from whyqd.cli.terminal import NOTHING, Group, terminal
-from whyqd.config.patterns import PythonPatterns
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.dtypes import MimeType
 from whyqd.models import DataSourceModel, DialectModel, DataStructureModel, ReportModel, ShownModel
@@ -64,7 +64,7 @@ def typed(name: str, value: Any) -> str:
     if isinstance(value, bool):
         return option if value else f"--no-{kebab(name)}"
     text = ",".join(map(str, value)) if isinstance(value, list) else str(value)
-    return f"{option} {text}" if PythonPatterns.PLAIN_WORD.fullmatch(text) else f'{option} "{text}"'
+    return f"{option} {quoted(text)}"
 
 
 def whole_numbers(context: click.Context, option: click.Parameter, value: str | None) -> list | None:
@@ -315,7 +315,14 @@ def column_terms(data: Path, column: str) -> tuple[dict[str, int], int]:
 
 @source.command("diagnose")
 @click.argument("file", type=SAVED)
-@click.option("--propose", is_flag=True, help="Also propose settings that would correct an error. None is applied.")
+@click.option(
+    "--propose",
+    is_flag=True,
+    help=(
+        "Also propose settings that would correct an error, and the command that would correct a column of swapped "
+        "dates, where SCHEMA is the source schema. None is applied."
+    ),
+)
 @click.option("--preview", is_flag=True, help="Also show the file's first and last rows. Prints cells of the data.")
 @dialect_options
 @AS_JSON
@@ -324,8 +331,9 @@ def source_diagnose(
 ) -> None:
     """Report every error and warning found in opening FILE, and save nothing.
 
-    An error means that the file cannot be read as it is written, or that something was lost in reading it. A fact
-    describes something the file contains, for a crosswalk to act on. Prints cells of the data where a report needs
+    An error means that the file cannot be read as it is written, or that something was lost in reading it. A warning
+    describes values that may be wrong in the file itself, to check with its publisher. A fact describes something the
+    file contains, for a crosswalk to act on. Prints cells of the data where a report needs
     them: the first number or date in a column that a spreadsheet shows differently from how it is stored, and, with
     `--propose`, the evidence for a setting.
     """
@@ -355,7 +363,7 @@ def report_text(report: ReportModel) -> str:
     lines += [f"  {s.name} {s.value} ({s.source})" for s in report.settings if s.source != "default"]
     lines += terminal.findings(report.findings) or [NOTHING]
     lines += [
-        terminal.proposed(p) if p.field else f"Proposed: `{typed(p.setting, p.value)}`. {p.evidence}"
+        policy_proposed(p) if p.field else f"Proposed: `{typed(p.setting, p.value)}`. {p.evidence}"
         for p in report.proposals
     ]
     return "\n".join([*lines, *([report.preview] if report.preview else [])])

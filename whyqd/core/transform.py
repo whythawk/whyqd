@@ -281,12 +281,20 @@ class TransformDefinition(BaseDefinition):
         if propose:
             proposer, swapped = ProposalParser(), SwappedDateParser()
             table, types, _, _ = self.reader.typed_table(source=self.model.dataSource)
+            typed = self.typed()
             corrected = {found.field for found in report.findings if found.code == swapped.CODE}
             for name in sorted(corrected):
-                policy = self.crosswalk.schema_source.fields.get(name=name).policy
-                if found := swapped.propose(field=name, cells=table[name], types=types[name], policy=policy):
+                field = self.crosswalk.schema_source.fields.get(name=name)
+                found = swapped.propose(
+                    field=name,
+                    cells=table[name],
+                    types=types[name],
+                    dtype=field.dtype if field.policy else typed.get(name),
+                    policy=field.policy,
+                )
+                if found is not None:
                     report.proposals.append(found)
-            for name, dtype in self.typed().items():
+            for name, dtype in typed.items():
                 # Any other policy for a column of swapped dates would confirm them as they are
                 if name not in table.columns or name in corrected:
                     continue

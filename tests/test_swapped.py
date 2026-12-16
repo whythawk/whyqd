@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """A column whose stored dates Excel swapped is warned of, and the policy that corrects it proposed, never applied."""
 
-import json
+import re
+import shlex
 from datetime import datetime, time
 from pathlib import Path
 
 import openpyxl
+import polars as pl
 import pytest
 from click.testing import CliRunner
 
@@ -88,9 +90,26 @@ class TestFile:
         assert (proposal.setting, proposal.field) == ("policy", "start")
         assert proposal.model_dump(mode="json")["value"] == CORRECTED
 
-    def test_a_command_prints_the_policy_as_a_definition_saves_it(self, workbook):
-        told = CliRunner().invoke(whyqd, ["source", "diagnose", str(workbook), "--skip-rows", "1", "--propose"]).stdout
-        assert f"Proposed for `start`: {json.dumps(CORRECTED)}." in told and "[whyqd:dates-swapped]" in told
+    def test_a_proposal_is_typed_as_it_is_printed(self, workbook, monkeypatch):
+        """The command proposed for a file, before it has a schema, corrects the dates of its transform."""
+        monkeypatch.chdir(workbook.parent)
+
+        def run(line: str) -> str:
+            result = CliRunner().invoke(whyqd, shlex.split(line))
+            assert result.exit_code == 0, result.output
+            return result.stdout
+
+        told = run("source diagnose dates.xlsx --skip-rows 1 --propose")
+        (typed,) = re.findall(r"Proposed: `whyqd (schema field SCHEMA .*?)`\. ", told)
+        assert typed == 'schema field SCHEMA start --type date --format "dd/MM/yyyy" --cell-format yyyy-dd-MM'
+        run("source derive dates.xlsx --skip-rows 1")
+        run("schema derive dates.data")
+        run(typed.replace("SCHEMA", "dates.schema"))
+        Path("d.json").write_text('{"name": "d", "fields": [{"name": "when", "type": "date"}]}', encoding="utf-8")
+        run("crosswalk new --source dates.schema --destination d.json --output d.crosswalk")
+        run("""crosswalk add d.crosswalk "RENAME > 'when' < ['start']" """)
+        assert CODE not in run("transform run d.crosswalk dates.data --output d.parquet")
+        assert [str(value)[:10] for value in pl.read_parquet("d.parquet")["when"]] == PUBLISHED
 
     def test_a_schema_declaring_the_policy_settles_it(self, workbook):
         fields = [{"name": name, "type": "string"} for name in COLUMNS]
@@ -118,6 +137,19 @@ class TestTransform:
         run.process()
         assert swapped(run.report) == []
         assert [str(value)[:10] for value in run.data["when"]] == PUBLISHED
+
+    @pytest.mark.parametrize(
+        "script, dtype, proposed",
+        [
+            ("RENAME > 'when' < ['start']", "date", "date"),
+            ("RENAME > 'when' < ['start']", "datetime", "datetime"),
+            ("COLLATE > 'when' < ['start']", "list", "date"),
+        ],
+        ids=lambda v: v if " " not in v else "",
+    )
+    def test_the_proposal_names_the_type_it_is_for(self, workbook, script, dtype, proposed):
+        (proposal,) = transform(workbook, script, dtype=dtype).diagnose(propose=True).proposals
+        assert proposal.type == proposed and f"As type `{proposed}`" in proposal.evidence
 
     def test_a_column_used_as_text_is_warned_of(self, workbook):
         run = transform(workbook, "COLLATE > 'when' < ['start']", dtype="list")

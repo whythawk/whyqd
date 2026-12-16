@@ -195,6 +195,8 @@ class PythonPatterns:
     SCRIPT_OPTION: ClassVar[re.Pattern] = re.compile(r"\s+--(rows|index|columns)\s+([A-Za-z0-9:,]+)\s*$")
     # An option's value every shell passes on as it is, without quotes
     PLAIN_WORD: ClassVar[re.Pattern] = re.compile(r"[A-Za-z0-9.,_-]+")
+    # What a shell replaces, or ends a quotation at, inside double quotes: `"$US"` is a variable
+    SHELL_REPLACED: ClassVar[re.Pattern] = re.compile(r"[$`\"!]|\\\Z")
     # A line of text with its end, `\r\n`, `\n`, or `\r`, as `io.StringIO(newline="")` splits it; the last may have none
     LINE: ClassVar[re.Pattern] = re.compile(r"[^\r\n]*(?:\r\n|\n|\r)|[^\r\n]+\Z")
     # A part of the row key, its name given by `RowKeyParser.ROW`: `__row__`, `__row__1`

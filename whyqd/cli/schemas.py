@@ -11,13 +11,21 @@ from typing import Any
 import click
 from pydantic import BaseModel, Field
 
-from whyqd.cli.options import AS_JSON, LIST_HELP, OUTPUT, REPLACE, SAVED, References, referencing, holds, kebab
+from whyqd.cli.options import AS_JSON, LIST_HELP, OUTPUT, REPLACE, SAVED, References, referencing, holds, kebab, quoted
 from whyqd.cli.terminal import Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
-from whyqd.dtypes import FieldFamilies, FieldType, SerialDate, TermValue
-from whyqd.models import ConstraintsModel, FieldModel, FindingModel, NumberFormatModel, PolicyModel, RulesModel
+from whyqd.dtypes import CellType, FieldFamilies, FieldType, SerialDate, TermValue
+from whyqd.models import (
+    ConstraintsModel,
+    FieldModel,
+    FindingModel,
+    NumberFormatModel,
+    PolicyModel,
+    ProposalModel,
+    RulesModel,
+)
 from whyqd.parsers.termlist import TermListParser
 
 
@@ -205,9 +213,10 @@ RULES = {
     "currency": "currency-mark",
     "marks": "mark",
     "alternateFormats": "alternate-format",
+    "cellFormats": "cell-format",
 }
-# The rules an option gives; those holding lists of names, or a pattern for each kind of cell, are given by `--policy`
-RULED = [name for name in RulesModel.model_fields if name not in ("monthNames", "dayPeriods", "cellFormats")]
+# The rules an option gives; those holding lists of names are given by `--policy`
+RULED = [name for name in RulesModel.model_fields if name not in ("monthNames", "dayPeriods")]
 NUMBERED = {"decimalChar": "decimal-char", "groupChar": "group-char", "pattern": "number-pattern"}
 # What a policy option's value is passed under, before its part's name, so no part meets an option of the field's own
 RULE, NUMBER = "rule_", "number_"
@@ -226,12 +235,42 @@ def policy_options(command: Callable) -> Callable:
             kind["type"] = int
         elif name == "serial":
             kind["type"] = click.Choice([s.value for s in SerialDate])
+        elif name == "cellFormats":
+            kind = {
+                "metavar": "PATTERN",
+                "callback": lambda context, option, value: value and {CellType.DATE.value: value},
+                "help": (
+                    "The pattern by which a workbook's stored dates are coerced, if it differs from the text's: "
+                    "`yyyy-dd-MM` for a column in which Excel exchanged the day and month of each date it stored."
+                ),
+            }
         command = click.option(option, f"{RULE}{name}", **kind)(command)
     for name, option in reversed(NUMBERED.items()):
         command = click.option(f"--{option}", f"{NUMBER}{name}", help=NumberFormatModel.model_fields[name].description)(
             command
         )
     return command
+
+
+def policy_proposed(proposal: ProposalModel) -> str:
+    """A line with the command that specifies the policy proposed for a field, and its evidence. A part that only
+    `--policy` gives is one the field has already, which the command preserves."""
+    policy = proposal.model_dump(mode="json")["value"]
+    written, rules = policy.get("format"), policy.get("rules") or {}
+    options = [("type", proposal.type), ("base", policy.get("base"))]
+    options += [(NUMBERED[k], v) for k, v in written.items()] if isinstance(written, dict) else [("format", written)]
+    for name in RULED:
+        value = rules.get(name)
+        if name == "cellFormats" and value:
+            value = value[CellType.DATE.value]
+        options += [(RULES.get(name, kebab(name)), one) for one in (value if isinstance(value, list) else [value])]
+    parts = [
+        f"--{'' if value else 'no-'}{option}" if isinstance(value, bool) else f"--{option} {quoted(str(value))}"
+        for option, value in options
+        if value is not None
+    ]
+    command = " ".join(["whyqd schema field SCHEMA", quoted(proposal.field), *parts])
+    return f"Proposed: `{command}`. {proposal.evidence}"
 
 
 @schema.command("field")
