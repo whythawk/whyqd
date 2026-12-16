@@ -354,7 +354,10 @@ def report_text(report: ReportModel) -> str:
     lines = [f"{report.sheet or Path(report.path).name}: {size}"]
     lines += [f"  {s.name} {s.value} ({s.source})" for s in report.settings if s.source != "default"]
     lines += terminal.findings(report.findings) or [NOTHING]
-    lines += [f"Proposed: `{typed(p.setting, p.value)}`. {p.evidence}" for p in report.proposals]
+    lines += [
+        terminal.proposed(p) if p.field else f"Proposed: `{typed(p.setting, p.value)}`. {p.evidence}"
+        for p in report.proposals
+    ]
     return "\n".join([*lines, *([report.preview] if report.preview else [])])
 
 

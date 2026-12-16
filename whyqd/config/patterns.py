@@ -62,6 +62,12 @@ class PolarsPatterns:
     DATE_PARTS: ClassVar[str] = (
         r"^(?P<first>[0-9]+)(?P<separator>[/.-])(?P<second>[0-9]+)(?P<again>[/.-])(?P<last>[0-9]+)$"
     )
+    # The day of a stored date's rendering; and a date as text of two numbers and a year, a time after it or none
+    STORED_DAY: ClassVar[str] = r"^[0-9]{4}-[0-9]{2}-([0-9]{2})"
+    DATE_AND_TIME: ClassVar[str] = (
+        r"^\s*(?P<first>[0-9]{1,2})(?P<separator>[/.-])(?P<second>[0-9]{1,2})(?P<again>[/.-])(?P<year>[0-9]{4}|[0-9]{2})"
+        r"(?:\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?\s*$"
+    )
     # A character between two digits, the decimal or group mark a proposal may declare; and two digits grouped before
     # the last three, Indian grouping's shape
     MARK_BETWEEN: ClassVar[str] = r"[0-9][^0-9][0-9]"

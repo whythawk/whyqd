@@ -200,6 +200,7 @@ class ConformanceFinding(str, Enum):
     SEVERAL_CURRENCIES = "several-currencies"
     UNREAD_INVALID = "unread-invalid"
     TERM_DEPRECATED = "term-deprecated"
+    DATES_SWAPPED = "dates-swapped"
 
     DESCRIPTIONS = nonmember(
         {
@@ -219,6 +220,11 @@ class ConformanceFinding(str, Enum):
             TERM_DEPRECATED: (
                 "An action assigns a term its field's term list has retired, which the version referenced still "
                 "contains."
+            ),
+            DATES_SWAPPED: (
+                "Each of a column's text dates has a day above 12, and none of its stored dates has. Excel divides a "
+                "column so when it opens day-first dates as month-first, exchanging the day and month of each date it "
+                "stores."
             ),
         }
     )

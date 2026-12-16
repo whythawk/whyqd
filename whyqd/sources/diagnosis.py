@@ -9,6 +9,7 @@ from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.dtypes import CellType, EncodingMethod, FindingKind, MimeType, Place, SettingSource
 from whyqd.models import DialectModel, FindingModel, ProposalModel, ReportModel, SettingModel
+from whyqd.reading.swapped import SwappedDateParser
 from whyqd.sources.number_format import NumberFormatParser
 from whyqd.sources.profile import ProfileParser
 from whyqd.sources.reader import Reader
@@ -18,10 +19,10 @@ from whyqd.sources.table import TableParser
 class DiagnosisParser:
     """How a file was read, and what was found there, for the wrangler to review before going on.
 
-    It interprets nothing. An error is a file that could not be read as written, or was read with a loss; a fact is
-    something the file holds, with no claim of what it means, which the crosswalk may act on. Each finding's `code` is
-    the one an error or warning for the same thing carries, and every number counts as the wrangler would look for it.
-    The file's read and its dialect are left as they were.
+    It changes nothing. An error is a file that could not be opened as written, or that lost something in opening; a
+    warning is something to check with the publisher, such as dates that look swapped; a fact is something the file
+    contains, with no claim of what it means, which the crosswalk may act on. Each finding's `code` is the one an error
+    or warning for the same thing has, and every number counts as the wrangler would look for it.
     """
 
     # The dialect's settings the table reads, whatever the file's format
@@ -39,6 +40,7 @@ class DiagnosisParser:
         self.tables = TableParser()
         self.patterns = PythonPatterns()
         self.number_formats = NumberFormatParser()
+        self.swapped = SwappedDateParser()
 
     def report(
         self,
@@ -78,8 +80,16 @@ class DiagnosisParser:
         for w in caught:
             if not self.patterns.MESSAGE.match(str(w.message)):
                 warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+        corrections = []
         try:
-            self.tables.table(grid=grid, lines=lines, dialect=read, source=source.name, place=reader.PLACE)
+            table, (kinds,), places = self.tables.table(
+                grid=grid, lines=lines, dialect=read, source=source.name, place=reader.PLACE, beside=[types]
+            )
+            for found, proposal in self.swapped_dates(
+                table=table, types=kinds, places=places, place=reader.PLACE, lettered=not read.rowsPerRecord
+            ):
+                findings.append(found)
+                corrections += [proposal] if proposal else []
         except ValueError as e:
             findings.append(self.finding(error=e))
         widths = self.widths(grid=grid)
@@ -107,7 +117,7 @@ class DiagnosisParser:
             preview=self.preview(grid=grid, lines=lines, place=reader.PLACE),
         )
         if propose:
-            return self.propose(
+            report = self.propose(
                 report=report,
                 source=source,
                 mime=mime,
@@ -117,7 +127,39 @@ class DiagnosisParser:
                 grid=grid,
                 types=types,
             )
+            report.proposals += corrections
         return report
+
+    def swapped_dates(
+        self, *, table: pl.DataFrame, types: pl.DataFrame, places: pl.DataFrame, place: Place, lettered: bool
+    ) -> list[tuple[FindingModel, ProposalModel | None]]:
+        """A warning for each column whose stored dates look swapped, with the policy that corrects it.
+
+        Parameters:
+          table: The file's table.
+          types: Each cell's stored type, in the table's shape.
+          places: Where each row of the table is in the file.
+          place: What those count.
+          lettered: Whether each column of the table is the file's own, and so has its letter.
+        """
+        found = []
+        for index, name in enumerate(types.columns):
+            swapped = self.swapped.find(cells=table[name], types=types[name])
+            if swapped is None:
+                continue
+            row = places[self.tables.address.FIRST][swapped.first]
+            where = f"Column {self.tables.address.letters(column=index)}, `{name}`" if lettered else f"Column `{name}`"
+            warning = FindingModel(
+                code=self.swapped.CODE,
+                kind=FindingKind.WARNING,
+                message=f"{where}: {self.swapped.says(swapped)}, first at {place} {row}: {self.swapped.ADVICE}.",
+                rows=[row],
+                columns=[index] if lettered else [],
+                field=name,
+                count=swapped.stored,
+            )
+            found.append((warning, self.swapped.propose(field=name, cells=table[name], types=types[name])))
+        return found
 
     def propose(
         self,
