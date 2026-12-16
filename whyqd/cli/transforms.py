@@ -25,7 +25,8 @@ class Filled(BaseModel):
     field: str = Field(..., description="The destination schema's field.")
     type: str = Field(..., description="Its type.")
     filled: int = Field(
-        ..., description="How many rows have a value, which empty text is not. For a list, at least one item."
+        ...,
+        description="How many rows have a value, which empty text or only spaces is not. For a list, at least one item.",
     )
 
 
@@ -105,6 +106,8 @@ def filled(definition: TransformDefinition) -> list[Filled]:
     # The run has loaded it, and a command that only reads definitions does without
     import polars as pl
 
+    from whyqd.reading.reading import ReadingParser
+
     types = {field.name: field.dtype for field in definition.model.crosswalk.schemaDestination.fields}
     found = []
     for column in definition.data:
@@ -112,7 +115,7 @@ def filled(definition: TransformDefinition) -> list[Filled]:
         if column.dtype.base_type() == pl.List:
             held = held.filter(held.list.drop_nulls().list.len() > 0)
         elif column.dtype == pl.String:
-            held = held.filter(held != "")
+            held = held.filter(~ReadingParser().is_blank(held))
         found.append(Filled(field=column.name, type=types[column.name], filled=len(held)))
     return found
 

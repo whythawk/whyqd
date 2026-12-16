@@ -32,8 +32,8 @@ Everything you need is elsewhere:
 | To know | Run |
 |---|---|
 | The sheets, the header's row, the rows, and the columns' letters | `whyqd source derive FILE` |
-| The columns' names, in the file's order, so the third is column C | `whyqd schema show SOURCE.schema` |
-| The destination's fields, their types, and their categories, which are not data | `whyqd schema show DESTINATION --categories` |
+| The columns' names, in the file's order, so the third is column C | `whyqd schema show SOURCE.schema --all` |
+| The destination's fields, their types, and their categories, which are not data | `whyqd schema show DESTINATION --categories --all` |
 
 If the wrangler asks you to look at the data, see [Looking at the data when asked](#looking-at-the-data-when-asked).
 
@@ -59,9 +59,11 @@ The examples follow one request:
 
    ```
    whyqd schema derive trees.data
-   whyqd schema show trees.schema
-   whyqd schema show inventory.json --categories
+   whyqd schema show trees.schema --all
+   whyqd schema show inventory.json --categories --all
    ```
+
+   Without `--all`, long names and lists are cut. If a destination field has hundreds of categories, as one from a term list may, leave out `--categories`, and find the ones you need by `whyqd schema field DESTINATION FIELD --matching TEXT`.
 
 3. **Specify what the wrangler told you about how the source data are written**, in the source schema:
 
@@ -131,7 +133,7 @@ The examples follow one request:
 Once there is an output, validate it in two ways:
 
 1. **Run `transform validate`.** It runs the crosswalk again, and confirms that the source data and the output are those recorded.
-2. **Compare the number of rows filled in each field with the wrangler's request.** `transform validate` cannot tell whether the crosswalk is the one they asked for. A field with no rows filled, or far fewer than expected, usually means that an action names the wrong column or category.
+2. **Compare the number of rows filled in each field with the wrangler's request.** `transform validate` cannot tell whether the crosswalk is the one they asked for. A field with no rows filled, or far fewer than expected, usually means that an action names the wrong column or category. A row of a list field is filled if at least one of its items is, so a row where every item is empty is not counted.
 
 Neither requires you to read the output.
 

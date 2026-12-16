@@ -303,6 +303,24 @@ class TestSchema:
         assert again["code"] == "output-exists"
         run("schema", "field", basildon, "LiabStart", "--output", "d.schema", code=2)
 
+    def test_what_a_schema_cuts_is_counted_and_shown_whole_by_all(self, folder):
+        long, terms = "Population below the poverty line, " * 2 + "2004", [f"term, {i}" for i in range(12)]
+        fields = [
+            {"name": long, "type": "string"},
+            {"name": "kind", "type": "string", "constraints": {"enum": [{"name": term} for term in terms]}},
+        ]
+        written(json.dumps({"name": "d", "fields": fields}), "d.json")
+        cut = run("schema", "show", "d.json", "--categories").stdout
+        assert long not in cut and terms[-1] not in cut
+        assert cut.endswith("Cut at 40 characters: 1 name and 1 list of categories. Add `--all` to show them whole.\n")
+        whole = run("schema", "show", "d.json", "--categories", "--all").stdout
+        assert whole.splitlines()[1].startswith(long) and "Cut at" not in whole
+        assert whole.splitlines()[3:] == [f"    {term}" for term in terms]
+        # Derived from a source, categories are its cells, so only `--categories` lists them
+        assert "term" not in run("schema", "show", "d.json", "--all").stdout
+        written(json.dumps({"name": "e", "fields": [{"name": "short", "type": "string"}]}), "e.json")
+        assert "--all" not in run("schema", "show", "e.json", "--categories").stdout
+
     def test_a_lists_items_have_a_type(self, folder):
         written("Name,One,Two\na,1,2.5\nb,,3\n")
         fields = [{"name": "amounts", "type": "number"}]
@@ -595,18 +613,19 @@ class TestTransform:
         plain = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet", "--replace").stdout
         assert "Rows filled" in plain and "secret" not in plain
 
-    def test_empty_text_fills_no_row(self, folder):
-        written("Code\na\nb\n")
-        fields = [{"name": "code", "type": "string"}, {"name": "note", "type": "string"}]
+    def test_blank_text_fills_no_row(self, folder):
+        written("Code,Space\na, \nb,x\n")
+        fields = [{"name": name, "type": "string"} for name in ("code", "space", "note")]
         written(json.dumps({"name": "d", "fields": fields}), "d.json")
         run("source", "derive", "source.csv")
         run("schema", "derive", "source.data")
         run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
         run("crosswalk", "add", "a.crosswalk", "RENAME > 'code' < ['Code']")
+        run("crosswalk", "add", "a.crosswalk", "RENAME > 'space' < ['Space']")
         run("crosswalk", "add", "a.crosswalk", "NEW > 'note' < ['']")
         ran = told("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
-        assert pl.read_parquet("a.parquet")["note"].to_list() == ["", ""]
-        assert [(f["field"], f["filled"]) for f in ran["fields"]] == [("code", 2), ("note", 0)]
+        assert pl.read_parquet("a.parquet").select("space", "note").rows() == [(" ", ""), ("x", "")]
+        assert [(f["field"], f["filled"]) for f in ran["fields"]] == [("code", 2), ("space", 1), ("note", 0)]
 
     def test_findings_alike_in_many_fields_are_told_once(self):
         run("source", "derive", WORLD_BANK, "--sheet", "Data", "--skip-rows", 3, "--output", "urban.data")

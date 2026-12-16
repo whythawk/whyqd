@@ -1,6 +1,6 @@
 # Writing actions
 
-Most actions have a similar structure: `ACTION > destination_field < source_field`. The three that remove rows, `DELETE_ROWS`, `DEBLANK`, and `DEDUPE`, have no destination or source field. Write names in single quotes, exactly as `schema show` prints them, and a list of names in square brackets. `whyqd crosswalk actions NAME` describes an action, with its script template and examples.
+Most actions have a similar structure: `ACTION > destination_field < source_field`. The three that remove rows, `DELETE_ROWS`, `DEBLANK`, and `DEDUPE`, have no destination or source field. Write names in single quotes, exactly as `schema show --all` prints them, and a list of names in square brackets. `whyqd crosswalk actions NAME` describes an action, with its script template and examples.
 
 ## Which action
 
@@ -58,7 +58,7 @@ whyqd transform run girths.crosswalk girths.data --output girths.parquet
 
 - **Derive a source field's categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk exists already.
 - **Write source terms exactly as the wrangler wrote them**, including capitals. A term that is not in the column is an error, which lists the nearest that are.
-- **Write a destination term as `schema show --categories` lists it**, in quotes. For a boolean field, write `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
+- **Write a destination term as `schema show --categories --all` lists it**, in quotes. For a boolean field, write `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
 - **A source term that no action assigns leaves the destination field empty**, as does an empty cell.
 
 ## Lists
