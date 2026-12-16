@@ -14,32 +14,38 @@ class SettingModel(BaseModel):
     """One reading setting, as a read used it."""
 
     name: str = Field(..., description="The setting's name in the dialect.")
-    value: SettingValue = Field(None, description="The value the read used.")
+    value: SettingValue = Field(None, description="The value used to open the file.")
     source: SettingSource = Field(..., description="Where the value came from.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
 
 class FindingModel(BaseModel):
     """Something found in a file, shaped as a compiler's diagnostic is: a stable code with a page of its own, what was
-    found, where, and, for a fault, what addresses it. A code is shared with the refusal or warning for the same thing.
+    found, where, and, for an error, what addresses it. A code is shared with the error or warning raised for the same
+    thing.
     """
 
     code: str = Field(..., description="Short, stable, and kebab-case, naming the finding's documentation page.")
-    kind: FindingKind = Field(..., description="A fault in the file, or a plain fact about it.")
+    kind: FindingKind = Field(..., description="An error or a warning, or a plain fact about the file.")
     message: str = Field(..., description="What was found and where, without its code.")
     rows: list[int] = Field(
         [],
-        description="The rows concerned: a text file's lines or a sheet's rows, from 1; or for a transform, the row "
-        "keys, from 0, that `DELETE_ROWS` names.",
+        description=(
+            "The rows concerned: a text file's lines or a sheet's rows, from 1; or for a transform, the row "
+            "indexes, from 0, that `DELETE_ROWS` uses."
+        ),
+    )
+    fileRows: list[int] = Field(
+        [], description="For a transform, the row numbers in the file of `rows`, from 1, as the message reports them."
     )
     columns: list[int] = Field([], description="The columns concerned, by position in the grid, from 0.")
-    cells: list[str] = Field([], description="The cells or ranges concerned, as a workbook names them: `B2:C3`.")
-    setting: Optional[str] = Field(None, description="For a fault, the setting or policy slot that addresses it.")
+    cells: list[str] = Field([], description="The cells or ranges concerned, as a workbook refers to them: `B2:C3`.")
+    setting: Optional[str] = Field(None, description="For an error, the setting or policy that addresses it.")
     field: Optional[str] = Field(None, description="The schema field concerned, for a typing or constraint finding.")
-    shape: Optional[str] = Field(None, description="The form the cells share, such as `#-9999.99`.")
-    count: Optional[int] = Field(None, ge=0, description="How many cells have this shape; `rows` holds the first.")
-    step: Optional[int] = Field(
-        None, ge=0, description="The crosswalk step concerned, by its place among the crosswalk's steps, from 0."
+    shape: Optional[str] = Field(None, description="The shape the cells share, such as `#-9999.99`.")
+    count: Optional[int] = Field(None, ge=0, description="How many cells have this shape; `rows` contains the first.")
+    action: Optional[int] = Field(
+        None, ge=0, description="The crosswalk action concerned, by its place among the crosswalk's actions, from 0."
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
@@ -64,18 +70,22 @@ class ProposalModel(BaseModel):
 
     setting: str = Field(
         ...,
-        description="The setting's name in the dialect, `policy` for a field's whole policy, `drop` for a crosswalk "
-        "step to leave out, or `term` for the term a step should name.",
+        description=(
+            "The setting's name in the dialect, `policy` for a field's whole policy, `drop` for a crosswalk "
+            "action to leave out, or `term` for the term an action should use."
+        ),
     )
     field: Optional[str] = Field(None, description="The schema field the setting is for, if it is not the dialect's.")
-    step: Optional[int] = Field(
+    action: Optional[int] = Field(
         None,
         ge=0,
-        description="The crosswalk step the setting is for, by its place among the crosswalk's steps, from 0.",
+        description="The crosswalk action the setting is for, by its place among the crosswalk's actions, from 0.",
     )
     value: SettingValue | PolicyModel = Field(
         None,
-        description="The value proposed: a setting's value, a term for a step, or the policy the field was read under.",
+        description=(
+            "The value proposed: a setting's value, a term for an action, or the policy by which the field was coerced."
+        ),
     )
     evidence: str = Field(..., description="What in the file supports it.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
@@ -89,12 +99,14 @@ class ProposalModel(BaseModel):
 
 
 class CrosswalkReportModel(BaseModel):
-    """The steps of a saved crosswalk that loading it would refuse, and, where asked, the steps to leave out so it
-    loads. Computed when asked, never stored on a definition."""
+    """The invalid actions of a saved crosswalk, and, where asked, the actions to leave out
+    so it loads. Computed when asked, never stored on a definition."""
 
     name: str = Field(..., description="The crosswalk's name.")
-    findings: list[FindingModel] = Field([], description="Each refused step, by its place in `step`.")
-    proposals: list[ProposalModel] = Field([], description="Steps proposed to leave out, where the wrangler asked.")
+    findings: list[FindingModel] = Field([], description="Each action with an error, by its place in `action`.")
+    proposals: list[ProposalModel] = Field(
+        [], description="Actions proposed to leave out, if proposals were requested."
+    )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
 
@@ -104,19 +116,21 @@ class ReportModel(BaseModel):
 
     path: str = Field(..., description="The file read.")
     mime: MimeType = Field(..., description="The file's format.")
-    sheet: Optional[str] = Field(None, description="The sheet read, in a workbook.")
+    sheet: Optional[str] = Field(None, description="The sheet opened, in a workbook.")
     place: Place = Field(Place.LINE, description="What `rows` counts: a text file's `line`, a sheet's `row`.")
     settings: list[SettingModel] = Field(
-        [], description="Each setting the read used. Empty where the file could not be read."
+        [], description="Each setting used to open the file. Empty if it could not be opened."
     )
     height: int = Field(0, ge=0, description="Rows in the grid.")
     width: int = Field(0, ge=0, description="Columns in the grid.")
     rowWidths: dict[int, int] = Field(
         {},
-        description="The grid's rows by how far each reaches: its last filled cell, counted from 1, so `0` is a blank "
-        "row. Evidence of a file's shape, with no claim of what it means.",
+        description=(
+            "The grid's rows by how far each reaches: its last filled cell, counted from 1, so `0` is a blank "
+            "row. Evidence of a file's structure, with no claim of what it means."
+        ),
     )
-    findings: list[FindingModel] = Field([], description="What was found, faults first.")
-    proposals: list[ProposalModel] = Field([], description="Settings proposed, where the wrangler asked for them.")
+    findings: list[FindingModel] = Field([], description="What was found, errors first.")
+    proposals: list[ProposalModel] = Field([], description="Settings proposed, if proposals were requested.")
     preview: Optional[str] = Field(None, description="A short text of the grid as read, each row numbered by `place`.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

@@ -17,14 +17,14 @@ from whyqd.dtypes import (
 )
 from whyqd.models import (
     ActionScriptModel,
-    CategoryStepModel,
+    CategoryScriptModel,
     CorrespondenceModel,
     CrosswalkModel,
     DataSourceModel,
     FieldModel,
     FindingModel,
     PreviewModel,
-    PreviewStepModel,
+    PreviewActionModel,
     ReferenceModel,
     ReportModel,
     TermListModel,
@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 
 
 class ConformanceError(ValueError):
-    """A transform that cannot conform to its destination schema, and so is not built. `report` says why: every refused
+    """A transform that cannot conform to its destination schema, and so is not built. `report` says why: every invalid
     cell and failed constraint the run found. A `ValueError`, so code catching that still catches it."""
 
     def __init__(self, message: str, *, report: ReportModel) -> None:
@@ -131,11 +131,12 @@ class TransformDefinition(BaseDefinition):
           transform: Path to a transform definition, or a dictionary conforming to a transform model.
           crosswalk: A definition, or a dictionary conforming to the CrosswalkModel, or a path to a saved definition.
           data_source: Path to a tabular data source, or a dictionary conforming to a data source model.
-          term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
-          correspondences: Correspondences the crosswalk's steps may cite, looked among before the held copies.
-          fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
+          term_lists: Term lists the crosswalk's schemas may reference, looked among before the stored copies.
+          correspondences: Correspondences the crosswalk's actions may reference, looked among before the stored copies.
+          fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference says it
+            is.
         """
-        cited = {"term_lists": term_lists, "correspondences": correspondences, "fetch": fetch}
+        referenced = {"term_lists": term_lists, "correspondences": correspondences, "fetch": fetch}
         self.model = self.definitions.build(kind=TransformModel, source=transform, model=self.model)
         # And update the original data
         # https://fastapi.tiangolo.com/tutorial/body-updates/#partial-updates-with-patch
@@ -148,12 +149,12 @@ class TransformDefinition(BaseDefinition):
                 self.data_source = self.definitions.build(kind=DataSourceModel, source=data_source)
             self.model.dataSource = self.data_source
         if self.model.crosswalk and not crosswalk:
-            self.crosswalk.set(crosswalk=self.model.crosswalk, **cited)
+            self.crosswalk.set(crosswalk=self.model.crosswalk, **referenced)
         elif crosswalk:
             if isinstance(crosswalk, CrosswalkDefinition):
                 self.crosswalk = crosswalk
             else:
-                self.crosswalk.set(crosswalk=crosswalk, **cited)
+                self.crosswalk.set(crosswalk=crosswalk, **referenced)
             self.model.crosswalk = self.crosswalk.get
 
     def process(self, *, strict: bool = False) -> None:
@@ -161,13 +162,13 @@ class TransformDefinition(BaseDefinition):
         field's type (`.data.to_pandas()` for pandas, with the `pandas` extra); what the run found is at `.report`.
 
         Parameters:
-          strict: Treat every warning as a fault, so a run either builds exactly what a plain run builds, with nothing
-            to check, or halts. Never stored on a definition.
+          strict: Treat every warning as an error, so a run either builds exactly what a plain run builds, with nothing
+            to check, or fails. Never stored on a definition.
 
         Raises:
           ConformanceError: If the table cannot conform to the destination schema, or under `strict` a value was read
             with something to check.
-          ValueError: If the crosswalk is not sound on this data source, as `CrosswalkDefinition.validate` says.
+          ValueError: If the crosswalk is not valid on this data source, as `CrosswalkDefinition.validate` says.
         """
         self.ready()
         # The package imports this module, so its version is read here, once it has loaded
@@ -182,23 +183,26 @@ class TransformDefinition(BaseDefinition):
         self.data = None
         self.data = self.conform(source=self.model.dataSource, strict=strict)
         self.model.extensions = self.ran()
-        self.model.references = self.cited()
+        self.model.references = self.referenced()
         self.model.ended = self.utc.now()
 
-    def cited(self) -> list[ReferenceModel]:
-        """Each term list a field of either schema cites, once, in the order the fields name them, then each
-        correspondence a step cites, in the order of the steps: what a run reads, each pinned by its checksum."""
+    def referenced(self) -> list[ReferenceModel]:
+        """Each term list a field of either schema references, once, in the order the fields name them, then each
+        correspondence an action references, in the order of the actions: what a run reads, each pinned by its
+        checksum."""
         fields = [*self.crosswalk.schema_source.fields.get_all(), *self.crosswalk.schema_destination.fields.get_all()]
-        cited = [field.termList for field in fields if field.termList is not None]
-        cited += [step.correspondence for step in self.crosswalk.crud.get_all() if step.correspondence is not None]
-        citations = {}
-        for reference in cited:
-            citations.setdefault(reference.checksum.checksumValue, reference)
-        return list(citations.values())
+        referenced = [field.termList for field in fields if field.termList is not None]
+        referenced += [
+            action.correspondence for action in self.crosswalk.crud.get_all() if action.correspondence is not None
+        ]
+        references = {}
+        for reference in referenced:
+            references.setdefault(reference.checksum.checksumValue, reference)
+        return list(references.values())
 
     def ran(self) -> list[UsedExtensionModel]:
         """Each extension the run used, at its installed version exact, with what it runs with apart from its code:
-        each action the crosswalk's steps run, a nested step's included, and each type a field of either schema
+        each action the crosswalk performs, a nested script's included, and each type a field of either schema
         names."""
         actions = self.crosswalk.crud
         named = actions.named()
@@ -234,7 +238,7 @@ class TransformDefinition(BaseDefinition):
 
     def diagnose(self, *, propose: bool = False) -> ReportModel:
         """What a run would find, building nothing and changing nothing here: the report `process` would leave, each
-        refused cell and warning among its findings. With `propose`, for each column read as a type, the policy to
+        invalid cell and warning among its findings. With `propose`, for each column read as a type, the policy to
         declare on its source field where one reading reads every cell, and otherwise a fact saying why none can be.
         Nothing is applied: declare what you decide on the source schema's field.
 
@@ -248,7 +252,7 @@ class TransformDefinition(BaseDefinition):
           The report.
 
         Raises:
-          ValueError: Without both a data source and a crosswalk, or where the crosswalk is not sound on this data
+          ValueError: Without both a data source and a crosswalk, or where the crosswalk is not valid on this data
             source, as `CrosswalkDefinition.validate` says.
 
         Examples:
@@ -275,7 +279,7 @@ class TransformDefinition(BaseDefinition):
         report, self.report = self.report, held
         if propose:
             proposer = ProposalParser()
-            table, types = self.reader.typed_table(source=self.model.dataSource)
+            table, types, _, _ = self.reader.typed_table(source=self.model.dataSource)
             for name, dtype in self.typed().items():
                 if name not in table.columns:
                     continue
@@ -288,22 +292,22 @@ class TransformDefinition(BaseDefinition):
 
     def preview(self, *, rows: int = settings.PREVIEW_ROWS) -> PreviewModel:
         """The run, step by step, on the first rows after each, so a script is corrected rather than guessed at. Each
-        step runs on the whole table, as `process` runs it, and is then cut to `rows`. Building nothing and changing
+        action runs on the whole table, as `process` runs it, and is then cut to `rows`. Building nothing and changing
         nothing here: `data` and `report` stay as they were.
 
-        Each step shows the row key, the source fields it read, and the destination fields it wrote, by their own
+        Each action shows the row key, the source fields it read, and the destination fields it wrote, by their own
         names; a field both read and written shows as written. Then the conformed table and the run's report, or, where
-        the run halts, the report saying why. A step refused at the run, such as a cell splitting into more parts than
-        `SEPARATE` names, stops the preview there, every step before it shown.
+        the run fails, the report saying why. An action that fails at the run, such as a cell splitting into more parts
+        than `SEPARATE` names, stops the preview there, every action before it shown.
 
         Parameters:
-          rows: How many of the first rows to show after each step.
+          rows: How many of the first rows to show after each action.
 
         Returns:
           The preview.
 
         Raises:
-          ValueError: Without both a data source and a crosswalk, or where the crosswalk is not sound on this data
+          ValueError: Without both a data source and a crosswalk, or where the crosswalk is not valid on this data
             source, as `CrosswalkDefinition.validate` says.
 
         Examples:
@@ -312,9 +316,9 @@ class TransformDefinition(BaseDefinition):
 
           transform = qd.TransformDefinition(crosswalk=CROSSWALK, data_source=DATASOURCE)
           preview = transform.preview(rows=5)
-          for step in preview.steps:
-              print(step.step, step.script, step.height)
-              print(step.frame)
+          for action in preview.actions:
+              print(action.action, action.script, action.height)
+              print(action.frame)
           ```
         """
         import polars as pl
@@ -327,9 +331,11 @@ class TransformDefinition(BaseDefinition):
         crud, row_key, preview = self.crosswalk.crud, RowKeyParser(), PreviewModel()
 
         def kept(place: int, script: ActionScriptModel, df: pl.DataFrame) -> None:
-            step = crud.parse(script=script)
-            read = list(dict.fromkeys(term.name for term in crud.flatten(step.source) if isinstance(term, FieldModel)))
-            written = step.destination if isinstance(step.destination, list) else [step.destination]
+            parsed = crud.parse(script=script)
+            read = list(
+                dict.fromkeys(term.name for term in crud.flatten(parsed.source) if isinstance(term, FieldModel))
+            )
+            written = parsed.destination if isinstance(parsed.destination, list) else [parsed.destination]
             wrote = [field.name for field in written if field is not None]
             shown = [pl.col(column) for column in df.columns if row_key.is_part(column)]
             shown += [pl.col(name) for name in read if name in df.columns and name not in wrote]
@@ -338,9 +344,9 @@ class TransformDefinition(BaseDefinition):
                 for name in wrote
                 if f"{crud.DESTINATION}{name}" in df.columns
             ]
-            preview.steps.append(
-                PreviewStepModel(
-                    step=place,
+            preview.actions.append(
+                PreviewActionModel(
+                    action=place,
                     script=script.script,
                     read=read,
                     wrote=wrote,
@@ -361,15 +367,15 @@ class TransformDefinition(BaseDefinition):
             coded = PythonPatterns.MESSAGE.match(str(e))
             if not coded:
                 raise
-            preview.refusal = FindingModel(
-                code=coded.group(2), kind=FindingKind.FAULT, message=coded.group(1), step=len(preview.steps)
+            preview.error = FindingModel(
+                code=coded.group(2), kind=FindingKind.ERROR, message=coded.group(1), action=len(preview.actions)
             )
         finally:
             self.report = held
         return preview
 
     def ready(self) -> None:
-        """Refuse to run without both a data source and a crosswalk.
+        """Raise an error unless there are both a data source and a crosswalk.
 
         Raises:
           ValueError: Naming what is missing.
@@ -378,7 +384,7 @@ class TransformDefinition(BaseDefinition):
         if missing:
             them = "it" if len(missing) == 1 else "them"
             raise ValueError(
-                f"The transform has no {' and '.join(missing)}, so it cannot run. Give {them} with `set`. "
+                f"The transform has no {' and '.join(missing)}, so it cannot run. Add {them} first. "
                 "[whyqd:transform-unready]"
             )
 
@@ -407,8 +413,8 @@ class TransformDefinition(BaseDefinition):
         strict: bool = False,
         each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None,
     ) -> pl.DataFrame:
-        """The table the crosswalk builds from `source`, conforming to the destination schema, or a halt that leaves its
-        reasons in `report`. Under `strict`, every warning is a fault. `each` is called after each step, as
+        """The table the crosswalk builds from `source`, conforming to the destination schema, or a failure that leaves
+        its reasons in `report`. Under `strict`, every warning is an error. `each` is called after each action, as
         `CRUDAction.transform_all` calls it.
 
         Raises:
@@ -424,9 +430,15 @@ class TransformDefinition(BaseDefinition):
         destination_fields = destination.fields.get_all()
         policies, inputs, read_fields, _ = self.reads(conformance=conformance, destination_fields=destination_fields)
         self.warn_retired(conformance=conformance)
-        table, types = self.reader.typed_table(source=source)
+        table, types, places, place = self.reader.typed_table(source=source)
+        conformance.locate(places=places, place=place)
         df = conformance.source(
-            table=table, types=types, fields=origin.fields.get_all(), missing=origin.get.missingValues, inputs=inputs
+            table=table,
+            types=types,
+            fields=origin.fields.get_all(),
+            missing=origin.get.missingValues,
+            inputs=inputs,
+            text=self.crosswalk.crud.used_as_text(),
         )
         df = self.crosswalk.crud.transform_all(df=df, each=each)
         conformance.settle_source(df=df, read_fields=read_fields)
@@ -442,44 +454,51 @@ class TransformDefinition(BaseDefinition):
             policies=policies,
         )
         if strict:
-            conformance.faults += [
-                found.model_copy(update={"kind": FindingKind.FAULT}) for found in conformance.warnings
+            conformance.errors += [
+                found.model_copy(update={"kind": FindingKind.ERROR}) for found in conformance.warnings
             ]
             conformance.warnings = []
         self.report = conformance.report(path=source.path, mime=source.mime)
-        if conformance.faults:
+        if conformance.errors:
+            problems, fields = len(conformance.errors), len({f.field for f in conformance.errors})
             raise ConformanceError(
-                f"`{source.name}` cannot conform to `{destination.get.name}`: {len(conformance.faults)} problems in "
-                f"{len({f.field for f in conformance.faults})} fields. Read `report`, resolve them, and run again. "
-                "[whyqd:transform-halted]",
+                (
+                    f"`{source.name}` does not conform to `{destination.get.name}`: {problems} error"
+                    f"{'s' if problems > 1 else ''} in {fields} field{'s' if fields > 1 else ''}. Correct each error in "
+                    "the report, and run the transform again. [whyqd:transform-failed]"
+                ),
                 report=self.report,
             )
         if conformance.warnings:
+            count = len(conformance.warnings)
             warnings.warn(
-                f"`{source.name}` read with {len(conformance.warnings)} things to check. Read `report`. "
-                "[whyqd:transform-warned]",
+                (
+                    f"`{source.name}` was transformed with {count} warning{'s' if count > 1 else ''}. Check each in the "
+                    "report. [whyqd:transform-warned]"
+                ),
                 UserWarning,
                 stacklevel=2,
             )
         return df.select(names)
 
     def warn_retired(self, *, conformance) -> None:
-        """Warn where a step assigns a term its field's list has retired, naming what replaces it or what to consider
-        instead; a fault under `strict`. The version cited holds the term, so assigning it is not wrong, only dated."""
+        """Warn where an action assigns a term its field's list has retired, naming what replaces it or what to consider
+        instead; an error under `strict`. The version referenced holds the term, so assigning it is not wrong, only
+        dated."""
         destination = self.crosswalk.schema_destination
-        for _, _, script in self.crosswalk.crud.steps():
-            step = self.crosswalk.crud.parse(script=script)
-            if not isinstance(step, CategoryStepModel) or step.category is None:
+        for _, _, script in self.crosswalk.crud.placed():
+            parsed = self.crosswalk.crud.parse(script=script)
+            if not isinstance(parsed, CategoryScriptModel) or parsed.category is None:
                 continue
-            term_list = destination.term_lists.get(step.destination.name)
-            term = destination.lists.term(model=term_list, category=step.category) if term_list else None
+            term_list = destination.term_lists.get(parsed.destination.name)
+            term = destination.lists.term(model=term_list, category=parsed.category) if term_list else None
             if term is None or not term.deprecated:
                 continue
             instead = destination.lists.instead(term=term)
             conformance.warn(
                 code=ConformanceFinding.TERM_DEPRECATED.value,
-                field=step.destination.name,
-                says=f"assigns `{step.category.name}`, retired in `{term_list.name}` {term_list.release}, {instead}",
+                field=parsed.destination.name,
+                says=f"assigns `{parsed.category.name}`, retired in `{term_list.name}` {term_list.release}, {instead}",
                 count=0,
                 first=None,
             )
@@ -493,17 +512,19 @@ class TransformDefinition(BaseDefinition):
         for field in destination_fields:
             if field.policy and (field.policy.format is not None or field.policy.rules is not None):
                 raise ValueError(
-                    f"Destination field `{field.name}` declares how a publisher wrote it, which a shared schema cannot "
-                    "know. Move its `format` and `rules` to the source field or the action. "
-                    "[whyqd:policy-on-destination]"
+                    (
+                        f"Destination field `{field.name}` specifies how a publisher wrote its values, which a shared schema "
+                        "cannot know. Move its `format` and `rules` to the source field or the action. "
+                        "[whyqd:policy-on-destination]"
+                    )
                 )
         policies, inputs, read_fields, mapped = {}, {}, set(), {}
         for script in self.crosswalk.crud.get_all():
-            step = self.crosswalk.crud.parse(script=script)
-            action = self.crosswalk.crud.parser.get_action_class(actn=step.action)
-            destinations = step.destination or []
+            parsed = self.crosswalk.crud.parse(script=script)
+            action = self.crosswalk.crud.parser.get_action_class(actn=parsed.action)
+            destinations = parsed.destination or []
             destinations = destinations if isinstance(destinations, list) else [destinations]
-            sources = [term for term in self.crosswalk.crud.flatten(step.source) if isinstance(term, FieldModel)]
+            sources = [term for term in self.crosswalk.crud.flatten(parsed.source) if isinstance(term, FieldModel)]
             read_fields |= {field.name for field in sources}
             if action.reads_as:
                 read = sources[1::2] if action.dated else sources
@@ -517,7 +538,7 @@ class TransformDefinition(BaseDefinition):
             policy = script.policy if isinstance(script, ActionScriptModel) else None
             if policy is not None:
                 outputs = policy if isinstance(policy, dict) else {target.name: policy for target in destinations}
-                # A copy is read, so the step keeps its policy as written
+                # A copy is read, so the action keeps its policy as written
                 outputs = {target: held.model_copy(deep=True) for target, held in outputs.items()}
                 for target, held in outputs.items():
                     if target in by_name:
@@ -538,10 +559,10 @@ class TransformDefinition(BaseDefinition):
         correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
     ) -> bool:
-        """Verify a transform: the term lists and correspondences it records are those its crosswalk cites, its source
-        is the file it was built from, its output is the file it saved, and running its crosswalk again on the source
-        builds that output. Each is found by the checksum cited, so a held copy changed or gone is refused as the
-        transform loads.
+        """Verify a transform: the term lists and correspondences it records are those its crosswalk references, its
+        source is the file it was built from, its output is the file it saved, and running its crosswalk again on the
+        source builds that output. Each is found by the checksum referenced, so a stored copy changed or gone is an
+        error as the transform loads.
 
         The output is the file saved by its byte hash, or, for CSV and XLSX, by its cells (`fp0`), with a warning. Run
         again, the output is written in the same format and compared: Parquet and Feather by their typed values, CSV and
@@ -555,25 +576,28 @@ class TransformDefinition(BaseDefinition):
           data_source: The source, where it is not the one the transform names: a data source, a dictionary of one,
             or the path of the same file elsewhere.
           mimetype_source: For a source given by path, its format, where it differs from the stored one.
-          term_lists: Term lists the crosswalk's schemas may cite, looked among before the held copies.
-          correspondences: Correspondences the crosswalk's steps may cite, looked among before the held copies.
-          fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
+          term_lists: Term lists the crosswalk's schemas may reference, looked among before the stored copies.
+          correspondences: Correspondences the crosswalk's actions may reference, looked among before the stored copies.
+          fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference says it
+            is.
 
         Raises:
           ImportError: For an output saved by 1.x, if the `verify-1x` extra is not installed.
-          ValueError: If a cited list or correspondence is not found, or differs from the copy cited; those recorded
-            are not those cited; the source or the output is not the file the transform used or saved; or the run
-            builds another output.
+          ValueError: If a referenced list or correspondence is not found, or differs from the copy referenced; those
+            recorded are not those referenced; the source or the output is not the file the transform used or saved; or
+            the run builds another output.
 
         Returns:
           A boolean `True` on successful validation.
         """
         self.set(transform=transform, term_lists=term_lists, correspondences=correspondences, fetch=fetch)
         listed = {reference.model_dump_json() for reference in self.model.references}
-        if listed != {reference.model_dump_json() for reference in self.cited()}:
+        if listed != {reference.model_dump_json() for reference in self.referenced()}:
             raise ValueError(
-                f"Transform `{self.model.name}` records term lists other than those its crosswalk cites, so its record "
-                "has been edited. Run `process` again, then `save`. [whyqd:references-unrecorded]"
+                (
+                    f"Transform `{self.model.name}` records term lists other than those its crosswalk references, so the "
+                    "transform has been edited. Run it again, and save it. [whyqd:references-unrecorded]"
+                )
             )
         # Validate source
         model = self.model.dataSource
@@ -589,8 +613,10 @@ class TransformDefinition(BaseDefinition):
         self.reader.verify(source=model)
         if self.model.dataDestination is None:
             raise ValueError(
-                "The transform records no saved output to validate. Run `process`, then `save`. "
-                "[whyqd:transform-unbuilt]"
+                (
+                    "The transform records no saved output to validate. Run it, and save its output. "
+                    "[whyqd:transform-unbuilt]"
+                )
             )
         moved = {"path": str(data_destination)}
         if mimetype_destination:
@@ -628,7 +654,7 @@ class TransformDefinition(BaseDefinition):
         return True
 
     def unreproduced(self, *, source: str, output: str, recorded: list[UsedExtensionModel]) -> str:
-        """The refusal of an output a run does not build again, naming each extension that ran otherwise than the
+        """The error for an output a run does not build again, naming each extension that ran otherwise than the
         transform records, its version or its data, as a cause to look at first."""
         installed = {(e.kind, e.name): e for e in self.ran()}
         changed = [
@@ -639,8 +665,8 @@ class TransformDefinition(BaseDefinition):
         ]
         cause = f" {'; '.join(changed)}." if changed else ""
         return (
-            f"Running the crosswalk again on `{source}` does not build `{output}`.{cause} Find what changed since it "
-            "was saved. [whyqd:output-unreproduced]"
+            f"Performing the crosswalk again on `{source}` does not produce `{output}`.{cause} Find what changed "
+            "since it was saved. [whyqd:output-unreproduced]"
         )
 
     def provenance(self) -> dict:
@@ -671,6 +697,7 @@ class TransformDefinition(BaseDefinition):
         hide_uuid: bool = False,
         format: str | None = None,
         provenance: bool = False,
+        path: str | Path | None = None,
     ) -> bool:
         """Save model as a json file, and save crosswalked destination dataframe as a chosen mimetype.
 
@@ -696,25 +723,37 @@ class TransformDefinition(BaseDefinition):
           format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
                   Defaults to the current one.
           provenance: Also write the record as PROV-O (`provenance`) beside it, as `<record>.prov.jsonld`.
+          path: The output file to write, exactly as named, in place of `directory` and `filename`; its ending gives
+                its format where `mimetype` does not. The record is written beside it, its ending `.transform`.
 
         Returns:
           Boolean True if saved.
 
         Raises:
-          ValueError: For a format whyqd does not write, before anything is saved.
+          ValueError: For a format whyqd does not write, or a `path` whose ending is not its format's, before anything
+            is saved.
         """
         if self.data is None:
-            raise ValueError(
-                "The transform has no output to save. Run `process` first, and save once it builds. "
-                "[whyqd:transform-unbuilt]"
-            )
+            raise ValueError("The transform has no output to save. Run it first. [whyqd:transform-unbuilt]")
+        if path is not None:
+            path = Path(path)
+            mimetype = mimetype or path.suffix.removeprefix(".")
         mimetype = self.reader.get_mimetype(mimetype=mimetype or self.destination_mimetype)
         self.reader.writable(mimetype=mimetype)
+        if path is not None and path.suffix != mimetype.suffix:
+            raise ValueError(
+                (
+                    f"`{path.name}` would be saved as {mimetype.name}, whose files end in `{mimetype.suffix}`. Rename it "
+                    "to match. [whyqd:output-ending]"
+                )
+            )
         self.destination_mimetype = mimetype
         if directory:
             self.destination_path = self.definitions.directory(directory)
         today = self.utc.now().date().isoformat()
-        if filename:
+        if path is not None:
+            source = self.definitions.directory(path.parent) / path.name
+        elif filename:
             source = self.destination_path / f"{today}-{filename}{mimetype.suffix}"
         else:
             source = (
@@ -728,13 +767,15 @@ class TransformDefinition(BaseDefinition):
         self.model.dataDestination = self.reader.get_source_data_model(
             source=written, mimetype=mimetype, fields=fields, rows=len(self.data)
         )
-        saved = super().save(
-            filename=filename, directory=directory, created_by=created_by, hide_uuid=hide_uuid, format=format
-        )
-        record = (self.definitions.directory(directory) / self.filename(filename)).resolve()
+        if path is not None:
+            record = source.with_suffix(f".{self.model_name}")
+        else:
+            record = self.definitions.directory(directory) / self.filename(filename)
+        saved = super().save(created_by=created_by, hide_uuid=hide_uuid, format=format, path=record)
+        record = record.resolve()
         if provenance:
-            path = record.with_name(f"{record.name}{self.prov.SUFFIX}")
-            self.definitions.save(text=json.dumps(self.provenance(), ensure_ascii=False), path=path)
+            beside = record.with_name(f"{record.name}{self.prov.SUFFIX}")
+            self.definitions.save(text=json.dumps(self.provenance(), ensure_ascii=False), path=beside)
         if mimetype == MimeType.CSV:
             metadata = self.reader.metadata(
                 df=self.data,
@@ -743,6 +784,6 @@ class TransformDefinition(BaseDefinition):
                 record=record.relative_to(written.resolve().parent, walk_up=True).as_posix(),
                 writers=self.writers(),
             )
-            path = written.with_name(f"{written.name}{self.reader.METADATA_SUFFIX}")
-            self.definitions.save(text=json.dumps(metadata, ensure_ascii=False), path=path)
+            beside = written.with_name(f"{written.name}{self.reader.METADATA_SUFFIX}")
+            self.definitions.save(text=json.dumps(metadata, ensure_ascii=False), path=beside)
         return saved

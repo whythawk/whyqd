@@ -62,8 +62,10 @@ class ExtensionParser:
             )
         if len(found) > 1:
             raise ValueError(
-                f"Several packages provide the {kind.value} `{name}`: {', '.join(e.dist.name for e in found)}. "
-                "Name the one to use as `distribution`. [whyqd:extension-ambiguous]"
+                (
+                    f"Several packages provide the {kind.value} `{name}`: {', '.join((e.dist.name for e in found))}. "
+                    "Specify the one to use as `distribution`. [whyqd:extension-ambiguous]"
+                )
             )
         installed = Version(found[0].dist.version)
         return ExtensionModel(
@@ -74,13 +76,14 @@ class ExtensionParser:
         )
 
     def check(self, *, model: BaseModel) -> None:
-        """Refuse a definition whose extensions, or those of any schema or crosswalk it holds, cannot be used here."""
+        """Raise an error for a definition whose extensions, or those of any schema or crosswalk it holds, cannot be
+        used here."""
         declared = self.declared(model)
         names = Counter((e.kind, e.name) for e in declared)
         for (kind, name), count in names.items():
             if count > 1:
                 raise ValueError(
-                    f"The {kind} `{name}` is declared {count} times. Declare it once. [whyqd:extension-repeated]"
+                    f"The {kind} `{name}` is specified {count} times. Specify it once. [whyqd:extension-repeated]"
                 )
         for extension in declared:
             try:
@@ -108,8 +111,10 @@ class ExtensionParser:
         found = [e for e in entry_points(group=group, name=declaration.name) if e.dist.name == declaration.distribution]
         if not found:
             raise ValueError(
-                f"`{declaration.distribution}` does not provide the {declaration.kind} `{declaration.name}` in "
-                f"`{group}`. Correct the declaration's `distribution`. [whyqd:extension-not-provided]"
+                (
+                    f"`{declaration.distribution}` does not provide the {declaration.kind} `{declaration.name}` in `"
+                    f"{group}`. Correct the extension's `distribution`. [whyqd:extension-not-provided]"
+                )
             )
         return found[0]
 
@@ -144,8 +149,10 @@ class ExtensionParser:
             return extension
         if (named := extension().name) != declaration.name:
             raise ValueError(
-                f"The action `{declaration.name}` in `{declaration.distribution}` names itself `{named}`. Its package "
-                "must give it its entry point's name. [whyqd:extension-name]"
+                (
+                    f"The action `{declaration.name}` in `{declaration.distribution}` has the name `{named}`. Its package "
+                    "must name it as its entry point does. [whyqd:extension-name]"
+                )
             )
         return extension
 

@@ -15,7 +15,7 @@ from whyqd.models.version import VersionModel
 
 class OriginModel(BaseModel):
     """The publisher's file a term list was imported from: where it was read, its format, and its checksums, so the
-    import can be repeated and its source proved."""
+    import can be repeated and its source validated."""
 
     location: str = Field(..., description="The file's IRI or path, as it was read.")
     mime: str = Field(..., description="The file's media type, such as `application/rdf+xml` or `text/turtle`.")
@@ -33,7 +33,7 @@ class TermListModel(BaseModel):
     checksum of the copy it relies on.
     """
 
-    # A wrangler's bookkeeping, left out of the checksum a citation pins, so two copies of one list carry one checksum
+    # A wrangler's bookkeeping, left out of the checksum a reference pins, so two copies of one list carry one checksum
     BOOKKEEPING: ClassVar[tuple[str, ...]] = ("uuid", "name", "version")
 
     uuid: Identifier = Field(description="Automatically generated unique identity for the term list.")
@@ -45,15 +45,18 @@ class TermListModel(BaseModel):
         None, description="The list's IRI, its concept scheme's or ontology's; absent if private."
     )
     title: Optional[Text] = Field(None, description="A human-readable name for the list.")
-    description: Optional[Text] = Field(None, description="What the list holds, and for what.")
+    description: Optional[Text] = Field(None, description="What the list contains, and for what.")
     release: str = Field(
-        ..., description="The publisher's version of the list, which a citation names, such as `1.25-20260626T1230Z`."
+        ...,
+        description="The publisher's version of the list, which a reference specifies, such as `1.25-20260626T1230Z`.",
     )
-    origin: Optional[OriginModel] = Field(None, description="The publisher's file the list was imported from.")
+    origin: Optional[OriginModel] = Field(None, description="The publisher's file from which the list was derived.")
     roots: list[str] = Field(
-        [], description="The terms, by IRI, whose branches the list was cut to; empty for the whole list."
+        [], description="The terms, by IRI, whose branches the list contains; empty for the whole list."
     )
-    variantOf: Optional[ReferenceModel] = Field(None, description="The published list a private one varies.")
+    variantOf: Optional[ReferenceModel] = Field(
+        None, description="The published list of which a private one is a variant."
+    )
     terms: list[TermModel] = Field(..., description="The list's terms, and no others.")
     citation: Optional[CitationModel] = Field(None, description="Optional full citation for the list.")
     version: list[VersionModel] = Field(default=[], description="Version and update history for the definition.")
@@ -65,13 +68,18 @@ class TermListModel(BaseModel):
             needs = "an IRI, as its list has one" if self.iri else "an IRI or a code"
             names = FindingModel.listed([f"`{label}`" for label in unidentified])
             raise ValueError(
-                f"Term list `{self.name}` has terms {names} without {needs}. Give each one. [whyqd:term-list-unidentified]"
+                (
+                    f"Term list `{self.name}` has terms {names} without {needs}. Add one to each. "
+                    "[whyqd:term-list-unidentified]"
+                )
             )
         identifiers = [t.identifier for t in self.terms]
         if repeated := sorted({i for i in identifiers if identifiers.count(i) > 1}):
             names = FindingModel.listed([f"`{i}`" for i in repeated])
             raise ValueError(
-                f"Term list `{self.name}` names terms {names} more than once. Remove the repeats. "
-                "[whyqd:term-list-repeated]"
+                (
+                    f"Term list `{self.name}` contains terms {names} more than once. Remove the duplicates. "
+                    "[whyqd:term-list-repeated]"
+                )
             )
         return self

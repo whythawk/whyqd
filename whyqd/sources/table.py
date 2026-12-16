@@ -6,7 +6,8 @@ import polars as pl
 
 from whyqd.dtypes import Place
 from whyqd.models import DialectModel
-from whyqd.sources.grid import GridParser, ReadFault
+from whyqd.sources.address import AddressParser
+from whyqd.sources.grid import GridParser, ReadError
 from whyqd.sources.row_key import RowKeyParser
 
 
@@ -36,6 +37,7 @@ class TableParser:
     EMPTY: ClassVar[str] = "empty_{}"
 
     def __init__(self) -> None:
+        self.address = AddressParser()
         self.grids = GridParser()
         self.row_key = RowKeyParser()
 
@@ -49,8 +51,9 @@ class TableParser:
         place: Place,
         names: list[str] | None = None,
         beside: list[pl.DataFrame] | None = None,
-    ) -> tuple[pl.DataFrame, list[pl.DataFrame]]:
-        """The table a grid reads as under its dialect, its first column the row key, and the frames beside it.
+    ) -> tuple[pl.DataFrame, list[pl.DataFrame], pl.DataFrame]:
+        """The table a grid reads as under its dialect, its first column the row key, the frames beside it, and where
+        the file holds each of its rows.
 
         Parameters:
           grid: Each cell's text, null where empty, as a reader gives it.
@@ -67,21 +70,24 @@ class TableParser:
         Returns:
           The table: row `0` is the first row after the header; each column's name is its only name. A grid with no
           cells gives a table of no columns and no rows. Then each frame beside it, its rows and names the table's,
-          without the row key, and its cells untrimmed.
+          without the row key, and its cells untrimmed. Then each row's place in the file, its `AddressParser.FIRST`
+          and `LAST`, counted as `lines` are.
 
         Raises:
           ValueError: For a declaration the file does not fit, or one that is incomplete.
         """
         beside = beside or []
         if grid.width == 0:
-            return pl.DataFrame({self.row_key.ROW: []}, schema={self.row_key.ROW: pl.UInt32}), [pl.DataFrame()] * len(
-                beside
-            )
+            empty = pl.DataFrame({self.row_key.ROW: []}, schema={self.row_key.ROW: pl.UInt32})
+            return empty, [pl.DataFrame()] * len(beside), self.places(lines=[])
+        places = self.places(lines=lines).slice(dialect.skipRows)
         frames, lines = [f.slice(dialect.skipRows) for f in [grid, *beside]], lines[dialect.skipRows :]
         if dialect.rowsPerRecord:
             self.fit(grid=frames[0], lines=lines, fields=dialect.rowsPerRecord, source=source, place=place)
             frames = [self.join(grid=f, fields=dialect.rowsPerRecord) for f in frames]
-            lines = lines[:: len(dialect.rowsPerRecord)]
+            span = len(dialect.rowsPerRecord)
+            last = places[self.address.LAST].gather_every(span, offset=span - 1)
+            places = places.gather_every(span).with_columns(last)
         if side := self.TRIM.get(dialect.trim):
             stripped = [getattr(pl.col(c).str, side)(self.WHITESPACE) for c in frames[0].columns]
             frames[0] = frames[0].with_columns(
@@ -89,23 +95,34 @@ class TableParser:
                 for s, c in zip(stripped, frames[0].columns, strict=True)
             )
         header = frames[0].head(dialect.headerRowCount)
-        frames = [f.slice(dialect.headerRowCount) for f in frames]
+        frames, places = [f.slice(dialect.headerRowCount) for f in frames], places.slice(dialect.headerRowCount)
         if header.height < dialect.headerRowCount:
-            raise ReadFault(
-                f"`{source}` ends before its header: `skipRows` {dialect.skipRows} and `headerRowCount` "
-                f"{dialect.headerRowCount} pass every row. Declare where the header starts. [whyqd:header-past-end]",
+            raise ReadError(
+                (
+                    f"`{source}` has no rows after `skipRows` {dialect.skipRows} and `headerRowCount` "
+                    f"{dialect.headerRowCount}. Specify the row on which the header starts. [whyqd:header-past-end]"
+                ),
                 setting="skipRows",
             )
         if dialect.skipBlankRows:
             kept = ~frames[0].select(pl.all_horizontal(pl.all().is_null())).to_series()
-            frames = [f.filter(kept) for f in frames]
+            frames, places = [f.filter(kept) for f in frames], places.filter(kept)
         columns = self.names(header=header, names=names, dialect=dialect, source=source)
         empty = [pl.lit(None, dtype=pl.String).alias(self.EMPTY.format(i)) for i in range(header.width, len(columns))]
         frames = [f.with_columns(empty) for f in frames]
         for frame in frames:
             frame.columns = columns
         grid, *beside = frames
-        return grid.with_row_index(self.row_key.ROW), beside
+        return grid.with_row_index(self.row_key.ROW), beside, places
+
+    def places(self, *, lines: list[int]) -> pl.DataFrame:
+        """Where in the file each grid row starts, and the last line or row before the next starts; the last row's
+        start stands for its end, which the grid does not say."""
+        ends = [*(line - 1 for line in lines[1:]), *lines[-1:]]
+        return pl.DataFrame(
+            {self.address.FIRST: lines, self.address.LAST: ends},
+            schema={self.address.FIRST: pl.Int64, self.address.LAST: pl.Int64},
+        )
 
     def names(self, *, header: pl.DataFrame, names: list[str] | None, dialect: DialectModel, source: str) -> list[str]:
         """Each column's name: from `names` where given, a short list's rest named by position with a warning; else
@@ -119,16 +136,20 @@ class TableParser:
         if names is not None:
             if len(names) < width:
                 warnings.warn(
-                    f"`names` gives {len(names)} names for the {width} columns of `{source}`, so the rest are named by "
-                    "position. Check the list, and give one per column, in order. [whyqd:names-short]",
+                    (
+                        f"`names` has {len(names)} names for the {width} columns of `{source}`, so the rest are named by "
+                        "position. Check the list, and specify one for each column, in order. [whyqd:names-short]"
+                    ),
                     UserWarning,
                     stacklevel=2,
                 )
                 names = [*names, *(self.UNNAMED.format(i) for i in range(len(names), width))]
         elif dialect.headerRowCount > 1:
             raise ValueError(
-                f"`{source}` has `headerRowCount` {dialect.headerRowCount}, so declare its names in `names`, one for "
-                f"each of its {width} columns, in order. [whyqd:header-names]"
+                (
+                    f"`{source}` has `headerRowCount` {dialect.headerRowCount}, so specify its names in `names`, one for "
+                    f"each of its {width} columns, in order. [whyqd:header-names]"
+                )
             )
         elif dialect.headerRowCount == 0:
             names = [self.grids.COLUMN.format(i) for i in range(width)]
@@ -147,18 +168,22 @@ class TableParser:
         for i in range(grid.height):
             n = fields[i % span]
             if n < width and any(v is not None for v in grid.row(i)[n:]):
-                raise ReadFault(
-                    f"`rowsPerRecord` {fields} declares {n} field{'s' if n != 1 else ''} on {place} {lines[i]} of "
-                    f"`{source}`, but it holds more. Check the file there: a record may have lost a row. "
-                    "[whyqd:record-overflow]",
+                raise ReadError(
+                    (
+                        f"`rowsPerRecord` {fields} specifies {n} field{'s' if n != 1 else ''} on {place} {lines[i]} of `"
+                        f"{source}`, but it contains more. Check the file there: a record may have lost a row. "
+                        "[whyqd:record-overflow]"
+                    ),
                     setting="rowsPerRecord",
                 )
         if grid.height % span:
             last = grid.height - grid.height % span
-            raise ReadFault(
-                f"`rowsPerRecord` {fields} declares {span} rows to a record, but the last in `{source}`, from {place} "
-                f"{lines[last]}, has {grid.height - last}. Check the file's end, or declare `rowsPerRecord` again. "
-                "[whyqd:record-short]",
+            raise ReadError(
+                (
+                    f"`rowsPerRecord` {fields} specifies {span} rows for each record, but the last in `{source}`, from "
+                    f"{place} {lines[last]}, has {grid.height - last}. Check the file's end, or correct `rowsPerRecord`. "
+                    "[whyqd:record-short]"
+                ),
                 setting="rowsPerRecord",
             )
 

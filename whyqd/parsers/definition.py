@@ -18,7 +18,7 @@ class DefinitionParser:
     """Build and save whyqd's definitions: a schema, crosswalk, data source, or transform, and what they hold.
 
     A definition is built from a saved file, a dictionary, or a model, upgraded to the current format as it is read,
-    and refused where an extension it declares cannot be used here. It is saved as its format writes it, into a
+    and an error where an extension it declares cannot be used here. It is saved as its format writes it, into a
     directory made if it does not exist.
 
     Examples:
@@ -50,20 +50,29 @@ class DefinitionParser:
           model: A model whose slots `source` updates.
 
         Raises:
-          ValueError: If `source` is none of those, or the definition declares an extension it cannot use here.
+          ValueError: If `source` is none of those, its file is a definition of another kind, or the definition declares
+            an extension it cannot use here.
         """
         if not source:
             built = kind(name=randomname.get_name())
         elif isinstance(source, (Path, str)):
-            built = kind(**self.formats.read(source=self.load(source=source)))
+            loaded = self.load(source=source)
+            if differ := self.formats.another(kind=kind, source=loaded):
+                found, wanted = differ
+                raise ValueError(
+                    f"`{source}` is a {found}, not a {wanted}. Specify a saved {wanted}. [whyqd:definition-other-kind]"
+                )
+            built = kind(**self.formats.read(source=loaded))
         elif isinstance(source, dict):
             built = kind(**self.formats.read(source=source))
         elif isinstance(source, kind):
             built = source
         else:
             raise ValueError(
-                f"A {kind.__name__} cannot be built from `{type(source).__name__}`. Give a saved definition's path, "
-                "a dictionary, or the model. [whyqd:definition-source]"
+                (
+                    f"A {kind.__name__} cannot be created from `{type(source).__name__}`. Specify a saved definition's "
+                    "path, a dictionary, or the model. [whyqd:definition-source]"
+                )
             )
         if model:
             # Merged as dictionaries, so the result is validated anew
@@ -85,8 +94,17 @@ class DefinitionParser:
                 return json.load(f)
             except json.decoder.JSONDecodeError as e:
                 raise ValueError(
-                    f"`{source}` is not JSON ({e.msg}, line {e.lineno}, column {e.colno}), so holds no definition. "
-                    "Open the saved definition. [whyqd:definition-not-json]"
+                    (
+                        f"`{source}` is not JSON ({e.msg}, line {e.lineno}, column {e.colno}), so it is not a definition. "
+                        "Specify a saved definition. [whyqd:definition-not-json]"
+                    )
+                ) from e
+            except UnicodeDecodeError as e:
+                raise ValueError(
+                    (
+                        f"`{source}` is not a text file, so it is not a definition. Specify a saved definition. "
+                        "[whyqd:definition-not-json]"
+                    )
                 ) from e
 
     def directory(self, directory: Path | str | None = None) -> Path:

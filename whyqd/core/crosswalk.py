@@ -8,7 +8,7 @@ from whyqd.dtypes import FindingKind, TermChange
 from whyqd.models import (
     ActionScriptModel,
     CatalogueModel,
-    CategoryStepModel,
+    CategoryScriptModel,
     CorrespondenceModel,
     CrosswalkModel,
     CrosswalkReportModel,
@@ -111,19 +111,20 @@ class CrosswalkDefinition(BaseDefinition):
           crosswalk: A dictionary conforming to the CrosswalkModel, or a path to a saved definition.
           schema_source: Path to a saved schema, or a dictionary conforming to one, or a definition.
           schema_destination: Path to a saved schema, or a dictionary conforming to one, or a definition.
-          drop: The steps of `crosswalk` to leave out, by their place among its steps, from 0, as `diagnose`
-            proposes for a step that would be refused. Save the crosswalk to keep it without them.
-          term_lists: Term lists either schema's fields may cite, looked among before the held copies.
-          correspondences: Correspondences its `CATEGORISE` steps may cite, looked among before the held copies.
-          fetch: Fetch a cited list or correspondence neither given nor held, from where the citation says it is.
+          drop: The actions of `crosswalk` to leave out, by their place among its actions, from 0, as `diagnose`
+            proposes for an invalid action. Save the crosswalk to keep it without them.
+          term_lists: Term lists either schema's fields may reference, looked among before the stored copies.
+          correspondences: Correspondences its `CATEGORISE` actions may reference, looked among before the stored
+          copies. fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference
+          says it is.
         """
         self.model = self.definitions.build(kind=CrosswalkModel, source=crosswalk, model=self.model)
         self.crud.extend(extensions=self.model.extensions)
-        self.crud.cite(
+        self.crud.reference(
             given=[c.get if isinstance(c, CorrespondenceDefinition) else c for c in correspondences], fetch=fetch
         )
         if drop:
-            self.model.actions = [step for place, step in enumerate(self.model.actions or []) if place not in drop]
+            self.model.actions = [action for place, action in enumerate(self.model.actions or []) if place not in drop]
         lists = {"term_lists": term_lists, "fetch": fetch}
         if self.model.schemaSource and not schema_source:
             self.schema_source.set(schema=self.model.schemaSource, **lists)
@@ -145,29 +146,31 @@ class CrosswalkDefinition(BaseDefinition):
             self.crud.set_schema(schema_source=self.schema_source, schema_destination=self.schema_destination)
             self._refresh_model_fields()
 
-    def uncovered(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[int, dict[str, int]]:
-        """Each label a step citing a correspondence reads from its source column, in `data_source`, that the
-        correspondence does not cover, with the cells holding it, by the step's place among the steps, from 0: what a
-        run halts on, as data, nothing cut short. Map each in the correspondence, to a term or to `sssom:NoTermFound`
-        where it has none, give the correspondence a new release, and cite that release on the step, whose checksum
-        has changed with its mappings.
+    def unmapped(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[int, dict[str, int]]:
+        """Each source term an action referencing a correspondence reads from its source column, in `data_source`, that
+        the correspondence does not map, with the cells holding it, by the action's place among the actions, from 0:
+        what a run fails on, as data, nothing cut short. Map each in the correspondence, to a term or to
+        `sssom:NoTermFound` where it has none, give the correspondence a new release, and reference that release on the
+        action, whose checksum has changed with its mappings.
 
-        Covering a label is saying what it is, not finding it a term: a label that is meaningless for the list, or has
-        no term in it, is covered by `sssom:NoTermFound` with its reason, and its rows take the destination's default,
-        or nothing; a lossy match maps to the nearer term with a broader predicate, such as `skos:broadMatch`.
+        Mapping a source term is stating what it is, not finding it a term: a source term that is meaningless for the
+        list, or has no term in it, is covered by `sssom:NoTermFound` with its reason, and its rows take the
+        destination's default, or nothing; a lossy match maps to the nearer term with a broader predicate, such as
+        `skos:broadMatch`.
 
         Parameters:
           data_source: The data source the crosswalk runs on.
 
         Returns:
-          The uncovered labels with their cells, by step; empty where every cited correspondence covers its column.
+          The unmapped source terms with their cells, by action; empty where every referenced correspondence maps its
+          column.
 
         Examples:
           ```python
-          crosswalk.uncovered(data_source=DATASOURCE)  # {3: {"operon": 4, " ": 2}}
+          crosswalk.unmapped(data_source=DATASOURCE)  # {3: {"operon": 4, " ": 2}}
           ```
         """
-        return self.crud.uncovered(df=self.source_table(data_source=data_source))
+        return self.crud.unmapped(df=self.source_table(data_source=data_source))
 
     def source_table(self, *, data_source: DataSourceModel | dict | Path | str):
         """The data source's table, as whyqd reads it for a source schema."""
@@ -189,8 +192,10 @@ class CrosswalkDefinition(BaseDefinition):
         """
         if not self.model.schemaSource or not self.model.schemaDestination:
             raise ValueError(
-                f"Crosswalk `{self.model.name}` has no source and destination schemas yet. Set both before its steps. "
-                "[whyqd:crosswalk-schemas]"
+                (
+                    f"Crosswalk `{self.model.name}` needs a source schema and a destination schema. Set both before its "
+                    "actions. [whyqd:crosswalk-schemas]"
+                )
             )
         return self.crud
 
@@ -221,31 +226,33 @@ class CrosswalkDefinition(BaseDefinition):
         return CatalogueParser().build(actions=actions.parser.known)
 
     def validate(self, *, data_source: DataSourceModel | dict | Path | str | None = None) -> bool:
-        """Refuse the crosswalk unless it is sound: every step parses, every required destination field is built, no
-        step reads a field an earlier step melted into rows, and, given a data source, every row a step names is in
-        its file. The refusal is `diagnose`'s first fault, saying how many it found; a warning, such as a step assigning
-        a retired term, never refuses.
+        """Raise an error unless the crosswalk is valid: every action parses, every required destination field is built,
+        no action reads a field an earlier action melted into rows, and, given a data source, every row an action names
+        is in its file. The error raised is `diagnose`'s first, saying how many it found; a warning, such as an action
+        assigning a retired term, never raises one.
 
         Parameters:
-          data_source: The data source the crosswalk will run on, so the rows its steps name are checked.
+          data_source: The data source the crosswalk will run on, so the rows its actions name are checked.
 
         Raises:
-          ValueError: If `diagnose` finds any fault.
+          ValueError: If `diagnose` finds any error.
 
         Returns:
-          A boolean `True` if the crosswalk is sound.
+          A boolean `True` if the crosswalk is valid.
         """
         report = self.diagnose(data_source=data_source)
-        faults = [finding for finding in report.findings if finding.kind == FindingKind.FAULT.value]
-        if not faults:
+        errors = [finding for finding in report.findings if finding.kind == FindingKind.ERROR.value]
+        if not errors:
             return True
-        first, count = faults[0], len(faults)
+        first, count = errors[0], len(errors)
         if count == 1:
             raise ValueError(str(first))
-        where = "" if first.step is None else f", at step {first.step}"
+        where = "" if first.action is None else f", at action {first.action}"
         raise ValueError(
-            f"Crosswalk `{report.name}` has {count} faults. The first{where}: {first.message} Run `diagnose` to see "
-            f"each. [whyqd:{first.code}]"
+            (
+                f"Crosswalk `{report.name}` has {count} errors. The first{where}: {first.message} Run `diagnose` to "
+                f"report them all. [whyqd:{first.code}]"
+            )
         )
 
     def diagnose(
@@ -261,35 +268,35 @@ class CrosswalkDefinition(BaseDefinition):
         fetch: bool = False,
         moving_to: dict[str, TermListModel | TermListDefinition] | None = None,
     ) -> CrosswalkReportModel:
-        """Every fault of a crosswalk, found without refusing and without running it: each step that does not parse,
-        each step reading a field an earlier step melted into rows, each required destination field no step builds,
-        and, given a data source, each step naming a row past the end of its file. Each finding names its step, but for
-        an unbuilt field, which has none. Nothing is applied, and this definition does not change: correct the steps,
-        or load a saved crosswalk with `set`'s `drop`, naming the steps to leave out.
+        """Every error of a crosswalk, found without raising one and without running it: each action that does not
+        parse, each action reading a field an earlier action melted into rows, each required destination field no action
+        builds, and, given a data source, each action naming a row past the end of its file. Each finding names its
+        action, but for an unbuilt field, which has none. Nothing is applied, and this definition does not change:
+        correct the actions, or load a saved crosswalk with `set`'s `drop`, naming the actions to leave out.
 
-        A step naming a term its field's list retires is warned of, as a run warns. Given `moving_to`, another version
-        of a list its fields cite, each step and default naming a term is read in that version: a term it removes, or
-        a label it changes where a step names the term by its label, is a fault; a term it retires, a warning. Nothing
-        is moved: the wrangler cites the version and changes the steps.
+        An action naming a term its field's list retires is warned of, as a run warns. Given `moving_to`, another
+        version of a list its fields reference, each action and default naming a term is read in that version: a term it
+        removes, or a label it changes where an action names the term by its label, is an error; a term it retires, a
+        warning. Nothing is moved: the wrangler references the version and changes the actions.
 
         Parameters:
           crosswalk: A saved crosswalk, by path, dictionary, or model; without one, this crosswalk.
           schema_source: The source schema, where the crosswalk does not hold it.
           schema_destination: The destination schema, where the crosswalk does not hold it.
-          data_source: The data source the crosswalk will run on, so the rows its steps name are checked.
-          propose: Also propose, for each step that does not parse, leaving it out; for each step naming a retired term
-            with one replacement, that replacement; and for each step naming a term by a label that changes, its IRI.
-          term_lists: Term lists a saved crosswalk's schemas may cite; this crosswalk's own are already read.
-          correspondences: Correspondences a saved crosswalk's steps may cite; this crosswalk's own are already found.
-          fetch: Fetch a list or correspondence a saved crosswalk cites, neither given nor held.
-          moving_to: Another version of a list the schemas' fields cite, by the `source` of their citation.
+          data_source: The data source the crosswalk will run on, so the rows its actions name are checked.
+          propose: Also propose, for each action that does not parse, leaving it out; for each action naming a retired
+            term with one replacement, that replacement; and for each action naming a term by a label that changes, its
+          IRI. term_lists: Term lists a saved crosswalk's schemas may reference; this crosswalk's own are already read.
+          correspondences: Correspondences a saved crosswalk's actions may reference; this crosswalk's own are already
+          found. fetch: Fetch a list or correspondence a saved crosswalk references, neither given nor stored.
+          moving_to: Another version of a list the schemas' fields reference, by the `source` of their reference.
 
         Returns:
-          The report, its findings in the order of the steps, an unbuilt field's last.
+          The report, its findings in the order of the actions, an unbuilt field's last.
 
         Raises:
-          ValueError: Where a step's refusal carries no code, which is a fault in whyqd, not in the crosswalk; or a list
-            in `moving_to` is not another version of the one its `source` names.
+          ValueError: Where an action's error carries no code, which is a bug in whyqd, not in the crosswalk; or a
+            list in `moving_to` is not another version of the one its `source` names.
 
         Examples:
           ```python
@@ -300,7 +307,7 @@ class CrosswalkDefinition(BaseDefinition):
           crosswalk.set(crosswalk=CROSSWALK_PATH, drop=[proposal.value for proposal in report.proposals])
           ```
 
-          Before citing a list's next version:
+          Before referencing a list's next version:
 
           ```python
           edam = qd.TermListDefinition(source="edam-1.26.termlist")
@@ -309,7 +316,7 @@ class CrosswalkDefinition(BaseDefinition):
         """
         model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
         if crosswalk is None:
-            # Its schemas have read the term lists they cite, so they are checked against as they stand
+            # Its schemas have read the term lists they reference, so they are checked against as they stand
             schema_source = schema_source or self.schema_source
             schema_destination = schema_destination or self.schema_destination
             correspondences = [*self.crud.given, *self.crud.correspondences.values()]
@@ -324,92 +331,98 @@ class CrosswalkDefinition(BaseDefinition):
         )
         report = CrosswalkReportModel(name=model.name)
         places = []
-        for place, step in enumerate(model.actions or []):
+        for place, action in enumerate(model.actions or []):
             try:
-                checked.actions.add(term=step.model_copy())
+                checked.actions.add(term=action.model_copy())
                 places.append(place)
             except ValueError as e:
                 coded = PythonPatterns.MESSAGE.match(str(e))
                 if not coded:
                     raise
                 code, message = coded.group(2), coded.group(1)
-                report.findings.append(FindingModel(code=code, kind=FindingKind.FAULT, message=message, step=place))
+                report.findings.append(FindingModel(code=code, kind=FindingKind.ERROR, message=message, action=place))
                 if propose:
                     report.proposals.append(
-                        ProposalModel(setting="drop", value=place, evidence=f"`{step.script}`: {message}")
+                        ProposalModel(setting="drop", value=place, evidence=f"`{action.script}`: {message}")
                     )
         report.findings += checked.whole(places=places, data_source=data_source)
-        if data_source is not None and any(step.correspondence for step in checked.crud.get_all()):
+        if data_source is not None and any(action.correspondence for action in checked.crud.get_all()):
             table = checked.source_table(data_source=data_source)
-            report.findings += checked.crud.uncovered_findings(df=table, places=places)
+            report.findings += checked.crud.unmapped_findings(df=table, places=places)
         findings, proposals = checked.terms_named(places=places, moving_to=moving_to or {})
         report.findings += findings
         if propose:
             report.proposals += proposals
-        report.findings.sort(key=lambda finding: (finding.step is None, finding.step or 0))
+        report.findings.sort(key=lambda finding: (finding.action is None, finding.action or 0))
         return report
 
     def terms_named(
         self, *, places: list[int], moving_to: dict[str, TermListModel | TermListDefinition]
     ) -> tuple[list[FindingModel], list[ProposalModel]]:
-        """Each term a category step or a field's default names, from a field citing a list, read in that list, or in
-        the version `moving_to` gives for its `source`: removed, named by a label that changes, or retired. Each step
-        by the place `places` gives it.
+        """Each term a category action or a field's default names, from a field referencing a list, read in that list,
+        or in the version `moving_to` gives for its `source`: removed, named by a label that changes, or retired. Each
+        action by the place `places` gives it.
 
         Raises:
-          ValueError: If a list in `moving_to` is cited by no field, or is not another version of the one cited.
+          ValueError: If a list in `moving_to` is referenced by no field, or is not another version of the one
+            referenced.
         """
         moving = {s: m.get if isinstance(m, TermListDefinition) else m for s, m in moving_to.items()}
         schemas = (self.schema_source, self.schema_destination)
-        cited = {f.termList.source for schema in schemas for f in schema.fields.get_all() if f.termList is not None}
+        referenced = {
+            f.termList.source for schema in schemas for f in schema.fields.get_all() if f.termList is not None
+        }
         for source, model in moving.items():
-            if source not in cited or (model.iri is not None and model.iri != source):
+            if source not in referenced or (model.iri is not None and model.iri != source):
                 raise ValueError(
-                    f"`moving_to` gives `{model.name}` for `{source}`, which no field cites, or which is another list. "
-                    "Give it under the `source` its fields cite. [whyqd:term-list-unmatched]"
+                    (
+                        f"`moving_to` specifies `{model.name}` for `{source}`, which no field references, or which is another "
+                        "list. Specify it under the `source` that its fields reference. [whyqd:term-list-unmatched]"
+                    )
                 )
         kinds = {
-            TermChange.REMOVED: FindingKind.FAULT,
-            TermChange.RELABELLED: FindingKind.FAULT,
+            TermChange.REMOVED: FindingKind.ERROR,
+            TermChange.RELABELLED: FindingKind.ERROR,
             TermChange.DEPRECATED: FindingKind.WARNING,
         }
         findings, proposals = [], []
         for schema, field, category, text, place in self.listed_terms(places=places):
             model = moving.get(field.termList.source, schema.term_lists[field.name])
-            where = f"Step {place}" if place is not None else f"The default of field `{field.name}`"
+            where = f"Action {place}" if place is not None else f"The default of field `{field.name}`"
             for change, says, instead in schema.lists.named(category=category, named=text, model=model):
                 action = schema.lists.ACTIONS[change]
-                message = f"{where} names `{text}` of field `{field.name}` {says}. {action[0].upper()}{action[1:]}."
+                message = f"{where} uses `{text}` of field `{field.name}` {says}. {action[0].upper()}{action[1:]}."
                 findings.append(
-                    FindingModel(code=change.value, kind=kinds[change], message=message, field=field.name, step=place)
+                    FindingModel(code=change.value, kind=kinds[change], message=message, field=field.name, action=place)
                 )
                 if instead is not None:
                     proposals.append(
-                        ProposalModel(setting="term", field=field.name, step=place, value=instead, evidence=message)
+                        ProposalModel(setting="term", field=field.name, action=place, value=instead, evidence=message)
                     )
         return findings, proposals
 
     def listed_terms(self, *, places: list[int]) -> list[tuple]:
-        """Each term named from a field citing a list, as `(schema, field, category, as named, step)`: a category
-        step's destination term, its source terms where its source cites a list, and each such field's default, whose
-        step is `None`. Each step by the place `places` gives it."""
+        """Each term named from a field referencing a list, as `(schema, field, category, as named, action)`: a category
+        action's destination term, its source terms where its source references a list, and each such field's default,
+        whose action is `None`. Each action by the place `places` gives it."""
         found = []
-        for index, _, script in self.crud.steps():
+        for index, _, script in self.crud.placed():
             place = places[index]
-            step = self.crud.parse(script=script)
-            if not isinstance(step, CategoryStepModel) or step.category is None:
+            parsed = self.crud.parse(script=script)
+            if not isinstance(parsed, CategoryScriptModel) or parsed.category is None:
                 continue
             written = script.script if isinstance(script, ActionScriptModel) else script
             action = self.crud.get_action(script=written)
             terms = action.parse(script=written)
-            if step.destination.termList is not None:
+            if parsed.destination.termList is not None:
                 named = self.crud.parser.get_literal(text=terms.category)
-                found.append((self.schema_destination, step.destination, step.category, named, place))
-            if step.assigned and step.source.termList is not None:
+                found.append((self.schema_destination, parsed.destination, parsed.category, named, place))
+            if parsed.assigned and parsed.source.termList is not None:
                 parser = self.crud.get_action_parser(script=written, action=action)
                 literals = parser.get_assigned_uniques(text=terms.source_category, action=action.name)
                 found += [
-                    (self.schema_source, step.source, c, n, place) for c, n in zip(step.assigned, literals, strict=True)
+                    (self.schema_source, parsed.source, c, n, place)
+                    for c, n in zip(parsed.assigned, literals, strict=True)
                 ]
         for schema in (self.schema_source, self.schema_destination):
             for field in schema.fields.get_all():
@@ -420,23 +433,38 @@ class CrosswalkDefinition(BaseDefinition):
     def whole(
         self, *, places: list[int], data_source: DataSourceModel | dict | Path | str | None
     ) -> list[FindingModel]:
-        """The faults of this crosswalk's steps taken together, each by the place `places` gives its step: a field read
-        after it was melted into rows, a row past the end of the data source's file, and a required destination field
-        no step builds."""
+        """The errors of this crosswalk's actions taken together, each by the place `places` gives its action: a field
+        read after it was melted into rows, or before any action built it, a row past the end of the data source's file,
+        and a required destination field no action builds."""
         name, found = self.model.name, []
 
-        def fault(code: str, message: str, step: int | None = None) -> FindingModel:
-            return FindingModel(code=code, kind=FindingKind.FAULT, message=message, step=step)
+        def error(code: str, message: str, action: int | None = None) -> FindingModel:
+            return FindingModel(code=code, kind=FindingKind.ERROR, message=message, action=action)
 
         for at, read in self.crud.melted().items():
             names = FindingModel.listed([f"`{field}`" for field in read], limit=None)
             by = FindingModel.listed(sorted({f"`{action}`" for action in read.values()}), limit=None)
             them = "them" if len(read) > 1 else "it"
             found.append(
-                fault(
+                error(
                     "field-pivoted",
-                    f"Step {places[at]} of crosswalk `{name}` reads {names} after {by} turned {them} into rows. Move "
-                    "it before that step.",
+                    (
+                        f"Action {places[at]} of crosswalk `{name}` reads {names} after {by} pivoted {them} into rows. Move "
+                        f"action {places[at]} before it."
+                    ),
+                    places[at],
+                )
+            )
+        for at, read in self.crud.unbuilt().items():
+            names = FindingModel.listed([f"`{field}`" for field in read], limit=None)
+            them = "them" if len(read) > 1 else "it"
+            found.append(
+                error(
+                    "field-unbuilt",
+                    (
+                        f"Action {places[at]} of crosswalk `{name}` reads destination {names} before any action produces "
+                        f"{them}. Move it after the action that produces {them}, or specify a source field."
+                    ),
                     places[at],
                 )
             )
@@ -448,30 +476,36 @@ class CrosswalkDefinition(BaseDefinition):
             )
             if source.index is None:
                 found.append(
-                    fault(
+                    error(
                         "rows-uncounted",
-                        f"`{source.name}` has no row count, so the rows the crosswalk names cannot be checked. Derive "
-                        "it again.",
+                        (
+                            f"`{source.name}` has no row count, so the rows the crosswalk specifies cannot be validated. Derive "
+                            "it again."
+                        ),
                     )
                 )
             else:
                 for at, rows in named.items():
                     if past := sorted({r for r in rows if not 0 <= r < source.index}):
                         found.append(
-                            fault(
+                            error(
                                 "row-past-end",
-                                f"Step {places[at]} names rows {past} of `{source.name}`, which has {source.index}, "
-                                "numbered from 0. Check the rows it names.",
+                                (
+                                    f"Action {places[at]} specifies row indexes {past} of `{source.name}`, whose {source.index} rows are "
+                                    "indexed from 0. Correct the rows it specifies."
+                                ),
                                 places[at],
                             )
                         )
         if required := self.crud.validate(required=True):
             names = "`, `".join(field.name for field in required)
             found.append(
-                fault(
+                error(
                     "crosswalk-required",
-                    f"Crosswalk `{name}` has no step building required destination fields `{names}`. Add a step for "
-                    "each.",
+                    (
+                        f"Crosswalk `{name}` has no action for the required destination fields `{names}`. Add an action for "
+                        "each."
+                    ),
                 )
             )
         return found

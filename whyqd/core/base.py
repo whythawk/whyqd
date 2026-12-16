@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from pathlib import Path
 from typing import TYPE_CHECKING
 from pydantic import Json, BaseModel
 from datetime import date, datetime
@@ -72,9 +73,7 @@ class BaseDefinition:
           A dictionary conforming to the CitationModel.
         """
         if not self.model.citation:
-            raise ValueError(
-                f"`{self.model.name}` has no citation yet. Set one with `set_citation`. [whyqd:citation-none]"
-            )
+            raise ValueError(f"`{self.model.name}` has no citation yet. Set it first. [whyqd:citation-none]")
         return self.model.citation.model_dump(by_alias=True, exclude_defaults=True, exclude_none=True)
 
     def set_citation(self, *, citation: CitationModel) -> None:
@@ -166,6 +165,7 @@ class BaseDefinition:
         created_by: str | None = None,
         hide_uuid: bool = False,
         format: str | None = None,
+        path: Path | str | None = None,
     ) -> bool:
         """Save model as a json file.
 
@@ -176,6 +176,7 @@ class BaseDefinition:
           hide_uuid:  Hide all UUIDs in the nested JSON output.
           format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
                   Defaults to the current one.
+          path: The file to write, exactly as named, in place of `directory` and `filename`.
 
         Returns:
           Boolean True if saved.
@@ -186,14 +187,16 @@ class BaseDefinition:
                 f"This {self.model_name} definition is empty, so there is nothing to save. Set or derive it first. "
                 "[whyqd:definition-empty]"
             )
-        directory = self.definitions.directory(directory)
-        filename = self.filename(filename)
+        if path is None:
+            path = self.definitions.directory(directory) / self.filename(filename)
+        else:
+            path = self.definitions.directory(Path(path).parent) / Path(path).name
         if "version" in self.model.model_dump():
             update = VersionModel(**{"description": f"Save {self.model_name}."})
             if created_by:
                 update.name = created_by
             self.model.version.append(update)
-        return self.definitions.save(text=self.get_json(hide_uuid=hide_uuid, format=format), path=directory / filename)
+        return self.definitions.save(text=self.get_json(hide_uuid=hide_uuid, format=format), path=path)
 
     def filename(self, filename: str | None = None) -> str:
         """The name `save` gives the definition's file: `filename`, by default the model's name, ending in its kind

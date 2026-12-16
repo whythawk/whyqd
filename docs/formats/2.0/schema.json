@@ -44,7 +44,7 @@
             }
           ],
           "default": null,
-          "description": "The term's label for people, in one language or several.",
+          "description": "The term's human-readable label, in one language or several.",
           "title": "Title"
         },
         "description": {
@@ -93,7 +93,7 @@
             }
           ],
           "default": null,
-          "description": "The term's IRI, where it comes from a published term list.",
+          "description": "The term's IRI, if it is from a published term list.",
           "title": "Iri"
         }
       },
@@ -406,7 +406,7 @@
             }
           ],
           "default": null,
-          "description": "Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. A zero is absent by default, and a blank always is.",
+          "description": "Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. By default, a zero is absent. A blank is always absent.",
           "title": "Zeroastrue"
         }
       },
@@ -454,7 +454,7 @@
             }
           ],
           "default": null,
-          "description": "An IRI giving the extension's meaning.",
+          "description": "An IRI that defines the extension's meaning.",
           "title": "Iri"
         }
       },
@@ -537,7 +537,7 @@
               "type": "string"
             }
           ],
-          "description": "A field must contain values of a specific type: whyqd's, or an extension type its schema declares.",
+          "description": "A field must contain values of a specific type: whyqd's, or an extension type its schema specifies.",
           "title": "Type"
         },
         "itemType": {
@@ -550,7 +550,7 @@
             }
           ],
           "default": null,
-          "description": "What a `list`'s items are: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` where none is given."
+          "description": "The type of a `list`'s items: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` by default."
         },
         "example": {
           "anyOf": [
@@ -576,7 +576,7 @@
             }
           ],
           "default": null,
-          "description": "The currency the field's amounts are in, by its ISO 4217 code, such as `GBP`, on a `number` or `integer` field or a `list` of either. It says what the values mean, and converts or reads nothing.",
+          "description": "The currency of the field's amounts, by its ISO 4217 code, such as `GBP`, on a `number` or `integer` field or a `list` of either. It describes what the values mean, and does not convert or coerce them.",
           "title": "Currency"
         },
         "constraints": {
@@ -601,7 +601,7 @@
             }
           ],
           "default": null,
-          "description": "How to read the field's text as its type."
+          "description": "The policy by which the field's text is coerced to its type."
         },
         "termList": {
           "anyOf": [
@@ -613,7 +613,7 @@
             }
           ],
           "default": null,
-          "description": "The versioned term list the field's categories come from, by the checksum of the copy relied on, taking precedence over `enum`."
+          "description": "The versioned term list from which the field's categories are derived, by the checksum of its copy, taking precedence over `enum`."
         },
         "termValue": {
           "anyOf": [
@@ -625,7 +625,7 @@
             }
           ],
           "default": null,
-          "description": "What a cell categorised from the field's `termList` holds: the term's `iri`, its `code`, or its `label`; `iri` where none is given."
+          "description": "What a cell categorised from the field's `termList` contains: the term's `iri`, its `code`, or its `label`; `iri` by default."
         }
       },
       "required": [
@@ -696,7 +696,7 @@
             }
           ],
           "default": null,
-          "description": "A number pattern in the declared marks, such as `#,##0.00`. Its commas give the group sizes, so `#,##,##0` reads lakh grouping.",
+          "description": "A number pattern using the specified marks, such as `#,##0.00`. Its commas specify the group sizes, so `#,##,##0` is lakh grouping.",
           "title": "Pattern"
         }
       },
@@ -717,7 +717,7 @@
             }
           ],
           "default": null,
-          "description": "The datatype the text is read as: the field's type, or `decimal` for an exact number.",
+          "description": "The datatype to which the text is coerced: the field's type, or `decimal` for an exact number.",
           "title": "Base"
         },
         "format": {
@@ -746,17 +746,17 @@
             }
           ],
           "default": null,
-          "description": "whyqd's own reading rules, beyond `base` and `format`."
+          "description": "whyqd's own rules for coercion, beyond `base` and `format`."
         }
       },
       "title": "PolicyModel",
       "type": "object"
     },
     "ReferenceModel": {
-      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason cites.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a citation whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
+      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason references.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
       "properties": {
         "source": {
-          "description": "The source's IRI, or its path where it is private.",
+          "description": "The source's IRI, or its path if it is private.",
           "title": "Source",
           "type": "string"
         },
@@ -775,7 +775,7 @@
             }
           ],
           "default": null,
-          "description": "The checksum of the copy relied on, its `definition` content; required on a `termList`."
+          "description": "The checksum of its copy, its `definition` content; required on a `termList`."
         }
       },
       "required": [
@@ -787,11 +787,11 @@
     },
     "RulesModel": {
       "additionalProperties": false,
-      "description": "What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so\nnothing here is assumed of a file, and a rule whyqd does not know is refused rather than ignored.",
+      "description": "What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so\nnothing here is assumed of a file, and a rule whyqd does not know is an error rather than ignored.",
       "properties": {
         "currency": {
           "default": [],
-          "description": "Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses.",
+          "description": "The currency marks a number may have, such as `£`, `CHF`, or `¬£`. By default, any mark in Unicode's currency category, or `¬£`, is accepted with a warning. If any is specified, every other is invalid.",
           "items": {
             "type": "string"
           },
@@ -800,7 +800,7 @@
         },
         "marks": {
           "default": [],
-          "description": "Other marks a number may carry, such as `#`, each with no meaning.",
+          "description": "Other marks a number may have, such as `#`, which have no meaning and are ignored.",
           "items": {
             "type": "string"
           },
@@ -809,7 +809,7 @@
         },
         "negative": {
           "default": [],
-          "description": "Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With none declared, `(x)` and `x-` read with a warning; with any declared, another refuses, never reading as positive.",
+          "description": "Forms of a negative number other than a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. By default, `(x)` and `x-` are accepted with a warning. If any is specified, every other is invalid, and never coerced to a positive number.",
           "items": {
             "type": "string"
           },
@@ -826,7 +826,7 @@
             }
           ],
           "default": null,
-          "description": "The mark of a percent, such as `٪`. `5%` reads as 0.05, with a warning where none is declared.",
+          "description": "The percent mark, such as `٪`. `5%` is coerced to 0.05, with a warning if no mark is specified.",
           "title": "Percent"
         },
         "perMille": {
@@ -839,7 +839,7 @@
             }
           ],
           "default": null,
-          "description": "The mark of a per mille, such as `‰`. `5‰` reads as 0.005.",
+          "description": "The per mille mark, such as `‰`. `5‰` is coerced to 0.005.",
           "title": "Permille"
         },
         "exponent": {
@@ -852,18 +852,18 @@
             }
           ],
           "default": null,
-          "description": "Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` refuses it, so a reference such as `12E4` stays one.",
+          "description": "Whether a number may have an exponent, such as `1E3`. By default, it is accepted with a warning. If `false`, it is invalid, so that a reference such as `12E4` is not coerced to a number.",
           "title": "Exponent"
         },
         "nonFinite": {
           "default": false,
-          "description": "Whether `NaN`, `INF`, and `-INF` read as numbers.",
+          "description": "Whether `NaN`, `INF`, and `-INF` are coerced to numbers.",
           "title": "Nonfinite",
           "type": "boolean"
         },
         "alternateFormats": {
           "default": [],
-          "description": "Further date patterns or boolean pairs, where no cell could match two: `yyyy-MM-dd` beside `dd/MM/yyyy`, or `Yes|No` beside `Y|N`.",
+          "description": "Further date patterns or boolean pairs, if no cell could match two: `yyyy-MM-dd` beside `dd/MM/yyyy`, or `Yes|No` beside `Y|N`.",
           "items": {
             "type": "string"
           },
@@ -882,7 +882,7 @@
             }
           ],
           "default": null,
-          "description": "The first year of the 100 years a `yy` pattern reads: `1950` reads `49` as 2049 and `50` as 1950.",
+          "description": "The first of the 100 years a `yy` pattern may mean: with `1950`, `49` is 2049 and `50` is 1950.",
           "title": "Yearstart"
         },
         "language": {
@@ -895,12 +895,12 @@
             }
           ],
           "default": null,
-          "description": "The language of month and weekday names, by its tag, such as `de`: any spelling and any case.",
+          "description": "The language of month and weekday names, by its tag, such as `de`. Any spelling and any case are accepted.",
           "title": "Language"
         },
         "monthNames": {
           "default": [],
-          "description": "Twelve entries from January, each a name or a list of names, read beside any of `language`'s.",
+          "description": "Twelve entries from January, each a name or a list of names, accepted as well as any of `language`'s.",
           "items": {
             "anyOf": [
               {
@@ -919,7 +919,7 @@
         },
         "dayPeriods": {
           "default": [],
-          "description": "Two entries, morning first, each a name or a list, read beside `AM`, `PM`, and `language`'s.",
+          "description": "Two entries, morning first, each a name or a list, accepted as well as `AM`, `PM`, and `language`'s.",
           "items": {
             "anyOf": [
               {
@@ -946,7 +946,7 @@
             }
           ],
           "default": null,
-          "description": "The IANA time zone of a datetime's clock where a cell states no offset, such as `Europe/London`.",
+          "description": "The IANA time zone of a datetime that has no offset, such as `Europe/London`.",
           "title": "Zone"
         },
         "serial": {
@@ -959,14 +959,14 @@
             }
           ],
           "default": null,
-          "description": "Read a bare number as a date serial, in Excel's `excel-1900` or `excel-1904` system, or as `unix` seconds, beside any patterns: `45295` reads as 2024-01-04 under `excel-1900`. Unset, a bare number reads by `excel-1900` with a warning."
+          "description": "Coerce a bare number to a date, as a serial number in Excel's `excel-1900` or `excel-1904` system, or as `unix` seconds, as well as any patterns: `45295` is 2024-01-04 under `excel-1900`. By default, a bare number is coerced by `excel-1900`, with a warning."
         },
         "cellFormats": {
           "additionalProperties": {
             "type": "string"
           },
           "default": {},
-          "description": "For a date, time, or period field, the pattern a workbook's stored date cells (`d`) are read by, where it differs from their text: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose day and month Excel swapped.",
+          "description": "For a date, time, or period field, the pattern by which a workbook's stored date cells (`d`) are coerced, if it differs from their text's: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose day and month Excel swapped.",
           "propertyNames": {
             "$ref": "#/$defs/CellType"
           },
@@ -1036,7 +1036,7 @@
               "type": "null"
             }
           ],
-          "description": "When this version was made, in UTC.",
+          "description": "When this version was created, in UTC.",
           "title": "Updated"
         }
       },
@@ -1073,7 +1073,7 @@
         }
       ],
       "default": null,
-      "description": "The schema's IRI, where it is published; absent if private. Each field's IRI is the schema's, then `#` and the field's name.",
+      "description": "The schema's IRI, if it is published; absent if private. Each field's IRI is the schema's, then `#` and the field's name.",
       "title": "Iri"
     },
     "title": {
@@ -1109,7 +1109,7 @@
         }
       ],
       "default": null,
-      "description": "A name for this copy of the schema, for people, such as `2026 relief categories`. It orders nothing: the edit history's latest `updated` says which copy came first.",
+      "description": "A human-readable name for this copy of the schema, such as `2026 relief categories`. It does not set an order: the edit history's latest `updated` shows which copy came first.",
       "title": "Release"
     },
     "description": {
@@ -1182,7 +1182,7 @@
         }
       ],
       "default": null,
-      "description": "A 1.x schema's row count, kept to save it as 1.x. It bounds nothing: a row-level action's rows are checked against its data source's `index`.",
+      "description": "A 1.x schema's row count, preserved to save it as 1.x. It limits nothing: a row-level action's rows are validated against its data source's `index`.",
       "title": "Index"
     },
     "citation": {

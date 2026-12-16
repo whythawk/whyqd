@@ -3,9 +3,9 @@
 
 Remove every blank row from a table.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| morph | None | None | As declared | No |
+| morph | None | None | The field's type | No |
 
 ## Templates
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.dtypes import MorphTerm
-from whyqd.models import MorphStepModel
+from whyqd.models import MorphScriptModel
 from whyqd.parsers.script import SchemaPairParser
 
 if TYPE_CHECKING:
@@ -16,11 +16,11 @@ class MorphParser(SchemaPairParser):
     Which lists a morph takes, and in what order, is its `structure`; either may open with a `'parameter'::`.
     """
 
-    def parse(self, *, script: str, action: BaseMorphAction) -> MorphStepModel:
+    def parse(self, *, script: str, action: BaseMorphAction) -> MorphScriptModel:
         """A morph script's action, fields, rows, and parameters, checked against the morph's structure.
 
         Returns:
-          The step, each part `None` where the script has none.
+          The script as parsed, each part `None` where the script has none.
 
         Raises:
           ValueError: If a list is nested, a field is in neither schema, a list the structure needs is missing, or
@@ -65,18 +65,20 @@ class MorphParser(SchemaPairParser):
             destination = [literal(f) for f in destination]
             destination = [self.parser.get_schema_field(term=f, schema=self.schemas) for f in destination]
         if (source or destination) and MorphTerm.FIELDS not in action.structure:
-            raise ValueError(f"`{action.name}` takes no fields, but names some. Remove them. [whyqd:step-structure]")
+            raise ValueError(f"`{action.name}` accepts no fields, but has some. Remove them. [whyqd:action-structure]")
         if not (source or destination) and MorphTerm.FIELDS in action.structure:
             raise ValueError(
-                f"`{action.name}` names no fields. Write them after `>` or `<`, as its template shows. "
-                "[whyqd:step-structure]"
+                (
+                    f"`{action.name}` has no fields. Write them after `>` or `<`, as its template shows. "
+                    "[whyqd:action-structure]"
+                )
             )
         # The rows are checked against the data source's row count where the crosswalk meets it, in the transform
         if not rows and MorphTerm.ROWS in action.structure:
             raise ValueError(
-                f"`{action.name}` names no rows. Write them after `<`, as `[0, 1]`. [whyqd:step-structure]"
+                f"`{action.name}` has no rows. Write them after `<`, as `[0, 1]`. [whyqd:action-structure]"
             )
-        step = MorphStepModel(
+        parsed = MorphScriptModel(
             action=action.settings,
             destination=destination,
             source=source,
@@ -84,8 +86,8 @@ class MorphParser(SchemaPairParser):
             source_param=source_param,
             destination_param=destination_param,
         )
-        action.validate(step=step)
-        return step
+        action.validate(script=parsed)
+        return parsed
 
     def get_morph_struts(self, *, term: str, action: BaseMorphAction) -> list[str]:
         """A bracketed list's terms, or a lone term as a list of one.

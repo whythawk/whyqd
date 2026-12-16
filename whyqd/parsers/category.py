@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+import difflib
 from typing import TYPE_CHECKING
 
+from whyqd.config.settings import settings
 from whyqd.parsers.script import SchemaPairParser
 from whyqd.parsers.termlist import TermListParser
-from whyqd.models import CategoryModel, CategoryStepModel, FindingModel
+from whyqd.models import CategoryModel, CategoryScriptModel, FindingModel
 
 if TYPE_CHECKING:
     from whyqd.models import FieldModel
@@ -22,12 +24,12 @@ class CategoryParser(SchemaPairParser):
     of the destination field; each term is found in its own schema's field, which must hold categories.
     """
 
-    def parse(self, *, script: str, action: BaseCategoryAction) -> CategoryStepModel:
+    def parse(self, *, script: str, action: BaseCategoryAction) -> CategoryScriptModel:
         """A category script's action, fields, and terms, each found in its schema.
 
         Returns:
-          The step: the destination field and its term, the source field, and the source terms assigned and those
-          left, or, for a pivot, the header rows.
+          The script as parsed: the destination field and its term, the source field, and the source terms assigned and
+          those left, or, for a pivot, the header rows.
 
         Raises:
           ValueError: If a field or term is not in its schema, a source field the action needs to hold categories
@@ -44,8 +46,10 @@ class CategoryParser(SchemaPairParser):
         # Get category terms from the field if the action.structure requires it
         if action.structure and (not source.constraints or not source.constraints.category):
             raise ValueError(
-                f"Field `{source.name}` has no categories, so `{action.name}` cannot read its terms. Set them with "
-                "`set_categories` first. [whyqd:field-no-categories]"
+                (
+                    f"Field `{source.name}` has no categories, so `{action.name}` cannot use its terms. Specify them in "
+                    "its schema first. [whyqd:field-no-categories]"
+                )
             )
         if terms.source_category:
             if action.structure:
@@ -78,7 +82,7 @@ class CategoryParser(SchemaPairParser):
             if category is None:
                 raise ValueError(self.unknown_term(term=parsed_category, field=destination, is_source=False))
             TermListParser().written(field=destination, category=category)
-        return CategoryStepModel(
+        return CategoryScriptModel(
             action=action.settings,
             destination=destination,
             source=source,
@@ -141,8 +145,10 @@ class CategoryParser(SchemaPairParser):
         field = schema.fields.get(name=term)
         if not field:
             raise ValueError(
-                f"`{term}` is not a field of the {self.role(is_source)} schema. Name one of its fields. "
-                "[whyqd:field-unknown]"
+                (
+                    f"`{term}` is not a field of the {self.role(is_source)} schema. Use one of its fields. "
+                    "[whyqd:field-unknown]"
+                )
             )
         return field
 
@@ -159,8 +165,10 @@ class CategoryParser(SchemaPairParser):
         #   ["SOURCE_FIELD", "SOURCE_CATEGORIES"]
         if not len(hexing_script) == 2:
             raise ValueError(
-                f"`{action}` has no `<` before its source. Write one, as `> 'field'::'term' < 'field'::['term']`. "
-                "[whyqd:script-form]"
+                (
+                    f"`{action}` has no `<` before its source field. Write one, as `> 'field'::'term' < "
+                    "'field'::['term']`. [whyqd:script-form]"
+                )
             )
         source_script = self.parser.get_split_terms(script=hexing_script[1], by=p, maxsplit=1)
         hexing_script = self.parser.get_split_terms(script=hexing_script[0], by=p, maxsplit=1)
@@ -191,19 +199,27 @@ class CategoryParser(SchemaPairParser):
         return f"{root_split[0]} {d} {p.join(destination)} {s} {p.join(source)}"
 
     def unknown_term(self, *, term: str | bool, field: FieldModel, is_source: bool) -> str:
-        """The refusal of a term a field lacks, the field's terms listed."""
-        known = FindingModel.listed([f"`{c.name}`" for c in field.constraints.category], limit=None)
+        """The error for a term a field lacks: the field's terms, where they are few; of many, those spelt nearest to
+        it, in any case, and how many there are."""
+        names = [str(category.name) for category in field.constraints.category]
+        if len(names) <= settings.REPORT_TERMS:
+            known = f"whose terms are {FindingModel.listed([f'`{name}`' for name in names], limit=None)}"
+        else:
+            by_spelling = {name.casefold(): name for name in names}
+            near = difflib.get_close_matches(str(term).casefold(), by_spelling, n=settings.REPORT_TERMS)
+            nearest = FindingModel.listed([f"`{by_spelling[name]}`" for name in near], limit=None)
+            known = f"which has {len(names)}, " + (f"the nearest {nearest}" if near else "none spelt like it")
         return (
-            f"`{term}` is not a term of {self.role(is_source)} field `{field.name}`, whose terms are {known}. Name one "
-            "of them. [whyqd:category-unknown]"
+            f"`{term}` is not a term of {self.role(is_source)} field `{field.name}`, {known}. Use one of them. "
+            "[whyqd:category-unknown]"
         )
 
     def unknown(self, *, action: str, name: str, is_source: bool) -> str:
-        """The refusal of a field a script names that its schema lacks."""
+        """The error for a field a script names that its schema lacks."""
         role = self.role(is_source)
         return (
-            f"`{action}` names {role} field `{name}`, which the {role} schema lacks. Name one of its fields. "
-            "[whyqd:field-unknown]"
+            f"`{action}` refers to {role} field `{name}`, which is not in the {role} schema. Use one of its "
+            "fields. [whyqd:field-unknown]"
         )
 
     def role(self, is_source: bool) -> str:
@@ -219,7 +235,7 @@ class CategoryParser(SchemaPairParser):
         terms = list(self.parser.generate_contents(text=text))
         if not terms:
             raise ValueError(
-                f"`{action}` lists no source terms. Write them in brackets, as `'field'::['term']`. [whyqd:script-form]"
+                f"`{action}` has no source terms. Write them in brackets, as `'field'::['term']`. [whyqd:script-form]"
             )
         if len(terms) != 1:
             raise ValueError(self.flat_only(action=action))

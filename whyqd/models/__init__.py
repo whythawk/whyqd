@@ -9,7 +9,8 @@ from .term import TermModel
 from .dialect import DialectModel
 from .profile import ProfileModel
 from .report import CrosswalkReportModel, FindingModel, ProposalModel, ReportModel, SettingModel
-from .preview import PreviewModel, PreviewStepModel
+from .preview import PreviewModel, PreviewActionModel
+from .address import DataStructureModel, LettersModel, ShownModel, ShownRowModel, SpanModel
 from .policy import NumberFormatModel, PolicyModel, RulesModel
 from .column import ColumnModel
 from .actionscript import ActionScriptModel
@@ -21,7 +22,7 @@ from .action_category import CategoryActionModel
 from .catalogue import ActionEntryModel, CatalogueModel
 from .constraints import ConstraintsModel
 from .fields import FieldModel
-from .step import CategoryStepModel, CategoryTermsModel, MorphStepModel, SchemaStepModel
+from .script import CategoryScriptModel, CategoryTermsModel, MorphScriptModel, SchemaScriptModel
 from .datasource import DataSourceModel, DataSourceAttributeModel
 from .schema import SchemaModel
 from .crosswalk import CrosswalkModel

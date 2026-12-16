@@ -7,12 +7,12 @@ from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import SchemaStepModel
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
     """`name_field` holds each source field's name, and `value_field` its value in that row. Its source fields become
-    rows, so a later step cannot read them; read them before the pivot."""
+    rows, so a later action cannot read them; read them before the pivot."""
 
     templates = ("PIVOT_LONGER > ['name_field', 'value_field'] < ['source_field', 'source_field', etc.]",)
     examples = ("PIVOT_LONGER > ['year', 'values'] < ['1990', '1991', '1992', '1993']",)
@@ -23,8 +23,8 @@ class Action(BaseSchemaAction):
         self.name = "PIVOT_LONGER"
         self.title = "Pivot longer"
         self.description = (
-            "Pivot source fields into rows, wide to long: their names into one destination field, their values into "
-            "another."
+            "Pivot source fields into rows, from wide to long: their names into one destination field, their "
+            "values into another."
         )
         self.structure = [FieldModel]
 
@@ -37,12 +37,14 @@ class Action(BaseSchemaAction):
         count = len(destination) if isinstance(destination, list) else 1
         if count != 2:
             raise ValueError(
-                f"`PIVOT_LONGER` names {count} destination{'s' if count > 1 else ''}, but writes two: one for the "
-                "column names, one for their values. Name two. [whyqd:step-structure]"
+                (
+                    f"`PIVOT_LONGER` has {count} destination field{'s' if count > 1 else ''}, but needs two: one for the "
+                    "column names, one for their values. Write two. [whyqd:action-structure]"
+                )
             )
         return super().validate(destination=destination, source=source)
 
-    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
         """The named columns melted into rows, the other columns kept in the table's order. Each row takes the next
         part of the row key, its column's place among those melted in the table's column order, not the script's, and
         the rows are sorted by every part, so each source row's melted rows sit together. Where the melted columns hold
@@ -54,10 +56,10 @@ class Action(BaseSchemaAction):
         from whyqd.sources.row_key import RowKeyParser
 
         row_key = RowKeyParser()
-        named = {field.name for field in step.source}
+        named = {field.name for field in script.source}
         melted = [c for c in df.columns if c in named]
         kept = [c for c in df.columns if c not in named]
-        name, value = step.destination[0].name, step.destination[1].name
+        name, value = script.destination[0].name, script.destination[1].name
         part = row_key.next_part(columns=df.columns)
         if len({df[c].dtype for c in melted}) > 1:
             listed = ConformanceParser()

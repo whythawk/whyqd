@@ -67,8 +67,8 @@ class TestRowCounts:
         with pytest.raises(ValueError, match=r"\[4\].*\[whyqd:row-past-end\]"):
             run(definition, write(tmp_path, "short.csv", 3))
 
-    def test_a_pivot_header_an_earlier_step_removed_is_refused_naming_it(self, tmp_path):
+    def test_a_pivot_header_an_earlier_action_removed_is_refused_naming_it(self, tmp_path):
         scripts = ["DELETE_ROWS < [0]", "PIVOT_CATEGORIES > 'x' < 'a'::[0, 2]"]
         datasource = write(tmp_path, "short.csv", 3)
-        with pytest.raises(ValueError, match=r"row 0\b.*\[whyqd:pivot-header-missing\]"):
+        with pytest.raises(ValueError, match=r"row index 0\b.*\[whyqd:pivot-header-missing\]"):
             run(crosswalk(datasource, [], scripts), datasource)

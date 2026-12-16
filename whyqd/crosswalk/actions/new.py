@@ -7,12 +7,12 @@ from whyqd.dtypes import TextOutput
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import SchemaStepModel
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
     """Useful where files form a series, each transformed and then joined into one larger table: the value marks which
-    file a row came from. The value is the step's alone: the destination field keeps what its schema declares."""
+    file a row came from. The value is the action's alone: the destination field keeps what its schema declares."""
 
     templates = ("NEW > 'destination_field' < ['value']",)
     examples = ("NEW > 'la_code' < ['E06000044']",)
@@ -23,10 +23,10 @@ class Action(BaseSchemaAction):
         super().__init__()
         self.name = "NEW"
         self.title = "New"
-        self.description = "Create a destination field holding one value in every row."
+        self.description = "Create a destination field with the same value in every row."
         self.structure = ["value"]
 
-    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
         import polars as pl
 
-        return df.with_columns(pl.lit(step.value).alias(step.destination.name))
+        return df.with_columns(pl.lit(script.value).alias(script.destination.name))

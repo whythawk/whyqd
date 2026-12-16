@@ -29,9 +29,12 @@ from whyqd.models import (
     DialectModel,
     FieldModel,
     FindingModel,
+    DataStructureModel,
+    LettersModel,
     ReportModel,
+    SpanModel,
 )
-from whyqd.dtypes import ChecksumContent, FieldType, MimeType
+from whyqd.dtypes import ChecksumContent, FieldType, MimeType, Place
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -104,7 +107,7 @@ class DataSourceParser:
         if isinstance(source, DataSourceModel):
             mime = self.get_mimetype(mimetype=source.mime)
             path = self.location.locate(source=source.path, directory=directory)
-            table, _ = self.read(
+            table, _, _ = self.read(
                 source=path, mime=mime, dialect=self.dialect(source=source), names=source.names or None
             )
             if (
@@ -113,14 +116,16 @@ class DataSourceParser:
                 and table.height != source.index
             ):
                 warnings.warn(
-                    f"`{source.name}` reads as {table.height} rows where 1.x read {source.index}, so its rows are "
-                    "numbered differently. Check any stored action that names rows. [whyqd:rows-renumbered]",
+                    (
+                        f"`{source.name}` has {table.height} rows where 1.x read {source.index}, so its rows are numbered "
+                        "differently. Check any saved action that specifies rows. [whyqd:rows-renumbered]"
+                    ),
                     UserWarning,
                     stacklevel=2,
                 )
             return table
         path = self.location.locate(source=source, directory=directory)
-        table, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
+        table, _, _ = self.read(source=path, mime=self.get_mimetype(mimetype=mimetype), dialect=DialectModel())
         return table
 
     def set(
@@ -156,7 +161,7 @@ class DataSourceParser:
         if mimetype == MimeType.PARQUET:
             df.write_parquet(source)
         elif mimetype == MimeType.FEATHER:
-            # Polars' newer layouts (a list of `string_view`) are refused by other Arrow readers, pandas' among them
+            # Polars' newer layouts (a list of `string_view`) are not read by other Arrow readers, pandas' among them
             df.write_ipc(source, compat_level=pl.CompatLevel.oldest())
         elif mimetype == MimeType.XLSX:
             text = self.as_text(df=df, durations=False, writers=writers)
@@ -193,9 +198,11 @@ class DataSourceParser:
                 marked = items.list.eval(pl.element().str.contains(self.SEPARATOR, literal=True)).list.any()
                 if (held := df.select(marked.alias(name))[name].fill_null(False)).any():
                     raise ValueError(
-                        f"Column `{name}` holds a list item with `{self.SEPARATOR}` in it, at row "
-                        f"{held.arg_true()[0]}, which a text format uses to separate items. Save as Parquet or Feather, "
-                        "which keep lists. [whyqd:list-separator]"
+                        (
+                            f"Column `{name}` has a list item containing `{self.SEPARATOR}`, at row {held.arg_true()[0]}, which a "
+                            "text format uses to separate items. Save as Parquet or Feather, which preserve lists. "
+                            "[whyqd:list-separator]"
+                        )
                     )
                 column = items.list.eval(pl.element().fill_null("")).list.join(self.SEPARATOR).alias(name)
             elif durations and isinstance(dtype, pl.Duration):
@@ -301,7 +308,7 @@ class DataSourceParser:
         return self.fingerprint(source=saved, path=path) == self.fingerprint(source=saved, path=again)
 
     def writable(self, *, mimetype: MimeType) -> None:
-        """Refuse a format whyqd does not write a transform's output as.
+        """Raise an error for a format whyqd does not write a transform's output as.
 
         Raises:
           ValueError: Naming the formats it writes.
@@ -309,29 +316,34 @@ class DataSourceParser:
         if mimetype not in self.WRITES:
             formats = FindingModel.listed(sorted(f"`{m.suffix.removeprefix('.')}`" for m in self.WRITES), limit=None)
             raise ValueError(
-                f"whyqd cannot write `{mimetype.suffix.removeprefix('.')}` files. Save as one of {formats}. "
-                "[whyqd:format-unwritable]"
+                (
+                    f"whyqd cannot save `{mimetype.suffix.removeprefix('.')}` files. Save as one of {formats}. "
+                    "[whyqd:format-unwritable]"
+                )
             )
 
     def declare(self, *, dialect: DialectModel | dict | None) -> DialectModel:
-        """A dialect as the wrangler declares it, refusing a setting whyqd does not know, naming those it does."""
+        """A dialect as the wrangler declares it, with an error for a setting whyqd does not know, naming those it
+        does."""
         if dialect is None:
             return DialectModel()
         if isinstance(dialect, DialectModel):
             return dialect
-        known = [k for k in DialectModel.model_fields if k != "encodingStep"]
+        known = [k for k in DialectModel.model_fields if k != "encodingMethod"]
         unknown = [k for k in dialect if k not in known]
         if unknown:
             raise ValueError(
-                f"`{'`, `'.join(unknown)}` {'is not a setting' if len(unknown) == 1 else 'are not settings'} whyqd "
-                f"reads a file by. A `dialect`'s settings are {', '.join(known)}. [whyqd:dialect-unknown]"
+                (
+                    f"`{'`, `'.join(unknown)}` {'is not a setting' if len(unknown) == 1 else 'are not settings'} by which "
+                    f"whyqd opens a file. A `dialect`'s settings are {', '.join(known)}. [whyqd:dialect-unknown]"
+                )
             )
         return DialectModel(**dialect)
 
     def dialect(self, *, source: DataSourceModel) -> DialectModel:
         """The dialect a data source is read by: its own, or, for a 1.x data source built without one, the one that
         reads its rows as 1.x read them (`FormatParser.dialect_1x`). Its `attributes` were pandas' keywords, which no
-        dialect holds, so a data source with any is refused.
+        dialect holds, so a data source with any is an error.
         """
         if source.dialect is not None:
             return source.dialect
@@ -355,11 +367,12 @@ class DataSourceParser:
         dialect: DialectModel,
         names: list[str] | None = None,
         typed: bool = False,
-    ) -> tuple[pl.DataFrame, pl.DataFrame | None]:
-        """A file's table, keyed by `__row__`, and, where `typed`, each cell's stored type in the table's shape."""
+    ) -> tuple[pl.DataFrame, pl.DataFrame | None, pl.DataFrame]:
+        """A file's table, keyed by `__row__`; where `typed`, each cell's stored type in the table's shape; and where
+        the file holds each row, as `TableParser.places` gives it."""
         reader = self.reader(mime=mime)
         grid, types, lines, dialect = reader.grid(source=source, mime=mime, dialect=dialect)
-        table, beside = self.tables.table(
+        table, beside, places = self.tables.table(
             grid=grid,
             lines=lines,
             dialect=dialect,
@@ -368,18 +381,70 @@ class DataSourceParser:
             names=names,
             beside=[types] if typed else [],
         )
-        return table, beside[0] if typed else None
+        return table, beside[0] if typed else None, places
 
-    def typed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame]:
-        """A data source's table, keyed by `__row__`, and each cell's stored type, for reading by its schema."""
-        path = self.location.locate(source=source.path)
-        return self.read(
-            source=path,
-            mime=self.get_mimetype(mimetype=source.mime),
-            dialect=self.dialect(source=source),
-            names=source.names or None,
-            typed=True,
+    def typed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, Place]:
+        """A data source's table, keyed by `__row__`, and each cell's stored type, for reading by its schema; and where
+        the file holds each row, with what those places count."""
+        path, mime = self.location.locate(source=source.path), self.get_mimetype(mimetype=source.mime)
+        table, types, places = self.read(
+            source=path, mime=mime, dialect=self.dialect(source=source), names=source.names or None, typed=True
         )
+        return table, types, places, self.reader(mime=mime).PLACE
+
+    def placed_table(self, *, source: DataSourceModel) -> tuple[pl.DataFrame, pl.DataFrame, Place]:
+        """A data source's table, keyed by `__row__`, where the file holds each row, and what those places count."""
+        path, mime = self.location.locate(source=source.path), self.get_mimetype(mimetype=source.mime)
+        table, _, places = self.read(
+            source=path, mime=mime, dialect=self.dialect(source=source), names=source.names or None
+        )
+        return table, places, self.reader(mime=mime).PLACE
+
+    def structure(
+        self, *, source: DataSourceModel, dialect: DialectModel, lines: list[int], places: pl.DataFrame, place: Place
+    ) -> DataStructureModel:
+        """What can be addressed in a data source: its header, rows, and columns, as the file and as whyqd number them.
+
+        Parameters:
+          source: The data source.
+          dialect: The dialect it was read by.
+          lines: Where in the file each row of its grid starts, as its reader gives them.
+          places: Where the file holds each row of its table, as `TableParser.table` gives them.
+          place: What those count.
+        """
+        address = self.tables.address
+        heading = self.tables.places(lines=lines).slice(
+            dialect.skipRows, dialect.headerRowCount * len(dialect.rowsPerRecord or [1])
+        )
+        columns = [c.name for c in source.columns]
+
+        def span(rows: pl.DataFrame) -> SpanModel | None:
+            if rows.is_empty():
+                return None
+            return SpanModel(first=rows[address.FIRST][0], last=rows[address.LAST][-1])
+
+        return DataStructureModel(
+            name=source.name,
+            sheet=dialect.sheet,
+            place=place,
+            header=span(heading),
+            rows=span(places),
+            index=None if places.is_empty() else SpanModel(first=0, last=places.height - 1),
+            letters=LettersModel(first=address.letters(column=0), last=address.letters(column=len(columns) - 1))
+            if columns
+            else None,
+            columns=columns,
+        )
+
+    def get_structure(self, *, source: DataSourceModel) -> DataStructureModel:
+        """What can be addressed in a data source, its file read again by its dialect."""
+        path, mime = self.location.locate(source=source.path), self.get_mimetype(mimetype=source.mime)
+        reader = self.reader(mime=mime)
+        grid, _, lines, dialect = reader.grid(source=path, mime=mime, dialect=self.dialect(source=source))
+        _, _, places = self.tables.table(
+            grid=grid, lines=lines, dialect=dialect, source=path.name, place=reader.PLACE, names=source.names or None
+        )
+        return self.structure(source=source, dialect=dialect, lines=lines, places=places, place=reader.PLACE)
 
     def schema_findings(
         self,
@@ -397,15 +462,16 @@ class DataSourceParser:
         given = given.model_copy(update={"sheet": sheet}) if sheet else given
         path = self.location.locate(source=source)
         try:
-            table, types = self.read(source=path, mime=mime, dialect=given, typed=True)
+            table, types, places = self.read(source=path, mime=mime, dialect=given, typed=True)
         except ValueError:
             return []
         conformance = ConformanceParser()
+        conformance.locate(places=places, place=self.reader(mime=mime).PLACE)
         conformance.extend(types=schema.types())
         fields = schema.fields.get_all()
         df = conformance.source(table=table, types=types, fields=fields, missing=schema.get.missingValues, inputs={})
         conformance.settle_source(df=df, read_fields={field.name for field in fields})
-        return [*conformance.faults, *conformance.warnings]
+        return conformance.found()
 
     def derive(
         self,
@@ -414,9 +480,9 @@ class DataSourceParser:
         mime: MimeType,
         dialect: DialectModel | dict | None = None,
         names: list[str] | None = None,
-    ) -> tuple[DataSourceModel, pl.DataFrame]:
-        """A file's data source, its columns, row count, `fp0` and byte hash, and the dialect that reads it; and its
-        table, as `get` would read it."""
+    ) -> tuple[DataSourceModel, pl.DataFrame, DataStructureModel]:
+        """A file's data source, its columns, row count, `fp0` and byte hash, and the dialect that reads it; its
+        table, as `get` would read it; and its structure."""
         path, reader = self.location.locate(source=source), self.reader(mime=mime)
         read = reader.grid(source=path, mime=mime, dialect=self.declare(dialect=dialect))
         fp0 = self.fingerprints.fp0(grid=read[0], types=read[1]) if reader.FINGERPRINTED else None
@@ -432,15 +498,15 @@ class DataSourceParser:
         names: list[str] | None,
         fp0: str | None,
         hidden: bool = False,
-    ) -> tuple[DataSourceModel, pl.DataFrame]:
-        """The data source of a grid as its reader gave it, each column profiled, and its table."""
+    ) -> tuple[DataSourceModel, pl.DataFrame, DataStructureModel]:
+        """The data source of a grid as its reader gave it, each column profiled; its table; and its structure."""
         grid, types, lines, dialect = read
         reader = self.reader(mime=mime)
         beside = [grid, types]
         coded = reader.formats(source=path, mime=mime, sheet=dialect.sheet, height=grid.height, width=grid.width)
         if coded is not None:
             beside.append(coded)
-        table, (text, types, *formats) = self.tables.table(
+        table, (text, types, *formats), places = self.tables.table(
             grid=grid, lines=lines, dialect=dialect, source=path.name, place=reader.PLACE, names=names, beside=beside
         )
         formats = formats[0] if formats else None
@@ -467,7 +533,8 @@ class DataSourceParser:
             checksums=checksums,
             index=table.height,
         )
-        return model, table
+        structure = self.structure(source=model, dialect=dialect, lines=lines, places=places, place=reader.PLACE)
+        return model, table, structure
 
     def fingerprint(self, *, source: DataSourceModel, path: Path) -> str | None:
         """The `fp0` of the sheet or file a data source's dialect reads, as it is now. `None` for a PDF, which has
@@ -490,7 +557,7 @@ class DataSourceParser:
             try:
                 from whyqd.sources.v1 import V1ChecksumParser
             except ImportError as e:
-                raise ImportError("Verifying a 1.x checksum needs the extra: pip install whyqd[verify-1x]") from e
+                raise ImportError("Validating a 1.x checksum needs the extra: pip install whyqd[verify-1x]") from e
             self._v1 = V1ChecksumParser()
         return self._v1
 
@@ -506,23 +573,29 @@ class DataSourceParser:
         if table is not None:
             if self.v1.checksum(model=source) != table:
                 raise ValueError(
-                    f"`{source.name}` has changed: its table is not the one 1.x read when its data source was "
-                    "derived. Find the file it was derived from, or derive it again. [whyqd:source-changed]"
+                    (
+                        f"`{source.name}` has changed since its data source was derived in 1.x. Find the original file, or "
+                        "derive the data source again. [whyqd:source-changed]"
+                    )
                 )
             return
         hashed, fp0 = source.get_checksum(ChecksumContent.BYTES), source.get_checksum(ChecksumContent.FP0)
         if hashed is None and fp0 is None:
             raise ValueError(
-                f"`{source.path}` has no checksum whyqd can verify. Derive its data source again to give it one. "
-                "[whyqd:checksum-none]"
+                (
+                    f"`{source.path}` has no checksum whyqd can validate. Derive its data source again to create one. "
+                    "[whyqd:checksum-none]"
+                )
             )
         path = self.location.locate(source=source.path, directory=directory)
         if hashed is not None and self.fingerprints.byte_hash(source=path) == hashed:
             return
         if fp0 is None or self.fingerprint(source=source, path=path) != fp0:
             raise ValueError(
-                f"`{source.name}` has changed: its cells are not those its data source was derived from. Find the file "
-                "it was derived from, or derive it again from this one. [whyqd:source-changed]"
+                (
+                    f"`{source.name}` has changed since its data source was derived. Find the original file, or derive "
+                    "the data source again from this one. [whyqd:source-changed]"
+                )
             )
         warnings.warn(
             f"`{source.name}` was saved again: the file's bytes differ, but its cells (`fp0`) do not. "
@@ -552,12 +625,14 @@ class DataSourceParser:
         mime: MimeType,
         dialect: DialectModel | dict | list[DialectModel | dict] | None = None,
         names: list[str] | dict[str, list[str]] | None = None,
-    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame]]:
-        """A workbook's data sources, one a sheet, every sheet read and a hidden one flagged, and their tables.
+        sheet: str | None = None,
+    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame], list[DataStructureModel]]:
+        """A workbook's data sources, one a sheet, every sheet read and a hidden one flagged; their tables; and their
+        structures. With `sheet`, that sheet's alone, no other read, so an error in another does not stop it.
 
         Each sheet is its own table, with its own dialect, names, and `fp0`. A list of dialects names each one's
         `sheet`, a sheet named by none taking the defaults; or names none, giving one a sheet in workbook order. `names`
-        maps a sheet to its names, or, for a workbook of one sheet, is that sheet's names.
+        maps a sheet to its names, or, for one sheet, is that sheet's names.
 
         Raises:
           ValueError: For a dialect or names given for a sheet the workbook does not have, or dialects that cannot be
@@ -566,12 +641,15 @@ class DataSourceParser:
         path = self.location.locate(source=source)
         reader = self.reader(mime=mime)
         sheets = reader.sheets(source=path)
+        if sheet is not None:
+            self.check_sheets(given=[sheet], sheets=[name for name, _ in sheets], setting="sheet", source=source)
+            sheets = [(name, hidden) for name, hidden in sheets if name == sheet]
         order = [name for name, _ in sheets]
         dialects = self.sheet_dialects(dialect=dialect, sheets=order, source=source)
         if isinstance(names, list):
             if len(order) != 1:
                 raise ValueError(
-                    f"`{Path(source).name}` has {len(order)} sheets, so give `names` by sheet: "
+                    f"`{Path(source).name}` has {len(order)} sheets, so specify `names` by sheet: "
                     f"{{'{order[0]}': [...]}}. [whyqd:names-by-sheet]"
                 )
             names = {order[0]: names}
@@ -581,7 +659,7 @@ class DataSourceParser:
             name: reader.grid(source=path, mime=mime, dialect=dialects[name].model_copy(update={"sheet": name}))
             for name in order
         }
-        models, tables = zip(
+        models, tables, structures = zip(
             *(
                 self.model(
                     source=source,
@@ -596,7 +674,9 @@ class DataSourceParser:
             ),
             strict=True,
         )
-        return (models[0], tables[0]) if len(models) == 1 else (list(models), list(tables))
+        if len(models) == 1:
+            return models[0], tables[0], list(structures)
+        return list(models), list(tables), list(structures)
 
     def sheet_dialects(
         self, *, dialect: DialectModel | dict | list[DialectModel | dict] | None, sheets: list[str], source: Path | str
@@ -614,25 +694,31 @@ class DataSourceParser:
         if not named:
             if given and len(given) != len(sheets):
                 raise ValueError(
-                    f"`{Path(source).name}` has {len(sheets)} sheets but {len(given)} dialects without a `sheet`. "
-                    "Give one a sheet, in order, or name each one's `sheet`. [whyqd:dialects-count]"
+                    (
+                        f"`{Path(source).name}` has {len(sheets)} sheets but {len(given)} dialects without a `sheet`. Specify "
+                        "one for each sheet, in order, or specify each one's `sheet`. [whyqd:dialects-count]"
+                    )
                 )
             return {name: given[i] if given else DialectModel() for i, name in enumerate(sheets)}
         if len(named) != len(given):
             raise ValueError(
-                f"`{Path(source).name}` has dialects naming a `sheet` and dialects naming none. Name every dialect's "
-                "`sheet`, or none. [whyqd:dialects-named]"
+                (
+                    f"`{Path(source).name}` has some dialects that specify a `sheet` and some that do not. Specify every "
+                    "dialect's `sheet`, or none. [whyqd:dialects-named]"
+                )
             )
         by_name = {d.sheet: d for d in named}
         self.check_sheets(given=by_name, sheets=sheets, setting="dialect", source=source)
         return {name: by_name.get(name, DialectModel()) for name in sheets}
 
-    def check_sheets(self, *, given: dict, sheets: list[str], setting: str, source: Path | str) -> None:
-        """Refuse a `setting` given by sheet for a sheet the workbook does not have, naming those it has."""
+    def check_sheets(self, *, given: dict | list[str], sheets: list[str], setting: str, source: Path | str) -> None:
+        """Raise an error for a `setting` given by sheet for a sheet the workbook does not have, naming those it has."""
         if unknown := [s for s in given if s not in sheets]:
             raise ValueError(
-                f"`{setting}` is given for `{'`, `'.join(unknown)}`, which `{Path(source).name}` does not have. Its "
-                f"sheets are `{'`, `'.join(sheets)}`. [whyqd:sheet-given]"
+                (
+                    f"`{setting}` is specified for `{'`, `'.join(unknown)}`, which `{Path(source).name}` does not have. "
+                    f"Its sheets are `{'`, `'.join(sheets)}`. [whyqd:sheet-given]"
+                )
             )
 
     def derive_data_model(
@@ -642,29 +728,38 @@ class DataSourceParser:
         mimetype: str | MimeType,
         dialect: DialectModel | dict | list[DialectModel | dict] | None = None,
         names: list[str] | dict[str, list[str]] | None = None,
+        sheet: str | None = None,
         **settings: object,
-    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame]]:
-        """A data source derived from a file, and its table: a workbook's one a sheet, as lists where it has several.
+    ) -> tuple[DataSourceModel | list[DataSourceModel], pl.DataFrame | list[pl.DataFrame], list[DataStructureModel]]:
+        """A data source derived from a file, and its table: a workbook's one a sheet, as lists where it has several;
+        and a list of their structures, however many.
 
         Parameters:
           source: The file's path or URI.
           mimetype: CSV, XLS, XLSX, Parquet, Feather, or PDF.
           dialect: How the file is written, so it can be read; for a workbook, one a sheet (`derive_sheets`).
           names: One name per column; for a workbook, by sheet.
+          sheet: For a workbook, the one sheet to read.
 
         Raises:
           TypeError: For `header` or any reader's keyword, naming the dialect's settings to declare instead.
+          ValueError: For a `sheet` the workbook does not have, or of a file that has none.
         """
         if settings:
             raise TypeError(
-                f"`{'`, `'.join(settings)}` {'is a pandas setting' if len(settings) == 1 else 'are pandas settings'}, "
-                "which whyqd no longer reads. Declare the file in `dialect`, and its column names in `names`. "
-                "[whyqd:derive-settings]"
+                (
+                    f"`{'`, `'.join(settings)}` {'is a pandas setting' if len(settings) == 1 else 'are pandas settings'}, "
+                    "which whyqd no longer reads. Specify how the file is written in `dialect`, and its column names in "
+                    "`names`. [whyqd:derive-settings]"
+                )
             )
         mimetype = self.get_mimetype(mimetype=mimetype)
         if self.reader(mime=mimetype).WORKBOOK:
-            return self.derive_sheets(source=source, mime=mimetype, dialect=dialect, names=names)
-        return self.derive(source=source, mime=mimetype, dialect=dialect, names=names)
+            return self.derive_sheets(source=source, mime=mimetype, dialect=dialect, names=names, sheet=sheet)
+        if sheet is not None:
+            raise ValueError(f"`{Path(source).name}` has no sheets. Remove `sheet`. [whyqd:sheet-unknown]")
+        model, table, structure = self.derive(source=source, mime=mimetype, dialect=dialect, names=names)
+        return model, table, [structure]
 
     def diagnose(
         self,
@@ -678,7 +773,7 @@ class DataSourceParser:
         the sheet the dialect names. A file that cannot be read gives a report saying so, rather than raising.
 
         Raises:
-          ValueError: For a declaration whyqd cannot read, or a format it does not: neither is a fault in the file.
+          ValueError: For a declaration whyqd cannot read, or a format it does not: neither is an error in the file.
           FileNotFoundError: For a file that is not there.
         """
         mime = self.get_mimetype(mimetype=mimetype)
@@ -688,7 +783,7 @@ class DataSourceParser:
         try:
             sheets = reader.sheets(source=path)
         except ValueError as e:
-            return [self.diagnoses.refused(source=path, mime=mime, reader=reader, error=e)]
+            return [self.diagnoses.failed(source=path, mime=mime, reader=reader, error=e)]
         if given.sheet is not None:
             sheets = [(given.sheet, dict(sheets).get(given.sheet, False))]
         return [

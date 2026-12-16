@@ -13,22 +13,22 @@ from whyqd.models import (
     TermModel,
 )
 from whyqd.models.identifier import IdentifierParser
-from whyqd.parsers.cited import CitedParser
+from whyqd.parsers.reference import ReferenceParser
 
 
-class TermListParser(CitedParser):
-    """Find the term list a citation names, by the checksum it pins (as `CitedParser` finds any cited definition), and
-    read its terms into a field: its categories, what a categorised cell holds, a default, and a term's changes from
-    one version to another.
+class TermListParser(ReferenceParser):
+    """Find the term list a reference names, by the checksum it pins (as `ReferenceParser` finds any referenced
+    definition), and read its terms into a field: its categories, what a categorised cell holds, a default, and a term's
+    changes from one version to another.
 
     Examples:
       ```python
       from whyqd.parsers.termlist import TermListParser
 
       lists = TermListParser()
-      reference = lists.cite(model=edam_formats)
-      lists.hold(model=edam_formats, directory="held")
-      lists.find(reference=reference, directory="held")  # the held copy
+      reference = lists.reference(model=edam_formats)
+      lists.store(model=edam_formats, directory="store")
+      lists.find(reference=reference, directory="store")  # the stored copy
       ```
     """
 
@@ -37,24 +37,24 @@ class TermListParser(CitedParser):
     NOUN = "Term list"
     # What a wrangler does about each change to a term a definition names, as a message ends
     ACTIONS: ClassVar[dict[TermChange, str]] = {
-        TermChange.REMOVED: "name another of its terms, or keep the version cited",
-        TermChange.RELABELLED: "name it by its IRI or code",
-        TermChange.DEPRECATED: "assign the term that replaces it, or cite the version you mean",
+        TermChange.REMOVED: "use another of its terms, or continue to reference the earlier version",
+        TermChange.RELABELLED: "use its IRI or code",
+        TermChange.DEPRECATED: "assign the term that replaces it, or reference the version you mean",
     }
 
     def resolve(
         self, *, fields: Iterable[FieldModel], given: Iterable[TermListModel] = (), fetch: bool = False
     ) -> dict[str, TermListModel]:
-        """Give each field citing a term list the list's terms as its categories, the one place a list's terms reach a
-        schema, so every reader of a field's categories reads them unchanged.
+        """Give each field referencing a term list the list's terms as its categories, the one place a list's terms
+        reach a schema, so every reader of a field's categories reads them unchanged.
 
         Parameters:
-          fields: A schema's fields, each citing a list given its categories in place.
-          given: Term lists to look among first, before the held copies.
-          fetch: Fetch a list where none given or held matches.
+          fields: A schema's fields, each referencing a list given its categories in place.
+          given: Term lists to look among first, before the stored copies.
+          fetch: Fetch a list where none given or stored matches.
 
         Returns:
-          The list each field cites, by the field's name.
+          The list each field references, by the field's name.
         """
         given = list(given)
         lists = {}
@@ -97,15 +97,17 @@ class TermListParser(CitedParser):
         category = next((c for c in categories if given in (c.name, c.code, c.iri)), None)
         if category is None:
             raise ValueError(
-                f"Field `{field.name}` defaults to `{given}`, which its term list `{field.termList.source}` lacks. Name "
-                "one of its terms by label, code, or IRI. [whyqd:default-unknown]"
+                (
+                    f"Field `{field.name}` has the default `{given}`, which is not in its term list `"
+                    f"{field.termList.source}`. Use one of its terms, by label, code, or IRI. [whyqd:default-unknown]"
+                )
             )
         self.written(field=field, category=category)
         return category
 
     def written(self, *, field: FieldModel, category: CategoryModel) -> bool | str:
-        """What a cell of `field` categorised as `category` holds: for a field citing a term list, the term's part its
-        `termValue` names, its IRI where none is named and a private term's code in place of one; otherwise the
+        """What a cell of `field` categorised as `category` holds: for a field referencing a term list, the term's part
+        its `termValue` names, its IRI where none is named and a private term's code in place of one; otherwise the
         category's name.
 
         Raises:
@@ -132,7 +134,7 @@ class TermListParser(CitedParser):
             return f"replaced by {FindingModel.listed([f'`{i}`' for i in term.replacedBy])}"
         if term.consider:
             return f"with {FindingModel.listed([f'`{i}`' for i in term.consider])} to consider"
-        return "with nothing named to replace it"
+        return "with no term specified to replace it"
 
     def changes(self, *, was: TermListModel, now: TermListModel) -> list[FindingModel]:
         """Each term that differs from one version of a list to another, each a fact: retired, removed, relabelled, or
@@ -162,22 +164,22 @@ class TermListParser(CitedParser):
     def named(
         self, *, category: CategoryModel, named: bool | str, model: TermListModel
     ) -> list[tuple[TermChange, str, str | None]]:
-        """How a category a definition names reads in `model`, the list its field cites or moves to: removed, named by
-        a label the list changes, or retired. Each is its change, what a message says of it, and the term to name
+        """How a category a definition names reads in `model`, the list its field references or moves to: removed, named
+        by a label the list changes, or retired. Each is its change, what a message says of it, and the term to name
         instead, where there is one.
 
         Parameters:
-          category: The category, as the list its field cites gives it.
+          category: The category, as the list its field references gives it.
           named: How the definition names it: its label, code, or IRI.
           model: The list to read it in.
         """
         term = self.term(model=model, category=category)
         version = f"`{model.name}` {model.release}"
         if term is None:
-            return [(TermChange.REMOVED, f"which {version} does not hold", None)]
+            return [(TermChange.REMOVED, f"which {version} does not contain", None)]
         found = []
         if named == category.name and named not in (category.iri, category.code) and term.label != named:
-            label = f"changes to `{term.label}`" if term.label else "no longer gives"
+            label = f"changes to `{term.label}`" if term.label else "no longer contains"
             found.append((TermChange.RELABELLED, f"by a label {version} {label}", category.iri or category.code))
         if term.deprecated:
             replacement = term.replacedBy[0] if len(term.replacedBy) == 1 else None

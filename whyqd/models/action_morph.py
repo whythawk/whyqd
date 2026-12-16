@@ -14,6 +14,6 @@ class MorphActionModel(BaseModel):
     description: str = Field(..., description="Description of the purpose for performing this action.")
     structure: list[MorphTerm] | None = Field(
         default=[],
-        description="The lists its script takes: source column fields, integer row indices, or a source term.",
+        description="The lists its script accepts: source fields, row indexes, or a source term.",
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

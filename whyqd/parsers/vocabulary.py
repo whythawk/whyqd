@@ -251,12 +251,12 @@ class VocabularyParser:
             "# The whyqd vocabulary",
             "",
             f"Terms for whyqd's definitions where no standard has one, at `{self.namespace}{self.SCOPE}`, version "
-            f"{version}. Every other key of a definition takes a standard's term, as the JSON-LD context says. This "
+            f"{version}. Every other key of a definition uses a standard's term, as the JSON-LD context specifies. This "
             "page is generated from whyqd's code, as are the files it links.",
             "",
             "## Files",
             "",
-            "| File | Holds |",
+            "| File | Contains |",
             "|---|---|",
             f"| [`{self.TURTLE_FILE}`]({self.TURTLE_FILE}) | The vocabulary, as Turtle |",
             f"| [`{self.JSONLD_FILE}`]({self.JSONLD_FILE}) | The vocabulary, as JSON-LD |",

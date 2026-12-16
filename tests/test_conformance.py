@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """A transform conforms to its destination schema or is not built, and says why.
 
-A refused cell halts only where the crosswalk reads it, in a row that survives; each run finishes reading first, so one
-report holds everything found; and a constraint applied is checked. Everywhere before the transform, a problem warns.
+An invalid cell fails a transform only where the crosswalk reads it, in a row that survives; each run finishes reading
+first, so one report holds everything found; and a constraint applied is checked. Everywhere before the
+transform, a problem warns.
 """
 
 import csv
@@ -56,15 +57,15 @@ def build(tmp_path, rows, source=None, destination=None, scripts=None, missing=N
     return qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
 
 
-def faults(transform) -> list[tuple]:
-    return sorted((f.field, f.code, f.count) for f in transform.report.findings if f.kind == "fault")
+def errors(transform) -> list[tuple]:
+    return sorted((f.field, f.code, f.count) for f in transform.report.findings if f.kind == "error")
 
 
 def warned(transform) -> list[tuple]:
     return sorted((f.field, f.code) for f in transform.report.findings if f.kind == "warning")
 
 
-class TestHalting:
+class TestFailing:
     def test_a_conforming_file_builds_and_reports_nothing(self, tmp_path):
         run = build(
             tmp_path, [["a", "b"], ["1", "2024-04-13"]], destination={"a": {"type": "number"}, "b": {"type": "date"}}
@@ -76,10 +77,10 @@ class TestHalting:
 
     def test_a_refusal_at_the_destination_halts_and_builds_nothing(self, tmp_path):
         run = build(tmp_path, [["a"], ["<5"], ["7"]], destination={"a": {"type": "number"}})
-        with pytest.raises(ValueError, match=r"\[whyqd:transform-halted\]"):
+        with pytest.raises(ValueError, match=r"\[whyqd:transform-failed\]"):
             run.process()
         assert run.data is None
-        assert faults(run) == [("a", "undeclared-character", 1)]
+        assert errors(run) == [("a", "undeclared-character", 1)]
 
     def test_a_halt_is_a_conformance_error(self, tmp_path):
         assert issubclass(ConformanceError, ValueError)
@@ -89,16 +90,16 @@ class TestHalting:
 
     def test_strict_halts_on_a_warning(self, tmp_path):
         run = build(tmp_path, [["a"], ["£5"]], destination={"a": {"type": "number"}})
-        with pytest.raises(ConformanceError, match=r"\[whyqd:transform-halted\]"):
+        with pytest.raises(ConformanceError, match=r"\[whyqd:transform-failed\]"):
             run.process(strict=True)
         assert run.data is None
-        assert [f[:2] for f in faults(run)] == [("a", "currency-read")]
+        assert [f[:2] for f in errors(run)] == [("a", "currency-read")]
 
     def test_a_halt_leaves_nothing_to_save(self, tmp_path):
         run = build(tmp_path, [["a"], ["<5"]], destination={"a": {"type": "number"}})
         with pytest.raises(ValueError):
             run.process()
-        with pytest.raises(ValueError, match=r"no output to save.*`process`.*\[whyqd:transform-unbuilt\]"):
+        with pytest.raises(ValueError, match=r"no output to save\. Run it first.*\[whyqd:transform-unbuilt\]"):
             run.save(directory=tmp_path)
 
     @pytest.mark.parametrize("missing", ["data source", "crosswalk", "data source and crosswalk"])
@@ -109,7 +110,9 @@ class TestHalting:
         if "crosswalk" in missing:
             run.model.crosswalk = None
         for method in (run.process, run.diagnose):
-            with pytest.raises(ValueError, match=rf"has no {missing},.*`set`.*\[whyqd:transform-unready\]"):
+            with pytest.raises(
+                ValueError, match=rf"has no {missing},.*Add (it|them) first.*\[whyqd:transform-unready\]"
+            ):
                 method()
 
     def test_a_save_makes_its_directory(self, tmp_path, monkeypatch):
@@ -245,7 +248,7 @@ class TestOutput:
         stored = json.loads(definition.read_text(encoding="utf-8"))
         for action in stored["crosswalk"]["actions"]:
             action["script"] = action["script"].replace("< ['c']", "< ['a']")
-        with pytest.raises(ValueError, match=r"does not build .*\[whyqd:output-unreproduced\]"):
+        with pytest.raises(ValueError, match=r"does not produce .*\[whyqd:output-unreproduced\]"):
             qd.TransformDefinition().validate(transform=stored, data_destination=run.get.dataDestination.path)
 
     def test_each_run_reports_everything_it_can(self, tmp_path):
@@ -256,8 +259,8 @@ class TestOutput:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert {f[0] for f in faults(run)} == {"a", "b"}
-        assert sum(f[2] for f in faults(run)) == 3
+        assert {f[0] for f in errors(run)} == {"a", "b"}
+        assert sum(f[2] for f in errors(run)) == 3
 
     def test_a_deleted_row_cannot_halt(self, tmp_path):
         rows = [["a"], ["1"], ["Total"]]
@@ -278,8 +281,8 @@ class TestOutput:
             destination={"a": {"type": "number"}},
         )
         run.process()
-        assert faults(run) == []
-        assert warned(run) == [("b", "unread-refusal")]
+        assert errors(run) == []
+        assert warned(run) == [("b", "unread-invalid")]
 
     def test_a_declared_field_is_named_at_its_source(self, tmp_path):
         run = build(
@@ -290,7 +293,7 @@ class TestOutput:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert [f[:2] for f in faults(run)] == [("a", "undeclared-character")]
+        assert [f[:2] for f in errors(run)] == [("a", "undeclared-character")]
 
     def test_a_missing_value_is_not_a_refusal(self, tmp_path):
         run = build(
@@ -358,7 +361,7 @@ class TestTypes:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "not-in-format", 1)]
+        assert errors(run) == [("a", "not-in-format", 1)]
 
     def test_a_datetime_mapped_to_a_date_drops_its_time_and_says_so(self, tmp_path):
         run = build(
@@ -417,6 +420,56 @@ class TestTypes:
         assert [str(v)[:10] for v in confirmed.data["a"].to_list()] == ["2024-01-04", "2024-04-13"]
         assert warned(confirmed) == []
 
+    @pytest.mark.parametrize(
+        "scripts, expected",
+        [
+            (["RENAME > 'text' < ['n']"], ["n"]),
+            (["RENAME > 'number' < ['n']", "RENAME > 'date' < ['d']"], []),
+            # One use as text is enough
+            (["RENAME > 'number' < ['n']", "RENAME > 'text' < ['n']"], ["n"]),
+            (["UNITE > 'text' < ', '::['n', 'd']"], ["d", "n"]),
+            (["CALCULATE > 'number' < [+ 'n']"], []),
+            (["COLLATE > 'texts' < ['n']"], ["n"]),
+            (["COLLATE > 'numbers' < ['n']"], []),
+            # A value's date is compared, and only the value is written
+            (["SELECT_NEWEST > 'text' < ['n' + 'd']"], ["n"]),
+            # A pivot's first field has the columns' names, and its second their values
+            (["PIVOT_LONGER > ['text', 'number'] < ['n']"], []),
+            (["PIVOT_LONGER > ['number', 'text'] < ['n']"], ["n"]),
+            # Through a field that a later action reads
+            (["RENAME > 'number' < ['n']", "UNITE > 'text' < ', '::['number']"], ["n"]),
+            (["CATEGORISE > 'kind'::'five' < 'n'::['5']"], ["n"]),
+            (["CATEGORISE > 'present'::True < 'n'::[True]"], []),
+        ],
+    )
+    def test_a_cell_stored_as_another_type_warns_only_where_it_is_used_as_text(self, tmp_path, scripts, expected):
+        path = tmp_path / "source.xlsx"
+        book = openpyxl.Workbook()
+        for row in (["n", "d"], [5, date(2024, 4, 13)]):
+            book.active.append(row)
+        book.save(path)
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=path, mimetype="XLSX")
+        source = _derived(datasource)
+        if "CATEGORISE" in scripts[0]:
+            source.fields.set_categories(name="n", **({"terms": ["5"]} if "'5'" in scripts[0] else {"as_bool": True}))
+        destination = qd.SchemaDefinition()
+        destination.set(schema={"name": "destination"})
+        types = {"text": "string", "number": "number", "date": "date", "texts": "list", "kind": "string"}
+        destination.fields.add_multi(
+            terms=[
+                *({"name": name, "type": dtype} for name, dtype in types.items()),
+                {"name": "numbers", "type": "list", "itemType": "number"},
+                {"name": "present", "type": "boolean"},
+            ]
+        )
+        destination.fields.set_categories(name="kind", terms=["five"])
+        destination.fields.set_categories(name="present", as_bool=True)
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(schema_source=source, schema_destination=destination)
+        crosswalk.actions.add_multi(terms=scripts)
+        assert crosswalk.crud.used_as_text() == set(expected)
+
     def test_a_number_becomes_an_integer_rounding_half_away_from_zero(self, tmp_path):
         run = build(
             tmp_path,
@@ -445,7 +498,7 @@ class TestTypes:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "constraint-required", 1)]
+        assert errors(run) == [("a", "constraint-required", 1)]
 
     def test_a_date_reads_as_its_period(self, tmp_path):
         run = build(
@@ -482,7 +535,7 @@ class TestConstraints:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", code, count)]
+        assert errors(run) == [("a", code, count)]
 
     @pytest.mark.parametrize(
         "constraints, code", [({"minimum": 2}, "constraint-minimum"), ({"maximum": 2}, "constraint-maximum")]
@@ -493,7 +546,7 @@ class TestConstraints:
         run = build(tmp_path, rows, destination={"key": {"type": "string"}, "a": exact})
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", code, 1)]
+        assert errors(run) == [("a", code, 1)]
 
     @pytest.mark.parametrize(
         "constraints, code", [({"minLength": 2}, "constraint-min-length"), ({"maxLength": 2}, "constraint-max-length")]
@@ -503,13 +556,13 @@ class TestConstraints:
         run = build(tmp_path, [["a"], [cell]], destination={"a": {"type": "string", "constraints": constraints}})
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", code, 1)]
+        assert errors(run) == [("a", code, 1)]
 
     def test_a_refused_cell_is_not_counted_again_by_required(self, tmp_path):
         run = build(tmp_path, [["a"], ["x"]], destination={"a": {"type": "number", "constraints": {"required": True}}})
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "undeclared-character", 1)]
+        assert errors(run) == [("a", "undeclared-character", 1)]
 
 
 class TestWarnings:
@@ -578,7 +631,7 @@ class TestActions:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("when", "two-readings", 1)]
+        assert errors(run) == [("when", "two-readings", 1)]
         script = run.crosswalk.crud.get_all()[0]
         script.policy = PolicyModel(format="dd/mm/yyyy")
         run.crosswalk.crud.get_all()[0].policy = script.policy
@@ -622,7 +675,7 @@ class TestActions:
         )
         with pytest.raises(ValueError):
             run.process()
-        assert faults(run) == [("a", "undeclared-character", 1)]
+        assert errors(run) == [("a", "undeclared-character", 1)]
 
     def test_select_newest_reads_its_dates_by_their_declaration(self, tmp_path):
         run = build(
@@ -649,6 +702,28 @@ class TestActions:
         run.process()
         assert run.data["z"].to_list() == ["a|2024-01-02"]
 
+    @pytest.mark.parametrize("after, expected", [([], ["x", None, None, "y, z"]), (["DEBLANK"], ["x", None, "y, z"])])
+    def test_unite_of_blank_cells_is_blank(self, tmp_path, after, expected):
+        run = build(
+            tmp_path,
+            # The second and third rows are blank, the third by a space and a hard space
+            [["a", "b"], ["x", " "], ["", ""], [" ", "\u00a0"], ["y", "z"]],
+            destination={"z": {"type": "string"}},
+            scripts=["UNITE > 'z' < ', '::['a', 'b']", *after],
+        )
+        run.process()
+        assert run.data["z"].to_list() == expected
+
+    def test_calculate_of_blank_cells_is_blank(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["a", "b"], ["5", ""], ["", ""], ["0", ""]],
+            destination={"total": {"type": "number"}},
+            scripts=["CALCULATE > 'total' < [+ 'a', - 'b']"],
+        )
+        run.process()
+        assert run.data["total"].to_list() == [5.0, None, 0.0]
+
     @pytest.mark.parametrize(
         "after",
         ["RENAME > 'z' < ['a']", "PIVOT_LONGER > ['name_2', 'value_2'] < ['a']"],
@@ -662,6 +737,17 @@ class TestActions:
             scripts=["PIVOT_LONGER > ['name', 'value'] < ['a', 'b']", after],
         )
         with pytest.raises(ValueError, match=r"`a`.*`PIVOT_LONGER`.*\[whyqd:field-pivoted\]"):
+            run.process()
+
+    def test_a_built_field_is_read_after_it_is_built_and_not_before(self, tmp_path):
+        split, joined = "SEPARATE > ['p', 'q'] < '-'::['a']", "UNITE > 'z' < '+'::['q', 'p']"
+        given = [["id", "a"], ["1", "x-y"]]
+        fields = {name: {"type": "string"} for name in ("p", "q", "z")}
+        run = build(tmp_path, given, destination=fields, scripts=[split, joined])
+        run.process()
+        assert run.data["z"].to_list() == ["y+x"]
+        run = build(tmp_path, given, destination=fields, scripts=[joined, split])
+        with pytest.raises(ValueError, match=r"Action 0 .*`q` and `p` before.*\[whyqd:field-unbuilt\]"):
             run.process()
 
     def test_a_column_read_before_its_pivot_runs(self, tmp_path):
@@ -727,8 +813,8 @@ class TestListItems:
         run = self.run(tmp_path, [["p", "q"], ["5", "7"], ["8", "TBC"]], "integer")
         with pytest.raises(ConformanceError):
             run.process()
-        (fault,) = [f for f in run.report.findings if f.kind == "fault"]
-        assert (fault.field, fault.rows) == ("z", [1])
+        (error,) = [f for f in run.report.findings if f.kind == "error"]
+        assert (error.field, error.rows) == ("z", [1])
 
 
 class TestDiagnose:
@@ -741,7 +827,7 @@ class TestDiagnose:
         schema.derive_model(data=datasource.get)
         schema.fields.get(name="a").dtype = "number"
         report = qd.DataSourceDefinition().diagnose(source=path, mimetype="CSV", schema=schema)[0]
-        assert [(f.field, f.code, f.count) for f in report.findings if f.kind == "fault"] == [
+        assert [(f.field, f.code, f.count) for f in report.findings if f.kind == "error"] == [
             ("a", "undeclared-character", 1)
         ]
 
@@ -845,7 +931,7 @@ class TestBarkingAndDagenham:
                     want[name] = want.get(name, 0) + 1
         got = {}
         for found in run.report.findings:
-            if found.kind == "fault" and found.code == "two-readings" and found.field.strip() in self.RELIEFS:
+            if found.kind == "error" and found.code == "two-readings" and found.field.strip() in self.RELIEFS:
                 got[found.field.strip()] = got.get(found.field.strip(), 0) + found.count
         assert got == want
 
@@ -892,8 +978,8 @@ class TestUsdate:
 
 
 def test_a_run_leaves_an_action_policy_as_written(tmp_path):
-    step = {"script": "NEW > 'a' < ['01/02/2024 3:30']", "policy": {"format": "dd/MM/yyyy h:mm"}}
-    run = build(tmp_path, [["x"], ["1"]], destination={"a": {"type": "datetime"}}, scripts=[step])
+    action = {"script": "NEW > 'a' < ['01/02/2024 3:30']", "policy": {"format": "dd/MM/yyyy h:mm"}}
+    run = build(tmp_path, [["x"], ["1"]], destination={"a": {"type": "datetime"}}, scripts=[action])
     run.process()
     assert str(run.data["a"][0]) == "2024-02-01 03:30:00"
     assert run.crosswalk.actions.get_all()[0].policy.format == "dd/MM/yyyy h:mm"

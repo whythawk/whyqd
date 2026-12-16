@@ -5,7 +5,7 @@ from collections import Counter
 from typing import ClassVar
 
 from whyqd.config.settings import settings
-from whyqd.dtypes import EncodingStep
+from whyqd.dtypes import EncodingMethod
 from whyqd.sources.grid import ReadWarning
 
 
@@ -47,14 +47,16 @@ class EncodingParser:
             if label in encoding.labels:
                 return name
         raise ValueError(
-            f"The dialect's `encoding` `{label}` is not one whyqd decodes. Declare one of "
-            f"{', '.join(settings.ENCODINGS)}, or none. [whyqd:encoding-unknown]"
+            (
+                f"The dialect's `encoding` `{label}` is not one whyqd decodes. Specify one of "
+                f"{', '.join(settings.ENCODINGS)}, or none. [whyqd:encoding-unknown]"
+            )
         )
 
     def decode(
         self, *, data: bytes, declared: str | None = None, source: str = UNNAMED
-    ) -> tuple[str, str, EncodingStep]:
-        """A file's text, the encoding that decoded it, and the step that settled it.
+    ) -> tuple[str, str, EncodingMethod]:
+        """A file's text, the encoding that decoded it, and the method that determined it.
 
         A declared encoding that cannot decode some bytes still loads: each such byte reads as U+FFFD, as the standard's
         replacement mode reads it, and one warning says how many, and what to declare instead.
@@ -65,19 +67,19 @@ class EncodingParser:
           source: The file's name, for the warning.
 
         Returns:
-          The text, the encoding's name, and the step.
+          The text, the encoding's name, and the method.
         """
         for mark, name in self.BOMS:
             if data.startswith(mark):
-                return self.read(data=data[len(mark) :], name=name, source=source), name, EncodingStep.BOM
+                return self.read(data=data[len(mark) :], name=name, source=source), name, EncodingMethod.BOM
         if declared is not None:
             name = self.name(label=declared)
-            return self.read(data=data, name=name, source=source), name, EncodingStep.DECLARED
+            return self.read(data=data, name=name, source=source), name, EncodingMethod.DECLARED
         default, fallback = settings.ENCODING_DEFAULT, settings.ENCODING_FALLBACK
         try:
-            return data.decode(default), default, EncodingStep.UTF8
+            return data.decode(default), default, EncodingMethod.UTF8
         except UnicodeDecodeError:
-            return self.read(data=data, name=fallback), fallback, EncodingStep.WINDOWS_1252
+            return self.read(data=data, name=fallback), fallback, EncodingMethod.WINDOWS_1252
 
     def detect(self, *, data: bytes) -> tuple[str, str] | None:
         """The encoding a file's bytes most likely are, among those whyqd shortlists, and the evidence. A guess, so only
@@ -100,8 +102,9 @@ class EncodingParser:
         if best is None:
             return None
         return names[codecs.lookup(best.encoding).name], (
-            f"Of {', '.join(settings.ENCODING_SHORTLIST)}, its bytes read most cleanly as this, by charset-normalizer: "
-            f"{best.chaos:.1%} of its text looks wrong. Check the accented letters and symbols in the preview."
+            f"Of {', '.join(settings.ENCODING_SHORTLIST)}, this is the most likely for its bytes, by "
+            f"charset-normalizer: {best.chaos:.1%} of its text looks wrong. Check the accented letters and symbols in the "
+            "preview."
         )
 
     def read(self, *, data: bytes, name: str, source: str = UNNAMED) -> str:
@@ -136,8 +139,11 @@ class EncodingParser:
         )
         warnings.warn(
             ReadWarning(
-                f"{source} is declared `{name}`, but {len(replaced)} of its bytes are not, and read as � (commonest: "
-                f"{commonest}). Declare its own encoding, most often `windows-1252`. [whyqd:{self.REPLACED_CODE}]",
+                (
+                    f"{source} is specified as `{name}`, but {len(replaced)} of its bytes are not, and were replaced by � "
+                    f"(most common: {commonest}). Specify its own encoding, most often `windows-1252`. [whyqd:"
+                    f"{self.REPLACED_CODE}]"
+                ),
                 setting="encoding",
             ),
             stacklevel=2,

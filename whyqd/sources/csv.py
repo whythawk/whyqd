@@ -9,10 +9,10 @@ import polars as pl
 
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
-from whyqd.dtypes import EncodingStep, MimeType, Place
+from whyqd.dtypes import EncodingMethod, MimeType, Place
 from whyqd.models import DialectModel, FindingModel, ProposalModel
 from whyqd.sources.encoding import EncodingParser
-from whyqd.sources.grid import GridParser, ReadFault
+from whyqd.sources.grid import GridParser, ReadError
 from whyqd.sources.reader import Reader
 
 
@@ -28,9 +28,9 @@ class CsvParser(Reader):
     """
 
     PLACE: ClassVar[Place] = Place.LINE
-    DIALECT: ClassVar[tuple[str, ...]] = ("encoding", "encodingStep", "delimiter", "quoteChar", "doubleQuote")
+    DIALECT: ClassVar[tuple[str, ...]] = ("encoding", "encodingMethod", "delimiter", "quoteChar", "doubleQuote")
     QUOTE_CODE: ClassVar[str] = "csv-quote"
-    # What a `csv-quote` fault's setting takes, to read past it
+    # What a `csv-quote` error's setting takes, to read past it
     PAST_QUOTE: ClassVar[dict[str, str | bool | None]] = {"quoteChar": None, "doubleQuote": False}
 
     def __init__(self) -> None:
@@ -48,59 +48,59 @@ class CsvParser(Reader):
           source: The file.
           mime: Not read; every reader takes it.
           dialect: How the file is written. Its encoding is read as declared where the wrangler declared it; otherwise
-            the ladder settles it, and the dialect returned records which step did.
+            the ladder settles it, and the dialect returned records which method did.
 
         Raises:
           ValueError: Where the file cannot be read as the dialect describes it, naming the line and the setting.
         """
-        text, encoding, step = self.decoded(source=source, dialect=dialect)
-        dialect = dialect.model_copy(update={"encoding": encoding, "encodingStep": step})
+        text, encoding, method = self.decoded(source=source, dialect=dialect)
+        dialect = dialect.model_copy(update={"encoding": encoding, "encodingMethod": method})
         rows, lines = self.rows(text=text, dialect=dialect, source=source)
         grid, types = self.grids.from_rows(rows=rows)
         return grid, types, lines[: grid.height], dialect
 
-    def decoded(self, *, source: Path, dialect: DialectModel) -> tuple[str, str, EncodingStep]:
-        """The file's text, the encoding it was read in, and the step that settled it: the dialect's encoding where it
+    def decoded(self, *, source: Path, dialect: DialectModel) -> tuple[str, str, EncodingMethod]:
+        """The file's text, the encoding it was read in, and the method that determined it: the dialect's encoding where it
         was declared, or was by the definition this dialect comes from; otherwise the ladder's."""
         declared = None
-        if dialect.encodingStep == EncodingStep.DECLARED or (
-            dialect.encodingStep is None and "encoding" in dialect.model_fields_set
+        if dialect.encodingMethod == EncodingMethod.DECLARED or (
+            dialect.encodingMethod is None and "encoding" in dialect.model_fields_set
         ):
             declared = dialect.encoding
         return self.encoding.decode(data=source.read_bytes(), declared=declared, source=f"`{source.name}`")
 
     def proposals(
-        self, *, source: Path, mime: MimeType, dialect: DialectModel, faults: list[FindingModel]
+        self, *, source: Path, mime: MimeType, dialect: DialectModel, errors: list[FindingModel]
     ) -> list[ProposalModel]:
-        """The settings that would read past this file's faults, each with its evidence: what lets the file read at all,
+        """The settings that would read past this file's errors, each with its evidence: what lets the file read at all,
         or else a delimiter that fits its lines where the one read by does not.
 
         A quote setting is proposed only once the whole file has read with it. A delimiter may be any character that is
         not a letter, a digit, or a space (a tab may be), since a publisher may use any: it is proposed only where it
         alone splits every line, the first included, and the one read by leaves them uneven or does not split them.
         Where that one leaves most lines unsplit, the new one's widths may differ, as a file holding several kinds of
-        record does; otherwise they must not, and it must give as many cells as that one's widest row, so a sound file
+        record does; otherwise they must not, and it must give as many cells as that one's widest row, so a valid file
         is never second-guessed. Where the evidence is mixed, nothing is proposed.
         """
         found = []
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            for fault in faults:
-                if fault.code != self.QUOTE_CODE or fault.setting not in self.PAST_QUOTE:
+            for error in errors:
+                if error.code != self.QUOTE_CODE or error.setting not in self.PAST_QUOTE:
                     continue
-                value = self.PAST_QUOTE[fault.setting]
+                value = self.PAST_QUOTE[error.setting]
                 try:
-                    self.grid(source=source, mime=mime, dialect=dialect.model_copy(update={fault.setting: value}))
+                    self.grid(source=source, mime=mime, dialect=dialect.model_copy(update={error.setting: value}))
                 except ValueError:
                     continue
                 found.append(
                     ProposalModel(
-                        setting=fault.setting,
+                        setting=error.setting,
                         value=value,
-                        evidence=f"Line {fault.rows[0]} cannot be read without it, and the whole file reads with it.",
+                        evidence=f"Line {error.rows[0]} cannot be read without it, and the whole file can be read with it.",
                     )
                 )
-            if not found and not any(f.code == self.QUOTE_CODE for f in faults):
+            if not found and not any(f.code == self.QUOTE_CODE for f in errors):
                 text = self.decoded(source=source, dialect=dialect)[0]
                 found += self.delimiter(text=text, dialect=dialect)
         return found
@@ -137,17 +137,20 @@ class CsvParser(Reader):
             return []
         delimiter, found = fits.popitem()
         cells = " or ".join(str(w) for w in sorted(found))
-        before = "leaves most of them unsplit" if unsplit else "gives them differing widths"
+        before = "does not separate most of them" if unsplit else "separates them into differing numbers"
         return [
             ProposalModel(
                 setting="delimiter",
                 value=delimiter,
-                evidence=f"It gives each of the first {len(lines)} lines {cells} cells; `{dialect.delimiter}` {before}.",
+                evidence=(
+                    f"It separates each of the first {len(lines)} lines into {cells} cells; `{dialect.delimiter}` {before}"
+                    "."
+                ),
             )
         ]
 
     def encoding_proposal(
-        self, *, source: Path, dialect: DialectModel, faults: list[FindingModel]
+        self, *, source: Path, dialect: DialectModel, errors: list[FindingModel]
     ) -> ProposalModel | None:
         """The encoding this file more likely is, where its read could only fall back on `windows-1252`, or replaced
         bytes it could not decode. A file that decoded as itself is never second-guessed.
@@ -157,8 +160,8 @@ class CsvParser(Reader):
         """
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            _, read, step = self.decoded(source=source, dialect=dialect)
-        if step != EncodingStep.WINDOWS_1252 and not any(f.code == self.encoding.REPLACED_CODE for f in faults):
+            _, read, method = self.decoded(source=source, dialect=dialect)
+        if method != EncodingMethod.WINDOWS_1252 and not any(f.code == self.encoding.REPLACED_CODE for f in errors):
             return None
         detected = self.encoding.detect(data=source.read_bytes())
         if detected is None or detected[0] == read:
@@ -183,7 +186,7 @@ class CsvParser(Reader):
             # lines matched from the text, since `io.StringIO` copies it at four bytes a character
             reader = csv.reader((m.group() for m in self.patterns.LINE.finditer(text)), **options)
         except TypeError as e:
-            raise ReadFault(
+            raise ReadError(
                 f"`{source.name}` cannot be read with `delimiter` {dialect.delimiter!r} and `quoteChar` "
                 f"{dialect.quoteChar!r}: each must be one character ({e}). [whyqd:csv-character]",
                 setting="delimiter",
@@ -199,11 +202,11 @@ class CsvParser(Reader):
             escaped = found is not None and f"\\{dialect.quoteChar}" in found.group()
             setting = "doubleQuote" if escaped else "quoteChar"
             advice = (
-                "If a backslash escapes a quote there, declare `doubleQuote` as false."
+                "If a backslash escapes a quote there, set `doubleQuote` to false."
                 if escaped
-                else "If a quote there is text, declare `quoteChar` as null."
+                else "If a quote there is text, set `quoteChar` to null."
             )
-            raise ReadFault(
+            raise ReadError(
                 f"`{source.name}` cannot be read from line {line}: {e}. {advice} [whyqd:{self.QUOTE_CODE}]",
                 rows=[line],
                 setting=setting,

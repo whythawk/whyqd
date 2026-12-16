@@ -30,8 +30,10 @@ class TermModel(BaseModel):
     def labelled_if_live(self) -> TermModel:
         if self.label is None and not self.deprecated:
             raise ValueError(
-                f"Term `{self.identifier or 'with no IRI or code'}` has no label and is not retired, so nothing names it for a wrangler. Give it "
-                "a label. [whyqd:term-unlabelled]"
+                (
+                    f"Term `{self.identifier or 'with no IRI or code'}` has no label and is not retired, so a wrangler "
+                    "cannot identify it. Add a label. [whyqd:term-unlabelled]"
+                )
             )
         return self
 

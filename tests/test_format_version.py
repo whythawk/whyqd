@@ -178,7 +178,7 @@ class TestListType:
         assert written["fields"][0]["itemType"] == "date"
 
     def test_1x_save_refuses_typed_items(self):
-        with pytest.raises(ValueError, match=r"`a` is a list of typed items.*\[whyqd:format-1x-refused\]"):
+        with pytest.raises(ValueError, match=r"`a` is a list of typed items.*\[whyqd:format-1x-unsupported\]"):
             schema([{"name": "a", "type": "list", "itemType": "date"}], format="2.0").get_json(format="1.x")
 
     @pytest.mark.parametrize(

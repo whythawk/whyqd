@@ -21,7 +21,6 @@ SOURCE = {
             "expenses",
             "Mandatory Relief Amount",
             "Discretionary Relief Amount",
-            "Additional Relief Amount",
             "Small Business Rate Relief Amount",
             "Field",
             "1990",
@@ -42,7 +41,12 @@ SOURCE = {
             "name": "Current Relief Type",
             "type": "string",
             "constraints": {"category": [{"name": "Sports Club (Registered CASC)"}, {"name": "Mandatory"}]},
-        }
+        },
+        {
+            "name": "Additional Relief Amount",
+            "type": "number",
+            "constraints": {"category": [{"name": True}, {"name": False}]},
+        },
     ],
 }
 DESTINATION = {
@@ -55,6 +59,7 @@ DESTINATION = {
         {"name": "year", "type": "string"},
         {"name": "values", "type": "string"},
         {"name": "occupant_name", "type": "string"},
+        {"name": "occupation_state", "type": "boolean"},
         {"name": "occupation_state_date", "type": "date"},
         {"name": "new_1", "type": "string"},
         {"name": "new_2", "type": "string"},
@@ -64,7 +69,7 @@ DESTINATION = {
         {
             "name": "occupation_state_reliefs",
             "type": "string",
-            "constraints": {"category": [{"name": "other"}]},
+            "constraints": {"category": [{"name": "other"}, {"name": "retail"}]},
         },
     ],
 }

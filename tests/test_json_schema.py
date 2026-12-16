@@ -61,7 +61,7 @@ class TestJsonSchemas:
             FORMATS.json_schema(kind="schema", format="1.5")
 
     def test_term_list_has_no_1x_schema(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.json_schema(kind="termlist", format="1.x")
 
 
@@ -93,7 +93,7 @@ class TestTermList:
         assert written["terms"][1]["replacedBy"] == ["http://edamontology.org/format_3616"]
 
     def test_1x_save_refused(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.write(model=qd.models.TermListModel(**self.LIST), format="1.x")
 
     @pytest.mark.parametrize(
@@ -145,11 +145,11 @@ class TestCorrespondence:
         assert (mapping.predicate, mapping.reason.justification) == ("skos:exactMatch", "semapv:ManualMappingCuration")
 
     def test_1x_save_refused(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.write(model=qd.models.CorrespondenceModel(**self.CORRESPONDENCE), format="1.x")
 
     def test_has_no_1x_schema(self):
-        with pytest.raises(ValueError, match="whyqd:format-1x-refused"):
+        with pytest.raises(ValueError, match="whyqd:format-1x-unsupported"):
             FORMATS.json_schema(kind="correspondence", format="1.x")
 
     @pytest.mark.parametrize("mapping", [{"objectId": f"{SO}SO_0000704"}, {"subjectLabel": "gene"}])
@@ -191,8 +191,8 @@ class TestStoredDefinitions:
     def test_every_new_part_as_2_0(self, held_reliefs):
         source = slots.data_source(dialect=slots.DIALECT, profile=slots.PROFILE)
         assert errors("datasource", json.loads(qd.DataSourceDefinition(source=source).get_json())) == []
-        steps = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: slots.CITING}
-        crosswalk = slots.crosswalk(steps=steps, termList=slots.PINNED, termValue="code", code="EPR")
+        actions = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: slots.CITING}
+        crosswalk = slots.crosswalk(actions=actions, termList=slots.PINNED, termValue="code", code="EPR")
         crosswalk["schemaSource"]["fields"][0] |= {"type": "number", "policy": slots.POLICIES[0]}
         crosswalk["schemaDestination"] |= {"title": slots.TITLES, "description": slots.TITLES}
         crosswalk["schemaDestination"]["fields"][slots.CATEGORY]["constraints"]["enum"][0]["title"] = slots.TITLES
@@ -255,11 +255,11 @@ class TestContext:
 
     def test_any_on_a_1x_definition_refused(self):
         stored = json.loads(SCHEMA.read_text(encoding="utf-8")) | {FormatParser.CONTEXT: CONTEXT}
-        with pytest.raises(ValueError, match=r"format, 1\.x, names none.*\[whyqd:context-foreign\]"):
+        with pytest.raises(ValueError, match=r"format, 1\.x, uses none.*\[whyqd:context-foreign\]"):
             qd.SchemaDefinition(source=stored)
 
     @pytest.mark.parametrize("cited", [slots.RELIEFS, slots.RELIEF_LABELS], ids=["term list", "correspondence"])
     def test_out_of_a_cited_definitions_checksum(self, cited):
         saved = json.loads(cited.get_json())
         assert saved[FormatParser.CONTEXT] == CONTEXT
-        assert type(cited)(source=saved).cite().checksum == cited.cite().checksum
+        assert type(cited)(source=saved).reference().checksum == cited.reference().checksum
