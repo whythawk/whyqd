@@ -18,6 +18,7 @@ CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_
 ```text
 CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', 'Mandatory']
 CATEGORISE > 'occupation_state'::False < 'Current Relief Type'::['Mandatory']
+CATEGORISE > 'occupation_state_reliefs'::'retail' < 'Additional Relief Amount'::[True]
 ```
 
 ::: whyqd.crosswalk.actions.categorise

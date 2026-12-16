@@ -23,7 +23,7 @@ SURVEY = [
     ["T-0001", "Silver birch", "14.03.1998", "1.204,5", "G", "Mill Lane", "North", "Y", "120,00", None, None],
     ["T-0002", "Field maple", "02.11.2007", "845", "F", "Mill Lane", "North", None, None, "Y", "35,50"],
     ["T-0003", "Common lime", "unknown", "2.310", "P", "High Street", "East", "Y", "80,00", "Y", "35,50"],
-    ["T-0004", "Silver birch", "21.01.2015", "unknown", "D", "High Street", "East", None, None, None, None],
+    ["T-0004", "Silver birch", "21.01.2015", "unknown", "D", "High Street", "East", None, None, None, "0"],
 ]
 GIRTHS = [
     ["Tree No", "2021", "2022", "2023"],
@@ -111,8 +111,9 @@ class TestExamples:
         if topic == "actions":
             assert pl.read_parquet("girths.parquet")["girth"].to_list() == [1190, 1198, 1204.5, 820, 831, 845]
             works = pl.read_parquet("works.parquet")
-            assert works["works"].to_list()[:2] == [["pruned", None], [None, "staked"]]
-            assert works["works_cost"].to_list()[:2] == [[120, None], [None, 35.5]]
+            # The last tree's staking cost is zero, so it was not staked
+            assert works["works"].to_list() == [["pruned", None], [None, "staked"], ["pruned", "staked"], [None, None]]
+            assert works["works_cost"].to_list() == [[120, None], [None, 35.5], [80, 35.5], [None, 0]]
         if topic == "termlists":
             for release, term in (("2025", "t2"), ("2026", "t9")):
                 named = pl.read_parquet(f"species-{release}.parquet")["species"].to_list()

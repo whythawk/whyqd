@@ -20,6 +20,8 @@ class Action(BaseCategoryAction):
         "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', "
         "'Mandatory']",
         "CATEGORISE > 'occupation_state'::False < 'Current Relief Type'::['Mandatory']",
+        # Any value, where the source field's categories are boolean
+        "CATEGORISE > 'occupation_state_reliefs'::'retail' < 'Additional Relief Amount'::[True]",
     )
     references_correspondence = True
 
