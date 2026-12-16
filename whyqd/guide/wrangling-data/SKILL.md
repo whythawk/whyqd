@@ -74,7 +74,7 @@ The examples follow one request:
    whyqd schema field trees.schema Condition --categories-from trees.data
    ```
 
-   The last is needed for **every source column a `CATEGORISE` action reads**. It derives the field's categories from the column's values, and prints only how many there are. Specify nothing else: any other field is text, and its values are coerced to the destination field's type. `whyqd guide types` covers dates, numbers, booleans, and missing values.
+   The last is needed for **every source column a `CATEGORISE` action reads**. It derives the field's categories from the column's values, and prints only how many there are. If the action is for any value in the column, such as an amount that is not zero, specify `--categories-as-boolean` instead, as `whyqd guide actions` describes. Specify nothing else: any other field is text, and its values are coerced to the destination field's type. `whyqd guide types` covers dates, numbers, booleans, and missing values.
 
 4. **Create the crosswalk**, from the source schema to the destination schema:
 

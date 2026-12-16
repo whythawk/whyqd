@@ -272,7 +272,14 @@ def policy_options(command: Callable) -> Callable:
     type=SAVED,
     help="Derive the field's categories from its column in this saved data source, without printing them.",
 )
-@click.option("--categories-as-boolean", is_flag=True, help="Define the field's categories as `True` and `False`.")
+@click.option(
+    "--categories-as-boolean",
+    is_flag=True,
+    help=(
+        "Define the field's categories as `True`, for any value, and `False`, for a blank, so that `CATEGORISE` can "
+        "assign a term to any value without listing them. In a number field, a zero is `False`."
+    ),
+)
 @click.option(
     "--term-list", type=SAVED, help="Derive the field's categories from this saved term list, and reference it."
 )

@@ -9,6 +9,7 @@ Most actions have a similar structure: `ACTION > destination_field < source_fiel
 | Rename a column, with its values unchanged | `RENAME > 'species' < ['Common name']` |
 | Create a field with the same value in every row | `NEW > 'city' < ['Leeds']` |
 | Assign a column's terms to a destination term | `CATEGORISE > 'health'::'good' < 'Condition'::['G', 'F']` |
+| Assign a term wherever a column has any value, such as a date, or an amount that is not zero | `CATEGORISE > 'works'::'staked' < 'Staking cost'::[True]`, [below](#categories) |
 | Join the text of several columns | `UNITE > 'location' < ', '::['Street', 'Ward']` |
 | Separate one column's text into several fields | `SEPARATE > ['street', 'ward'] < ', '::['Place']` |
 | Select the value from the last of several columns that has one | `SELECT > 'girth' < ['Girth 2022', 'Girth 2023']` |
@@ -57,6 +58,7 @@ whyqd transform run girths.crosswalk girths.data --output girths.parquet
 ## Categories
 
 - **Derive a source field's categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk exists already.
+- **To assign a term wherever a column has any value, do not list its values.** Specify `--categories-as-boolean` for the source field instead of `--categories-from`, and write the source term as `[True]`, without quotes. `[False]` is every row where the column is blank. For an amount, specify `--type number` too, so that a zero is `[False]`; in a text field, a zero is a value.
 - **Write source terms exactly as the wrangler wrote them**, including capitals. A term that is not in the column is an error, which lists the nearest that are.
 - **Write a destination term as `schema show --categories --all` lists it**, in quotes. For a boolean field, write `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
 - **A source term that no action assigns leaves the destination field empty**, as does an empty cell.
@@ -70,12 +72,12 @@ whyqd schema field works.json works --type list --output works-lists.json
 whyqd schema field works-lists.json works_cost --type list --item-type number
 ```
 
-`--item-type` specifies the type of the items, which is text by default. This is `works.txt`, for a list of each tree's works, and a list of their costs in the same order:
+`--item-type` specifies the type of the items, which is text by default. Here, a tree was pruned where Pruned is Y, and staked wherever its Staking cost is not zero. This is `works.txt`, for a list of each tree's works, and a list of their costs in the same order:
 
 ```
 RENAME > 'tree_id' < ['Tree No']
 CATEGORISE > 'works'::'pruned' < 'Pruned'::['Y']
-CATEGORISE > 'works'::'staked' < 'Staked'::['Y']
+CATEGORISE > 'works'::'staked' < 'Staking cost'::[True]
 COLLATE > 'works_cost' < ['Pruning cost', 'Staking cost']
 ```
 
@@ -86,9 +88,8 @@ Define the source fields before you create the crosswalk, as for any other:
 
 ```
 whyqd schema field trees.schema Pruned --categories-from trees.data
-whyqd schema field trees.schema Staked --categories-from trees.data
 whyqd schema field trees.schema "Pruning cost" --type number --decimal-char ,
-whyqd schema field trees.schema "Staking cost" --type number --decimal-char ,
+whyqd schema field trees.schema "Staking cost" --type number --decimal-char , --categories-as-boolean
 whyqd crosswalk new --source trees.schema --destination works-lists.json --output works.crosswalk
 whyqd crosswalk add works.crosswalk --file works.txt
 whyqd transform run works.crosswalk trees.data --output works.parquet
