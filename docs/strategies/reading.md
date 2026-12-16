@@ -153,6 +153,13 @@ what was read, and the warning goes:
 
 A cell may carry several: `£1,234.50` warns of its currency and its marks.
 
+A column or a field may also be warned of as a whole:
+
+| Warning | What was found | What to do |
+|---|---|---|
+| `dates-swapped` | Excel may have exchanged the day and month of every date a column stores | See [What Excel did before whyqd saw the file](#what-excel-did-before-whyqd-saw-the-file) |
+| `value-unlisted` | A destination field contains values that are none of its categories, as an action copied them there | Assign the field's terms with `CATEGORISE`, or correct the action |
+
 **A warning never stops a transform; a halt always does.** A transform either builds a table that conforms to its
 destination schema, or raises `ConformanceError` with a report of every cell and constraint that stopped it.
 `process(strict=True)` treats every warning as a fault too, for a run that must have nothing to check.
@@ -171,12 +178,25 @@ locale, is stored as 1 April; `13/04/2024` cannot be a month-first date, so it s
 reverse.
 
 **A stored date is a value, so whyqd reads it as stored, and a swapped cell reads wrongly until you say otherwise.** One
-cell cannot show that it was swapped. A column of date cells whose days never pass 12, beside text cells whose days
-always do, is the sign to look for. Declare the text's pattern, and a pattern for the stored cell:
+cell cannot show that it was swapped, but a column can: none of its stored dates has a day above 12, and every date left
+as text has. whyqd warns of such a column (`dates-swapped`), both when you diagnose the file and when you run a
+transform. **It is evidence, not proof, so whyqd corrects nothing.** Check one of the stored dates with the publisher. If
+it is swapped, they all are, and the dates left as text are right. Declare the field as a `date`, with the text's
+pattern, and a pattern for the stored cells:
 
 ```python
-{"format": "dd/mm/yyyy", "rules": {"cellFormats": {"d": "yyyy-dd-MM"}}}
+{"format": "dd/MM/yyyy", "rules": {"cellFormats": {"d": "yyyy-dd-MM"}}}
 ```
+
+At the command line, `whyqd source diagnose FILE --propose` prints the command that declares it:
+
+```
+whyqd schema field SCHEMA "Start date" --type date --format "dd/MM/yyyy" --cell-format yyyy-dd-MM
+```
+
+If the years have two digits, add `--year-start`; whyqd proposes nothing for these, since no cell says which century is
+meant. **whyqd cannot warn of a swapped column with no text dates beside it**, as one whose days never pass 12 may be
+right, nor does it look for the mirror case.
 
 ## If this gets in your way
 
