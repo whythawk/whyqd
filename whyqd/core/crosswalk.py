@@ -115,8 +115,9 @@ class CrosswalkDefinition(BaseDefinition):
             proposes for an invalid action. Save the crosswalk to keep it without them.
           term_lists: Term lists either schema's fields may reference, looked among before the stored copies.
           correspondences: Correspondences its `CATEGORISE` actions may reference, looked among before the stored
-          copies. fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference
-          says it is.
+            copies.
+          fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference says it
+            is.
         """
         self.model = self.definitions.build(kind=CrosswalkModel, source=crosswalk, model=self.model)
         self.crud.extend(extensions=self.model.extensions)
@@ -286,9 +287,11 @@ class CrosswalkDefinition(BaseDefinition):
           data_source: The data source the crosswalk will run on, so the rows its actions name are checked.
           propose: Also propose, for each action that does not parse, leaving it out; for each action naming a retired
             term with one replacement, that replacement; and for each action naming a term by a label that changes, its
-          IRI. term_lists: Term lists a saved crosswalk's schemas may reference; this crosswalk's own are already read.
+            IRI.
+          term_lists: Term lists a saved crosswalk's schemas may reference; this crosswalk's own are already read.
           correspondences: Correspondences a saved crosswalk's actions may reference; this crosswalk's own are already
-          found. fetch: Fetch a list or correspondence a saved crosswalk references, neither given nor stored.
+            found.
+          fetch: Fetch a list or correspondence a saved crosswalk references, neither given nor stored.
           moving_to: Another version of a list the schemas' fields reference, by the `source` of their reference.
 
         Returns:

@@ -194,7 +194,8 @@ class CorrespondenceDefinition(BaseDefinition):
         Parameters:
           correspondence: The correspondence to propose from, whose object the proposal maps onto.
           source_terms: A source's terms, with their counts as `FieldsCRUD.source_terms` gives them, or without; or
-          column names. release: The proposal's version.
+            column names.
+          release: The proposal's version.
           match: How far a source term may be normalised to match, a `TermMatch` or its value: `exact`, the default,
             `case`, or `punctuation`.
           source: Where the correspondence given is kept, where it is private, for its reference.

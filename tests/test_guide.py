@@ -104,7 +104,7 @@ class TestExamples:
         # Following the guide shows nothing of the data
         assert not [cell for row in SURVEY[3:] for cell in row if cell and len(cell) > 3 and cell in told]
 
-    @pytest.mark.parametrize("topic", ["actions", "types", "termlists"])
+    @pytest.mark.parametrize("topic", ["actions", "types", "termlists", "errors"])
     def test_a_topic_goes_on_from_it(self, trees, topic):
         follow(trees, MAIN.read_text(encoding="utf-8"))
         follow(trees, (REFERENCES / f"{topic}.md").read_text(encoding="utf-8"))

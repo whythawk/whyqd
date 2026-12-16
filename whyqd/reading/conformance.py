@@ -19,11 +19,13 @@ from whyqd.dtypes import (
     Place,
     ReadingKind,
     TermChange,
+    TermValue,
 )
 from whyqd.models import FieldModel, FindingModel, PolicyModel, ReportModel
 from whyqd.parsers.termlist import TermListParser
 from whyqd.reading.extension import BaseExtensionType
 from whyqd.reading.reading import ReadingParser
+from whyqd.reading.swapped import SwappedDateParser
 from whyqd.sources.address import AddressParser
 from whyqd.sources.cell import CellParser
 from whyqd.sources.row_key import RowKeyParser
@@ -68,6 +70,11 @@ class ConformanceParser:
             "the amounts are in several currencies; separate them with a crosswalk action before you calculate a total"
         ),
         ConformanceFinding.TERM_DEPRECATED.value: TermListParser.ACTIONS[TermChange.DEPRECATED],
+        SwappedDateParser.CODE: SwappedDateParser.ADVICE,
+        ConformanceFinding.VALUE_UNLISTED.value: (
+            "none of these is one of the field's categories; assign its terms with `CATEGORISE`, or correct the action "
+            "that copied these values"
+        ),
         "currency-read": (
             "the numbers have a currency mark that the policy does not specify; specify it in `rules.currency` "
             "to confirm it"
@@ -129,6 +136,7 @@ class ConformanceParser:
 
     def __init__(self) -> None:
         self.reading = ReadingParser()
+        self.swapped = SwappedDateParser()
         self.cell = CellParser()
         self.row_key = RowKeyParser()
         self.invalid: list[InvalidCells] = []
@@ -184,10 +192,12 @@ class ConformanceParser:
         missing: list[str],
         inputs: dict[str, str],
         text: set[str] | None = None,
+        read_fields: set[str] | None = None,
     ) -> pl.DataFrame:
         """The table for the actions: each declared field read, the rest kept as text. `inputs` names an undeclared field
         an action reads as a type, whose invalid cells are recorded and whose text is left for that action. `text` names
-        the fields used as text, the only ones where a cell stored as another type matters; every field, if not given."""
+        the fields used as text, the only ones where a cell stored as another type matters, and `read_fields` those an
+        action reads, the only ones checked for swapped dates; every field, if not given."""
         rows = table[self.row_key.ROW]
         columns = []
         for field in fields:
@@ -195,6 +205,8 @@ class ConformanceParser:
                 continue
             cells = self.missing(table[field.name].alias(self.reading.CELL), missing)
             tags = types[field.name] if field.name in types.columns else None
+            if read_fields is None or field.name in read_fields:
+                self.warn_swapped(field=field, cells=cells, types=tags, rows=rows)
             if self.is_declared(field) and field.dtype not in FieldFamilies.NOT_READ:
                 read = self.reading.column(cells=cells, dtype=field.dtype, policy=field.policy, types=tags)
                 self.keep(field=field.name, cells=cells, readings=read, rows=rows)
@@ -243,6 +255,19 @@ class ConformanceParser:
                 count=count,
             )
         )
+
+    def warn_swapped(self, *, field: FieldModel, cells: pl.Series, types: pl.Series | None, rows: pl.Series) -> None:
+        """Warn where a field's stored dates look swapped, until its policy says how stored dates are written."""
+        if field.policy and field.policy.declared_rules().cellFormats:
+            return
+        if found := self.swapped.find(cells=cells, types=types):
+            self.warn(
+                code=self.swapped.CODE,
+                field=field.name,
+                says=self.swapped.says(found),
+                count=found.stored,
+                first=rows[found.first],
+            )
 
     def warn_stored(self, *, field: str, types: pl.Series, rows: pl.Series) -> None:
         """Warn where a text field's cells are stored in a workbook as another type, by each type's count."""
@@ -416,10 +441,11 @@ class ConformanceParser:
         self, *, field: FieldModel, column: pl.Series, rows: pl.Series, skip: pl.Series | None = None
     ) -> None:
         """Check each constraint the field applies. An invalid cell has already been reported, so it is not counted
-        again. An unmapped category term is not yet checked, since whyqd cannot yet say what to do with one."""
+        again."""
         limits = field.constraints
         if limits is None:
             return
+        self.warn_unlisted(field=field, column=column, rows=rows)
         kept = pl.repeat(True, column.len(), eager=True) if skip is None else ~skip
         blank = column.is_null()
         if field.dtype == self.TEXT:
@@ -471,6 +497,48 @@ class ConformanceParser:
                         setting=f"constraints of `{field.name}`",
                     )
                 )
+
+    def warn_unlisted(self, *, field: FieldModel, column: pl.Series, rows: pl.Series) -> None:
+        """Warn where a field with categories contains values, or a list's items, that are none of them. A blank is no
+        value."""
+        listed = field.dtype == FieldType.LIST.value
+        if not field.constraints.category or (field.dtype in FieldFamilies.NOT_READ and not listed):
+            return
+        if listed:
+            flat = pl.DataFrame({self.row_key.ROW: rows, self.reading.CELL: column}).explode(self.reading.CELL)
+            rows, column = flat[self.row_key.ROW], flat[self.reading.CELL]
+        values = column.drop_nulls().unique()
+        texts, _ = self.as_cells(values)
+        unlisted = values.filter(~texts.is_in(self.terms(field).implode()) & ~self.reading.is_blank(texts))
+        if unlisted.is_empty():
+            return
+        failed = column.is_in(unlisted.implode()).fill_null(False)
+        count = int(failed.sum())
+        self.warn(
+            code=ConformanceFinding.VALUE_UNLISTED.value,
+            field=field.name,
+            says=f"{count} unlisted value{'s' if count != 1 else ''}",
+            count=count,
+            first=rows.filter(failed).min(),
+        )
+
+    def terms(self, field: FieldModel) -> pl.Series:
+        """What a cell, or a list's item, contains for each of a field's categories and its default, as text: the term
+        as `CATEGORISE` writes it, coerced to the field's type."""
+        listed = field.dtype == FieldType.LIST.value
+        dtype = (field.itemType or self.TEXT) if listed else field.dtype
+        limits = field.constraints
+        written = [
+            TermListParser().written(field=field, category=category)
+            for category in [*limits.category, *([limits.default] if limits.default else [])]
+            # A field that writes codes cannot be assigned a term that has none
+            if field.termValue != TermValue.CODE or category.code is not None
+        ]
+        terms, _ = self.as_cells(pl.Series([self.as_item(t) for t in written] if listed else written, dtype=pl.Object))
+        if dtype == self.TEXT:
+            return terms
+        read = self.reading.column(cells=terms, dtype=dtype, policy=None if listed else field.policy)
+        return self.as_cells(read[self.reading.VALUE])[0]
 
     def conflict(self, *, source: FieldModel, destination: FieldModel) -> None:
         """A source field declared as one type and mapped to another that cannot hold it, found with no cell read."""

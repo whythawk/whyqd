@@ -307,7 +307,8 @@ class DataSourceDefinition(BaseDefinition):
           mimetype:  **whyqd** supports `xls`, `xlsx`, `csv`, `parquet`, `feather`, and, with its extra, `pdf`.
           dialect: How the file is written, as in `derive_model`. For a workbook, one naming its `sheet` reports on that
                    sheet alone; otherwise each sheet reads by it, and has its own report.
-          propose: Also propose settings that would read past an error, each with its evidence.
+          propose: Also propose settings that would read past an error, and the policy that corrects a column's swapped
+                   dates, each with its evidence.
           schema: A source schema whose declared fields to read against the file.
 
         Returns:
@@ -325,10 +326,15 @@ class DataSourceDefinition(BaseDefinition):
         """
         reports = self.reader.diagnose(source=source, mimetype=mimetype, dialect=dialect, propose=propose)
         if schema is not None:
+            names = {field.name for field in schema.fields.get_all()}
             for report in reports:
+                # The schema's own read says whether a field of its is still to be corrected
+                report.findings = [found for found in report.findings if found.field not in names]
                 report.findings += self.reader.schema_findings(
                     source=source, mimetype=mimetype, dialect=dialect, sheet=report.sheet, schema=schema
                 )
+                warned = {found.field for found in report.findings}
+                report.proposals = [p for p in report.proposals if p.field not in names or p.field in warned]
         return reports
 
     def validate(self) -> bool:
