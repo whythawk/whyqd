@@ -79,6 +79,23 @@ class FormatParser:
         "termlist": TermListModel,
         "correspondence": CorrespondenceModel,
     }
+    # Each kind's name in a message, and the keys only it has, which tell a saved definition's kind in either format
+    NAMES = {
+        "schema": "schema",
+        "crosswalk": "crosswalk",
+        "datasource": "data source",
+        "transform": "transform",
+        "termlist": "term list",
+        "correspondence": "correspondence",
+    }
+    MARKS = {
+        "schema": ("fields",),
+        "crosswalk": ("schemaSource", "schemaDestination"),
+        "datasource": ("columns",),
+        "transform": ("crosswalk", "dataSource"),
+        "termlist": ("terms",),
+        "correspondence": ("mappings",),
+    }
     # Kinds no 1.x definition can be, so neither saved as 1.x nor given a 1.x JSON Schema
     CURRENT_ONLY = ("termlist", "correspondence")
     JSON_SCHEMAS = Path(__file__).resolve().parents[1] / "formats"
@@ -159,6 +176,13 @@ class FormatParser:
 
     def checksum(self, *, value: str, content: ChecksumContent) -> dict:
         return {"algorithm": settings.CHECKSUM_ALGORITHM, "checksumValue": value, "content": content.value}
+
+    def another(self, *, kind: type[BaseModel], source: dict) -> tuple[str, str] | None:
+        """The names of the kind a definition is and of the kind it should be, where they differ; nothing where it is
+        of `kind`, or has no key that tells."""
+        wanted = next((name for name, model in self.KINDS.items() if model is kind), None)
+        found = [name for name, marks in self.MARKS.items() if any(mark in source for mark in marks)]
+        return (self.NAMES[found[0]], self.NAMES[wanted]) if wanted and found and wanted not in found else None
 
     def read(self, *, source: dict) -> dict:
         """Return a saved definition in the current format, with an error for one newer than this whyqd knows, and one

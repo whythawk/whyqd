@@ -50,12 +50,19 @@ class DefinitionParser:
           model: A model whose slots `source` updates.
 
         Raises:
-          ValueError: If `source` is none of those, or the definition declares an extension it cannot use here.
+          ValueError: If `source` is none of those, its file is a definition of another kind, or the definition declares
+            an extension it cannot use here.
         """
         if not source:
             built = kind(name=randomname.get_name())
         elif isinstance(source, (Path, str)):
-            built = kind(**self.formats.read(source=self.load(source=source)))
+            loaded = self.load(source=source)
+            if differ := self.formats.another(kind=kind, source=loaded):
+                found, wanted = differ
+                raise ValueError(
+                    f"`{source}` is a {found}, not a {wanted}. Specify a saved {wanted}. [whyqd:definition-other-kind]"
+                )
+            built = kind(**self.formats.read(source=loaded))
         elif isinstance(source, dict):
             built = kind(**self.formats.read(source=source))
         elif isinstance(source, kind):
