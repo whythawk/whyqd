@@ -702,6 +702,27 @@ class TestActions:
         run.process()
         assert run.data["z"].to_list() == ["a|2024-01-02"]
 
+    @pytest.mark.parametrize("after, expected", [([], ["x", None, "y, z"]), (["DEBLANK"], ["x", "y, z"])])
+    def test_unite_of_blank_cells_is_blank(self, tmp_path, after, expected):
+        run = build(
+            tmp_path,
+            [["a", "b"], ["x", ""], ["", ""], ["y", "z"]],
+            destination={"z": {"type": "string"}},
+            scripts=["UNITE > 'z' < ', '::['a', 'b']", *after],
+        )
+        run.process()
+        assert run.data["z"].to_list() == expected
+
+    def test_calculate_of_blank_cells_is_blank(self, tmp_path):
+        run = build(
+            tmp_path,
+            [["a", "b"], ["5", ""], ["", ""], ["0", ""]],
+            destination={"total": {"type": "number"}},
+            scripts=["CALCULATE > 'total' < [+ 'a', - 'b']"],
+        )
+        run.process()
+        assert run.data["total"].to_list() == [5.0, None, 0.0]
+
     @pytest.mark.parametrize(
         "after",
         ["RENAME > 'z' < ['a']", "PIVOT_LONGER > ['name_2', 'value_2'] < ['a']"],

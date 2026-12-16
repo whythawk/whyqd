@@ -24,7 +24,9 @@ class Filled(BaseModel):
 
     field: str = Field(..., description="The destination schema's field.")
     type: str = Field(..., description="Its type.")
-    filled: int = Field(..., description="How many rows have a value. For a list, at least one item.")
+    filled: int = Field(
+        ..., description="How many rows have a value, which empty text is not. For a list, at least one item."
+    )
 
 
 class Warned(BaseModel):
@@ -109,6 +111,8 @@ def filled(definition: TransformDefinition) -> list[Filled]:
         held = column.drop_nulls()
         if column.dtype.base_type() == pl.List:
             held = held.filter(held.list.drop_nulls().list.len() > 0)
+        elif column.dtype == pl.String:
+            held = held.filter(held != "")
         found.append(Filled(field=column.name, type=types[column.name], filled=len(held)))
     return found
 
