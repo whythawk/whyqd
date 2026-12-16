@@ -68,14 +68,16 @@ class Action(BaseMorphAction):
         return True
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
-        """The source split by `by`, as written, each part into its destination in order, a cell with fewer parts
-        empty in the rest; a null passes through as a null in every destination. A source with one part at most is
-        left unsplit, its destinations unwritten. The action's separator and single source are checked as it is
-        written, by `validate`.
+        """The source split by `by`, as written, each part into its destination in order, a null where the part is
+        empty or the cell has no such part; a null passes through as a null in every destination. A source with one
+        part at most is left unsplit, its destinations unwritten. The action's separator and single source are checked
+        as it is written, by `validate`.
 
         Raises:
           ValueError: If its destinations do not number the most parts a cell splits into.
         """
+        import polars as pl
+
         destination, source, by = script.destination or [], script.source, script.source_param
         parts = df[source[0].name].str.split(by)
         most = parts.list.len().max() or 1
@@ -88,6 +90,7 @@ class Action(BaseMorphAction):
                     f"{len(destination)} destination fields. Write one for each part. [whyqd:separate-parts]"
                 )
             )
+        texts = [parts.list.get(i, null_on_oob=True) for i in range(most)]
         return df.with_columns(
-            parts.list.get(i, null_on_oob=True).alias(field.name) for i, field in enumerate(destination)
+            pl.when(text != "").then(text).alias(field.name) for text, field in zip(texts, destination, strict=True)
         )

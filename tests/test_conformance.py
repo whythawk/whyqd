@@ -702,11 +702,12 @@ class TestActions:
         run.process()
         assert run.data["z"].to_list() == ["a|2024-01-02"]
 
-    @pytest.mark.parametrize("after, expected", [([], ["x", None, "y, z"]), (["DEBLANK"], ["x", "y, z"])])
+    @pytest.mark.parametrize("after, expected", [([], ["x", None, None, "y, z"]), (["DEBLANK"], ["x", None, "y, z"])])
     def test_unite_of_blank_cells_is_blank(self, tmp_path, after, expected):
         run = build(
             tmp_path,
-            [["a", "b"], ["x", ""], ["", ""], ["y", "z"]],
+            # The second and third rows are blank, the third by a space and a hard space
+            [["a", "b"], ["x", " "], ["", ""], [" ", "\u00a0"], ["y", "z"]],
             destination={"z": {"type": "string"}},
             scripts=["UNITE > 'z' < ', '::['a', 'b']", *after],
         )

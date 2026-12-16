@@ -596,16 +596,17 @@ class TestTransform:
         assert "Rows filled" in plain and "secret" not in plain
 
     def test_empty_text_fills_no_row(self, folder):
-        written("Code\na-b\nc-\n")
-        fields = [{"name": "first", "type": "string"}, {"name": "second", "type": "string"}]
+        written("Code\na\nb\n")
+        fields = [{"name": "code", "type": "string"}, {"name": "note", "type": "string"}]
         written(json.dumps({"name": "d", "fields": fields}), "d.json")
         run("source", "derive", "source.csv")
         run("schema", "derive", "source.data")
         run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
-        run("crosswalk", "add", "a.crosswalk", "SEPARATE > ['first', 'second'] < '-'::['Code']")
+        run("crosswalk", "add", "a.crosswalk", "RENAME > 'code' < ['Code']")
+        run("crosswalk", "add", "a.crosswalk", "NEW > 'note' < ['']")
         ran = told("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
-        assert pl.read_parquet("a.parquet")["second"].to_list() == ["b", ""]
-        assert [(f["field"], f["filled"]) for f in ran["fields"]] == [("first", 2), ("second", 1)]
+        assert pl.read_parquet("a.parquet")["note"].to_list() == ["", ""]
+        assert [(f["field"], f["filled"]) for f in ran["fields"]] == [("code", 2), ("note", 0)]
 
     def test_findings_alike_in_many_fields_are_told_once(self):
         run("source", "derive", WORLD_BANK, "--sheet", "Data", "--skip-rows", 3, "--output", "urban.data")

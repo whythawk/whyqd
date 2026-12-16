@@ -78,6 +78,15 @@ class TestKnownFaults:
         df = action.transform(df=df, script=script)
         assert df.select("p", "q").rows() == [("a", "b"), (None, None), ("c", "d")]
 
+    def test_separate_leaves_an_empty_part_blank(self):
+        df = pl.DataFrame({"s": ["a;b", "c;", ";d", ";"]})
+        destination = [FieldModel(name="p", type="string"), FieldModel(name="q", type="string")]
+        action = Separate()
+        source = [FieldModel(name="s", type="string")]
+        script = MorphScriptModel(action=action.settings, destination=destination, source=source, source_param=";")
+        df = action.transform(df=df, script=script)
+        assert df.select("p", "q").rows() == [("a", "b"), ("c", None), (None, "d"), (None, None)]
+
     @pytest.mark.parametrize("by", ["..", "||"])
     def test_separate_splits_by_the_separator_as_written(self, by):
         df = pl.DataFrame({"s": [f"a{by}b", f"c{by}d", "e.f"]})
