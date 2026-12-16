@@ -97,9 +97,6 @@ def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) 
     multiple=True,
     help="Text that means there is no value, such as `..`. Replaces any specified before." + LIST_HELP,
 )
-@click.option(
-    "--clear-missing-values", "clear", is_flag=True, help="Remove the missing values, before any others are added."
-)
 @CHANGED
 @REPLACE
 @AS_JSON
@@ -109,14 +106,13 @@ def schema_set(
     title: str | None,
     description: str | None,
     missing: tuple[str, ...],
-    clear: bool,
     output: Path | None,
     replace: bool,
     references: References,
     as_json: bool,
 ) -> None:
     """Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description."""
-    change = {"title": title, "description": description, "missingValues": list(missing) if missing or clear else None}
+    change = {"title": title, "description": description, "missingValues": list(missing) or None}
     change = {key: value for key, value in change.items() if value is not None}
     if not change:
         raise click.UsageError("Give something to change; `schema show` lists the schema.")

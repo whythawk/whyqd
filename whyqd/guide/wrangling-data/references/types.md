@@ -14,7 +14,7 @@ Specify the text that means there is no value once, for the whole schema. Includ
 whyqd schema set trees.schema --missing-value unknown --missing-value "not measured"
 ```
 
-`schema show` lists them, and `schema set --clear-missing-values` removes them.
+`schema show` lists them.
 
 ## Dates
 
