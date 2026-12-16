@@ -565,6 +565,81 @@ class TestConstraints:
         assert errors(run) == [("a", "undeclared-character", 1)]
 
 
+class TestUnlisted:
+    """A value that is none of its field's categories is warned of, by its count and first row, never shown."""
+
+    RELIEFS = ("retail", "charity")
+
+    def run(self, tmp_path, rows, terms=RELIEFS, scripts=None, source=None, **parts):
+        constraints = {"enum": [{"name": term} for term in terms]} | parts.pop("constraints", {})
+        destination = {"a": {"type": "string", "constraints": constraints} | parts}
+        transform = build(tmp_path, rows, source=source, destination=destination, scripts=scripts)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            transform.process()
+        return transform
+
+    def unlisted(self, transform) -> list[tuple]:
+        return [(f.field, f.count, f.rows) for f in transform.report.findings if f.code == "value-unlisted"]
+
+    def test_text_copied_from_the_data(self, tmp_path):
+        run = self.run(tmp_path, [["a"], ["retail"], ["Retail"], ["nursery"], ["charity"]])
+        assert self.unlisted(run) == [("a", 2, [1])]
+        assert run.data["a"].to_list() == ["retail", "Retail", "nursery", "charity"]
+        (found,) = [f for f in run.report.findings if f.code == "value-unlisted"]
+        assert found.kind == "warning" and "2 unlisted values" in found.message and "nursery" not in found.message
+
+    def test_each_item_of_a_list(self, tmp_path):
+        rows = [["p", "q"], ["retail", ""], ["retail", "2024-04-13"], ["2024-04-01", "2024-04-13"]]
+        run = self.run(tmp_path, rows, scripts=["COLLATE > 'a' < ['p', 'q']"], type="list")
+        assert self.unlisted(run) == [("a", 3, [1])]
+
+    @pytest.mark.parametrize("blank", ["", "  "])
+    def test_a_blank_is_not_a_value(self, tmp_path, blank):
+        assert self.unlisted(self.run(tmp_path, [["key", "a"], ["1", blank], ["2", "retail"]])) == []
+
+    @pytest.mark.parametrize("dtype", ["string", "list"])
+    @pytest.mark.parametrize("terms", [RELIEFS, (True, False)], ids=["text", "boolean"])
+    def test_an_assigned_term_is_listed(self, tmp_path, dtype, terms):
+        source = {"b": {"constraints": {"enum": [{"name": "x"}, {"name": "y"}]}}}
+        scripts = [f"CATEGORISE > 'a'::{term!r} < 'b'::['{cell}']" for term, cell in zip(terms, "xy")]
+        run = self.run(tmp_path, [["b"], ["x"], ["y"]], terms=terms, scripts=scripts, source=source, type=dtype)
+        assert self.unlisted(run) == [] and run.data["a"].null_count() == 0
+
+    def test_a_specified_default_is_listed(self, tmp_path):
+        source = {"b": {"constraints": {"enum": [{"name": "x"}, {"name": "y"}]}}}
+        scripts = ["CATEGORISE > 'a'::'retail' < 'b'::['x']"]
+        constraints = {"default": {"name": "unknown"}}
+        run = self.run(tmp_path, [["b"], ["x"], ["y"]], scripts=scripts, source=source, constraints=constraints)
+        assert run.data["a"].to_list() == ["retail", "unknown"] and self.unlisted(run) == []
+
+    @pytest.mark.parametrize(
+        "dtype, terms, cells",
+        [
+            ("integer", ("1", "2"), ["1", "3"]),
+            ("number", ("1", "2.50"), ["2.5", "3"]),
+            ("date", ("2024-04-13",), ["2024-04-13", "2024-05-13"]),
+            ("boolean", (True,), ["true", "false"]),
+        ],
+        ids=lambda v: v if isinstance(v, str) else "",
+    )
+    def test_a_typed_fields_terms_are_coerced_as_its_cells_are(self, tmp_path, dtype, terms, cells):
+        run = self.run(tmp_path, [["a"], *[[cell] for cell in cells]], terms=terms, type=dtype)
+        assert self.unlisted(run) == [("a", 1, [1])]
+
+    def test_a_typed_lists_terms_are_coerced_as_its_items_are(self, tmp_path):
+        scripts = ["COLLATE > 'a' < ['p', 'q']"]
+        rows = [["p", "q"], ["1", "2"], ["2", "3"]]
+        run = self.run(tmp_path, rows, terms=("1", "2"), scripts=scripts, type="list", itemType="integer")
+        assert self.unlisted(run) == [("a", 1, [1])]
+
+    def test_strict_makes_it_an_error(self, tmp_path):
+        constraints = {"enum": [{"name": "retail"}]}
+        run = build(tmp_path, [["a"], ["nursery"]], destination={"a": {"type": "string", "constraints": constraints}})
+        with pytest.raises(ConformanceError):
+            run.process(strict=True)
+
+
 class TestWarnings:
     @pytest.mark.parametrize(
         "cell, code",

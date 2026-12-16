@@ -19,6 +19,7 @@ from whyqd.dtypes import (
     Place,
     ReadingKind,
     TermChange,
+    TermValue,
 )
 from whyqd.models import FieldModel, FindingModel, PolicyModel, ReportModel
 from whyqd.parsers.termlist import TermListParser
@@ -70,6 +71,10 @@ class ConformanceParser:
         ),
         ConformanceFinding.TERM_DEPRECATED.value: TermListParser.ACTIONS[TermChange.DEPRECATED],
         SwappedDateParser.CODE: SwappedDateParser.ADVICE,
+        ConformanceFinding.VALUE_UNLISTED.value: (
+            "none of these is one of the field's categories; assign its terms with `CATEGORISE`, or correct the action "
+            "that copied these values"
+        ),
         "currency-read": (
             "the numbers have a currency mark that the policy does not specify; specify it in `rules.currency` "
             "to confirm it"
@@ -436,10 +441,11 @@ class ConformanceParser:
         self, *, field: FieldModel, column: pl.Series, rows: pl.Series, skip: pl.Series | None = None
     ) -> None:
         """Check each constraint the field applies. An invalid cell has already been reported, so it is not counted
-        again. An unmapped category term is not yet checked, since whyqd cannot yet say what to do with one."""
+        again."""
         limits = field.constraints
         if limits is None:
             return
+        self.warn_unlisted(field=field, column=column, rows=rows)
         kept = pl.repeat(True, column.len(), eager=True) if skip is None else ~skip
         blank = column.is_null()
         if field.dtype == self.TEXT:
@@ -491,6 +497,48 @@ class ConformanceParser:
                         setting=f"constraints of `{field.name}`",
                     )
                 )
+
+    def warn_unlisted(self, *, field: FieldModel, column: pl.Series, rows: pl.Series) -> None:
+        """Warn where a field with categories contains values, or a list's items, that are none of them. A blank is no
+        value."""
+        listed = field.dtype == FieldType.LIST.value
+        if not field.constraints.category or (field.dtype in FieldFamilies.NOT_READ and not listed):
+            return
+        if listed:
+            flat = pl.DataFrame({self.row_key.ROW: rows, self.reading.CELL: column}).explode(self.reading.CELL)
+            rows, column = flat[self.row_key.ROW], flat[self.reading.CELL]
+        values = column.drop_nulls().unique()
+        texts, _ = self.as_cells(values)
+        unlisted = values.filter(~texts.is_in(self.terms(field).implode()) & ~self.reading.is_blank(texts))
+        if unlisted.is_empty():
+            return
+        failed = column.is_in(unlisted.implode()).fill_null(False)
+        count = int(failed.sum())
+        self.warn(
+            code=ConformanceFinding.VALUE_UNLISTED.value,
+            field=field.name,
+            says=f"{count} unlisted value{'s' if count != 1 else ''}",
+            count=count,
+            first=rows.filter(failed).min(),
+        )
+
+    def terms(self, field: FieldModel) -> pl.Series:
+        """What a cell, or a list's item, contains for each of a field's categories and its default, as text: the term
+        as `CATEGORISE` writes it, coerced to the field's type."""
+        listed = field.dtype == FieldType.LIST.value
+        dtype = (field.itemType or self.TEXT) if listed else field.dtype
+        limits = field.constraints
+        written = [
+            TermListParser().written(field=field, category=category)
+            for category in [*limits.category, *([limits.default] if limits.default else [])]
+            # A field that writes codes cannot be assigned a term that has none
+            if field.termValue != TermValue.CODE or category.code is not None
+        ]
+        terms, _ = self.as_cells(pl.Series([self.as_item(t) for t in written] if listed else written, dtype=pl.Object))
+        if dtype == self.TEXT:
+            return terms
+        read = self.reading.column(cells=terms, dtype=dtype, policy=None if listed else field.policy)
+        return self.as_cells(read[self.reading.VALUE])[0]
 
     def conflict(self, *, source: FieldModel, destination: FieldModel) -> None:
         """A source field declared as one type and mapped to another that cannot hold it, found with no cell read."""
