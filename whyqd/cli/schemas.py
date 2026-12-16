@@ -97,6 +97,9 @@ def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) 
     multiple=True,
     help="Text that means there is no value, such as `..`. Replaces any specified before." + LIST_HELP,
 )
+@click.option(
+    "--clear-missing-values", "clear", is_flag=True, help="Remove the missing values, before any others are added."
+)
 @CHANGED
 @REPLACE
 @AS_JSON
@@ -106,13 +109,14 @@ def schema_set(
     title: str | None,
     description: str | None,
     missing: tuple[str, ...],
+    clear: bool,
     output: Path | None,
     replace: bool,
     references: References,
     as_json: bool,
 ) -> None:
     """Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description."""
-    change = {"title": title, "description": description, "missingValues": list(missing) or None}
+    change = {"title": title, "description": description, "missingValues": list(missing) if missing or clear else None}
     change = {key: value for key, value in change.items() if value is not None}
     if not change:
         raise click.UsageError("Give something to change; `schema show` lists the schema.")
@@ -141,11 +145,13 @@ def schema_set(
 @referencing
 def schema_show(file: Path, named: bool, every: bool, references: References, as_json: bool) -> None:
     """List the fields of FILE, a saved schema: the type of each, whether it is required, its categories, and its
-    policy.
+    policy; then the schema's missing values, if it has any.
 
     A long name or list of categories is cut, unless you add `--all`. To find a category among many, use `schema field
     FILE NAME --matching TEXT`.
     """
+
+    missing: list[str] = []
 
     def render(fields: list[Shown]) -> str:
         head, rows, listed = ["Field", "Type", "Required", "Categories", "Policy"], [], []
@@ -163,17 +169,21 @@ def schema_show(file: Path, named: bool, every: bool, references: References, as
             )
         top, *lines = terminal.table(head, rows, whole=every).split("\n")
         text = "\n".join([top, *(line for row, below in zip(lines, listed, strict=True) for line in (row, *below))])
+        if missing:
+            # Quoted, so empty text and spaces show
+            text += f"\nMissing values: {', '.join(json.dumps(value, ensure_ascii=False) for value in missing)}"
         return text if every else text + cut(rows)
 
     def call() -> list[Shown]:
         definition = SchemaDefinition(source=file, **references.lists())
+        missing.extend(definition.get.missingValues)
         return [shown_field(field, named=named) for field in definition.fields.get_all()]
 
     terminal.run(call, as_json=as_json, render=render)
 
 
 def cut(rows: list[list[Any]]) -> str:
-    """A line saying how many names, lists of categories, and policies a schema's table cuts, or nothing."""
+    """A line reporting how many names, lists of categories, and policies a schema's table cuts, or nothing."""
     width, found = settings.REPORT_CELL_WIDTH, []
     for place, one, many in (
         (0, "name", "names"),

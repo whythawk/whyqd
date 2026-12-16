@@ -321,6 +321,17 @@ class TestSchema:
         written(json.dumps({"name": "e", "fields": [{"name": "short", "type": "string"}]}), "e.json")
         assert "--all" not in run("schema", "show", "e.json", "--categories").stdout
 
+    def test_missing_values_are_shown_and_cleared(self, basildon):
+        assert "Missing values" not in run("schema", "show", basildon).stdout
+        run("schema", "set", basildon, "--missing-value", "N/A", "--missing-value", "")
+        assert run("schema", "show", basildon).stdout.endswith('\nMissing values: "N/A", ""\n')
+        run("schema", "set", basildon, "--clear-missing-values", "--title", "Rates")
+        saved = qd.SchemaDefinition(source=basildon).get
+        assert (saved.missingValues, saved.title) == ([], "Rates")
+        assert "Missing values" not in run("schema", "show", basildon).stdout
+        run("schema", "set", basildon, "--clear-missing-values", "--missing-value", "..")
+        assert qd.SchemaDefinition(source=basildon).get.missingValues == [".."]
+
     def test_a_lists_items_have_a_type(self, folder):
         written("Name,One,Two\na,1,2.5\nb,,3\n")
         fields = [{"name": "amounts", "type": "number"}]
