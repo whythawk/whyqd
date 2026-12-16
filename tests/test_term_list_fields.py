@@ -165,8 +165,14 @@ class TestWritten:
     def test_a_cell_holds_its_fields_term_value(self, lists, form):
         feature = {"termValue": form} if form else {}
         built = crosswalk(lists, by_label("label", "track_feature", "feature"), feature=feature)
-        written = output(built).data["track_feature"].to_list()
-        assert written == expected(form or "iri")
+        transform = output(built)
+        assert transform.data["track_feature"].to_list() == expected(form or "iri")
+        assert "value-unlisted" not in [f.code for f in transform.report.findings]
+
+    def test_a_label_copied_where_the_iri_is_written_is_unlisted(self, lists):
+        transform = output(crosswalk(lists, ["RENAME > 'track_feature' < ['feature']"]))
+        (found,) = [f for f in transform.report.findings if f.code == "value-unlisted"]
+        assert (found.field, found.count) == ("track_feature", transform.data.height)
 
     def test_a_code_the_term_lacks_refused_as_the_crosswalk_loads(self, lists):
         script = f"CATEGORISE > 'track_file_format'::'{EDAM}format_1975' < 'format'::['GFF3']"
