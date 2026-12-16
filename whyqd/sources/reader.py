@@ -13,12 +13,12 @@ class Reader:
 
     Each reader gives the grid (`grid`) and says how its rows are counted (`PLACE`) and which of the dialect's settings
     it reads (`DIALECT`). The rest has a default, so a caller never asks which reader it holds: a workbook's sheets, its
-    number formats, and what its cells hold beyond their text, and the settings that would read past a file's faults.
+    number formats, and what its cells hold beyond their text, and the settings that would read past a file's errors.
     """
 
     PLACE: ClassVar[Place]
     DIALECT: ClassVar[tuple[str, ...]]
-    # Whether the grid proves the file's data (`fp0`): not where the grid depends on how the file is read
+    # Whether the grid validates the file's data (`fp0`): not where the grid depends on how the file is read
     FINGERPRINTED: ClassVar[bool] = True
     WORKBOOK: ClassVar[bool] = False
 
@@ -44,20 +44,22 @@ class Reader:
         return {"merged": [], "errors": []}
 
     def proposals(
-        self, *, source: Path, mime: MimeType, dialect: DialectModel, faults: list[FindingModel]
+        self, *, source: Path, mime: MimeType, dialect: DialectModel, errors: list[FindingModel]
     ) -> list[ProposalModel]:
-        """The settings that would read past the file's faults, each with its evidence."""
+        """The settings that would read past the file's errors, each with its evidence."""
         return []
 
     def encoding_proposal(
-        self, *, source: Path, dialect: DialectModel, faults: list[FindingModel]
+        self, *, source: Path, dialect: DialectModel, errors: list[FindingModel]
     ) -> ProposalModel | None:
         """The encoding the file more likely is, where its read suggests another."""
         return None
 
     def unreadable(self, *, source: Path, kind: str) -> ValueError:
-        """The refusal for a file that is not what its format says, for the reader to raise."""
+        """The error for a file that is not what its format says, for the reader to raise."""
         return ValueError(
-            f"`{source.name}` cannot be opened as {kind}. Check its format, or ask its owner for a sound copy. "
-            "[whyqd:file-unreadable]"
+            (
+                f"`{source.name}` is not {kind}. Check its format, or ask its publisher for a valid copy. "
+                "[whyqd:file-unreadable]"
+            )
         )

@@ -14,7 +14,7 @@
   "datasource": [
     ["dcat:mediaType", "text/csv"],
     ["whyqd:index", "9"],
-    ["whyqd:encodingStep", "utf-8"],
+    ["whyqd:encodingMethod", "utf-8"],
     ["csvw:name", "track"],
     ["whyqd:profile", "*"]
   ],

@@ -9,7 +9,7 @@ from whyqd.models import FieldModel, ModifierModel
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import SchemaStepModel
+    from whyqd.models import SchemaScriptModel
 
 
 class BaseDatedAction(BaseSchemaAction):
@@ -40,10 +40,10 @@ class BaseDatedAction(BaseSchemaAction):
     def modifiers(self) -> list[ModifierModel]:
         return [ModifierModel(**{"name": self.LINKS, "title": "Links"})]
 
-    def transform(self, *, df: pl.DataFrame, step: SchemaStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
         """The value of the pair whose date wins in each row, its sources left as read."""
         chosen = latest = None
-        for value, _, date in self.chunks(lst=step.source, n=len(self.structure)):
+        for value, _, date in self.chunks(lst=script.source, n=len(self.structure)):
             dates = self.date(df[date.name], date)
             values = dates if value.name == date.name else df[value.name]
             if chosen is None:
@@ -52,11 +52,11 @@ class BaseDatedAction(BaseSchemaAction):
             kept = dates.is_null() | self.beats(latest, dates).fill_null(False)
             chosen = self.choose(kept, chosen, values)
             latest = self.choose(kept, latest, dates)
-        return df.with_columns(chosen.alias(step.destination.name))
+        return df.with_columns(chosen.alias(script.destination.name))
 
     def date(self, values: pl.Series, field: FieldModel) -> pl.Series:
         """A source's dates: as it is where it holds them, else its text read by the field's declaration, a cell that
-        cannot be read left empty, since the transform has already recorded its refusal."""
+        cannot be read left empty, since the transform has already recorded it as invalid."""
         import polars as pl
 
         if isinstance(values.dtype, (pl.Date, pl.Datetime)):

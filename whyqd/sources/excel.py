@@ -2,7 +2,6 @@
 from collections.abc import Iterator
 from datetime import date, time
 import posixpath
-import string
 import zipfile
 from pathlib import Path
 from typing import ClassVar
@@ -16,8 +15,9 @@ import python_calamine
 from whyqd.config.patterns import PythonPatterns
 from whyqd.dtypes import CellType, MimeType, Place
 from whyqd.models import DialectModel
+from whyqd.sources.address import AddressParser
 from whyqd.sources.cell import CellParser
-from whyqd.sources.grid import GridParser, ReadFault
+from whyqd.sources.grid import GridParser, ReadError
 from whyqd.sources.reader import Reader
 
 
@@ -41,7 +41,7 @@ class ExcelParser(Reader):
       unless it rounds up to a whole day, which reads as that date.
     - **A duration**: the value in days, to the millisecond by the same arithmetic, as `CellType` describes.
     - **No sensible date**: a value below 0 under a date's code, or past the year 9999, reads as the number.
-    - **Too large**: a duration past what the reader can hold is refused, naming its sheet and row.
+    - **Too large**: a duration past what the reader can hold is an error, naming its sheet and row.
 
     python-calamine gives every value below 1 under a date's code as a time, losing a negative's value and a rounded
     day. An `.xlsx` is read back from its XML for those, and only where a sheet holds a time; an `.xls` stores its cells
@@ -98,12 +98,11 @@ class ExcelParser(Reader):
     # The date of serial 1, by whether the workbook is in the 1904 date system
     SERIAL_ONE: ClassVar[dict[bool, date]] = {False: date(1900, 1, 1), True: date(1904, 1, 2)}
     CHUNK_BYTES: ClassVar[int] = 1 << 16
-    # A column's letters count in base 26, `A` as 1 and `Z` as 26, with no zero
-    LETTERS: ClassVar[str] = string.ascii_uppercase
     # Given to expat as ElementTree writes it (`{namespace}tag`), so `local` reads a name from either parser
     NAMESPACE_END: ClassVar[str] = "}"
 
     def __init__(self) -> None:
+        self.address = AddressParser()
         self.cell = CellParser()
         self.grids = GridParser()
         self.patterns = PythonPatterns()
@@ -112,16 +111,16 @@ class ExcelParser(Reader):
         """Each worksheet's name, in workbook order, and whether its publisher hid it.
 
         Raises:
-          ValueError: For a file that is not a sound workbook.
+          ValueError: For a file that is not a valid workbook.
         """
         return self.listed(workbook=self.opened(source=source))
 
     def opened(self, *, source: Path) -> python_calamine.CalamineWorkbook:
-        """The workbook, open for reading, refused where the file is not a sound one."""
+        """The workbook, open for reading, an error where the file is not a valid one."""
         try:
             return python_calamine.CalamineWorkbook.from_path(str(source))
         except python_calamine.CalamineError as e:
-            raise self.unreadable(source=source, kind="a workbook") from e
+            raise self.unreadable(source=source, kind="a valid workbook") from e
 
     def listed(self, *, workbook: python_calamine.CalamineWorkbook) -> list[tuple[str, bool]]:
         """An open workbook's worksheets, in order, each with whether its publisher hid it."""
@@ -151,9 +150,11 @@ class ExcelParser(Reader):
         if sheet is None and len(names) == 1:
             sheet = names[0]
         if sheet not in names:
-            raise ReadFault(
-                f"`{source.name}` has no sheet `{sheet}`. Name one of `{'`, `'.join(names)}` in the dialect's `sheet`. "
-                "[whyqd:sheet-unknown]",
+            raise ReadError(
+                (
+                    f"`{source.name}` has no sheet `{sheet}`. Specify one of `{'`, `'.join(names)}` in the dialect's "
+                    "`sheet`. [whyqd:sheet-unknown]"
+                ),
                 setting="sheet",
             )
         worksheet = workbook.get_sheet_by_name(sheet)
@@ -161,9 +162,11 @@ class ExcelParser(Reader):
             rows = worksheet.to_python(skip_empty_area=False)
         except OverflowError as e:
             raise ValueError(
-                f"`{source.name}` sheet `{sheet}` row {self.overflow_row(worksheet=worksheet)} holds a duration too "
-                "large to read. Change that cell's format to a number and derive from that copy. "
-                "[whyqd:duration-range]"
+                (
+                    f"`{source.name}` sheet `{sheet}` row {self.overflow_row(worksheet=worksheet)} contains a duration "
+                    "too large to read. Change that cell's format to a number and derive from that copy. "
+                    "[whyqd:duration-range]"
+                )
             ) from e
         errors = self.errors(source=source, sheet=sheet, start=worksheet.start)
         lost = {}
@@ -197,11 +200,7 @@ class ExcelParser(Reader):
 
     def reference(self, *, row: int, column: int) -> str:
         """A cell's reference from its row and column, each counted from 0: `B3` is row 2, column 1."""
-        letters, column = "", column + 1
-        while column:
-            column, remainder = divmod(column - 1, len(self.LETTERS))
-            letters = self.LETTERS[remainder] + letters
-        return f"{letters}{row + 1}"
+        return f"{self.address.letters(column=column)}{row + 1}"
 
     def formats(
         self, *, source: Path, mime: MimeType, sheet: str | None, height: int, width: int
@@ -295,7 +294,7 @@ class ExcelParser(Reader):
             elif tag == "c":
                 if reference := attributes.get("r"):
                     letters, number = self.patterns.CELL_REFERENCE.fullmatch(reference).groups()
-                    row, column = int(number) - 1, self.column_index(letters=letters)
+                    row, column = int(number) - 1, self.address.index(letters=letters)
                 else:
                     column += 1
                 cells.append([row, column, attributes, None])
@@ -346,13 +345,6 @@ class ExcelParser(Reader):
             number = int(xf.get("numFmtId", 0))
             codes.append(custom.get(number, self.BUILT_IN.get(number, f"id {number}")))
         return codes
-
-    def column_index(self, *, letters: str) -> int:
-        """A column's index from 0, by its letters: `A` is 0, `AA` 26."""
-        index = 0
-        for letter in letters:
-            index = index * len(self.LETTERS) + self.LETTERS.index(letter) + 1
-        return index - 1
 
     def local(self, tag: str) -> str:
         """An XML name without its namespace, so a workbook in either of ECMA-376's namespaces reads."""

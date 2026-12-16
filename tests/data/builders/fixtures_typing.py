@@ -5,7 +5,7 @@
 
 Target defaults to tests/data/synthetic-typing and is never overwritten. Each group states a field's type and the policy
 it declares, as a `PolicyModel` holds it, or none for the type's canonical form. A cell is a value, a blank, or a refusal
-with its `RefusalReason`. A declared type reads any cell with one sensible reading, and a value read past what was
+with its `InvalidReason`. A declared type reads any cell with one sensible reading, and a value read past what was
 declared carries `warnings`; a cell that truly cannot say refuses, and its neighbours never settle it.
 """
 

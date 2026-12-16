@@ -18,7 +18,7 @@ TRIMS = {True: str.strip, "start": str.lstrip, "end": str.rstrip}
 def trimmed(cells: list[str | None], trim: bool | str) -> list[str | None]:
     grid = pl.DataFrame({"column_0": cells}, schema={"column_0": pl.String})
     dialect = DialectModel(headerRowCount=0, trim=trim)
-    table, _ = TableParser().table(
+    table, _, _ = TableParser().table(
         grid=grid, lines=list(range(1, len(cells) + 1)), dialect=dialect, source="t.csv", place=Place.LINE
     )
     return table["column_0"].to_list()

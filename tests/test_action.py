@@ -9,7 +9,7 @@ import pytest
 import whyqd as qd
 from whyqd.crosswalk.actions.pivot_longer import Action as PivotLonger
 from whyqd.crosswalk.actions.separate import Action as Separate
-from whyqd.models import FieldModel, MorphStepModel, SchemaStepModel
+from whyqd.models import FieldModel, MorphScriptModel, SchemaScriptModel
 from whyqd.sources.row_key import RowKeyParser
 
 ROW = RowKeyParser.ROW
@@ -163,8 +163,8 @@ class TestAction:
         destination = [FieldModel(name="name", type="string"), FieldModel(name="value", type="string")]
         source = [FieldModel(name="a", type="string"), FieldModel(name="b", type="string")]
         action = PivotLonger()
-        step = SchemaStepModel(action=action.settings, destination=destination, source=source)
-        df = action.transform(df=df, step=step)
+        script = SchemaScriptModel(action=action.settings, destination=destination, source=source)
+        df = action.transform(df=df, script=script)
         assert df.select(ROW, f"{ROW}1", "id", "name", "value").rows() == [
             (0, 0, "x", "b", "b1"),
             (0, 1, "x", "a", "a1"),
@@ -214,8 +214,8 @@ class TestAction:
 
 
 class TestSeparateRefuses:
-    def step(self, *, sources: list[str], destinations: int, by: str | None) -> MorphStepModel:
-        return MorphStepModel(
+    def script(self, *, sources: list[str], destinations: int, by: str | None) -> MorphScriptModel:
+        return MorphScriptModel(
             action=Separate().settings,
             destination=[FieldModel(name=f"p{i}", type="string") for i in range(destinations)],
             source=[FieldModel(name=name, type="string") for name in sources],
@@ -224,26 +224,26 @@ class TestSeparateRefuses:
 
     def separate(self, *, sources: list[str], destinations: int, by: str | None):
         df = pl.DataFrame({"s": ["a;b;c"], "t": ["x"]})
-        return Separate().transform(df=df, step=self.step(sources=sources, destinations=destinations, by=by))
+        return Separate().transform(df=df, script=self.script(sources=sources, destinations=destinations, by=by))
 
     def test_no_separator(self):
-        with pytest.raises(ValueError, match=r"`s`.*no separator.*\[whyqd:step-structure\]"):
-            Separate().validate(step=self.step(sources=["s"], destinations=3, by=None))
+        with pytest.raises(ValueError, match=r"`s`.*no separator.*\[whyqd:action-structure\]"):
+            Separate().validate(script=self.script(sources=["s"], destinations=3, by=None))
 
     def test_more_than_one_source(self):
-        with pytest.raises(ValueError, match=r"`s` and `t`.*\[whyqd:step-structure\]"):
-            Separate().validate(step=self.step(sources=["s", "t"], destinations=3, by=";"))
+        with pytest.raises(ValueError, match=r"`s` and `t`.*\[whyqd:action-structure\]"):
+            Separate().validate(script=self.script(sources=["s", "t"], destinations=3, by=";"))
 
-    def test_refused_as_the_step_is_written(self):
+    def test_refused_as_the_action_is_written(self):
         source = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": n, "type": "string"} for n in "st"]})
         destination = qd.SchemaDefinition(
             source={"name": "d", "fields": [{"name": f"p{i}", "type": "string"} for i in range(2)]}
         )
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
-        with pytest.raises(ValueError, match=r"no separator.*\[whyqd:step-structure\]"):
+        with pytest.raises(ValueError, match=r"no separator.*\[whyqd:action-structure\]"):
             crosswalk.actions.add(term="SEPARATE > ['p0', 'p1'] < ['s']")
 
     def test_destinations_short_of_the_parts(self):
-        with pytest.raises(ValueError, match=r"up to 3 parts.*names 2 destinations.*\[whyqd:separate-parts\]"):
+        with pytest.raises(ValueError, match=r"up to 3 parts.*has 2 destination fields.*\[whyqd:separate-parts\]"):
             self.separate(sources=["s"], destinations=2, by=";")

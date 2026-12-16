@@ -64,16 +64,16 @@ class TestColumnNames:
     @pytest.mark.parametrize("name, script", [p for n in [*NAMES, *GRAMMAR] for p in scripts(n)])
     def test_every_name_resolves_to_its_field(self, name, script):
         definition = crosswalk()
-        step = definition.actions.parse(script=script)
-        assert first_field(step.source).uuid == definition.schema_source.fields.get(name=name).uuid
+        action = definition.actions.parse(script=script)
+        assert first_field(action.source).uuid == definition.schema_source.fields.get(name=name).uuid
 
     @pytest.mark.parametrize("name", ["Out::Local", "Out < High", "Out > Low"])
     def test_every_name_resolves_as_a_destination(self, name):
         definition = crosswalk()
         definition.schema_destination.fields.add(term={"name": name, "type": "string"})
         for script in (f"RENAME > '{name}' < ['Rate']", f"UNITE > '{name}' < ', '::['Rate', 'Rate Relief']"):
-            step = definition.actions.parse(script=script)
-            destination = step.destination[0] if isinstance(step.destination, list) else step.destination
+            action = definition.actions.parse(script=script)
+            destination = action.destination[0] if isinstance(action.destination, list) else action.destination
             assert destination.uuid == definition.schema_destination.fields.get(name=name).uuid
 
     @pytest.mark.parametrize("separator", [", ", "Rate"])

@@ -78,13 +78,47 @@ class ScriptParser:
             return action
         if len(name.split()) > 1:
             raise ValueError(
-                f"`{name}` has no `>` or `<`, so it names no action. Write it as `ACTION > destination < source`. "
-                "[whyqd:action-unknown]"
+                (
+                    f"`{name}` has no `>` or `<`, so it is not an action. Write it as `ACTION > destination < source`. "
+                    "[whyqd:action-unknown]"
+                )
             )
         raise ValueError(
-            f"`{name}` is not an action. Start the step with one from `CrosswalkDefinition.catalogue()`. "
-            "[whyqd:action-unknown]"
+            (f"`{name}` is not an action. Start the script with one from the action catalogue. [whyqd:action-unknown]")
         )
+
+    def sourced(self, *, script: str, names: list[str] | None = None, rows: list[int] | None = None) -> str:
+        """A script written up to its source, with the columns or the row indexes it reads added as its last term:
+        `PIVOT_LONGER > ['year', 'values']` with its columns, `DELETE_ROWS` with its rows, or `PIVOT_CATEGORIES >
+        'new' < 'field'` with its header rows.
+
+        Parameters:
+          script: The script, its names quoted.
+          names: Columns, each quoted as the grammar quotes a name, whatever characters it holds.
+          rows: Row indexes, as `DataSourceDefinition.row_index` gives them.
+
+        Examples:
+          ```python
+          parser.sourced(script="DELETE_ROWS", rows=[0, 1])  # "DELETE_ROWS < [0, 1]"
+          parser.sourced(script="UNITE > 'postcode' < ', '", names=["Street", "Code"])
+          # "UNITE > 'postcode' < ', '::['Street', 'Code']"
+          ```
+
+        Raises:
+          ValueError: If the script already lists what it reads.
+        """
+        quoted = [f"{self.QUOTE}{name}{self.QUOTE}" for name in names] if names is not None else rows
+        listed = f"{self.OPEN}{f'{self.TERMS} '.join(str(term) for term in quoted)}{self.CLOSE}"
+        # A quoted name may hold the grammar's own marks, so only what is outside quotes says how far a source is written
+        _, begun, written = "".join(script.split(self.QUOTE)[::2]).partition(self.SOURCE)
+        if self.OPEN in written:
+            raise ValueError(
+                (
+                    f"The script already lists what it reads, after `{self.SOURCE}`. Specify it only once: there, or "
+                    "apart from the script. [whyqd:action-reads]"
+                )
+            )
+        return f"{script.strip()}{self.PARAMETER if begun else f' {self.SOURCE} '}{listed}"
 
     def get_action_name(self, *, script: str) -> str:
         """The action a script names: its first term, which is always there, before any destination or source."""
@@ -121,10 +155,10 @@ class ScriptParser:
             written = written.replace(known.uuid.hex, known.name)
         if len(schema) == 1:
             raise ValueError(
-                f"`{written}` is not a field of `{schema[0].get.name}`. Name one of its fields. [whyqd:field-unknown]"
+                f"`{written}` is not a field of `{schema[0].get.name}`. Use one of its fields. [whyqd:field-unknown]"
             )
         raise ValueError(
-            f"`{written}` is a field of neither schema. Name a source or destination field. [whyqd:field-unknown]"
+            (f"`{written}` is not a field of either schema. Use a source or destination field. [whyqd:field-unknown]")
         )
 
     def generate_contents(self, *, text: str) -> Iterator[tuple[int, str]]:
@@ -196,7 +230,7 @@ class SchemaPairParser:
     """What every action script's parser shares: the source and destination schemas its terms are found in."""
 
     SCHEMAS_MISSING: ClassVar[str] = (
-        "A step needs source and destination schemas, and has none yet. Set both before its steps. "
+        "An action needs a source schema and a destination schema. Set both before its actions. "
         "[whyqd:crosswalk-schemas]"
     )
 
@@ -206,10 +240,10 @@ class SchemaPairParser:
         self.schema_destination = None
 
     def flat_only(self, *, action: str) -> str:
-        """The refusal of a list nested inside the one flat list an action reads."""
+        """The error for a list nested inside the one flat list an action reads."""
         return (
-            f"`{action}` reads one flat list, but finds one inside another. Write its terms as a single list. "
-            "[whyqd:nesting-refused]"
+            f"`{action}` accepts one flat list, but contains a list inside another. Write its terms as a single "
+            "list. [whyqd:nesting-invalid]"
         )
 
     @property

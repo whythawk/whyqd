@@ -97,10 +97,18 @@ class CRUDField(CRUDBase[FieldModel]):
         Returns:
           A ConstraintsModel or None.
         """
+        return self.found(name=name).constraints
+
+    def found(self, *, name: str | UUID) -> FieldModel:
+        """A field already in the schema, by its name or UUID.
+
+        Raises:
+          ValueError: If the schema has no such field.
+        """
         field = self.get(name=name)
         if not field:
-            raise ValueError(f"No field `{name}` is in the schema. Correct the name. [whyqd:term-missing]")
-        return field.constraints
+            raise ValueError(f"The schema has no field `{name}`. Correct the name. [whyqd:term-missing]")
+        return field
 
     def set_constraints(self, *, name: str | UUID, constraints: dict | None) -> None:
         """Set the constraint parameters for a specific field to define this schema, called by a unique
@@ -144,11 +152,13 @@ class CRUDField(CRUDBase[FieldModel]):
         """
         import polars as pl
 
-        field = self.get(name=name)
+        field = self.found(name=name)
         if field.termList:
             raise ValueError(
-                f"Field `{name}` takes its categories from term list `{field.termList.source}`, so none are set here. "
-                "Cite another list, or remove its `termList`. [whyqd:categories-from-list]"
+                (
+                    f"Field `{name}` derives its categories from term list `{field.termList.source}`, so they cannot be "
+                    "set here. Reference another term list, or remove its `termList`. [whyqd:categories-from-list]"
+                )
             )
         if not field.constraints:
             field.constraints = ConstraintsModel()
@@ -167,10 +177,10 @@ class CRUDField(CRUDBase[FieldModel]):
                 terms = list(dict.fromkeys(items))
             field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]
 
-    def labels(self, *, name: str, terms: pl.DataFrame | pl.Series | list) -> dict[bool | str, int]:
-        """Each label a field's column holds, with how many cells hold it, in the order each first appears, the labels
-        `set_categories` would set. Stored nowhere: counts are the data's, not the schema's, and a schema holding them
-        would change its checksum with every file.
+    def source_terms(self, *, name: str, terms: pl.DataFrame | pl.Series | list) -> dict[bool | str, int]:
+        """Each source term a field's column holds, with how many cells hold it, in the order each first appears, the
+        source terms `set_categories` would set. Stored nowhere: counts are the data's, not the schema's, and a schema
+        holding them would change its checksum with every file.
 
         Parameters:
           name: A field already in the schema.
@@ -179,12 +189,12 @@ class CRUDField(CRUDBase[FieldModel]):
 
         Examples:
           ```python
-          schema.fields.labels(name="feature", terms=df)  # {"gene": 3, "protein coding gene": 1, ...}
+          schema.fields.source_terms(name="feature", terms=df)  # {"gene": 3, "protein coding gene": 1, ...}
           ```
         """
         import polars as pl
 
-        field = self.get(name=name)
+        field = self.found(name=name)
         if isinstance(terms, pl.DataFrame):
             column = terms[name]
         else:
@@ -210,19 +220,24 @@ class CRUDField(CRUDBase[FieldModel]):
         if self.multi:
             field_categories = self.get_constraints(name=name)
             if not field_categories and isinstance(category, bool):
-                # Bools have default True, False categories
-                # Create them now if they don't exist
-                # TODO: put this somewhere more useful, and where the user can set default is True/False
-                true = CategoryModel(**{"name": True})
-                false = CategoryModel(**{"name": False})
-                fld = self.get(name=name)
-                fld.constraints = ConstraintsModel(**{"default": true, "enum": [true, false]})
+                # A boolean's categories are known without being declared; its default is not, so none is given
+                self.get(name=name).constraints = ConstraintsModel(
+                    category=[CategoryModel(name=term) for term in (True, False)]
+                )
             constraints = self.get_constraints(name=name)
             field_categories = constraints.category if constraints else None
             if not field_categories:
+                field = self.found(name=name)
+                if field.dtype == FieldType.BOOLEAN.value:
+                    raise ValueError(
+                        f"Field `{field.name}` is a boolean, whose terms are `True` and `False`, written without "
+                        f"quotes. Write `'{field.name}'::True` or `'{field.name}'::False`. [whyqd:term-boolean]"
+                    )
                 raise ValueError(
-                    f"Field `{name}` has no categories. Set them with `set_categories` first. "
-                    "[whyqd:field-no-categories]"
+                    (
+                        f"Field `{field.name}` has no categories. Specify them in its schema first. "
+                        "[whyqd:field-no-categories]"
+                    )
                 )
             return next((f for f in field_categories if category in (f.name, f.uuid.hex, f.iri, f.code)), None)
         return None

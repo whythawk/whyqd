@@ -21,19 +21,19 @@ class TermChange(str, Enum):
     ADDED = "term-added"
 
 
-class LabelGap(str, Enum):
-    """How a source's label falls short of a correspondence, each the code of the finding that reports it: no mapping
+class SourceTermFinding(str, Enum):
+    """How a source's term falls short of a correspondence, each the code of the finding that reports it: no mapping
     names it; it is mapped only to `sssom:NoTermFound`; or it is mapped to several objects, which no run can apply."""
 
-    UNCOVERED = "label-uncovered"
-    UNMAPPED = "label-unmapped"
-    SEVERAL = "label-several"
+    UNMAPPED = "term-unmapped"
+    NO_TERM_FOUND = "no-term-found"
+    SEVERAL = "term-several"
 
 
-class LabelMatch(str, Enum):
-    """How far a label is normalised before it is matched against a correspondence's subjects, each level doing what
-    the one before does and more, in the order a proposal tries them: as written; in Unicode's NFKC, case-folded; and
-    as its words, letters and digits, joined by one blank, so punctuation and runs of blanks part words alike."""
+class TermMatch(str, Enum):
+    """How far a source term is normalised before it is matched against a correspondence's subjects, each level doing
+    what the one before does and more, in the order a proposal tries them: as written; in Unicode's NFKC, case-folded;
+    and as its words, letters and digits, joined by one blank, so punctuation and runs of blanks part words alike."""
 
     EXACT = "exact"
     CASE = "case"
@@ -54,10 +54,10 @@ class LabelMatch(str, Enum):
         return list(self.PREPROCESSING[self.value])
 
 
-class LabelUnproposed(str, Enum):
-    """Why a proposal gives a source's label no mapping, each the code of the finding that reports it: no subject
+class TermUnproposed(str, Enum):
+    """Why a proposal gives a source's term no mapping, each the code of the finding that reports it: no subject
     matches it at any level tried; or the subjects matching it at the first level that matches are mapped to
     different objects, so the evidence is mixed."""
 
-    UNMATCHED = "label-unmatched"
-    MIXED = "label-mixed"
+    UNMATCHED = "term-unmatched"
+    MIXED = "term-mixed"

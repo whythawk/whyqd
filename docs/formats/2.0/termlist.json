@@ -168,7 +168,7 @@
       "type": "object"
     },
     "OriginModel": {
-      "description": "The publisher's file a term list was imported from: where it was read, its format, and its checksums, so the\nimport can be repeated and its source proved.",
+      "description": "The publisher's file a term list was imported from: where it was read, its format, and its checksums, so the\nimport can be repeated and its source validated.",
       "properties": {
         "location": {
           "description": "The file's IRI or path, as it was read.",
@@ -198,10 +198,10 @@
       "type": "object"
     },
     "ReferenceModel": {
-      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason cites.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a citation whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
+      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason references.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
       "properties": {
         "source": {
-          "description": "The source's IRI, or its path where it is private.",
+          "description": "The source's IRI, or its path if it is private.",
           "title": "Source",
           "type": "string"
         },
@@ -220,7 +220,7 @@
             }
           ],
           "default": null,
-          "description": "The checksum of the copy relied on, its `definition` content; required on a `termList`."
+          "description": "The checksum of its copy, its `definition` content; required on a `termList`."
         }
       },
       "required": [
@@ -362,7 +362,7 @@
               "type": "null"
             }
           ],
-          "description": "When this version was made, in UTC.",
+          "description": "When this version was created, in UTC.",
           "title": "Updated"
         }
       },
@@ -445,11 +445,11 @@
         }
       ],
       "default": null,
-      "description": "What the list holds, and for what.",
+      "description": "What the list contains, and for what.",
       "title": "Description"
     },
     "release": {
-      "description": "The publisher's version of the list, which a citation names, such as `1.25-20260626T1230Z`.",
+      "description": "The publisher's version of the list, which a reference specifies, such as `1.25-20260626T1230Z`.",
       "title": "Release",
       "type": "string"
     },
@@ -463,11 +463,11 @@
         }
       ],
       "default": null,
-      "description": "The publisher's file the list was imported from."
+      "description": "The publisher's file from which the list was derived."
     },
     "roots": {
       "default": [],
-      "description": "The terms, by IRI, whose branches the list was cut to; empty for the whole list.",
+      "description": "The terms, by IRI, whose branches the list contains; empty for the whole list.",
       "items": {
         "type": "string"
       },
@@ -484,7 +484,7 @@
         }
       ],
       "default": null,
-      "description": "The published list a private one varies."
+      "description": "The published list of which a private one is a variant."
     },
     "terms": {
       "description": "The list's terms, and no others.",

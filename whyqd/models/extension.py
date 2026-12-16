@@ -25,13 +25,13 @@ class ExtensionModel(BaseModel):
     kind: ExtensionKind = Field(..., description="Whether it is an action or a type.")
     distribution: str = Field(..., description="The installed package that provides it.")
     version: str = Field(..., description="The versions of that package the definition accepts.")
-    iri: Optional[str] = Field(None, description="An IRI giving the extension's meaning.")
+    iri: Optional[str] = Field(None, description="An IRI that defines the extension's meaning.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
     @field_validator("name")
     @classmethod
     def is_prefixed(cls, v: str) -> str:
-        """Refuse a name without the prefix that sets an extension's names apart from whyqd's own."""
+        """Raise an error for a name without the prefix that sets an extension's names apart from whyqd's own."""
         if not v.lower().startswith(cls.PREFIX):
             raise ValueError(
                 f"Extension `{v}` does not begin with `{cls.PREFIX}`, which sets an extension apart from whyqd's own "
@@ -58,6 +58,8 @@ class UsedExtensionModel(ExtensionModel):
 
     data: Optional[str] = Field(
         None,
-        description="What the extension ran with apart from its code, such as its model's checksum, as it reports it; "
-        "none where it has none.",
+        description=(
+            "What the extension ran with apart from its code, such as its model's checksum, as it reports it; "
+            "absent if it has none."
+        ),
     )

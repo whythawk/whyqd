@@ -7,7 +7,7 @@ import polars as pl
 
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
-from whyqd.dtypes import CellType, EncodingStep, FindingKind, MimeType, Place, SettingSource
+from whyqd.dtypes import CellType, EncodingMethod, FindingKind, MimeType, Place, SettingSource
 from whyqd.models import DialectModel, FindingModel, ProposalModel, ReportModel, SettingModel
 from whyqd.sources.number_format import NumberFormatParser
 from whyqd.sources.profile import ProfileParser
@@ -18,9 +18,9 @@ from whyqd.sources.table import TableParser
 class DiagnosisParser:
     """How a file was read, and what was found there, for the wrangler to review before going on.
 
-    It interprets nothing. A fault is a file that could not be read as written, or was read with a loss; a fact is
+    It interprets nothing. An error is a file that could not be read as written, or was read with a loss; a fact is
     something the file holds, with no claim of what it means, which the crosswalk may act on. Each finding's `code` is
-    the one a refusal or warning for the same thing carries, and every number counts as the wrangler would look for it.
+    the one an error or warning for the same thing carries, and every number counts as the wrangler would look for it.
     The file's read and its dialect are left as they were.
     """
 
@@ -28,7 +28,7 @@ class DiagnosisParser:
     TRIM: ClassVar[str] = "trim"
     TABLE: ClassVar[tuple[str, ...]] = ("skipRows", "headerRowCount", "skipBlankRows", TRIM, "rowsPerRecord")
     # Those a read can settle from the file where they are not declared
-    SETTLED: ClassVar[tuple[str, ...]] = ("encoding", "encodingStep", "cells", "sheet")
+    SETTLED: ClassVar[tuple[str, ...]] = ("encoding", "encodingMethod", "cells", "sheet")
     # How many columns of padded names, each at one width, make a fixed-width export rather than a stray space
     PADDED: ClassVar[int] = 2
     # A column's cells by their number format: each cell's code and text
@@ -60,7 +60,7 @@ class DiagnosisParser:
           given: The dialect as the wrangler declared it.
           sheet: The sheet to read, where the wrangler did not name it.
           hidden: Whether the workbook's publisher hid the sheet.
-          propose: Also propose settings that would read past a fault. Never applied.
+          propose: Also propose settings that would read past an error. Never applied.
         """
         dialect = given.model_copy(update={"sheet": sheet}) if sheet else given
         with warnings.catch_warnings(record=True) as caught:
@@ -68,7 +68,7 @@ class DiagnosisParser:
             try:
                 grid, types, lines, read = reader.grid(source=source, mime=mime, dialect=dialect)
             except ValueError as e:
-                report = self.refused(source=source, mime=mime, reader=reader, error=e, sheet=dialect.sheet)
+                report = self.failed(source=source, mime=mime, reader=reader, error=e, sheet=dialect.sheet)
                 return (
                     self.propose(report=report, source=source, mime=mime, reader=reader, dialect=dialect)
                     if propose
@@ -131,12 +131,12 @@ class DiagnosisParser:
         grid: pl.DataFrame | None = None,
         types: pl.DataFrame | None = None,
     ) -> ReportModel:
-        """A report with the settings that would read past the file's faults added, and `trim` for a fixed-width
+        """A report with the settings that would read past the file's errors added, and `trim` for a fixed-width
         export. Without the extra one needs, a finding says so, in place of that proposal."""
-        faults = report.findings
-        proposals = reader.proposals(source=source, mime=mime, dialect=dialect, faults=faults)
+        errors = report.findings
+        proposals = reader.proposals(source=source, mime=mime, dialect=dialect, errors=errors)
         try:
-            if encoding := reader.encoding_proposal(source=source, dialect=dialect, faults=faults):
+            if encoding := reader.encoding_proposal(source=source, dialect=dialect, errors=errors):
                 proposals.append(encoding)
         except ImportError as e:
             message = self.patterns.MESSAGE.match(str(e))
@@ -167,8 +167,10 @@ class DiagnosisParser:
         return ProposalModel(
             setting=self.TRIM,
             value=True,
-            evidence=f"{len(padded)} columns hold every text cell at one width, each name padded to it, as a "
-            f"fixed-width export leaves them: `{padded[0]}` among them.",
+            evidence=(
+                f"{len(padded)} columns have every text cell at one width, with each name padded to it, as a "
+                f"fixed-width export writes them: `{padded[0]}` among them."
+            ),
         )
 
     def records(self, *, widths: pl.Series, dialect: DialectModel) -> ProposalModel | None:
@@ -185,11 +187,13 @@ class DiagnosisParser:
         return ProposalModel(
             setting="rowsPerRecord",
             value=fields,
-            evidence=f"All {len(reaches)} rows alternate: one reaching up to {fields[0]} cells, then one up to "
-            f"{fields[1]}, and every first reaches past every second.",
+            evidence=(
+                f"All {len(reaches)} rows alternate: one of up to {fields[0]} cells, then one of up to {fields[1]}, "
+                "and every first is longer than every second."
+            ),
         )
 
-    def refused(
+    def failed(
         self, *, source: Path, mime: MimeType, reader: Reader, error: ValueError, sheet: str | None = None
     ) -> ReportModel:
         """The report on a file that could not be read: what failed and where, since no grid exists."""
@@ -198,8 +202,8 @@ class DiagnosisParser:
         )
 
     def finding(self, *, error: ValueError | Warning) -> FindingModel | None:
-        """A refusal or warning as a fault, with the setting that addresses it where it names one. A message with no
-        code is whyqd's own, not the file's: `None` for a warning, and an error is raised again, so a fault in the code
+        """An error or warning as a finding, with the setting that addresses it where it names one. A message with no
+        code is whyqd's own, not the file's: `None` for a warning, and an error is raised again, so a bug in the code
         is not reported as one in the file.
         """
         message = self.patterns.MESSAGE.match(str(error))
@@ -209,7 +213,7 @@ class DiagnosisParser:
             raise error
         return FindingModel(
             code=message.group(2),
-            kind=FindingKind.FAULT,
+            kind=FindingKind.ERROR,
             message=message.group(1),
             rows=getattr(error, "rows", []),
             setting=getattr(error, "setting", None),
@@ -217,12 +221,12 @@ class DiagnosisParser:
 
     def settings(self, *, given: DialectModel, read: DialectModel, names: tuple[str, ...]) -> list[SettingModel]:
         """Each setting the read used, and where its value came from. A byte-order mark overrides a declared encoding,
-        so an encoding is declared only where the step that settled it says so."""
+        so an encoding is declared only where the method that determined it says so."""
         models = []
         for name in names:
             declared = name in given.model_fields_set
             if name == "encoding":
-                declared = read.encodingStep == EncodingStep.DECLARED
+                declared = read.encodingMethod == EncodingMethod.DECLARED
             if declared:
                 source = SettingSource.DECLARED
             elif name in self.SETTLED and getattr(read, name) is not None:
@@ -266,19 +270,21 @@ class DiagnosisParser:
                 )
             )
         empty = [i for i, c in enumerate(grid.columns) if grid.height and grid[c].null_count() == grid.height]
+        lettered = [self.tables.address.letters(column=i) for i in empty]
         if empty:
             findings.append(
                 self.fact(
                     code="blank-columns",
-                    message=f"Column{'s' if len(empty) > 1 else ''} {FindingModel.listed(empty)} {self.are(empty)} blank, "
-                    "counted from 0.",
+                    message=f"Column{'s' if len(empty) > 1 else ''} {FindingModel.listed(lettered)} {self.are(empty)} "
+                    "blank.",
                     columns=empty[: settings.REPORT_PLACES],
                 )
             )
         if hidden:
             findings.append(
                 self.fact(
-                    code="hidden-sheet", message=f"Sheet `{sheet}` is hidden by its publisher, and read like any other."
+                    code="hidden-sheet",
+                    message=f"Sheet `{sheet}` is hidden by its publisher, and opened like any other.",
                 )
             )
         cells = reader.facts(source=source, sheet=sheet, types=types)
@@ -286,8 +292,10 @@ class DiagnosisParser:
             findings.append(
                 self.fact(
                     code="merged-range",
-                    message=f"Cells {FindingModel.listed(merged)} are merged; the first of each holds its value, and the "
-                    "rest read as empty.",
+                    message=(
+                        f"Cells {FindingModel.listed(merged)} are merged; the first of each contains its value, and the rest "
+                        "are empty."
+                    ),
                     cells=merged[: settings.REPORT_PLACES],
                 )
             )
@@ -296,7 +304,7 @@ class DiagnosisParser:
                 self.fact(
                     code="error-cells",
                     message=f"Cell{'s' if len(errors) > 1 else ''} {FindingModel.listed(errors)} {self.are(errors)} error "
-                    "cells, each read as its code.",
+                    "cells, each opened as its code.",
                     cells=errors[: settings.REPORT_PLACES],
                 )
             )
@@ -328,7 +336,8 @@ class DiagnosisParser:
                 found.append(
                     self.fact(
                         code="shown-differs",
-                        message=f"Column {index}: under `{code}`, {len(texts)} cells, first `{texts[0]}`. {says}",
+                        message=f"Column {self.tables.address.letters(column=index)}: under `{code}`, {len(texts)} "
+                        f"cells, first `{texts[0]}`. {says}",
                         columns=[index],
                     )
                 )

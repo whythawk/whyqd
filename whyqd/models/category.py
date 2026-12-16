@@ -19,9 +19,9 @@ class CategoryModel(BaseModel):
     # Little gotcha ... if bool is 2nd, then any bools are automatically coerced to string ... order is priority.
     # Second gotcha, Pydantic is quite liberal with what it classifies as bool https://docs.pydantic.dev/latest/usage/types/booleans/
     name: Union[StrictBool, str] = Field(..., description="Unique category term.")
-    title: Optional[Text] = Field(None, description="The term's label for people, in one language or several.")
+    title: Optional[Text] = Field(None, description="The term's human-readable label, in one language or several.")
     description: Optional[Text] = Field(None, description="Description of the unique term")
     code: Optional[str] = Field(
         None, description="The term's code in its list, which identifies it where its label may change."
     )
-    iri: Optional[str] = Field(None, description="The term's IRI, where it comes from a published term list.")
+    iri: Optional[str] = Field(None, description="The term's IRI, if it is from a published term list.")

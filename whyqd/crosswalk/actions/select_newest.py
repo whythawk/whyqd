@@ -23,6 +23,6 @@ class Action(BaseDatedAction):
         self.name = "SELECT_NEWEST"
         self.title = "Select by newest"
         self.description = (
-            "Fill a destination field from pairs of source fields, each a value and its date, the newest date's value "
-            "winning."
+            "Select the value with the newest date for a destination field, from pairs of source fields, each a "
+            "value and its date."
         )

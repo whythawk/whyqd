@@ -28,14 +28,18 @@ class SchemaModel(BaseModel):
     )
     iri: Optional[str] = Field(
         None,
-        description="The schema's IRI, where it is published; absent if private. Each field's IRI is the schema's, then "
-        "`#` and the field's name.",
+        description=(
+            "The schema's IRI, if it is published; absent if private. Each field's IRI is the schema's, then `#` "
+            "and the field's name."
+        ),
     )
     title: Optional[Text] = Field(None, description="A human-readable version of the schema name.")
     release: Optional[str] = Field(
         None,
-        description="A name for this copy of the schema, for people, such as `2026 relief categories`. It orders "
-        "nothing: the edit history's latest `updated` says which copy came first.",
+        description=(
+            "A human-readable name for this copy of the schema, such as `2026 relief categories`. It does not "
+            "set an order: the edit history's latest `updated` shows which copy came first."
+        ),
     )
     description: Optional[Text] = Field(
         None,
@@ -55,7 +59,10 @@ class SchemaModel(BaseModel):
     )
     index: Optional[int] = Field(
         None,
-        description="A 1.x schema's row count, kept to save it as 1.x. It bounds nothing: a row-level action's rows are checked against its data source's `index`.",
+        description=(
+            "A 1.x schema's row count, preserved to save it as 1.x. It limits nothing: a row-level action's rows "
+            "are validated against its data source's `index`."
+        ),
     )
     citation: Optional[CitationModel] = Field(None, description="Optional full citation for the source data.")
     extensions: list[ExtensionModel] = Field([], description="The extension types the schema's fields use.")
@@ -79,8 +86,10 @@ class SchemaModel(BaseModel):
         repeated = sorted({name for name in names if names.count(name) > 1})
         if repeated:
             raise ValueError(
-                f"Schema `{info.data.get('name')}` names fields {', '.join(f'`{name}`' for name in repeated)} more than "
-                "once. Rename or remove the repeats. [whyqd:field-repeated]"
+                (
+                    f"Schema `{info.data.get('name')}` has fields {', '.join((f'`{name}`' for name in repeated))} more "
+                    "than once. Rename or remove the duplicates. [whyqd:field-repeated]"
+                )
             )
         return v
 
@@ -91,7 +100,9 @@ class SchemaModel(BaseModel):
         if undeclared := [f.name for f in self.fields if f.dtype not in builtin and f.dtype.lower() not in declared]:
             names = FindingModel.listed([f"`{name}`" for name in undeclared], limit=None)
             raise ValueError(
-                f"Schema `{self.name}` types fields {names} by an extension it does not declare. Declare each in its "
-                "`extensions`. [whyqd:type-undeclared]"
+                (
+                    f"Schema `{self.name}` has fields {names} of an extension type it does not specify. Specify each in "
+                    "its `extensions`. [whyqd:type-undeclared]"
+                )
             )
         return self

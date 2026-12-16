@@ -39,6 +39,6 @@ class CrosswalkModel(BaseModel):
         description="List of Actions in script format to be performed on these data, in this order. Will be parsed and validated separately.",
     )
     citation: Optional[CitationModel] = Field(None, description="Optional full citation for the source data.")
-    extensions: list[ExtensionModel] = Field([], description="The extension actions the crosswalk's steps use.")
+    extensions: list[ExtensionModel] = Field([], description="The extension actions the crosswalk uses.")
     version: list[VersionModel] = Field(default=[], description="Version and update history for the crosswalk.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

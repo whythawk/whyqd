@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import polars as pl
 
-from whyqd.dtypes import CellType, ReadingWarning, RefusalReason
+from whyqd.dtypes import CellType, ReadingWarning, InvalidReason
 from whyqd.models import PolicyModel, RulesModel
 from whyqd.reading.reader import BaseReadingParser
 
@@ -17,7 +17,7 @@ class BooleanParser(BaseReadingParser):
 
     def read_boolean(self, *, cells: pl.Series, types: pl.Series, policy: PolicyModel) -> pl.DataFrame:
         """A declared pair exactly as written, or with none the canonical form in any case. A stored boolean is already
-        a value, and a stored number reads 1 as `true` and 0 as `false`, with a warning, any other number refused."""
+        a value, and a stored number reads 1 as `true` and 0 as `false`, with a warning, any other number invalid."""
         terms = {}
         for pair in policy.declared_patterns():
             yes, no = (RulesModel.normalised(term) for term in pair.split(PolicyModel.PAIR))
@@ -41,15 +41,15 @@ class BooleanParser(BaseReadingParser):
         return self.outcome(read.with_columns(self.boolean_reason()), value)
 
     def boolean_reason(self) -> pl.Expr:
-        """Why a boolean cell is refused, the first of these that holds."""
+        """Why a boolean cell is invalid, the first of these that holds."""
         cell_type = pl.col(self.TYPE)
-        return self.refusal(
+        return self.invalid(
             (
-                (cell_type == CellType.ERROR.value, RefusalReason.ERROR_CELL),
+                (cell_type == CellType.ERROR.value, InvalidReason.ERROR_CELL),
                 (cell_type == CellType.BOOLEAN.value, None),
                 ((cell_type == CellType.NUMBER.value) & pl.col(self.KNOWN), None),
-                (cell_type != CellType.STRING.value, RefusalReason.NOT_IN_FORMAT),
+                (cell_type != CellType.STRING.value, InvalidReason.NOT_IN_FORMAT),
                 (pl.col(self.BLANK) | pl.col(self.KNOWN), None),
-                (pl.lit(True), RefusalReason.NOT_IN_FORMAT),
+                (pl.lit(True), InvalidReason.NOT_IN_FORMAT),
             )
         )

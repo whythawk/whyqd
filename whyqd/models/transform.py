@@ -45,12 +45,15 @@ class TransformModel(BaseModel):
     ended: Optional[UtcTime] = Field(None, description="When that run ended, in UTC.")
     whyqd: Optional[str] = Field(None, description="The version of whyqd that ran it.")
     references: list[ReferenceModel] = Field(
-        [], description="The term lists the run read, each as its schemas cite it, by the checksum of its content."
+        [],
+        description="The term lists the transform used, each as its schemas reference it, by the checksum of its content.",
     )
     extensions: list[UsedExtensionModel] = Field(
         [],
-        description="The extensions the run used, each at the exact version that ran (`==1.2.3`), with what it ran "
-        "with apart from its code.",
+        description=(
+            "The extensions the transform used, each at the exact version that ran (`==1.2.3`), with what it ran "
+            "with apart from its code."
+        ),
     )
     version: list[VersionModel] = Field(default=[], description="Version and update history for the method.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

@@ -8,15 +8,15 @@ from whyqd.models import MorphActionModel
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import MorphStepModel
+    from whyqd.models import MorphScriptModel
 
 
 class BaseMorphAction(BaseAction):
     """A morph reshapes the table, its rows or its columns, where an action builds a column. A morph never nests in
-    another script, and a row it names is a row key, so after `PIVOT_LONGER` it names every row that row became.
+    another script, and a row it names is a row index, so after `PIVOT_LONGER` it names every row that row became.
 
     Each morph sets `name`, `title`, `description`, and `structure`, and writes its `transform`. `structure` may be
-    empty, or hold `rows`, the row keys a script names, or `fields`, the columns it reads.
+    empty, or hold `rows`, the row indexes a script names, or `fields`, the columns it reads.
 
     Examples:
       A script, the presence and order of its arrays set by `structure`, its destinations after `>` and its sources or
@@ -47,22 +47,22 @@ class BaseMorphAction(BaseAction):
         }
         return MorphActionModel(**morph_settings)
 
-    def validate(self, *, step: MorphStepModel) -> bool:
-        """Whether a parsed step fits the morph beyond its structure, checked as the step is written. A morph that
+    def validate(self, *, script: MorphScriptModel) -> bool:
+        """Whether a parsed script fits the morph beyond its structure, checked as the action is written. A morph that
         needs more than its structure overrides this.
 
         Raises:
-          ValueError: If the step does not fit.
+          ValueError: If the script does not fit.
         """
         return True
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
         """The table with the morph run on it, which may add, remove, or reshape its columns and rows. Each morph
         overrides this with what it does.
 
         Parameters:
           df: The table.
-          step: The morph's script as parsed, already checked against its structure.
+          script: The morph's script as parsed, already checked against its structure.
 
         Returns:
           The table, reshaped.

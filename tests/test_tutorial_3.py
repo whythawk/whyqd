@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 
+import polars as pl
+import pytest
+
 import whyqd as qd
 
 SOURCE_DIRECTORY = Path(__file__).resolve().parent / "data"
@@ -9,11 +12,12 @@ MIMETYPE = "xlsx"
 
 
 class TestTutorialCthulhu:
-    def test_tutorial_cthulhu(self, tmp_path):
+    @pytest.fixture(scope="class")
+    def flow(self, tmp_path_factory):
         """World Bank Human Development Report 2007 - 2008 in Cthulhu format. Demonstrate define a schema,
         create a method, import data, perform actions and generate a schema-compliant output.
         Copies at: https://github.com/whythawk/data-wrangling-and-validation/tree/master/data/lesson-spreadsheet"""
-        DIRECTORY = tmp_path
+        DIRECTORY = tmp_path_factory.mktemp("library")
         ##################################### FIRST CROSSWALK #####################################
         # 1. Import a data source and derive a source schema
         datasource = qd.DataSourceDefinition()
@@ -57,6 +61,7 @@ class TestTutorialCthulhu:
         schema_interim = qd.SchemaDefinition()
         schema_interim.set(schema=schema)
         schema_interim.fields.add_multi(terms=fields)
+        schema_interim.save(path=DIRECTORY / "interim.json")
         # 3. Define a Crosswalk
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(schema_source=schema_source, schema_destination=schema_interim)
@@ -71,6 +76,7 @@ class TestTutorialCthulhu:
             interim_field = schema_interim.fields.get_all()[i]
             schema_scripts.append(f"RENAME > '{interim_field.name}' < ['{source_field.name}']")
         crosswalk.actions.add_multi(terms=schema_scripts)
+        renames = schema_scripts[2:]
         # 4. Transform an interim data source
         transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
         transform.process()
@@ -83,6 +89,7 @@ class TestTutorialCthulhu:
         valiform.validate(
             transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
         )
+        interim = DESTINATION_DATA
         ##################################### SECOND CROSSWALK #####################################
         # 6. Create a destination schema
         schema: qd.models.SchemaModel = {
@@ -131,6 +138,7 @@ class TestTutorialCthulhu:
         schema_destination = qd.SchemaDefinition()
         schema_destination.set(schema=schema)
         schema_destination.fields.add_multi(terms=fields)
+        schema_destination.save(path=DIRECTORY / "report.json")
         # What the source holds beside its numbers, which mean nothing as a value here
         schema_destination.get.missingValues = [
             "..",
@@ -167,3 +175,41 @@ class TestTutorialCthulhu:
         valiform.validate(
             transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
         )
+        return {"interim": interim, "report": DESTINATION_DATA, "renames": renames, "actions": schema_scripts}
+
+    def test_tutorial_cthulhu(self, flow):
+        # The sheet's rows, without the 52 deleted and the three headings made categories
+        assert len(pl.read_parquet(flow["interim"])) == 181 - 52 - 3
+        sierra_leone = pl.read_parquet(flow["report"]).filter(
+            country_name="Sierra Leone", indicator_name="Human poverty index (HPI-1) - Rank"
+        )
+        assert sierra_leone.select("year", "values").rows() == [("2008", 102)]
+
+    def test_at_a_shell(self, flow, shell):
+        shell.put(SOURCE_DATA, "hdr.xlsx")
+        for schema in ("interim.json", "report.json"):
+            shell.put(flow["report"].parent / schema, schema)
+        # Two names hold `$1` and `$2`, which a shell changes and a file does not
+        shell.write("renames.txt", ["# The columns, in the order they come", *flow["renames"]])
+        shell.write("actions.txt", flow["actions"])
+        shell("""
+whyqd source derive hdr.xlsx --header-row-count 0
+whyqd schema derive hdr.data
+whyqd crosswalk new --source hdr.schema --destination interim.json --output interim.crosswalk
+whyqd crosswalk add interim.crosswalk "DELETE_ROWS" --rows 1:15,145:181 --data hdr.data
+whyqd crosswalk add interim.crosswalk "PIVOT_CATEGORIES > 'HDI Category' < 'column_0'" --rows 16,46,122 --data hdr.data
+whyqd crosswalk add interim.crosswalk --file renames.txt
+whyqd transform run interim.crosswalk hdr.data --output interim.parquet
+whyqd transform validate interim.transform
+""")
+        shell.same("interim.parquet", flow["interim"])
+        shell("""
+whyqd source derive interim.parquet
+whyqd schema derive interim.data
+whyqd schema set report.json --missing-value ".." --missing-value "<2" --missing-value "HIGH HUMAN DEVELOPMENT" --missing-value "MEDIUM HUMAN DEVELOPMENT" --missing-value "LOW HUMAN DEVELOPMENT"
+whyqd crosswalk new --source interim.schema --destination report.json --output report.crosswalk
+whyqd crosswalk add report.crosswalk --file actions.txt
+whyqd transform run report.crosswalk interim.data --output report.parquet
+whyqd transform validate report.transform
+""")
+        shell.same("report.parquet", flow["report"])

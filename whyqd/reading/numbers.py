@@ -5,7 +5,7 @@ from typing import ClassVar
 
 import polars as pl
 
-from whyqd.dtypes import CellType, ReadingWarning, RefusalReason
+from whyqd.dtypes import CellType, ReadingWarning, InvalidReason
 from whyqd.models import NumberFormatModel, PolicyModel, RulesModel
 from whyqd.reading.reader import BaseReadingParser
 
@@ -93,7 +93,7 @@ class NumberParser(BaseReadingParser):
         lost = value.is_null() & read[self.DIGITS].is_not_null() & read[self.REASON].is_null() & ~read[self.BLANK]
         read = read.with_columns(
             rounded.alias(ReadingWarning.ROUNDED.value),
-            pl.when(lost).then(pl.lit(RefusalReason.TOO_MANY_DIGITS.value)).otherwise(self.REASON).alias(self.REASON),
+            pl.when(lost).then(pl.lit(InvalidReason.TOO_MANY_DIGITS.value)).otherwise(self.REASON).alias(self.REASON),
         )
         return self.outcome(read, value)
 
@@ -103,7 +103,7 @@ class NumberParser(BaseReadingParser):
 
         What has one sensible reading reads, with a warning, where the field declares nothing of its kind: a currency
         mark of Unicode's category `Sc`, `(x)` and `x-`, `%`, an exponent, and the marks `.` and `,`. Declaring one
-        confirms it, and tightens it, so another of its kind refuses."""
+        confirms it, and tightens it, so another of its kind is invalid."""
         p, rules = self.patterns, policy.declared_rules()
         length = cells.len()
         declared = self.number_format(policy)
@@ -231,29 +231,29 @@ class NumberParser(BaseReadingParser):
         return fits, digits, either, (commas > 0) | (dots > 1)
 
     def number_reason(self, rules: RulesModel) -> pl.Expr:
-        """Why a cell is refused, the first of these that holds. A stored cell is decided by its type alone."""
+        """Why a cell is invalid, the first of these that holds. A stored cell is decided by its type alone."""
         p = self.patterns
         non_finite = pl.col(self.TEXT).str.contains(p.NON_FINITE).fill_null(False)
         signed = pl.col(self.TEXT).str.contains(p.BRACKETED) | pl.col(self.TEXT).str.contains(p.TRAILING_MINUS)
-        refusals = (
-            (pl.col(self.TYPE) == CellType.ERROR.value, RefusalReason.ERROR_CELL),
+        reasons = (
+            (pl.col(self.TYPE) == CellType.ERROR.value, InvalidReason.ERROR_CELL),
             (pl.col(self.TYPE) == CellType.NUMBER.value, None),
             (pl.col(self.TYPE) == CellType.BOOLEAN.value, None),
-            (pl.col(self.TYPE) != CellType.STRING.value, RefusalReason.NOT_IN_FORMAT),
+            (pl.col(self.TYPE) != CellType.STRING.value, InvalidReason.NOT_IN_FORMAT),
             (pl.col(self.BLANK), None),
-            (pl.col(self.FORM), RefusalReason.NUMBER_FORM),
-            (pl.col(self.MIXED), RefusalReason.MIXED_DIGITS),
-            (non_finite & (not rules.nonFinite), RefusalReason.UNDECLARED_NON_FINITE),
+            (pl.col(self.FORM), InvalidReason.NUMBER_FORM),
+            (pl.col(self.MIXED), InvalidReason.MIXED_DIGITS),
+            (non_finite & (not rules.nonFinite), InvalidReason.UNDECLARED_NON_FINITE),
             (non_finite, None),
-            (pl.col(self.CORE) == "", RefusalReason.NO_NUMBER),
-            (signed.fill_null(False) | pl.col(self.SIGNS), RefusalReason.UNDECLARED_SIGN),
-            (pl.col(self.EXPONENT).is_not_null() & (rules.exponent is False), RefusalReason.UNDECLARED_EXPONENT),
-            (pl.col(self.EXPONENT).is_null() & (pl.col(self.LEFT) != ""), RefusalReason.UNDECLARED_CHARACTER),
-            (pl.col(self.EITHER) | pl.col(self.SPACED), RefusalReason.UNDECLARED_CHARACTER),
-            (pl.col(self.RUNS) > 1, RefusalReason.TWO_NUMBERS),
-            (~pl.col(self.FITS), RefusalReason.GROUPING),
+            (pl.col(self.CORE) == "", InvalidReason.NO_NUMBER),
+            (signed.fill_null(False) | pl.col(self.SIGNS), InvalidReason.UNDECLARED_SIGN),
+            (pl.col(self.EXPONENT).is_not_null() & (rules.exponent is False), InvalidReason.UNDECLARED_EXPONENT),
+            (pl.col(self.EXPONENT).is_null() & (pl.col(self.LEFT) != ""), InvalidReason.UNDECLARED_CHARACTER),
+            (pl.col(self.EITHER) | pl.col(self.SPACED), InvalidReason.UNDECLARED_CHARACTER),
+            (pl.col(self.RUNS) > 1, InvalidReason.TWO_NUMBERS),
+            (~pl.col(self.FITS), InvalidReason.GROUPING),
         )
-        return self.refusal(refusals)
+        return self.invalid(reasons)
 
     def canonical(self) -> pl.Expr:
         """Each number as canonical text, with its sign and exponent; a stored number is its own rendering, and a stored
@@ -286,10 +286,10 @@ class NumberParser(BaseReadingParser):
 
     def as_decimal(self, read: pl.DataFrame, *, non_finite: pl.Series) -> tuple[pl.DataFrame, pl.Series]:
         """Exact values, in the scale the column's own cells need, so none rounds. A decimal has no `NaN` or `INF`, and
-        a number too long for its precision is refused."""
+        a number too long for its precision is invalid."""
         read = read.with_columns(non_finite.alias(self.NON_FINITE)).with_columns(
             pl.when(self.NON_FINITE)
-            .then(pl.lit(RefusalReason.UNDECLARED_NON_FINITE.value))
+            .then(pl.lit(InvalidReason.UNDECLARED_NON_FINITE.value))
             .otherwise(self.REASON)
             .alias(self.REASON)
         )
@@ -307,7 +307,7 @@ class NumberParser(BaseReadingParser):
         too_long = [key[0] for key in exact if key not in fits]
         read = read.with_columns(
             pl.when(pl.col(self.DIGITS).is_in(too_long))
-            .then(pl.lit(RefusalReason.TOO_MANY_DIGITS.value))
+            .then(pl.lit(InvalidReason.TOO_MANY_DIGITS.value))
             .otherwise(self.REASON)
             .alias(self.REASON)
         )

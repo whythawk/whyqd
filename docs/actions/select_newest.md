@@ -1,9 +1,9 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `SELECT_NEWEST`: Select by newest
 
-Fill a destination field from pairs of source fields, each a value and its date, the newest date's value winning.
+Select the value with the newest date for a destination field, from pairs of source fields, each a value and its date.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
 | schema | `field`, `modifier`, and `field` | `+` links | `date` | No |
 

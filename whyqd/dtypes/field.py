@@ -27,13 +27,15 @@ class FieldType(str, Enum):
             NUMBER: "Any number-based value, including integers and floats.",
             INTEGER: "Any integer-based value.",
             BOOLEAN: "A boolean [true, false] value. Can set category constraints to fix term used.",
-            LIST: "An ordered list of values of one type, its `itemType`; text where none is declared.",
+            LIST: "An ordered list of values of one type, its `itemType`; text by default.",
             TIME: "A time of day, in ISO 8601 format, hh:mm:ss.",
-            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are refused, having no fixed length.",
-            USDATE: "A 1.x type, read as a `date` whose patterns put the month first, with any separator.",
-            DATE: "Any date without a time, written as ISO 8601, YYYY-MM-DD; a declared pattern reads other forms.",
-            DATETIME: "Any date with a time, written as ISO 8601. A cell's own offset is read; `rules.zone` names "
-            "the zone of a clock with none; with neither, the time has no zone.",
+            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are invalid, having no fixed length.",
+            USDATE: "A 1.x type, coerced as a `date` whose patterns have the month first, with any separator.",
+            DATE: "Any date without a time, written as ISO 8601, YYYY-MM-DD; a specified pattern accepts other forms.",
+            DATETIME: (
+                "Any date with a time, written as ISO 8601. A cell's own offset is used; `rules.zone` specifies the "
+                "zone of a cell with none; with neither, the time has no zone."
+            ),
             MONTH: "Any month, as month end frequency, formatted as YYYY-MM",
             QUARTER: "Any quarter, as quarter end frequency, formatted as YYYY-MM.",
             YEAR: "Any year, as year end frequency, formatted as YYYY.",
@@ -73,6 +75,8 @@ class FieldFamilies:
     NO_POLICY: ClassVar[frozenset[str]] = frozenset({FieldType.STRING.value, FieldType.LIST.value, FieldType.ANY.value})
     # Never read cell by cell, being structures rather than values
     NOT_READ: ClassVar[frozenset[str]] = frozenset({FieldType.LIST.value, FieldType.ANY.value})
+    # Coerced to a value that is not text, so how a workbook stores it loses nothing that the text had
+    CONVERTED: ClassVar[frozenset[str]] = frozenset(dtype.value for dtype in FieldType) - NO_POLICY
     # What a list's items may be, the item types Table Schema v2 allows a `list`
     ITEMS: ClassVar[frozenset[str]] = frozenset(
         {

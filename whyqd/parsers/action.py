@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from whyqd.parsers.script import SchemaPairParser
 
-from whyqd.models import FieldModel, SchemaStepModel
+from whyqd.models import FieldModel, SchemaScriptModel
 from whyqd.crosswalk.base import BaseSchemaAction
 
 if TYPE_CHECKING:
@@ -18,12 +18,12 @@ class ActionParser(SchemaPairParser):
     schema. A source term may itself be a schema action's script, nested in brackets.
     """
 
-    def parse(self, *, script: str, action: BaseSchemaAction) -> SchemaStepModel:
+    def parse(self, *, script: str, action: BaseSchemaAction) -> SchemaScriptModel:
         """A script's action, destination field, and source terms, checked against the action's structure.
 
         Returns:
-          The step: its destination one field or a list, its source modifiers and fields in order; for an action
-          taking a value, no source, and its `value`.
+          The script as parsed: its destination one field or a list, its source modifiers and fields in order; for an
+          action taking a value, no source, and its `value`.
 
         Raises:
           ValueError: If a term names no field or modifier, or the source does not fit the action's structure.
@@ -52,30 +52,35 @@ class ActionParser(SchemaPairParser):
             value = self.parser.get_literal(text=root[1])
             if len(value) > 1:
                 raise ValueError(
-                    f"`{action.name}` gives {len(value)} values, but writes one. Give a single value, as `['value']`. "
-                    "[whyqd:step-structure]"
+                    (
+                        f"`{action.name}` has {len(value)} values, but writes only one. Write a single value, as `['value']`. "
+                        "[whyqd:action-structure]"
+                    )
                 )
-            return SchemaStepModel(action=action.settings, destination=destination, value=value[0])
+            return SchemaScriptModel(action=action.settings, destination=destination, value=value[0])
         if not source:
             if action.settings.structure:
-                raise ValueError(f"`{action.name}` names no source. Write its source after `<`. [whyqd:step-structure]")
-            return SchemaStepModel(action=action.settings, destination=destination)
+                raise ValueError(f"`{action.name}` has no source field. Write one after `<`. [whyqd:action-structure]")
+            return SchemaScriptModel(action=action.settings, destination=destination)
         if not action.settings.structure:
             raise ValueError(
-                f"`{action.name}` takes no source, but names one. Remove everything after `<`. [whyqd:step-structure]"
+                (
+                    f"`{action.name}` accepts no source field, but has one. Remove everything after `<`. "
+                    "[whyqd:action-structure]"
+                )
             )
         source = self.terms(text=source, action=action)
         action.validate(destination=destination, source=source)
-        return SchemaStepModel(action=action.settings, destination=destination, source=source)
+        return SchemaScriptModel(action=action.settings, destination=destination, source=source)
 
     def terms(
         self, *, text: str, action: BaseSchemaAction
-    ) -> list[FieldModel | ModifierModel | SchemaStepModel | list]:
-        """A hexed source as its terms, by recursive descent: each a modifier of `action`, a field, a nested step, or a
-        bracketed list of terms.
+    ) -> list[FieldModel | ModifierModel | SchemaScriptModel | list]:
+        """A hexed source as its terms, by recursive descent: each a modifier of `action`, a field, a nested script, or
+        a bracketed list of terms.
 
         Raises:
-          ValueError: If a term names no field or modifier, or is a nested step written without its brackets.
+          ValueError: If a term names no field or modifier, or is a nested script written without its brackets.
         """
         text = text.strip()
         if text.startswith(self.parser.OPEN) and text.endswith(self.parser.CLOSE):
@@ -92,15 +97,15 @@ class ActionParser(SchemaPairParser):
             head = str(term).split()[0] if str(term).split() else ""
             if self.parser.get_action_model(action=head) and not any(s.fields.get(name=term) for s in self.schemas):
                 raise ValueError(
-                    f"`{head}` is nested in a script without brackets around it. Write the nested step inside `[` "
-                    "and `]`. [whyqd:nesting-refused]"
+                    f"`{head}` is nested in a script without brackets around it. Write the nested script inside `[` "
+                    "and `]`. [whyqd:nesting-invalid]"
                 )
             found.append(self.parser.get_schema_field(term=term, schema=self.schemas))
         return found
 
-    def nested(self, *, text: str, action: BaseSchemaAction) -> SchemaStepModel | list:
-        """A bracketed source term: a schema action's script, as its step, which names no destination, since its
-        column is the outer step's to read; else a list of terms.
+    def nested(self, *, text: str, action: BaseSchemaAction) -> SchemaScriptModel | list:
+        """A bracketed source term: a schema action's script, as parsed, which names no destination, since its
+        column is the outer script's to read; else a list of terms.
 
         Raises:
           ValueError: If the nested action is not a schema action, or names a destination.
@@ -114,17 +119,21 @@ class ActionParser(SchemaPairParser):
         nested = self.parser.get_action_class(actn=model)()
         if not isinstance(nested, BaseSchemaAction):
             raise ValueError(
-                f"`{name}` is nested in a script, but only an action building a column can be. Run it as its own "
-                "step. [whyqd:nesting-refused]"
+                (
+                    f"`{name}` is nested in a script, but only an action that produces a column can be. Write it as its "
+                    "own script. [whyqd:nesting-invalid]"
+                )
             )
         if self.parser.DESTINATION in head:
             raise ValueError(
-                f"`{name}` is nested in a script with a destination, which it cannot have, since the outer step reads "
-                "its column. Remove its `>` and destination. [whyqd:nesting-refused]"
+                (
+                    f"`{name}` is nested in a script with a destination field, which it cannot have, since the outer "
+                    "script reads its column. Remove its `>` and destination field. [whyqd:nesting-invalid]"
+                )
             )
         terms = self.terms(text=source, action=nested)
         nested.validate(destination=None, source=terms)
-        return SchemaStepModel(action=nested.settings, source=terms)
+        return SchemaScriptModel(action=nested.settings, source=terms)
 
     def parts(self, *, text: str) -> list[str]:
         """`text` split at each comma outside brackets, each part stripped and none empty."""

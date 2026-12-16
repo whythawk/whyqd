@@ -5,7 +5,7 @@ from typing import ClassVar
 import polars as pl
 
 from whyqd.config.names import NameTables
-from whyqd.dtypes import CellType, FieldType, FindingKind, ReadingKind, ReadingWarning, RefusalReason, SerialDate
+from whyqd.dtypes import CellType, FieldType, FindingKind, ReadingKind, ReadingWarning, InvalidReason, SerialDate
 from whyqd.models import FindingModel, PolicyModel, ProposalModel, RulesModel
 from whyqd.reading.reading import ReadingParser
 
@@ -14,10 +14,10 @@ class ProposalParser:
     """What a wrangler could declare for a typed column, found by trying declarations rather than guessing one.
 
     A few candidate policies are built from what the column's cells show, and each is read by the field's own reader.
-    A candidate is kept where it refuses no cell. Where the kept candidates read the column alike, the one leaving the
-    fewest warnings, and declaring the least, is proposed; where they read it differently, the reading cannot be known
-    from the data, so they are shown and nothing is proposed; where none is kept, no one declaration reads the column,
-    and that is shown. No cell is ever read by another: each candidate is judged on the whole column. Nothing is
+    A candidate is kept where it finds no cell invalid. Where the kept candidates read the column alike, the one leaving
+    the fewest warnings, and declaring the least, is proposed; where they read it differently, the reading cannot be
+    known from the data, so they are shown and nothing is proposed; where none is kept, no one declaration reads the
+    column, and that is shown. No cell is ever read by another: each candidate is judged on the whole column. Nothing is
     applied.
 
     Examples:
@@ -81,12 +81,12 @@ class ProposalParser:
         kept = []
         for policy in self.candidates[dtype](cells=cells, types=types, cold=cold):
             readings = self.reader.column(cells=cells, dtype=dtype, policy=policy, types=types)
-            refuses = readings[self.reader.REASON].is_not_null().any()
+            invalid = readings[self.reader.REASON].is_not_null().any()
             contradicts = (readings[self.reader.VALUE].cast(pl.String) != cold_values).fill_null(True) & read_cold
-            if not (refuses or contradicts.any()):
+            if not (invalid or contradicts.any()):
                 kept.append((policy, readings))
         if not kept:
-            return self.fact(field=field, code="policy-mixed", says="no one declaration reads every cell")
+            return self.fact(field=field, code="policy-mixed", says="no single policy is valid for every cell")
         readings = {}
         for policy, read in kept:
             # A mark and a currency read a cell alike and mean different things, so they never read as one
@@ -96,7 +96,9 @@ class ProposalParser:
         if len(readings) > 1:
             tried = ", ".join(f"`{self.described(group[0][0])}`" for group in readings.values())
             return self.fact(
-                field=field, code="policy-ambiguous", says=f"each of {tried} reads every cell, but differently"
+                field=field,
+                code="policy-ambiguous",
+                says=f"each of {tried} is valid for every cell, but coerces them to different values",
             )
         alike = next(iter(readings.values()))
         policy, read = min(alike, key=lambda kept: self.weight(*kept))
@@ -105,9 +107,11 @@ class ProposalParser:
             return self.fact(
                 field=field,
                 code="policy-language",
-                says=f"`{policy.format}` reads every cell by the month names of "
-                f"{FindingModel.listed([f'`{tag}`' for tag in speakers], limit=None)}, and no cell "
-                "says which language the publisher wrote",
+                says=(
+                    f"`{policy.format}` is valid for every cell with the month names of "
+                    f"{FindingModel.listed([f'`{tag}`' for tag in speakers], limit=None)}, and no cell shows which "
+                    "language the publisher used"
+                ),
             )
         if self.troubled(read) >= troubled:
             return None
@@ -116,8 +120,11 @@ class ProposalParser:
             setting="policy",
             field=field,
             value=policy,
-            evidence=f"Reads all {read.height - blank} cells as `{dtype}`; undeclared, "
-            f"{int(cold[self.reader.REASON].is_not_null().sum())} were refused and {self.warned(cold)} warned.",
+            evidence=(
+                f"Coerces all {read.height - blank} cells to `{dtype}`; without it, "
+                f"{int(cold[self.reader.REASON].is_not_null().sum())} were invalid and {self.warned(cold)} had a "
+                "warning."
+            ),
         )
 
     def date_candidates(self, *, cells: pl.Series, types: pl.Series | None, cold: pl.DataFrame) -> list[PolicyModel]:
@@ -216,7 +223,7 @@ class ProposalParser:
             rules["percent"] = numbers.UNDECLARED_PERCENT
         if ReadingWarning.EXPONENT.value in warned:
             rules["exponent"] = True
-        words = cold.filter(pl.col(self.reader.REASON) == RefusalReason.UNDECLARED_CHARACTER.value)[self.reader.DETAIL]
+        words = cold.filter(pl.col(self.reader.REASON) == InvalidReason.UNDECLARED_CHARACTER.value)[self.reader.DETAIL]
         variants = [rules]
         found = sorted({word.strip() for word in words.drop_nulls().to_list() if word.strip()})
         for word in found if len(found) <= self.WORDS else []:
@@ -240,7 +247,7 @@ class ProposalParser:
         return {code for codes in readings[self.reader.WARNINGS].to_list() for code in codes}
 
     def troubled(self, readings: pl.DataFrame) -> int:
-        """How many cells a reading refused or warned on."""
+        """How many cells a reading found invalid or warned on."""
         return int(readings[self.reader.REASON].is_not_null().sum()) + self.warned(readings)
 
     def warned(self, readings: pl.DataFrame) -> int:
@@ -254,7 +261,7 @@ class ProposalParser:
 
     def described(self, policy: PolicyModel) -> str:
         """A policy in a few words: its format, then its rules."""
-        declared = policy.model_dump(exclude_none=True)
+        declared = policy.model_dump(exclude_none=True, exclude_defaults=True)
         rules = ", ".join(f"{name} {value}" for name, value in declared.get("rules", {}).items())
         return " ".join(part for part in (str(declared.get("format", "")), rules) if part)
 
@@ -263,6 +270,6 @@ class ProposalParser:
         return FindingModel(
             code=code,
             kind=FindingKind.FACT,
-            message=f"Field `{field}`: {says}. Next, declare the field's `policy` as the publisher wrote it.",
+            message=f"Field `{field}`: {says}. Specify the field's `policy` to match how the publisher wrote it.",
             field=field,
         )

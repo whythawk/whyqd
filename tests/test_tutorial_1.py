@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
+
 import polars as pl
+import pytest
 
 import whyqd as qd
 from whyqd.sources.datasource import DataSourceParser
@@ -53,10 +55,11 @@ SCHEMA_SCRIPTS = {
 
 
 class TestTutorialRates:
-    def test_tutorial_portsmouth_rates_data(self, tmp_path):
+    @pytest.fixture(scope="class")
+    def outputs(self, tmp_path_factory):
         """Portsmouth ratepayer data in multiple sheets. Demonstrating create method, add date,
         actions and perform a merge, plus filter the final result."""
-        DIRECTORY = tmp_path
+        DIRECTORY = tmp_path_factory.mktemp("library")
         # 1. Import a destination schema
         schema_destination = qd.SchemaDefinition()
         schema_destination.set(schema=SCHEMA_DESTINATION)
@@ -65,7 +68,7 @@ class TestTutorialRates:
         datasource.derive_model(source=SOURCE_DATA, mimetype=MIMETYPE)
         assert len(datasource.get) == 3
         # Looping
-        chunks = []
+        outputs = {}
         for ds in datasource.get:
             schema_source = qd.SchemaDefinition()
             schema_source.derive_model(data=ds)
@@ -90,7 +93,36 @@ class TestTutorialRates:
             valiform.validate(
                 transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
             )
-            # Gather chunks in May
-            chunks.append(transform.data)
+            outputs[ds.dialect.sheet] = DESTINATION_DATA
+        return outputs
+
+    def test_tutorial_portsmouth_rates_data(self, outputs):
+        # Gather chunks in May
+        chunks = [pl.read_parquet(path) for path in outputs.values()]
         df = pl.concat(chunks, how="diagonal_relaxed")
-        assert len(df) == sum(len(chunk) for chunk in chunks)
+        # The rows under each sheet's header
+        assert [len(chunk) for chunk in chunks] == [3421, 447, 5331]
+        assert len(df) == 3421 + 447 + 5331
+        # False where the property is empty, and nothing where the source does not say
+        assert set(df["occupation_state"]) == {None, False}
+
+    def test_at_a_shell(self, outputs, shell):
+        shell.put(SOURCE_DATA, "rates.xlsx")
+        shell.put(SCHEMA_DESTINATION, "occupation.json")
+        categories = {"Report1": CATEGORY_FIELDS[0], "Report2": CATEGORY_FIELDS[1]}
+        for sheet, actions in SCHEMA_SCRIPTS.items():
+            shell.write(f"{sheet}.txt", actions)
+            shell(f"""
+whyqd source derive rates.xlsx --sheet {sheet} --output {sheet}.data
+whyqd schema derive {sheet}.data
+""")
+            if sheet in categories:
+                shell(f'whyqd schema field {sheet}.schema "{categories[sheet]}" --categories-from {sheet}.data')
+            shell(f"""
+whyqd crosswalk new --source {sheet}.schema --destination occupation.json --output {sheet}.crosswalk
+whyqd crosswalk add {sheet}.crosswalk --file {sheet}.txt
+whyqd crosswalk validate {sheet}.crosswalk --data {sheet}.data
+whyqd transform run {sheet}.crosswalk {sheet}.data --output {sheet}.parquet
+whyqd transform validate {sheet}.transform
+""")
+            shell.same(f"{sheet}.parquet", outputs[sheet])

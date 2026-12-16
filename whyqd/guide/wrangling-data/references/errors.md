@@ -1,0 +1,44 @@
+# Errors and warnings
+
+A command that fails changes nothing. Its message describes what to do, and ends with a code, as `[whyqd:category-unknown]`. `transform run` is the exception: it reports its errors only by their codes, which are listed here.
+
+| Exit code | Means |
+|---|---|
+| 0 | The command succeeded, though it may have warnings |
+| 1 | The data, a definition, or an action has an error |
+| 2 | The command is not written correctly. Read its `--help` |
+| 3 | Part of whyqd is not installed. Tell the wrangler which part, from the message, so that they can install it |
+| 4 | A file is not the one recorded, as it has changed since. Tell the wrangler |
+
+Your host may refuse a command before whyqd receives it, because of how it is written. If so, run the whyqd command on its own.
+
+## A transform that fails: `transform-failed`
+
+The message reports each field with an error, how many of its cells are invalid, the first row, and one or more of these codes. The usual cause is that the source schema does not specify how the column is written. Correct the source schema, as `whyqd guide types` describes, update the crosswalk by `crosswalk set --source`, and run the transform again.
+
+| Code | Means | Do |
+|---|---|---|
+| `not-in-format` | The values do not match the date's pattern | Correct `--format`, or add `--alternate-format` |
+| `two-readings` | The values have two possible meanings, as `01/02/2024` | Specify `--format` |
+| `grouping-mismatch` | The values do not match the number's marks | Correct `--decimal-char` and `--group-char` |
+| `undeclared-character` | The values contain something that is not part of a number | Specify `--currency-mark` for a currency, or `schema set --missing-value` for text that means there is no value |
+| `no-number` | The values contain no number | Specify `schema set --missing-value`, if the text means there is no value |
+| `impossible-date` | The values are dates that do not exist | Tell the wrangler, with the first row |
+| `constraint-required`, `constraint-unique`, and others | The values do not meet a constraint of the destination schema | Tell the wrangler, with the first row |
+| `type-conflict` | The source field's type cannot be coerced to the destination field's | Correct the source field's `--type` |
+
+If what the wrangler told you does not resolve the error, **do not look at the data, and do not guess**. Tell them the field, how many cells are invalid, and the first row, which they can find in the file, and ask how the values are written.
+
+## An output with warnings
+
+The output is saved, and conforms to the destination schema. `transform run` prints each warning's code, how many fields and cells have it, and the first few fields. Include them in your report to the wrangler.
+
+| Code | Means |
+|---|---|
+| `stored-as-other-type` | The crosswalk uses some cells as text that the workbook stores as numbers or dates, as Excel does with a reference that looks like a number. A date becomes text in the form `2025-04-01`, never a serial number. The publisher can confirm whether anything was lost, such as a leading zero |
+| `currency-read`, `sign-read`, `percent-read`, `marks-read` | A number was coerced although it has a mark that the source schema does not specify. Specify the mark to confirm it |
+| `date-order-read`, `month-name-read`, `serial-read` | A date was coerced although the source schema does not specify how it is written. Specify it to confirm it |
+| `integer-rounded` | A number with a fraction was rounded to an integer |
+| `time-dropped` | A time was removed from a date |
+| `several-currencies` | The amounts are in more than one currency |
+| `term-deprecated` | An action assigns a term that its term list has retired. See `whyqd guide termlists` |

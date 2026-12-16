@@ -208,7 +208,7 @@
             }
           ],
           "default": null,
-          "description": "What the column holds, as read, in counts."
+          "description": "What the column contains, as read, in counts."
         }
       },
       "required": [
@@ -219,12 +219,12 @@
     },
     "DataSourceAttributeModel": {
       "additionalProperties": true,
-      "description": "1.x's pandas reading keywords, kept so a 1.x data source loads and is refused by name: 2.0 reads by `dialect`.",
+      "description": "1.x's pandas reading keywords, kept so a 1.x data source loads, with an error by name: 2.0 reads by `dialect`.",
       "title": "DataSourceAttributeModel",
       "type": "object"
     },
     "DialectModel": {
-      "description": "How a file is written, so it can be read: the dialect of the W3C's CSV on the Web metadata vocabulary\n([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),\nwith its names and defaults, and whyqd's own: `encodingStep`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`,\n`pages`, and `columns`.\n\nOne default differs: CSV on the Web trims each cell, and whyqd keeps it as written (`trim` false). A blank line is\na row (`skipBlankRows` false), in both.",
+      "description": "How a file is written, so it can be read: the dialect of the W3C's CSV on the Web metadata vocabulary\n([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),\nwith its names and defaults, and whyqd's own: `encodingMethod`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`,\n`pages`, and `columns`.\n\nOne default differs: CSV on the Web trims each cell, and whyqd keeps it as written (`trim` false). A blank line is\na row (`skipBlankRows` false), in both.",
       "properties": {
         "encoding": {
           "default": "utf-8",
@@ -232,10 +232,10 @@
           "title": "Encoding",
           "type": "string"
         },
-        "encodingStep": {
+        "encodingMethod": {
           "anyOf": [
             {
-              "$ref": "#/$defs/EncodingStep"
+              "$ref": "#/$defs/EncodingMethod"
             },
             {
               "type": "null"
@@ -260,7 +260,7 @@
             }
           ],
           "default": "\"",
-          "description": "The character quoting a cell; `null` for none.",
+          "description": "The character that quotes a cell; `null` for none.",
           "title": "Quotechar"
         },
         "doubleQuote": {
@@ -278,7 +278,7 @@
         },
         "headerRowCount": {
           "default": 1,
-          "description": "Header rows; `0` where the file has none.",
+          "description": "Header rows; `0` if the file has none.",
           "minimum": 0,
           "title": "Headerrowcount",
           "type": "integer"
@@ -319,7 +319,7 @@
             }
           ],
           "default": null,
-          "description": "The fields in each row of one record, header included, where a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent where a record is one row.",
+          "description": "The fields in each row of one record, header included, if a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent if a record is one row.",
           "title": "Rowsperrecord"
         },
         "sheet": {
@@ -332,7 +332,7 @@
             }
           ],
           "default": null,
-          "description": "The spreadsheet's sheet, where the file has several.",
+          "description": "The spreadsheet's sheet, if the file has several.",
           "title": "Sheet"
         },
         "cells": {
@@ -349,7 +349,7 @@
             }
           ],
           "default": null,
-          "description": "How a PDF's cells are found: by its ruling (`lines`), or by where its text sits (`text`). Read from the file where undeclared: `lines` where its ruling gives a table, else `text`.",
+          "description": "How a PDF's cells are found: by its ruled lines (`lines`), or by the position of its text (`text`). By default, `lines` if its ruled lines form a table, else `text`.",
           "title": "Cells"
         },
         "pages": {
@@ -362,7 +362,7 @@
             }
           ],
           "default": null,
-          "description": "A PDF's pages holding the table, counted from 1: `5-7`, or `1,3,5-7`. Absent for every page.",
+          "description": "The PDF pages that contain the table, counted from 1: `5-7`, or `1,3,5-7`. Absent for every page.",
           "title": "Pages"
         },
         "columns": {
@@ -378,22 +378,22 @@
             }
           ],
           "default": null,
-          "description": "The left edge of each of a PDF table's columns, in points from the page's left, where its cells are found by `text` and the words do not show the columns.",
+          "description": "The left edge of each of a PDF table's columns, in points from the page's left, if its cells are found by `text` and the words do not show the columns.",
           "title": "Columns"
         }
       },
       "title": "DialectModel",
       "type": "object"
     },
-    "EncodingStep": {
-      "description": "What settled a file's encoding, the steps a read takes in order.",
+    "EncodingMethod": {
+      "description": "How a file's encoding was determined, the methods a read tries in order.",
       "enum": [
         "bom",
         "declared",
         "utf-8",
         "windows-1252"
       ],
-      "title": "EncodingStep",
+      "title": "EncodingMethod",
       "type": "string"
     },
     "FieldType": {
@@ -463,21 +463,21 @@
         },
         "hardSpace": {
           "default": 0,
-          "description": "Cells holding a no-break space.",
+          "description": "Cells containing a no-break space.",
           "minimum": 0,
           "title": "Hardspace",
           "type": "integer"
         },
         "zeroWidth": {
           "default": 0,
-          "description": "Cells holding a zero-width character.",
+          "description": "Cells containing a zero-width character.",
           "minimum": 0,
           "title": "Zerowidth",
           "type": "integer"
         },
         "control": {
           "default": 0,
-          "description": "Cells holding a control character.",
+          "description": "Cells containing a control character.",
           "minimum": 0,
           "title": "Control",
           "type": "integer"
@@ -491,7 +491,7 @@
         },
         "zeroPadded": {
           "default": 0,
-          "description": "Text cells holding a number with leading zeros.",
+          "description": "Text cells containing a number with leading zeros.",
           "minimum": 0,
           "title": "Zeropadded",
           "type": "integer"
@@ -671,7 +671,7 @@
         }
       ],
       "default": null,
-      "description": "How the file is written, so it can be read."
+      "description": "How the file is written, so that it can be opened."
     },
     "hidden": {
       "anyOf": [
@@ -683,7 +683,7 @@
         }
       ],
       "default": null,
-      "description": "The publisher hid this sheet of the workbook; it is read like any other. Absent where visible.",
+      "description": "The publisher hid this sheet of the workbook; it is opened like any other. Absent if visible.",
       "title": "Hidden"
     },
     "attributes": {
@@ -699,7 +699,7 @@
       "description": "Optional open dictionary for reader-specific attributes for Pandas' API. E.g. 'quoting' for the CSV library."
     },
     "checksums": {
-      "description": "Checksums proving the source data, each naming what it hashed: the table as 1.x read it, or the file's bytes.",
+      "description": "Checksums that validate the source data, each specifying what it is of: the table as 1.x read it, or the file's bytes.",
       "items": {
         "$ref": "#/$defs/ChecksumModel"
       },

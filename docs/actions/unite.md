@@ -1,11 +1,11 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `UNITE`: Unite
 
-Join the text of source fields into one destination field, by a separator.
+Join the text of source fields into one destination field, with a separator.
 
-| Works on | Source terms | Modifiers | Reads its sources as | Turns its sources into rows |
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| morph | `fields` | None | As declared | No |
+| morph | `fields` | None | The field's type | No |
 
 ## Templates
 

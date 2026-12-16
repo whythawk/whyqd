@@ -7,12 +7,12 @@ from whyqd.dtypes import MorphTerm, TextOutput
 
 if TYPE_CHECKING:
     import polars as pl
-    from whyqd.models import MorphStepModel
+    from whyqd.models import MorphScriptModel
 
 
 class Action(BaseMorphAction):
     """`'by'` can be any text but `::`, which the script itself uses. A cell that splits into more parts than there are
-    destinations is refused. `SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']` will
+    destinations is an error. `SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']` will
     transform:
 
     | ID | separate_column         |
@@ -37,48 +37,60 @@ class Action(BaseMorphAction):
     def __init__(self):
         self.name = "SEPARATE"
         self.title = "Separate strings"
-        self.description = "Split the text of one source field at a separator, a part into each destination field."
+        self.description = (
+            "Separate the text of one source field at a separator, with one part in each destination field."
+        )
         self.structure = [MorphTerm.FIELDS]
 
-    def validate(self, *, step: MorphStepModel) -> bool:
-        """Whether the step gives a separator and a single source to split.
+    def validate(self, *, script: MorphScriptModel) -> bool:
+        """Whether the script gives a separator and a single source to split.
 
         Raises:
           ValueError: If it gives no separator, or more than one source.
         """
         from whyqd.models import FindingModel
 
-        names = FindingModel.listed([f"`{field.name}`" for field in step.source or []], limit=None)
-        if not step.source_param:
+        names = FindingModel.listed([f"`{field.name}`" for field in script.source or []], limit=None)
+        if not script.source_param:
             raise ValueError(
-                f"`SEPARATE` of {names} gives no separator. Write one before its source, as `';'::['field']`. "
-                "[whyqd:step-structure]"
+                (
+                    f"`SEPARATE` of {names} has no separator. Write one before its source field, as `';'::['field']`. "
+                    "[whyqd:action-structure]"
+                )
             )
-        if len(step.source or []) != 1:
+        if len(script.source or []) != 1:
             raise ValueError(
-                f"`SEPARATE` reads {names}, but splits one field. Name a single source. [whyqd:step-structure]"
+                (
+                    f"`SEPARATE` reads {names}, but separates only one field. Write a single source field. "
+                    "[whyqd:action-structure]"
+                )
             )
         return True
 
-    def transform(self, *, df: pl.DataFrame, step: MorphStepModel) -> pl.DataFrame:
-        """The source split by `by`, as written, each part into its destination in order, a cell with fewer parts
-        empty in the rest; a null passes through as a null in every destination. A source with one part at most is
-        left unsplit, its destinations unwritten. The step's separator and single source are checked as it is
-        written, by `validate`.
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
+        """The source split by `by`, as written, each part into its destination in order, a null where the part is
+        empty or the cell has no such part; a null passes through as a null in every destination. A source with one
+        part at most is left unsplit, its destinations unwritten. The action's separator and single source are checked
+        as it is written, by `validate`.
 
         Raises:
           ValueError: If its destinations do not number the most parts a cell splits into.
         """
-        destination, source, by = step.destination or [], step.source, step.source_param
+        import polars as pl
+
+        destination, source, by = script.destination or [], script.source, script.source_param
         parts = df[source[0].name].str.split(by)
         most = parts.list.len().max() or 1
         if most == 1:
             return df
         if len(destination) != most:
             raise ValueError(
-                f"`SEPARATE` splits `{source[0].name}` into up to {most} parts by `{by}`, but names {len(destination)} "
-                "destinations. Name one for each part. [whyqd:separate-parts]"
+                (
+                    f"`SEPARATE` separates `{source[0].name}` into up to {most} parts by `{by}`, but has "
+                    f"{len(destination)} destination fields. Write one for each part. [whyqd:separate-parts]"
+                )
             )
+        texts = [parts.list.get(i, null_on_oob=True) for i in range(most)]
         return df.with_columns(
-            parts.list.get(i, null_on_oob=True).alias(field.name) for i, field in enumerate(destination)
+            pl.when(text != "").then(text).alias(field.name) for text, field in zip(texts, destination, strict=True)
         )

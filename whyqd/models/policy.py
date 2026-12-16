@@ -18,15 +18,17 @@ class NumberFormatModel(BaseModel):
     groupChar: Optional[str] = Field(None, description="The grouping mark, such as `,` in `1,000`.")
     pattern: Optional[str] = Field(
         None,
-        description="A number pattern in the declared marks, such as `#,##0.00`. Its commas give the group sizes, so "
-        "`#,##,##0` reads lakh grouping.",
+        description=(
+            "A number pattern using the specified marks, such as `#,##0.00`. Its commas specify the group sizes, "
+            "so `#,##,##0` is lakh grouping."
+        ),
     )
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 
 class RulesModel(BaseModel):
     """What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so
-    nothing here is assumed of a file, and a rule whyqd does not know is refused rather than ignored."""
+    nothing here is assumed of a file, and a rule whyqd does not know is an error rather than ignored."""
 
     NUMBER: ClassVar[frozenset[str]] = frozenset(
         {"currency", "marks", "negative", "percent", "perMille", "exponent", "nonFinite"}
@@ -43,64 +45,84 @@ class RulesModel(BaseModel):
 
     currency: list[str] = Field(
         [],
-        description="Currency marks a number may carry, such as `£`, `CHF`, or `¬£`. With none declared, a mark of "
-        "Unicode's currency category, or `¬£`, reads with a warning; with any declared, another refuses.",
+        description=(
+            "The currency marks a number may have, such as `£`, `CHF`, or `¬£`. By default, any mark in "
+            "Unicode's currency category, or `¬£`, is accepted with a warning. If any is specified, every other "
+            "is invalid."
+        ),
     )
-    marks: list[str] = Field([], description="Other marks a number may carry, such as `#`, each with no meaning.")
+    marks: list[str] = Field(
+        [], description="Other marks a number may have, such as `#`, which have no meaning and are ignored."
+    )
     negative: list[str] = Field(
         [],
-        description="Forms of a negative beyond a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. With "
-        "none declared, `(x)` and `x-` read with a warning; with any declared, another refuses, never reading as "
-        "positive.",
+        description=(
+            "Forms of a negative number other than a leading `-`, with `x` for the number: `(x)`, `x-`, or `x "
+            "CR`. By default, `(x)` and `x-` are accepted with a warning. If any is specified, every other is "
+            "invalid, and never coerced to a positive number."
+        ),
     )
     percent: Optional[str] = Field(
         None,
-        description="The mark of a percent, such as `٪`. `5%` reads as 0.05, with a warning where none is declared.",
+        description="The percent mark, such as `٪`. `5%` is coerced to 0.05, with a warning if no mark is specified.",
     )
-    perMille: Optional[str] = Field(None, description="The mark of a per mille, such as `‰`. `5‰` reads as 0.005.")
+    perMille: Optional[str] = Field(None, description="The per mille mark, such as `‰`. `5‰` is coerced to 0.005.")
     exponent: Optional[bool] = Field(
         None,
-        description="Whether a number may have an exponent, such as `1E3`: unset, it reads with a warning; `false` "
-        "refuses it, so a reference such as `12E4` stays one.",
+        description=(
+            "Whether a number may have an exponent, such as `1E3`. By default, it is accepted with a warning. If "
+            "`false`, it is invalid, so that a reference such as `12E4` is not coerced to a number."
+        ),
     )
-    nonFinite: bool = Field(False, description="Whether `NaN`, `INF`, and `-INF` read as numbers.")
+    nonFinite: bool = Field(False, description="Whether `NaN`, `INF`, and `-INF` are coerced to numbers.")
     alternateFormats: list[str] = Field(
         [],
-        description="Further date patterns or boolean pairs, where no cell could match two: `yyyy-MM-dd` beside "
-        "`dd/MM/yyyy`, or `Yes|No` beside `Y|N`.",
+        description=(
+            "Further date patterns or boolean pairs, if no cell could match two: `yyyy-MM-dd` beside "
+            "`dd/MM/yyyy`, or `Yes|No` beside `Y|N`."
+        ),
     )
     yearStart: Optional[int] = Field(
         None,
         ge=1000,
         le=9999,
-        description="The first year of the 100 years a `yy` pattern reads: `1950` reads `49` as 2049 and `50` as 1950.",
+        description="The first of the 100 years a `yy` pattern may mean: with `1950`, `49` is 2049 and `50` is 1950.",
     )
     language: Optional[str] = Field(
         None,
-        description="The language of month and weekday names, by its tag, such as `de`: any spelling and any case.",
+        description=(
+            "The language of month and weekday names, by its tag, such as `de`. Any spelling and any case are accepted."
+        ),
     )
     monthNames: list[Union[str, list[str]]] = Field(
         [],
-        description="Twelve entries from January, each a name or a list of names, read beside any of `language`'s.",
+        description=(
+            "Twelve entries from January, each a name or a list of names, accepted as well as any of `language`'s."
+        ),
     )
     dayPeriods: list[Union[str, list[str]]] = Field(
-        [], description="Two entries, morning first, each a name or a list, read beside `AM`, `PM`, and `language`'s."
+        [],
+        description="Two entries, morning first, each a name or a list, accepted as well as `AM`, `PM`, and `language`'s.",
     )
     zone: Optional[str] = Field(
         None,
-        description="The IANA time zone of a datetime's clock where a cell states no offset, such as `Europe/London`.",
+        description="The IANA time zone of a datetime that has no offset, such as `Europe/London`.",
     )
     serial: Optional[SerialDate] = Field(
         None,
-        description="Read a bare number as a date serial, in Excel's `excel-1900` or `excel-1904` system, or as `unix` "
-        "seconds, beside any patterns: `45295` reads as 2024-01-04 under `excel-1900`. Unset, a bare number reads by "
-        "`excel-1900` with a warning.",
+        description=(
+            "Coerce a bare number to a date, as a serial number in Excel's `excel-1900` or `excel-1904` system, "
+            "or as `unix` seconds, as well as any patterns: `45295` is 2024-01-04 under `excel-1900`. By "
+            "default, a bare number is coerced by `excel-1900`, with a warning."
+        ),
     )
     cellFormats: dict[CellType, str] = Field(
         {},
-        description="For a date, time, or period field, the pattern a workbook's stored date cells (`d`) are read by, "
-        "where it differs from their text: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose day and month Excel "
-        "swapped.",
+        description=(
+            "For a date, time, or period field, the pattern by which a workbook's stored date cells (`d`) are "
+            "coerced, if it differs from their text's: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose "
+            "day and month Excel swapped."
+        ),
     )
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
@@ -129,8 +151,10 @@ class RulesModel(BaseModel):
         for form in v:
             if form.count(cls.NUMBER_PLACE) != 1:
                 raise ValueError(
-                    f"The negative form `{form}` has no single `x` for its number. Write it as `(x)` or `x CR`. "
-                    "[whyqd:policy-negative-form]"
+                    (
+                        f"The negative form `{form}` does not have a single `x` for its number. Write it as `(x)` or `x CR`. "
+                        "[whyqd:policy-negative-form]"
+                    )
                 )
         return v
 
@@ -139,7 +163,10 @@ class RulesModel(BaseModel):
     def known_language(cls, v: Optional[str]) -> Optional[str]:
         if v is not None and NameTables.language(v) is None:
             raise ValueError(
-                f"whyqd holds no names for `{v}`. Use a tag such as `de`, or `rules.monthNames`. [whyqd:policy-names]"
+                (
+                    f"whyqd has no names for `{v}`. Specify a tag such as `de`, or `rules.monthNames`. "
+                    "[whyqd:policy-names]"
+                )
             )
         return v
 
@@ -165,7 +192,7 @@ class RulesModel(BaseModel):
                 ZoneInfo(v)
         except (ZoneInfoNotFoundError, ValueError, OSError) as error:
             raise ValueError(
-                f"`{v}` is no IANA time zone. Use a name such as `Europe/London`. [whyqd:policy-zone]"
+                f"`{v}` is not an IANA time zone. Specify one such as `Europe/London`. [whyqd:policy-zone]"
             ) from error
         return v
 
@@ -197,14 +224,15 @@ class PolicyModel(BaseModel):
     PATTERN: ClassVar[PatternParser] = PatternParser()
 
     base: Optional[str] = Field(
-        None, description="The datatype the text is read as: the field's type, or `decimal` for an exact number."
+        None,
+        description="The datatype to which the text is coerced: the field's type, or `decimal` for an exact number.",
     )
     format: Optional[Union[str, NumberFormatModel]] = Field(
         None,
         description="How the text is written: a number's format; a boolean's `true|false` pair, such as `Y|N`; or a "
         "date's pattern, such as `dd.MM.yyyy`.",
     )
-    rules: Optional[RulesModel] = Field(None, description="whyqd's own reading rules, beyond `base` and `format`.")
+    rules: Optional[RulesModel] = Field(None, description="whyqd's own rules for coercion, beyond `base` and `format`.")
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
     def declared_rules(self) -> RulesModel:
@@ -222,8 +250,8 @@ class PolicyModel(BaseModel):
         )
 
     def check(self, *, name: str, dtype: str) -> None:
-        """Refuse a policy that cannot read a field `name` of type `dtype`, when it is declared rather than at a read.
-        Its date patterns are checked as `standardise` writes them, so that runs first. It changes nothing.
+        """Raise an error for a policy that cannot read a field `name` of type `dtype`, when it is declared rather than
+        at a read. Its date patterns are checked as `standardise` writes them, so that runs first. It changes nothing.
 
         Raises:
           ValueError: Naming what does not fit, with its code.
@@ -257,8 +285,10 @@ class PolicyModel(BaseModel):
             unfit += [f"`{pair}`, not one `true|false` pair" for pair in patterns if pair.count(self.PAIR) != 1]
         if unfit:
             raise ValueError(
-                f"Field `{name}` is `{dtype}`, so its policy cannot hold {', '.join(unfit)}. Change the field's type "
-                "or remove them. [whyqd:policy-conflict]"
+                (
+                    f"Field `{name}` is `{dtype}`, so its policy cannot contain {', '.join(unfit)}. Change the field's "
+                    "type or remove them. [whyqd:policy-conflict]"
+                )
             )
         if temporal:
             self.check_patterns(name=name, dtype=dtype, patterns=patterns, rules=rules)
@@ -277,8 +307,8 @@ class PolicyModel(BaseModel):
             rules.cellFormats = {tag: pattern.standard_pattern(p, dtype) for tag, p in rules.cellFormats.items()}
 
     def check_patterns(self, *, name: str, dtype: str, patterns: list[str], rules: RulesModel) -> None:
-        """Refuse a pattern whyqd cannot read, one that needs a rule not declared, and two patterns giving one cell
-        different readings."""
+        """Raise an error for a pattern whyqd cannot read, one that needs a rule not declared, and two patterns giving
+        one cell different readings."""
         grammar = self.PATTERN
         fields = [{text for is_field, text in grammar.parts(pattern) if is_field} for pattern in patterns]
         for pattern, held in zip(patterns, fields, strict=True):
@@ -293,15 +323,19 @@ class PolicyModel(BaseModel):
                 or (dtype == FieldType.DURATION.value and not held)
             ):
                 raise ValueError(
-                    f"Field `{name}` is `{dtype}`, and its pattern `{pattern}` holds a field it cannot read, or lacks "
-                    f"one it needs ({', '.join(sorted(needed)) or 'any'}). Correct the pattern, or keep the field as "
-                    "`string`. [whyqd:policy-pattern]"
+                    (
+                        f"Field `{name}` is `{dtype}`, and its pattern `{pattern}` contains a part it cannot use, or lacks "
+                        f"one it needs ({', '.join(sorted(needed)) or 'any'}). Correct the pattern, or specify the field as "
+                        "`string`. [whyqd:policy-pattern]"
+                    )
                 )
         every = set().union(*fields) if fields else set()
         if (PatternParser.SHORT_YEAR in every) != (rules.yearStart is not None):
             raise ValueError(
-                f"Field `{name}` needs `rules.yearStart` with a `yy` pattern, and only then: `yy` does not say which "
-                "century. Declare both, or neither. [whyqd:policy-year-start]"
+                (
+                    f"Field `{name}` needs `rules.yearStart` with a `yy` pattern, and only then: `yy` does not specify "
+                    "the century. Specify both, or neither. [whyqd:policy-year-start]"
+                )
             )
         if (
             every & grammar.NAME_FIELDS
@@ -309,13 +343,17 @@ class PolicyModel(BaseModel):
             and not (rules.monthNames and grammar.WEEKDAY not in str(every))
         ):
             raise ValueError(
-                f"Field `{name}` has names in its pattern, so it needs `rules.language`, such as `de`, to say which "
-                "names they are. [whyqd:policy-names]"
+                (
+                    f"Field `{name}` has names in its pattern, so it needs `rules.language`, such as `de`, to specify "
+                    "their language. [whyqd:policy-names]"
+                )
             )
         for index, first in enumerate(patterns):
             for second in patterns[index + 1 :]:
                 if grammar.two_readings(first, second):
                     raise ValueError(
-                        f"Field `{name}`: a cell could fit both `{first}` and `{second}`, and read differently. Keep "
-                        "the one the file uses. [whyqd:policy-two-readings]"
+                        (
+                            f"Field `{name}`: a cell could match both `{first}` and `{second}`, with different meanings. Specify "
+                            "only the one the file uses. [whyqd:policy-two-readings]"
+                        )
                     )

@@ -17,7 +17,7 @@ SCHEMA = DIRECTORY / "test_schema.schema"
 
 DIALECT = {
     "encoding": "windows-1252",
-    "encodingStep": "declared",
+    "encodingMethod": "declared",
     "delimiter": ";",
     "quoteChar": None,
     "doubleQuote": False,
@@ -180,10 +180,10 @@ class TestDataSourceSlots:
     @pytest.mark.parametrize("parts", [{"dialect": DIALECT}, {"profile": PROFILE}], ids=["dialect", "profile"])
     def test_1x_save_refused(self, parts):
         definition = qd.DataSourceDefinition(source=data_source(**parts))
-        with pytest.raises(ValueError, match=rf"`{next(iter(parts))}`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=rf"`{next(iter(parts))}`.*1\.x does not support it"):
             definition.get_json(format="1.x")
 
-    @pytest.mark.parametrize("dialect", [{"encodingStep": "guessed"}, {"skipRows": -1}, {"trim": "middle"}], ids=str)
+    @pytest.mark.parametrize("dialect", [{"encodingMethod": "guessed"}, {"skipRows": -1}, {"trim": "middle"}], ids=str)
     def test_dialect_refuses_what_it_does_not_know(self, dialect):
         with pytest.raises(ValueError):
             qd.DataSourceDefinition(source=data_source(dialect=dialect))
@@ -196,7 +196,7 @@ class TestFieldPolicy:
 
     def test_1x_save_refused(self):
         definition = qd.SchemaDefinition(source=schema(POLICIES[0]))
-        with pytest.raises(ValueError, match=r"`policy`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=r"`policy`.*1\.x does not support it"):
             definition.get_json(format="1.x")
 
     @pytest.mark.parametrize("dtype, policy", FITS, ids=lambda p: p if isinstance(p, str) else "")
@@ -239,7 +239,7 @@ class TestActionPolicy:
         ids=lambda p: p.split()[0] if isinstance(p, str) else "",
     )
     def test_on_an_action_building_text(self, script, policy):
-        CRUDAction().fits(step=ActionScriptModel(script=script, policy=policy))
+        CRUDAction().fits(script=ActionScriptModel(script=script, policy=policy))
 
     @pytest.mark.parametrize(
         "script, policy",
@@ -253,7 +253,7 @@ class TestActionPolicy:
     )
     def test_refused_elsewhere(self, script, policy):
         with pytest.raises(ValueError, match=r"\[whyqd:policy-on-action\]"):
-            CRUDAction().fits(step=ActionScriptModel(script=script, policy=policy))
+            CRUDAction().fits(script=ActionScriptModel(script=script, policy=policy))
 
 
 CROSSWALK = DIRECTORY / "test_crosswalk.crosswalk"
@@ -280,8 +280,8 @@ RELIEFS = qd.TermListDefinition(
         "terms": [{"iri": f"{REFERENCE['source']}/{t}", "code": t.upper(), "label": t} for t in RELIEF_TERMS],
     }
 )
-PINNED = RELIEFS.cite().model_dump(mode="json", exclude_none=True)
-# Two of `Current Relief Type`'s labels mapped onto the relief list, for a step citing a correspondence
+PINNED = RELIEFS.reference().model_dump(mode="json", exclude_none=True)
+# Two of `Current Relief Type`'s labels mapped onto the relief list, for an action citing a correspondence
 RELIEF_LABELS = qd.CorrespondenceDefinition(
     source={
         "name": "relief labels",
@@ -294,17 +294,17 @@ RELIEF_LABELS = qd.CorrespondenceDefinition(
         ],
     }
 )
-CITED = RELIEF_LABELS.cite().model_dump(mode="json", exclude_none=True)
+CITED = RELIEF_LABELS.reference().model_dump(mode="json", exclude_none=True)
 CITING = {"script": "CATEGORISE > 'occupation_state_reliefs' < 'Current Relief Type'", "correspondence": CITED}
 
 
 @pytest.fixture
 def held_reliefs(tmp_path, monkeypatch):
-    """The relief list held, so a crosswalk citing it loads, and the correspondence onto it, so a step citing that
+    """The relief list held, so a crosswalk citing it loads, and the correspondence onto it, so an action citing that
     loads too."""
-    monkeypatch.setattr("whyqd.parsers.cited.settings.WHYQD_HELD", str(tmp_path))
-    RELIEFS.hold()
-    RELIEF_LABELS.hold()
+    monkeypatch.setattr("whyqd.parsers.reference.settings.WHYQD_STORE", str(tmp_path))
+    RELIEFS.store()
+    RELIEF_LABELS.store()
 
 
 REASON = {
@@ -322,9 +322,9 @@ LISTED = 7
 
 
 def crosswalk(**parts) -> dict:
-    """The stored crosswalk, upgraded to 2.0 as a dict, with `parts` set on its steps by index."""
+    """The stored crosswalk, upgraded to 2.0 as a dict, with `parts` set on its actions by index."""
     model = json.loads(qd.CrosswalkDefinition(crosswalk=CROSSWALK).get_json())
-    for index, part in parts.get("steps", {}).items():
+    for index, part in parts.get("actions", {}).items():
         model["actions"][index] |= part
     for key in ("termList", "termValue"):
         if key in parts:
@@ -341,34 +341,36 @@ def round_trip_crosswalk(model: dict) -> dict:
 
 class TestReasonsAndReferences:
     def test_reason_round_trips(self):
-        written = round_trip_crosswalk(crosswalk(steps={RENAME: {"reason": REASON}}))
+        written = round_trip_crosswalk(crosswalk(actions={RENAME: {"reason": REASON}}))
         assert written["actions"][RENAME]["reason"] == REASON
 
     def test_reason_justified_by_hand_by_default(self):
-        written = round_trip_crosswalk(crosswalk(steps={RENAME: {"reason": {"comment": "Same column"}}}))
+        written = round_trip_crosswalk(crosswalk(actions={RENAME: {"reason": {"comment": "Same column"}}}))
         assert qd.CrosswalkDefinition(crosswalk=written).get.actions[RENAME].reason.justification == (
             "semapv:ManualMappingCuration"
         )
 
     def test_confidence_bounded(self):
         with pytest.raises(ValueError):
-            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"reason": {"confidence": 1.5}}}))
+            qd.CrosswalkDefinition(crosswalk=crosswalk(actions={RENAME: {"reason": {"confidence": 1.5}}}))
 
     def test_correspondence_round_trips(self, held_reliefs):
-        written = round_trip_crosswalk(crosswalk(steps={CATEGORISE: CITING}, termList=PINNED))
+        written = round_trip_crosswalk(crosswalk(actions={CATEGORISE: CITING}, termList=PINNED))
         assert written["actions"][CATEGORISE] | {"uuid": None} == CITING | {"uuid": None}
 
     def test_correspondence_beside_terms_refused(self, held_reliefs):
         with pytest.raises(ValueError, match="whyqd:correspondence-and-terms"):
-            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={CATEGORISE: {"correspondence": CITED}}, termList=PINNED))
+            qd.CrosswalkDefinition(
+                crosswalk=crosswalk(actions={CATEGORISE: {"correspondence": CITED}}, termList=PINNED)
+            )
 
     def test_correspondence_only_categorises(self):
         with pytest.raises(ValueError, match="whyqd:correspondence-not-categorise"):
-            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={RENAME: {"correspondence": PINNED}}))
+            qd.CrosswalkDefinition(crosswalk=crosswalk(actions={RENAME: {"correspondence": PINNED}}))
 
     def test_correspondence_needs_its_checksum(self):
         with pytest.raises(ValueError, match="whyqd:correspondence-unpinned"):
-            qd.CrosswalkDefinition(crosswalk=crosswalk(steps={CATEGORISE: {"correspondence": REFERENCE}}))
+            qd.CrosswalkDefinition(crosswalk=crosswalk(actions={CATEGORISE: {"correspondence": REFERENCE}}))
 
     def test_reference_needs_its_version(self):
         with pytest.raises(ValueError):
@@ -397,9 +399,9 @@ class TestReasonsAndReferences:
     @pytest.mark.parametrize(
         "parts, key",
         [
-            ({"steps": {RENAME: {"reason": REASON}}}, "reason"),
-            # A step citing a correspondence needs its field to cite a list, either refused first
-            ({"steps": {CATEGORISE: CITING}, "termList": PINNED}, "(?:correspondence|termList)"),
+            ({"actions": {RENAME: {"reason": REASON}}}, "reason"),
+            # An action citing a correspondence needs its field to cite a list, either refused first
+            ({"actions": {CATEGORISE: CITING}, "termList": PINNED}, "(?:correspondence|termList)"),
             ({"termList": PINNED}, "termList"),
             ({"code": "EPR"}, "code"),
             ({"iri": "https://example.org/reliefs/EPR"}, "iri"),
@@ -408,7 +410,7 @@ class TestReasonsAndReferences:
     )
     def test_1x_save_refused(self, parts, key, held_reliefs):
         definition = qd.CrosswalkDefinition(crosswalk=crosswalk(**parts))
-        with pytest.raises(ValueError, match=rf"`{key}`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=rf"`{key}`.*1\.x does not support it"):
             definition.get_json(format="1.x")
 
 
@@ -429,7 +431,7 @@ class TestRelease:
     def test_1x_save_refused(self):
         model = crosswalk()
         model["schemaDestination"]["release"] = "2026 relief categories"
-        with pytest.raises(ValueError, match=r"`release`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=r"`release`.*1\.x does not support it"):
             qd.CrosswalkDefinition(crosswalk=model).get_json(format="1.x")
 
 
@@ -484,13 +486,15 @@ class TestText:
     def test_1x_save_of_a_map_refused(self):
         model = json.loads(qd.SchemaDefinition(source=SCHEMA).get_json())
         model["fields"][0]["description"] = TITLES
-        with pytest.raises(ValueError, match=r"`description`.*several languages.*1\.x cannot hold"):
+        with pytest.raises(ValueError, match=r"`description`.*several languages.*1\.x does not support"):
             qd.SchemaDefinition(source=model).get_json(format="1.x")
 
     def test_1x_save_of_a_category_title_refused(self):
         model = crosswalk()
         model["schemaDestination"]["fields"][CATEGORY]["constraints"]["enum"][0]["title"] = "Present"
-        with pytest.raises(ValueError, match=r"Category `True` of field `occupation_state`.*`title`.*1\.x cannot hold"):
+        with pytest.raises(
+            ValueError, match=r"Category `True` of field `occupation_state`.*`title`.*1\.x does not support"
+        ):
             qd.CrosswalkDefinition(crosswalk=model).get_json(format="1.x")
 
     def test_a_plain_string_saves_as_1x(self):
@@ -521,7 +525,7 @@ class TestCurrency:
             qd.SchemaDefinition(source=with_currency("GBP", **typed))
 
     def test_1x_save_refused(self):
-        with pytest.raises(ValueError, match=r"states its `currency`.*1\.x cannot hold"):
+        with pytest.raises(ValueError, match=r"has a `currency`.*1\.x does not support"):
             qd.SchemaDefinition(source=with_currency("EUR")).get_json(format="1.x")
 
 
@@ -557,5 +561,5 @@ class TestTransformRecord:
         assert json.loads(qd.TransformDefinition(transform=written).get_json())["references"] == [PINNED]
 
     def test_1x_save_refused(self, transform):
-        with pytest.raises(ValueError, match=r"`started`.*1\.x cannot hold it"):
+        with pytest.raises(ValueError, match=r"`started`.*1\.x does not support it"):
             transform.get_json(format="1.x")

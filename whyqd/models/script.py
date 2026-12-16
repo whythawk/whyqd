@@ -12,15 +12,15 @@ from whyqd.models.fields import FieldModel
 from whyqd.models.modifier import ModifierModel
 
 
-class SchemaStepModel(BaseModel):
+class SchemaScriptModel(BaseModel):
     """A schema action's script as parsed: the fields it writes, and the modifiers and fields it reads, a term
-    holding a nested script as a step of its own.
+    holding a nested script as an action of its own.
 
     Examples:
       ```python
-      step = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
-      step.action.name  # "RENAME"
-      step.destination.name  # "name"
+      parsed = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
+      parsed.action.name  # "RENAME"
+      parsed.destination.name  # "name"
       ```
     """
 
@@ -28,22 +28,22 @@ class SchemaStepModel(BaseModel):
     destination: Optional[Union[FieldModel, list[FieldModel]]] = Field(
         None, description="The field it writes, or the fields where the action writes several."
     )
-    source: Optional[list[Union[ModifierModel, FieldModel, SchemaStepModel]]] = Field(
+    source: Optional[list[Union[ModifierModel, FieldModel, SchemaScriptModel]]] = Field(
         None, description="The modifiers and fields it reads, in the order written."
     )
     value: Optional[Union[StrictBool, str]] = Field(
-        None, description="The value an action writes into every row, where it takes one."
+        None, description="The value an action writes into every row, if it has one."
     )
 
 
-class MorphStepModel(BaseModel):
+class MorphScriptModel(BaseModel):
     """A morph's script as parsed: the fields it reads and writes, the rows it names, and the parameters before its
     lists."""
 
     action: MorphActionModel = Field(..., description="The morph's settings.")
     destination: Optional[list[FieldModel]] = Field(None, description="The fields it writes.")
     source: Optional[list[FieldModel]] = Field(None, description="The fields it reads.")
-    rows: Optional[list[int]] = Field(None, description="The rows it names, by row key.")
+    rows: Optional[list[int]] = Field(None, description="The rows it specifies, by row index.")
     source_param: Optional[str] = Field(None, description="The parameter before its source list.")
     destination_param: Optional[str] = Field(None, description="The parameter before its destination list.")
 
@@ -60,14 +60,14 @@ class CategoryTermsModel(BaseModel):
     )
 
 
-class CategoryStepModel(BaseModel):
+class CategoryScriptModel(BaseModel):
     """A category action's script as parsed: the field it writes and that field's term, and the field it reads with
     the terms or rows assigned."""
 
     action: CategoryActionModel = Field(..., description="The action's settings.")
     destination: FieldModel = Field(..., description="The field it writes.")
     source: FieldModel = Field(..., description="The field it reads.")
-    category: Optional[CategoryModel] = Field(None, description="The destination's term it assigns.")
-    assigned: Optional[list[CategoryModel]] = Field(None, description="The source's terms assigned to it.")
+    category: Optional[CategoryModel] = Field(None, description="The destination term it assigns.")
+    assigned: Optional[list[CategoryModel]] = Field(None, description="The source terms assigned to it.")
     unassigned: Optional[list[CategoryModel]] = Field(None, description="The source's terms left.")
-    rows: Optional[list[int]] = Field(None, description="The header rows a pivot reads its terms from, by row key.")
+    rows: Optional[list[int]] = Field(None, description="The header rows a pivot reads its terms from, by row index.")

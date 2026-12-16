@@ -13,9 +13,9 @@ class Encoding(NamedTuple):
 
 class Settings(BaseSettings):
     WHYQD_DIRECTORY: str = ""
-    # Where held copies of cited definitions, term lists and correspondences, are kept, each under its checksum; none
+    # Where stored copies of referenced definitions, term lists and correspondences, are kept, each under its checksum; none
     # where empty
-    WHYQD_HELD: str = ""
+    WHYQD_STORE: str = ""
     WHYQD_DEFAULT_MIMETYPE: str = "application/vnd.apache.parquet"
     # Fixed by the code, so no environment variable reaches them: a whyqd told it reads a format it has no code for
     # would drop that format's keys, and a renamed algorithm would stop every stored checksum verifying
@@ -47,11 +47,13 @@ class Settings(BaseSettings):
     # What a report shows, so the same file gives the same report anywhere: its places named in a finding, and its
     # preview's rows from the top and the end, the length of a cell, and the length of a line
     REPORT_PLACES: ClassVar[int] = 100
+    # The most terms an error lists of those a field has: every one of so few, and of more the nearest to the one named
+    REPORT_TERMS: ClassVar[int] = 10
     REPORT_PREVIEW_HEAD: ClassVar[int] = 15
     REPORT_PREVIEW_TAIL: ClassVar[int] = 5
     REPORT_CELL_WIDTH: ClassVar[int] = 40
     REPORT_LINE_WIDTH: ClassVar[int] = 160
-    # The rows a transform's preview shows after each step, so a script is read on a few rows, the same each time
+    # The rows a transform's preview shows after each action, so a script is read on a few rows, the same each time
     PREVIEW_ROWS: ClassVar[int] = 10
     # The lines a proposed delimiter is judged on, and the encodings a proposal chooses among, from `ENCODINGS` below:
     # unconstrained, detection misreads small files, and UTF-16 is read by its byte-order mark alone

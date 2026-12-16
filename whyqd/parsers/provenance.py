@@ -96,15 +96,15 @@ class ProvenanceParser:
         if record.get("dataSource"):
             used.append(self.entity(source=record["dataSource"]))
         for index, reference in enumerate(record.get("references") or []):
-            cited = {
+            referenced = {
                 "@id": f"_:reference{index}",
                 "@type": "prov:Entity",
                 "dcterms:source": reference["source"],
                 "owl:versionInfo": reference["version"],
             }
             if reference.get("checksum"):
-                cited["spdx:checksum"] = [self.checksum(value=reference["checksum"])]
-            used.append(cited)
+                referenced["spdx:checksum"] = [self.checksum(value=reference["checksum"])]
+            used.append(referenced)
         if used:
             activity["prov:used"] = [{"@id": entity["@id"]} for entity in used]
             graph += used
