@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 class Action(BaseMorphAction):
     """`'by'` can be any text but `::`, which the script itself uses; left out, it is `', '`. Each value is joined as
-    its text, an empty one left out."""
+    its text, an empty one left out, and the result is empty where every one is."""
 
     templates = (
         "UNITE > 'destination_field' < 'by'::['source_field', 'source_field', etc.]",
@@ -33,14 +33,14 @@ class Action(BaseMorphAction):
         self.structure = [MorphTerm.FIELDS]
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
-        """Each row's values that are not empty, joined by `by` and their ends trimmed; empty text where every source
-        is empty."""
+        """Each row's values that are not empty, joined by `by` and their ends trimmed; a null where that leaves no
+        text, as where every source is empty."""
         import polars as pl
 
         by = self.BY if script.source_param is None else script.source_param
         texts = [self.text(df[field.name]) for field in script.source]
-        united = pl.select(pl.concat_str(texts, separator=by, ignore_nulls=True).str.strip_chars()).to_series()
-        return df.with_columns(united.alias(script.destination[0].name))
+        united = pl.concat_str(texts, separator=by, ignore_nulls=True).str.strip_chars()
+        return df.with_columns(pl.when(united != "").then(united).alias(script.destination[0].name))
 
     def text(self, values: pl.Series) -> pl.Series:
         """A source as text: as it is where it holds text, else each value as a destination list holds it."""
