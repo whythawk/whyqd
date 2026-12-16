@@ -17,7 +17,7 @@ from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core.transform import ConformanceError
 from whyqd.dtypes import FindingKind
-from whyqd.models import FindingModel, ReportModel
+from whyqd.models import FindingModel, ProposalModel, ReportModel
 
 
 class Group(click.Group):
@@ -229,6 +229,11 @@ class Terminal:
                 more = f", and {len(rest) - settings.REPORT_PLACES} more" if len(rest) > settings.REPORT_PLACES else ""
                 lines.append(f"  The same in {len(rest)} other fields, each counted by `--json`: {named}{more}.")
         return lines
+
+    def proposed(self, proposal: ProposalModel) -> str:
+        """A line with the policy proposed for a field, as a definition saves it, and its evidence."""
+        value = json.dumps(self.plain(proposal)["value"], ensure_ascii=False)
+        return f"Proposed for `{proposal.field}`: {value}. {proposal.evidence}"
 
     def left(self, every: int, shown: int) -> str:
         """A line saying how many of a list are not shown, or nothing."""

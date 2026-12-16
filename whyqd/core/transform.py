@@ -266,6 +266,7 @@ class TransformDefinition(BaseDefinition):
           ```
         """
         from whyqd.reading.proposal import ProposalParser
+        from whyqd.reading.swapped import SwappedDateParser
 
         self.ready()
         held = self.report
@@ -278,10 +279,16 @@ class TransformDefinition(BaseDefinition):
                 pass
         report, self.report = self.report, held
         if propose:
-            proposer = ProposalParser()
+            proposer, swapped = ProposalParser(), SwappedDateParser()
             table, types, _, _ = self.reader.typed_table(source=self.model.dataSource)
+            corrected = {found.field for found in report.findings if found.code == swapped.CODE}
+            for name in sorted(corrected):
+                policy = self.crosswalk.schema_source.fields.get(name=name).policy
+                if found := swapped.propose(field=name, cells=table[name], types=types[name], policy=policy):
+                    report.proposals.append(found)
             for name, dtype in self.typed().items():
-                if name not in table.columns:
+                # Any other policy for a column of swapped dates would confirm them as they are
+                if name not in table.columns or name in corrected:
                     continue
                 found = proposer.propose(field=name, cells=table[name], types=types[name], dtype=dtype)
                 if isinstance(found, FindingModel):
@@ -439,6 +446,7 @@ class TransformDefinition(BaseDefinition):
             missing=origin.get.missingValues,
             inputs=inputs,
             text=self.crosswalk.crud.used_as_text(),
+            read_fields=read_fields,
         )
         df = self.crosswalk.crud.transform_all(df=df, each=each)
         conformance.settle_source(df=df, read_fields=read_fields)

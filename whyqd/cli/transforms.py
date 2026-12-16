@@ -220,10 +220,7 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, referenc
     """
 
     def render(report: ReportModel) -> str:
-        lines = terminal.findings(report.findings)
-        for proposal in report.proposals:
-            value = json.dumps(terminal.plain(proposal)["value"], ensure_ascii=False)
-            lines.append(f"Proposed for `{proposal.field}`: {value}. {proposal.evidence}")
+        lines = [*terminal.findings(report.findings), *map(terminal.proposed, report.proposals)]
         return "\n".join(lines) or NOTHING
 
     terminal.run(
