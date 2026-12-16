@@ -120,6 +120,7 @@ class ProposalParser:
             setting="policy",
             field=field,
             value=policy,
+            type=dtype,
             evidence=(
                 f"Coerces all {read.height - blank} cells to `{dtype}`; without it, "
                 f"{int(cold[self.reader.REASON].is_not_null().sum())} were invalid and {self.warned(cold)} had a "

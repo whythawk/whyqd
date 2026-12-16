@@ -12,6 +12,7 @@ import click
 from pydantic import BaseModel, Field
 
 from whyqd.cli.options import AS_JSON, REPLACE, SAVED, References, referencing
+from whyqd.cli.schemas import policy_proposed
 from whyqd.cli.terminal import NOTHING, FieldErrors, Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core.transform import TransformDefinition
@@ -207,7 +208,10 @@ def transform_run(
 @click.option(
     "--propose",
     is_flag=True,
-    help=("Also propose a policy for each column that is coerced to a type. None is applied."),
+    help=(
+        "Also propose a policy for each column that is coerced to a type, as the command that specifies it, where "
+        "SCHEMA is the source schema. None is applied."
+    ),
 )
 @AS_JSON
 @referencing
@@ -220,7 +224,7 @@ def transform_diagnose(crosswalk_file: Path, data: Path, propose: bool, referenc
     """
 
     def render(report: ReportModel) -> str:
-        lines = [*terminal.findings(report.findings), *map(terminal.proposed, report.proposals)]
+        lines = [*terminal.findings(report.findings), *map(policy_proposed, report.proposals)]
         return "\n".join(lines) or NOTHING
 
     terminal.run(

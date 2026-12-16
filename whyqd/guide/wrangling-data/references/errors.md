@@ -42,3 +42,26 @@ The output is saved, and conforms to the destination schema. `transform run` pri
 | `time-dropped` | A time was removed from a date |
 | `several-currencies` | The amounts are in more than one currency |
 | `term-deprecated` | An action assigns a term that its term list has retired. See `whyqd guide termlists` |
+| `dates-swapped` | Excel may have exchanged the day and month of every date that the column stores. See [Dates that Excel may have swapped](#dates-that-excel-may-have-swapped-dates-swapped) |
+| `value-unlisted` | The destination field contains values that are none of its categories, because an action copied them from the source. If the action names the wrong column or field, correct it. Otherwise, ask the wrangler which category each value belongs to |
+
+## Dates that Excel may have swapped: `dates-swapped`
+
+When Excel opens dates written day first, such as `01/04/2024`, with settings for month first, it stores 1 April as 4 January. It cannot read `13/04/2024`, so it leaves that as text. The warning is for a column divided in this way: none of its stored dates has a day above 12, and every date left as text has. Its count is the number of stored dates.
+
+**This is evidence, not proof, so do not correct the dates unless the wrangler tells you to.** Tell them:
+
+- the column, and how many stored dates it has
+- that the output has those dates as Excel stored them, and so may have the wrong day and month
+- that they can check one of them with the publisher, or against the original data
+- that whyqd can correct them all, if they are swapped
+
+If they tell you to, specify the pattern of the stored dates in the source schema, update the crosswalk, and run the transform again:
+
+```
+whyqd schema field trees.schema Planted --type date --format dd.MM.yyyy --cell-format yyyy-dd-MM
+whyqd crosswalk set trees.crosswalk --source trees.schema
+whyqd transform run trees.crosswalk trees.data --output inventory.parquet --replace
+```
+
+`--format` is how the dates left as text are written. `--cell-format` is always `yyyy-dd-MM`, whatever the text's pattern. Tell the wrangler that the dates were corrected, as any application that corrects them again would reverse it.

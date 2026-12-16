@@ -104,14 +104,30 @@ class SwappedDateParser:
         )
 
     def propose(
-        self, *, field: str, cells: pl.Series, types: pl.Series | None, policy: PolicyModel | None = None
+        self,
+        *,
+        field: str,
+        cells: pl.Series,
+        types: pl.Series | None,
+        dtype: str | None = None,
+        policy: PolicyModel | None = None,
     ) -> ProposalModel | None:
-        """The policy that corrects a column's swapped dates, with whatever `policy` specifies already; or `None` if
-        none is swapped, or no one format is valid for them all. None is proposed for a year of two digits, as no cell
-        shows its century."""
+        """The policy that corrects a column's swapped dates, or `None` if none is swapped, or no one format is valid
+        for them all. None is proposed for a year of two digits, as no cell shows its century.
+
+        Parameters:
+          field: The column's field, named in the proposal.
+          cells: Each cell's text as stored, null where empty.
+          types: Each cell's `CellType` tag, for a file that stores them.
+          dtype: The type the column is coerced to, if any. The policy is for a `datetime` where it is one, else a
+            `date`.
+          policy: The policy the field has already, whose other parts are preserved.
+        """
         found = self.find(cells=cells, types=types)
         if found is None:
             return None
+        if dtype != FieldType.DATETIME.value:
+            dtype = FieldType.DATE.value
         text = self.text_dates(cells, types)
         declared = policy.model_dump(mode="json", by_alias=True, exclude_unset=True) if policy else {}
         if not declared.get("format"):
@@ -122,17 +138,16 @@ class SwappedDateParser:
         declared["rules"] = (declared.get("rules") or {}) | {"cellFormats": {CellType.DATE.value: self.STORED}}
         corrected = PolicyModel(**declared)
         dated = self.stored_days(cells, types).is_not_null() | text["first"].is_not_null()
-        read = self.reader.column(
-            cells=cells.filter(dated), types=types.filter(dated), dtype=FieldType.DATE.value, policy=corrected
-        )
+        read = self.reader.column(cells=cells.filter(dated), types=types.filter(dated), dtype=dtype, policy=corrected)
         if not (read[self.reader.KIND] == ReadingKind.VALUE.value).all():
             return None
         return ProposalModel(
             setting="policy",
             field=field,
             value=corrected,
+            type=dtype,
             evidence=(
-                f"As type `date`, it coerces all {found.stored + found.text} dates, exchanging the day and month of the "
+                f"As type `{dtype}`, it coerces all {found.stored + found.text} dates, exchanging the day and month of the "
                 f"{found.stored} stored: {self.says(found)}."
             ),
         )

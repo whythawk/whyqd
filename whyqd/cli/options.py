@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import functools
+import shlex
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, ClassVar
@@ -133,6 +134,14 @@ def referencing(command: Callable) -> Callable:
 def kebab(name: str) -> str:
     """A setting's name as an option writes it: `skipRows` is `skip-rows`."""
     return PythonPatterns.CAMEL_BREAK.sub("-", name).lower()
+
+
+def quoted(text: str) -> str:
+    """Text as a person types it at a shell: plain where it can be, else in double quotes, which every shell accepts, or
+    in single ones where it contains something a shell would replace inside double ones."""
+    if PythonPatterns.PLAIN_WORD.fullmatch(text):
+        return text
+    return shlex.quote(text) if PythonPatterns.SHELL_REPLACED.search(text) else f'"{text}"'
 
 
 DATA = click.option(
