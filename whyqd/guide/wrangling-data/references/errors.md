@@ -66,4 +66,4 @@ whyqd crosswalk set trees.crosswalk --source trees.schema
 whyqd transform run trees.crosswalk trees.data --output inventory.parquet --replace
 ```
 
-`--format` is how the dates left as text are written. `--cell-format` is always `yyyy-dd-MM`, whatever the text's pattern. Tell the wrangler that the dates were corrected, as any application that corrects them again would reverse it.
+`--format` is how the dates left as text are written. `--cell-format` is always `yyyy-dd-MM`, whatever the text's pattern. Once the dates are corrected, the warning stops, so if `transform run` still prints it, they are not. Tell the wrangler that the dates were corrected, as any application that corrects them again would reverse it.
