@@ -31,6 +31,7 @@ class BaseSchemaAction(BaseAction):
     """
 
     kind = ActionKind.SCHEMA
+    destinations = 1
 
     def __init__(self) -> None:
         self.name = ""

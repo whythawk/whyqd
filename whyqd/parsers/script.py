@@ -7,7 +7,7 @@ import ast
 
 if TYPE_CHECKING:
     from whyqd.models import CategoryActionModel, CategoryModel, FieldModel, MorphActionModel, SchemaActionModel
-    from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategoryAction
+    from whyqd.crosswalk.base import BaseAction, BaseSchemaAction, BaseMorphAction, BaseCategoryAction
     from whyqd.core import SchemaDefinition
 
 
@@ -238,6 +238,24 @@ class SchemaPairParser:
         self.parser = parser or ScriptParser()
         self.schema_source = None
         self.schema_destination = None
+
+    def sourceless(self, *, action: str) -> str:
+        """Return the error message for a script without a source field."""
+        return f"`{action}` has no source field. Write one after `<`. [whyqd:action-structure]"
+
+    def counted(self, *, action: BaseAction, destination: list | None) -> None:
+        """Raise an error unless a script has as many destination fields as its action needs.
+
+        Raises:
+          ValueError: If it has more or fewer. The message includes the action's template.
+        """
+        count = len(destination or [])
+        if action.destinations is not None and count != action.destinations:
+            template = f" Write it as `{action.templates[0]}`." if action.templates else ""
+            raise ValueError(
+                f"`{action.name}` has {count} destination field{'s' if count != 1 else ''}, but needs "
+                f"{action.destinations}.{template} [whyqd:action-structure]"
+            )
 
     def flat_only(self, *, action: str) -> str:
         """The error for a list nested inside the one flat list an action reads."""
