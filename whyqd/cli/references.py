@@ -132,6 +132,10 @@ def termlist() -> None:
 @click.option("--release", help="The term list's version, if FILE does not state one.")
 @click.option("--name", help="The term list's name. Its title by default.")
 @click.option("--language", default=OntologyParser.LANGUAGE, show_default=True, help="The language of its labels.")
+@click.option(
+    "--notation",
+    help="The system of its codes, if each term has a code in several, such as `ISO_3166_1_ALPHA_3`.",
+)
 @click.option("--media-type", help="FILE's media type, such as `text/turtle`, if its name does not indicate it.")
 @OUTPUT
 @REPLACE
@@ -143,6 +147,7 @@ def termlist_derive(
     release: str | None,
     name: str | None,
     language: str,
+    notation: str | None,
     media_type: str | None,
     output: Path | None,
     replace: bool,
@@ -165,6 +170,7 @@ def termlist_derive(
             iri=iri,
             name=name,
             language=language,
+            notation=notation,
         )
         definition.save(path=path)
         return Made(written=str(path), release=definition.get.release, count=len(definition.get.terms))

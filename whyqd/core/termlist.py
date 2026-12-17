@@ -57,6 +57,7 @@ class TermListDefinition(BaseDefinition):
         iri: str | None = None,
         name: str | None = None,
         language: str = OntologyParser.LANGUAGE,
+        notation: str | None = None,
     ) -> None:
         """Import the term list a publisher's file holds, an OWL ontology or a SKOS concept scheme, with the `rdf` extra.
 
@@ -71,11 +72,13 @@ class TermListDefinition(BaseDefinition):
           name: The list's machine-readable name; its title, or its IRI's last part, where none.
           language: The language of the labels to read, by its tag, `en` by default; a label with no tag is read where
             none is in it.
+          notation: The system of the terms' codes, if the publisher gives each a code in several: its IRI, or the
+            IRI's last part, such as `ISO_3166_1_ALPHA_3`.
 
         Raises:
           ImportError: If the `rdf` extra is not installed.
-          ValueError: If the file cannot be read as a list, states no version where none is declared, or another, or a
-            root is not one of its terms.
+          ValueError: If the file cannot be read as a list, states no version where none is declared, or another, a
+            root is not one of its terms, or its terms have codes in several systems and none is specified.
 
         Examples:
           ```python
@@ -87,7 +90,14 @@ class TermListDefinition(BaseDefinition):
           ```
         """
         self.model = OntologyParser().read(
-            source=source, mimetype=mimetype, release=release, roots=roots, iri=iri, name=name, language=language
+            source=source,
+            mimetype=mimetype,
+            release=release,
+            roots=roots,
+            iri=iri,
+            name=name,
+            language=language,
+            notation=notation,
         )
 
     @property
