@@ -14,7 +14,7 @@ class Action(BaseMorphAction):
     """Write the separator as `'by'`. It can be any text except `::`, which is part of the script.
 
     Write as many destination fields as the most parts in any row. A row with fewer parts has no value in the last of
-    them.
+    them, so if a row does not contain the separator, its whole value is in the first.
 
     Examples:
       From these source data:
@@ -53,10 +53,10 @@ class Action(BaseMorphAction):
         self.structure = [MorphTerm.FIELDS]
 
     def validate(self, *, script: MorphScriptModel) -> bool:
-        """Confirm that a script has a separator and one source field.
+        """Confirm that a script has a separator, one source field, and a destination field.
 
         Raises:
-          ValueError: If it has no separator, or several source fields.
+          ValueError: If it has no separator or destination field, or several source fields.
         """
         from whyqd.models import FindingModel
 
@@ -75,31 +75,32 @@ class Action(BaseMorphAction):
                     "[whyqd:action-structure]"
                 )
             )
+        if not script.destination:
+            raise ValueError(
+                "`SEPARATE` has no destination field. Write one for each part, after `>`. [whyqd:action-structure]"
+            )
         return True
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
         """Add a column for each part, which is empty if a row has no such part.
 
-        If no row contains the separator, no column is added.
-
         Raises:
-          ValueError: If there are more or fewer destination fields than the most parts in any row.
+          ValueError: If there are more or fewer destination fields than the most parts in any row, unless no row
+            contains the separator.
         """
         import polars as pl
 
-        destination, source, by = script.destination or [], script.source, script.source_param
+        destination, source, by = script.destination, script.source, script.source_param
         parts = df[source[0].name].str.split(by)
         most = parts.list.len().max() or 1
-        if most == 1:
-            return df
-        if len(destination) != most:
+        if most > 1 and len(destination) != most:
             raise ValueError(
                 (
                     f"`SEPARATE` separates `{source[0].name}` into up to {most} parts by `{by}`, but has "
                     f"{len(destination)} destination fields. Write one for each part. [whyqd:separate-parts]"
                 )
             )
-        texts = [parts.list.get(i, null_on_oob=True) for i in range(most)]
+        texts = [parts.list.get(i, null_on_oob=True) for i in range(len(destination))]
         return df.with_columns(
             pl.when(text != "").then(text).alias(field.name) for text, field in zip(texts, destination, strict=True)
         )
