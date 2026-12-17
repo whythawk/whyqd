@@ -64,6 +64,21 @@ that **whyqd** prints for it:
 The guide asks the agent not to open your data, but cannot prevent it. Whatever an agent opens is sent to its model's
 provider, so save confidential data where the agent cannot open them.
 
+### Pick up where you left off
+
+Agents differ in what they remember of an earlier conversation, and in how. Some remember nothing. Others save notes of
+their own, where you may not see them, and recall something you have since changed. Save what matters in the project's folder, where you can read it too:
+
+- **What you decided** is in the definitions. Ask the agent to save the reason for an action with it, and to describe
+  each field of your destination schema in your own terms.
+- **What the definitions do not contain** goes in a text file beside them, such as `notes.md`: what the project is for,
+  where each source came from, what was odd about it, what you tried that did not work, and what is still to do.
+
+Ask the agent to update the notes before you stop, and read them yourself. Then begin the next conversation with them:
+
+> Use the whyqd command line. Read `whyqd guide` first, and then notes.md, before you open any other file. Tell me
+> where we are.
+
 ## Extras
 
 An extra installs what only some work needs:
