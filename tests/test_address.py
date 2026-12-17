@@ -136,6 +136,11 @@ class TestSheets:
         with pytest.raises(ValueError, match=r"`Data`, `Metadata - Countries`.*\[whyqd:sheet-several\]"):
             derived(WORKBOOK, "xlsx", DIALECT).get_data()
 
+    @pytest.mark.parametrize("dialect", [{"skipRows": 3}, [{"skipRows": 3}, {}]], ids=["one", "two"])
+    def test_settings_for_fewer_sheets_than_there_are_list_them(self, dialect):
+        with pytest.raises(ValueError, match=r"3 sheets.*`Data`, `Metadata - Countries`.*\[whyqd:dialects-count\]"):
+            derived(WORKBOOK, "xlsx", dialect)
+
     def test_a_sheet_the_workbook_does_not_have(self):
         with pytest.raises(ValueError, match=r"`Metadata - Indicators`.*\[whyqd:sheet-unknown\]"):
             derived(WORKBOOK, "xlsx", DIALECT).get_data(sheet="Dat")
