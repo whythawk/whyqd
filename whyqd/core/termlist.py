@@ -9,22 +9,30 @@ from whyqd.sources.ontology import OntologyParser
 
 
 class TermListDefinition(BaseDefinition):
-    """One version of a list of terms a field's categories are drawn from, published or private.
+    """Define a term list: one version of a list of terms, published or private, for a field's categories.
 
-    A field references a list by its `termList`: where the list is published or kept, its release, and the checksum of
-    the copy relied on. whyqd reads that copy from the lists given to it, then from those it holds, and fetches one only
-    when asked; a stored copy whose checksum differs from the reference is an error.
+    A field references a term list in its `termList`, by its address, its version, and a checksum. whyqd looks for that
+    version in the term lists you specify, then among your stored copies, and downloads one only if you ask it to. A
+    stored copy that has changed is an error.
 
     Parameters:
-      source: A path to a saved term list, or a dictionary conforming to the TermListModel.
+      source: A saved term list's path, a dictionary conforming to the [TermListModel][whyqd.models.TermListModel], or
+        the model.
 
     Examples:
       ```python
       import whyqd as qd
 
-      formats = qd.TermListDefinition(source="edam-formats-1.25.termlist")
-      formats.store(directory="term-lists")
-      field["termList"] = formats.reference()
+      reliefs = qd.TermListDefinition(
+          source={
+              "name": "reliefs",
+              "release": "2026-04",
+              "terms": [
+                  {"code": "EPR", "label": "Empty property relief"},
+                  {"code": "SBR", "label": "Small business rate relief"},
+              ],
+          }
+      )
       ```
     """
 
@@ -36,14 +44,15 @@ class TermListDefinition(BaseDefinition):
 
     @property
     def get(self) -> TermListModel | None:
-        """The term list's model, or `None` before one is set."""
+        """The term list's model, or `None` if you have not derived or set one."""
         return self.model
 
     def set(self, *, term_list: Path | str | TermListModel | dict) -> None:
-        """Set the term list.
+        """Create the term list, or import a saved one. It replaces any there already.
 
         Parameters:
-          term_list: A dictionary, or path to a saved term list, conforming to the TermListModel.
+          term_list: A saved term list's path, a dictionary conforming to the
+            [TermListModel][whyqd.models.TermListModel], or the model.
         """
         self.model = self.definitions.build(kind=TermListModel, source=term_list)
 
@@ -59,34 +68,40 @@ class TermListDefinition(BaseDefinition):
         language: str = OntologyParser.LANGUAGE,
         notation: str | None = None,
     ) -> None:
-        """Import the term list a publisher's file holds, an OWL ontology or a SKOS concept scheme, with the `rdf` extra.
+        """Derive a term list from a publisher's file, an OWL ontology or a SKOS concept scheme.
+
+        This needs the `rdf` extra.
 
         Parameters:
-          source: The file's path, or a URI, downloaded first.
-          mimetype: The file's media type, where its suffix does not say it: `application/rdf+xml`, `text/turtle`,
-            `application/ld+json`, or `application/n-triples`.
-          release: The list's version, where the file states none.
-          roots: The terms, by IRI, whose branches to cut the list to, such as a format field's formats; the whole
-            list where none. A retired term stays where its replacement, or a term to consider, is in the cut.
-          iri: The ontology or concept scheme to read, where the file holds several.
-          name: The list's machine-readable name; its title, or its IRI's last part, where none.
-          language: The language of the labels to read, by its tag, `en` by default; a label with no tag is read where
-            none is in it.
-          notation: The system of the terms' codes, if the publisher gives each a code in several: its IRI, or the
+          source: The file's path, or its address on the web.
+          mimetype: The file's media type, if its name does not end in a known suffix: `application/rdf+xml`,
+            `text/turtle`, `application/ld+json`, or `application/n-triples`.
+          release: The term list's version, if the file does not state one.
+          roots: The IRIs of terms, to derive only those terms and the ones below them. By default, the whole list. A
+            retired term is included if what replaces it is.
+          iri: The IRI of the ontology or concept scheme, if the file contains several.
+          name: The term list's name. By default, its title, or the last part of its IRI.
+          language: The language of the term labels, such as `fr`. If a term has no label in that language, its label
+            without a language is used.
+          notation: The code system to use, if the publisher gives each term a code in several. Specify its IRI, or the
             IRI's last part, such as `ISO_3166_1_ALPHA_3`.
 
         Raises:
           ImportError: If the `rdf` extra is not installed.
-          ValueError: If the file cannot be read as a list, states no version where none is declared, or another, a
-            root is not one of its terms, or its terms have codes in several systems and none is specified.
+          ValueError: If the file contains no term list, or has no version and you do not specify one; if a root is not
+            one of its terms; or if its codes are in several systems and you do not specify one.
 
         Examples:
-          ```python
-          import whyqd as qd
+          Using [EDAM](https://edamontology.org), an ontology of bioinformatics:
 
-          formats = qd.TermListDefinition()
-          formats.derive_model(source="EDAM_1.25.owl", roots=["http://edamontology.org/format_1915"])
-          formats.save()
+          ```python
+          edam = qd.TermListDefinition()
+          edam.derive_model(source="edam-1.25.owl", name="edam")
+          print(edam.get.iri, edam.get.release)
+          ```
+
+          ```text
+          http://edamontology.org 1.25-20200618T0915Z
           ```
         """
         self.model = OntologyParser().read(
@@ -102,49 +117,89 @@ class TermListDefinition(BaseDefinition):
 
     @property
     def checksum(self) -> ChecksumModel:
-        """The checksum of what the list says, which a reference pins."""
+        """The checksum of the term list's content, by which a reference identifies this version.
+
+        It covers everything but the term list's name, UUID, and version history.
+        """
         return self.lists.checksum(model=self.model)
 
     def reference(self, *, source: str | None = None) -> ReferenceModel:
-        """A reference to the list, for a field's `termList`.
+        """Return a reference to this version of the term list, for a field's `termList`.
 
         Parameters:
-          source: Where a private list is kept; a published list is referenced by its IRI.
+          source: Where the term list is saved, if it is private. A published one is referenced by its IRI.
+
+        Returns:
+          The reference's model.
 
         Raises:
-          ValueError: If the list has no IRI and no `source` is given.
+          ValueError: If the term list has no IRI, and you do not specify `source`.
+
+        Examples:
+          ```python
+          reference = reliefs.reference(source="reliefs.termlist")
+          relief = {"name": "relief", "type": "string", "termList": reference}
+          schema = qd.SchemaDefinition(
+              source={"name": "rates", "fields": [relief]}, term_lists=[reliefs]
+          )
+          categories = schema.fields.get_constraints(name="relief").category
+          print([category.name for category in categories])
+          ```
+
+          ```text
+          ['Empty property relief', 'Small business rate relief']
+          ```
         """
         return self.lists.reference(model=self.model, source=source)
 
     def store(self, *, directory: Path | str | None = None) -> Path:
-        """Save a copy among the stored copies, under its checksum, so a reference to it is found there.
+        """Store a copy, named by its checksum, so that whyqd can find it from a reference.
 
         Parameters:
-          directory: The folder of stored copies, where it is not `settings.WHYQD_STORE`.
-
-        Raises:
-          ValueError: If no folder is given and `settings.WHYQD_STORE` names none.
+          directory: The folder for stored copies. By default, the one set as `WHYQD_STORE`, which is where whyqd looks
+            for them.
 
         Returns:
-          The stored copy's path.
+          The copy's path.
+
+        Raises:
+          ValueError: If you do not specify a folder, and `WHYQD_STORE` is not set.
         """
         return self.lists.store(model=self.model, directory=directory)
 
     def changes(self, *, to: TermListDefinition | TermListModel) -> list[FindingModel]:
-        """Each term that differs in another version of this list, each a fact: retired, with what replaces it or what
-        to consider; removed; relabelled; or added. A term is matched across versions by its IRI, or its code in a
-        private list, so a relabel is a change to one term, never a removal and an addition.
+        """Compare this version of the term list with another, and report each term that differs.
+
+        A term may be added, removed, or retired, or have a new term label. whyqd matches terms by IRI, or by code in a
+        private list, so a term with a new label is still the same term.
 
         Parameters:
           to: The other version.
 
+        Returns:
+          A finding for each change, each a fact. For a retired term, it includes what replaces it, or what to consider
+          instead.
+
         Examples:
           ```python
-          import whyqd as qd
+          later = qd.TermListDefinition(
+              source={
+                  "name": "reliefs",
+                  "release": "2026-10",
+                  "terms": [
+                      {"code": "EPR", "label": "Empty premises relief"},
+                      {"code": "CHR", "label": "Charity relief"},
+                  ],
+              }
+          )
+          for finding in reliefs.changes(to=later):
+              print(finding.code)
+          ```
 
-          was = qd.TermListDefinition(source="edam-1.25.termlist")
-          for finding in was.changes(to=qd.TermListDefinition(source="edam-1.26.termlist")):
-              print(finding.code, finding.message)
+          ```text
+          term-relabelled
+          term-removed
+          term-added
           ```
         """
         return self.lists.changes(was=self.model, now=to.get if isinstance(to, TermListDefinition) else to)

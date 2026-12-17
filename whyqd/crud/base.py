@@ -8,11 +8,10 @@ ModelType = TypeVar("ModelType", bound=BaseModel)
 
 
 class CRUDBase(Generic[ModelType]):
-    """
-    CRUD object with default methods to Create, Read, Update, Delete (CRUD).
+    """Create, read, update, and delete the models in a definition, such as its fields or its actions.
 
     Parameters:
-      model: A Pydantic model class
+      model: The models' class.
     """
 
     def __init__(self, model: Type[ModelType]):
@@ -20,13 +19,13 @@ class CRUDBase(Generic[ModelType]):
         self.multi = []
 
     def get(self, *, name: str | UUID) -> ModelType | None:
-        """Get a specific model from the list of models defining this schema, called by a unique `name`.
+        """Return one field.
 
         Parameters:
-          name: Specific name or reference UUID for a field already in the Schema.
+          name: The field's name, or its UUID.
 
         Returns:
-          ModelType, or None if no such `name` or `UUID`.
+          The field's model, or `None` if there is no such field.
         """
         name = self.get_hex(name=name)
         if self.multi:
@@ -37,18 +36,27 @@ class CRUDBase(Generic[ModelType]):
         return None
 
     def get_all(self) -> list[ModelType]:
-        """Get all models from the current list of models."""
+        """Return every one, as a list of models in order."""
         return self.multi
 
     def add(self, *, term: ModelType | dict) -> None:
-        """Add the parameters for a specific term, called by a unique `name`. If the `name` already exists, then this
-        will raise a `ValueError`.
+        """Add one field, after those already there.
 
         Parameters:
-          term: A model, or a dictionary conforming to it, its `name` unique among those here.
+          term: The field, as a dictionary conforming to the [FieldModel][whyqd.models.FieldModel], or the model.
 
         Raises:
-          ValueError: If the term already exists.
+          ValueError: If there is already a field with its name, or the field is invalid.
+
+        Examples:
+          ```python
+          fields.add(term={"name": "region", "type": "string"})
+          print(fields.get(name="region").dtype)
+          ```
+
+          ```text
+          string
+          ```
         """
         if isinstance(term, dict):
             term = self.model(**term)
@@ -57,61 +65,69 @@ class CRUDBase(Generic[ModelType]):
         self.multi.append(term)
 
     def add_multi(self, *, terms: list[ModelType | dict]) -> None:
-        """Add multiple parameters for a specific term, called by a unique `name`. If the `name` already exists, then
-        this will raise a `ValueError`.
+        """Add several at once, in order, each as `add` does.
 
         Parameters:
-          terms: A list of dictionaries conforming to the ModelType.
+          terms: A list of what `add` accepts as its `term`.
 
         Raises:
-          ValueError: If the term already exists.
+          ValueError: If one of them is invalid. Those before it have been added.
         """
         for term in terms:
             self.add(term=term)
 
     def update(self, *, term: ModelType | dict) -> None:
-        """Update the parameters for a specific term, called by a unique `name`, keeping its place and whatever the
-        update does not give. If the `name` does not exist, then this will raise a `ValueError`.
+        """Update a field, replacing only what you specify.
 
         Parameters:
-          term: A dictionary conforming to the ModelType.
+          term: A dictionary conforming to the [FieldModel][whyqd.models.FieldModel], or the model. It must have the
+            field's `name` and `type`.
 
         Raises:
-          ValueError: If the term does not exist
+          ValueError: If there is no field with that name, or the updated field is invalid.
+
+        Examples:
+          ```python
+          fields.update(term={"name": "year", "type": "year", "title": "Year of census"})
+          print(fields.get(name="year").title)
+          ```
+
+          ```text
+          Year of census
+          ```
         """
         if isinstance(term, dict):
             term = self.model(**term)
-        # Create a temporary FieldModel
         old_term = self.get(name=term.name)
         if not old_term:
             raise ValueError(
                 f"`{term.name}` does not exist, so it cannot be updated. Add it first. [whyqd:term-missing]"
             )
-        # Built anew from what each declares, so the whole is checked, and in its place, since a schema's order is its
-        # output's
+        # A new model, so that Pydantic validates the whole, in the same position, as a schema's order is its output's
         updated = self.model(**{"uuid": old_term.uuid, **self.declared(old_term), **self.declared(term)})
         self.multi[:] = [updated if m is old_term else m for m in self.multi]
 
     def declared(self, term: ModelType) -> dict:
-        """What a model was given, by each slot's name as JSON writes it, its defaults left out."""
+        """Return what was specified in a model, without its defaults, by each key's name in JSON."""
         slots = type(term).model_fields
         return {slots[name].alias or name: getattr(term, name) for name in slots if name in term.model_fields_set}
 
     def remove(self, *, name: str) -> None:
-        """Remove a specific term, called by a unique `name`.
+        """Remove one field. If there is no such field, nothing changes.
 
         Parameters:
-          name: Specific name or reference UUID for a field already in the Schema.
+          name: The field's name, or its UUID.
         """
         # https://stackoverflow.com/a/1235631/295606
         name = self.get_hex(name=name)
         self.multi[:] = [m for m in self.multi if m.name != name and m.uuid.hex != name]
 
     def reset(self) -> None:
-        """Reset a list of ModelType terms to an empty list."""
+        """Remove them all."""
         self.multi = []
 
     def get_hex(self, *, name: str | UUID) -> str:
+        """Return a UUID as text, or a name as it is."""
         if isinstance(name, UUID):
             return name.hex
         return name

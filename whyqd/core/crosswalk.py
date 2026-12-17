@@ -27,25 +27,49 @@ from whyqd.core.base import BaseDefinition
 
 
 class CrosswalkDefinition(BaseDefinition):
-    """Create and manage a method to perform a schema to schema crosswalk.
+    """Define a crosswalk: the mapping of a source schema's fields to a destination schema's, as a series of actions.
 
-    !!! tip "Strategy"
-        Guidance on how to use this definition is in the strategies section on
-        [Crosswalk Strategies](../strategies/crosswalk.md).
+    A crosswalk is between schemas, not data, so you can use it for any source data that has the same source schema.
+    [Crosswalk strategies](../strategies/crosswalk.md) describes how to design one.
 
     Parameters:
-      crosswalk: A dictionary conforming to the CrosswalkModel, or a path to a saved definition.
-      schema_source: Path to a saved schema, or a dictionary conforming to one, or a definition.
-      schema_destination: Path to a saved schema, or a dictionary conforming to one, or a definition.
+      crosswalk: A saved crosswalk's path, a dictionary conforming to the
+        [CrosswalkModel][whyqd.models.CrosswalkModel], or the model.
+      schema_source: The source schema, as a [SchemaDefinition](schema.md), a saved schema's path, a dictionary, or the
+        model.
+      schema_destination: The destination schema, in the same way.
+      term_lists: Term lists that the schemas' fields reference, as `set` uses them.
+      correspondences: Correspondences that the actions reference, as `set` uses them.
+      fetch: Download a referenced term list or correspondence that you do not specify and have not stored.
 
     Examples:
-      Create a new `CrosswalkDefinition` as follows:
-
       ```python
       import whyqd as qd
 
-      crosswalk = qd.CrosswalkDefinition()
-      crosswalk.set(schema_source=SCHEMA_SOURCE, schema_destination=SCHEMA_DESTINATION)
+      crosswalk = qd.CrosswalkDefinition(
+          schema_source={
+              "name": "world_bank",
+              "fields": [
+                  {"name": "Country Code", "type": "string"},
+                  {"name": "1960", "type": "string"},
+                  {"name": "1961", "type": "string"},
+              ],
+          },
+          schema_destination={
+              "name": "urban_population",
+              "fields": [
+                  {"name": "country_code", "type": "string"},
+                  {"name": "year", "type": "year"},
+                  {"name": "population", "type": "integer"},
+              ],
+          },
+      )
+      crosswalk.actions.add_multi(
+          terms=[
+              "RENAME > 'country_code' < ['Country Code']",
+              "PIVOT_LONGER > ['year', 'population'] < ['1960', '1961']",
+          ]
+      )
       ```
     """
 
@@ -73,23 +97,19 @@ class CrosswalkDefinition(BaseDefinition):
         )
 
     def _refresh_model_terms(self) -> None:
-        """Refreshes the list of terms and connects them to the Form Model"""
+        """Update the model from this definition's actions."""
         if self.model:
             self.model.actions = self.crud.get_all()
 
     def _refresh_model_fields(self) -> None:
-        """Refreshes the list of terms and connects them to the Field CRUD"""
+        """Update this definition's actions from the model."""
         self.crud.reset()
         if self.model and self.model.actions:
             self.crud.add_multi(terms=self.model.actions)
 
     @property
     def get(self) -> CrosswalkModel | None:
-        """Get the crosswalk model.
-
-        Returns:
-          A Pydantic CrosswalkModel or None
-        """
+        """The crosswalk's model, its schemas and actions included."""
         self._refresh_model_terms()
         return self.model
 
@@ -104,19 +124,39 @@ class CrosswalkDefinition(BaseDefinition):
         correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
         fetch: bool = False,
     ) -> None:
-        """Update or create the crosswalk.
+        """Create the crosswalk, or update it.
+
+        An update replaces only what you specify. If you replace a schema, every action is validated against the new one.
+
+        whyqd looks for each term list and correspondence that the crosswalk references in those you specify, then among
+        your stored copies.
 
         Parameters:
-          crosswalk: A dictionary conforming to the CrosswalkModel, or a path to a saved definition.
-          schema_source: Path to a saved schema, or a dictionary conforming to one, or a definition.
-          schema_destination: Path to a saved schema, or a dictionary conforming to one, or a definition.
-          drop: The actions of `crosswalk` to leave out, by their place among its actions, from 0, as `diagnose`
-            proposes for an invalid action. Save the crosswalk to keep it without them.
-          term_lists: Term lists either schema's fields may reference, looked among before the stored copies.
-          correspondences: Correspondences its `CATEGORISE` actions may reference, looked among before the stored
-            copies.
-          fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference says it
-            is.
+          crosswalk: A saved crosswalk's path, a dictionary conforming to the
+            [CrosswalkModel][whyqd.models.CrosswalkModel], or the model.
+          schema_source: The source schema, as a [SchemaDefinition](schema.md), a saved schema's path, a dictionary, or
+            the model.
+          schema_destination: The destination schema, in the same way.
+          drop: The positions of actions to leave out, counted from 0, such as the invalid ones that `diagnose` proposes
+            leaving out.
+          term_lists: Term lists that the schemas' fields reference.
+          correspondences: Correspondences that the `CATEGORISE` actions reference.
+          fetch: Download a referenced term list or correspondence that you do not specify and have not stored, from the
+            address in the reference.
+
+        Raises:
+          ValueError: If an action is invalid, or a referenced term list or correspondence cannot be found, or is not
+            the version referenced.
+
+        Examples:
+          ```python
+          crosswalk.set(crosswalk={"name": "urban", "title": "World Bank to urban"})
+          print(crosswalk.get.title, len(crosswalk.get.actions))
+          ```
+
+          ```text
+          World Bank to urban 2
+          ```
         """
         # So that an update starts from the actions and the schemas as they are now
         self._refresh_model_terms()
@@ -153,33 +193,23 @@ class CrosswalkDefinition(BaseDefinition):
             self._refresh_model_fields()
 
     def unmapped(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[int, dict[str, int]]:
-        """Each source term an action referencing a correspondence reads from its source column, in `data_source`, that
-        the correspondence does not map, with the cells holding it, by the action's place among the actions, from 0:
-        what a run fails on, as data, nothing cut short. Map each in the correspondence, to a term or to
-        `sssom:NoTermFound` where it has none, give the correspondence a new release, and reference that release on the
-        action, whose checksum has changed with its mappings.
+        """Return the unmapped terms in a data source, for each action that references a correspondence.
 
-        Mapping a source term is stating what it is, not finding it a term: a source term that is meaningless for the
-        list, or has no term in it, is covered by `sssom:NoTermFound` with its reason, and its rows take the
-        destination's default, or nothing; a lossy match maps to the nearer term with a broader predicate, such as
-        `skos:broadMatch`.
+        An unmapped term is an error when you run the crosswalk. Map each one with `CorrespondenceDefinition.add`, to a
+        destination term, or to `sssom:NoTermFound` if it has none. Then reference the correspondence's new version in
+        the action.
 
         Parameters:
-          data_source: The data source the crosswalk runs on.
+          data_source: The data source, as a saved definition's path, a dictionary, or the model.
 
         Returns:
-          The unmapped source terms with their cells, by action; empty where every referenced correspondence maps its
-          column.
-
-        Examples:
-          ```python
-          crosswalk.unmapped(data_source=DATASOURCE)  # {3: {"operon": 4, " ": 2}}
-          ```
+          The number of cells that contain each unmapped term, by the action's position, counted from 0. The dictionary
+          is empty if every source term is mapped.
         """
         return self.crud.unmapped(df=self.source_table(data_source=data_source))
 
     def source_table(self, *, data_source: DataSourceModel | dict | Path | str):
-        """The data source's table, as whyqd reads it for a source schema."""
+        """Open a data source's file, every value as text."""
         from whyqd.sources.datasource import DataSourceParser
 
         source = (
@@ -191,10 +221,10 @@ class CrosswalkDefinition(BaseDefinition):
 
     @property
     def actions(self) -> CRUDAction:
-        """Returns the active crud model for all Action operations. See [Action CRUD](action.md) for API.
+        """The crosswalk's actions, to add, change, or remove, as [Actions](action.md) describes.
 
-        Returns:
-          For all Action CRUD behaviours.
+        Raises:
+          ValueError: If you have not set both schemas.
         """
         if not self.model.schemaSource or not self.model.schemaDestination:
             raise ValueError(
@@ -207,22 +237,22 @@ class CrosswalkDefinition(BaseDefinition):
 
     @classmethod
     def catalogue(cls, *, extensions: list[ExtensionModel] | None = None) -> CatalogueModel:
-        """Every action a crosswalk's script can name: its grammar as templates, what it works on and reads, and
-        scripts it parses. Built from the actions themselves, so it is always the code's own account.
+        """Return every action you can use in a script, each with its templates and examples.
 
         Parameters:
-          extensions: A crosswalk's declared extensions, whose actions join whyqd's own; without them, whyqd's alone.
+          extensions: A crosswalk's extensions, to include their actions.
 
         Returns:
-          The catalogue, an entry for each action by name.
+          The catalogue. Its `get` returns one action's entry by name.
 
         Examples:
           ```python
-          import whyqd as qd
+          entry = qd.CrosswalkDefinition.catalogue().get("RENAME")
+          print(entry.templates)
+          ```
 
-          entry = qd.CrosswalkDefinition.catalogue().get("SEPARATE")
-          entry.templates  # ["SEPARATE > ['destination_field_1', 'destination_field_2', etc.] < 'by'::['source_field']"]
-          entry.examples   # ["SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']"]
+          ```text
+          ["RENAME > 'destination_field' < ['source_field']"]
           ```
         """
         from whyqd.parsers.catalogue import CatalogueParser
@@ -232,19 +262,29 @@ class CrosswalkDefinition(BaseDefinition):
         return CatalogueParser().build(actions=actions.parser.known)
 
     def validate(self, *, data_source: DataSourceModel | dict | Path | str | None = None) -> bool:
-        """Raise an error unless the crosswalk is valid: every action parses, every required destination field is built,
-        no action reads a field an earlier action melted into rows, and, given a data source, every row an action names
-        is in its file. The error raised is `diagnose`'s first, saying how many it found; a warning, such as an action
-        assigning a retired term, never raises one.
+        """Confirm that the crosswalk is valid, or raise its first error.
+
+        This is the same check as `diagnose`, which reports every error at once. A warning does not make a crosswalk
+        invalid.
 
         Parameters:
-          data_source: The data source the crosswalk will run on, so the rows its actions name are checked.
-
-        Raises:
-          ValueError: If `diagnose` finds any error.
+          data_source: The data source you will transform, as a saved definition's path, a dictionary, or the model, to
+            validate the rows and source terms in the actions too.
 
         Returns:
-          A boolean `True` if the crosswalk is valid.
+          `True` if the crosswalk is valid.
+
+        Raises:
+          ValueError: If the crosswalk has an error. If it has several, the message includes how many.
+
+        Examples:
+          ```python
+          print(crosswalk.validate())
+          ```
+
+          ```text
+          True
+          ```
         """
         report = self.diagnose(data_source=data_source)
         errors = [finding for finding in report.findings if finding.kind == FindingKind.ERROR.value]
@@ -274,57 +314,58 @@ class CrosswalkDefinition(BaseDefinition):
         fetch: bool = False,
         moving_to: dict[str, TermListModel | TermListDefinition] | None = None,
     ) -> CrosswalkReportModel:
-        """Every error of a crosswalk, found without raising one and without running it: each action that does not
-        parse, each action reading a field an earlier action melted into rows, each required destination field no action
-        builds, and, given a data source, each action naming a row past the end of its file. Each finding names its
-        action, but for an unbuilt field, which has none. Nothing is applied, and this definition does not change:
-        correct the actions, or load a saved crosswalk with `set`'s `drop`, naming the actions to leave out.
+        """Report every error in a crosswalk at once, without running it.
 
-        An action naming a term its field's list retires is warned of, as a run warns. Given `moving_to`, another
-        version of a list its fields reference, each action and default naming a term is read in that version: a term it
-        removes, or a label it changes where an action names the term by its label, is an error; a term it retires, a
-        warning. Nothing is moved: the wrangler references the version and changes the actions.
+        Nothing is changed, this definition included. An error is one of:
+
+        - An action whose script is invalid.
+        - An action that uses a field after an earlier action has pivoted it into rows, or a destination field before any
+          action has created it.
+        - A required destination field that no action creates.
+        - With a data source, an action that specifies a row that is not in the data, or whose correspondence does not
+          map one of the source terms.
+
+        An action that assigns a retired term is a warning.
+
+        Specify `moving_to` before you reference another version of a term list, to find which actions, and which
+        fields' defaults, it affects. A term that it removes, or whose term label it changes, is an error. A term that
+        it retires is a warning.
 
         Parameters:
-          crosswalk: A saved crosswalk, by path, dictionary, or model; without one, this crosswalk.
-          schema_source: The source schema, where the crosswalk does not hold it.
-          schema_destination: The destination schema, where the crosswalk does not hold it.
-          data_source: The data source the crosswalk will run on, so the rows its actions name are checked.
-          propose: Also propose, for each action that does not parse, leaving it out; for each action naming a retired
-            term with one replacement, that replacement; and for each action naming a term by a label that changes, its
-            IRI.
-          term_lists: Term lists a saved crosswalk's schemas may reference; this crosswalk's own are already read.
-          correspondences: Correspondences a saved crosswalk's actions may reference; this crosswalk's own are already
-            found.
-          fetch: Fetch a list or correspondence a saved crosswalk references, neither given nor stored.
-          moving_to: Another version of a list the schemas' fields reference, by the `source` of their reference.
+          crosswalk: A saved crosswalk's path, a dictionary, or the model. By default, this crosswalk.
+          schema_source: The source schema, if the saved crosswalk does not contain it.
+          schema_destination: The destination schema, if the saved crosswalk does not contain it.
+          data_source: The data source you will transform, as a saved definition's path, a dictionary, or the model.
+          propose: Also propose a correction, where there is one: to leave out an invalid action, to assign the term that
+            replaces a retired one, or to use a term's IRI instead of its label.
+          term_lists: Term lists that a saved crosswalk's schemas reference.
+          correspondences: Correspondences that a saved crosswalk's actions reference.
+          fetch: Download a term list or correspondence that a saved crosswalk references, if you do not specify it and
+            have not stored it.
+          moving_to: The other version of each term list, by the `source` in the fields' reference to it.
 
         Returns:
-          The report, its findings in the order of the actions, an unbuilt field's last.
+          The report. Its findings are in the order of the actions, followed by any that are not about one action.
 
         Raises:
-          ValueError: Where an action's error carries no code, which is a bug in whyqd, not in the crosswalk; or a
-            list in `moving_to` is not another version of the one its `source` names.
+          ValueError: If a term list in `moving_to` is not a version of the one referenced.
 
         Examples:
           ```python
-          import whyqd as qd
-
-          report = qd.CrosswalkDefinition().diagnose(crosswalk=CROSSWALK_PATH, data_source=DATASOURCE, propose=True)
-          crosswalk = qd.CrosswalkDefinition()
-          crosswalk.set(crosswalk=CROSSWALK_PATH, drop=[proposal.value for proposal in report.proposals])
+          crosswalk.schema_destination.fields.add(
+              term={"name": "region", "type": "string", "constraints": {"required": True}}
+          )
+          for finding in crosswalk.diagnose().findings:
+              print(finding.kind, finding.code)
           ```
 
-          Before referencing a list's next version:
-
-          ```python
-          edam = qd.TermListDefinition(source="edam-1.26.termlist")
-          report = crosswalk.diagnose(moving_to={edam.get.iri: edam}, propose=True)
+          ```text
+          error crosswalk-required
           ```
         """
         model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
         if crosswalk is None:
-            # Its schemas have read the term lists they reference, so they are checked against as they stand
+            # Its own schemas, as they have already found the term lists they reference
             schema_source = schema_source or self.schema_source
             schema_destination = schema_destination or self.schema_destination
             correspondences = [*self.crud.given, *self.crud.correspondences.values()]
@@ -367,13 +408,18 @@ class CrosswalkDefinition(BaseDefinition):
     def terms_named(
         self, *, places: list[int], moving_to: dict[str, TermListModel | TermListDefinition]
     ) -> tuple[list[FindingModel], list[ProposalModel]]:
-        """Each term a category action or a field's default names, from a field referencing a list, read in that list,
-        or in the version `moving_to` gives for its `source`: removed, named by a label that changes, or retired. Each
-        action by the place `places` gives it.
+        """Return a finding for each term in use that its term list has removed, relabelled, or retired.
+
+        Parameters:
+          places: Each action's position in the crosswalk.
+          moving_to: The other version of each term list, by the `source` in the fields' reference to it. Any other term
+            list is the version referenced.
+
+        Returns:
+          The findings, and a proposal for each that has a correction.
 
         Raises:
-          ValueError: If a list in `moving_to` is referenced by no field, or is not another version of the one
-            referenced.
+          ValueError: If no field references a term list in `moving_to`, or it is not a version of the one referenced.
         """
         moving = {s: m.get if isinstance(m, TermListDefinition) else m for s, m in moving_to.items()}
         schemas = (self.schema_source, self.schema_destination)
@@ -410,9 +456,17 @@ class CrosswalkDefinition(BaseDefinition):
         return findings, proposals
 
     def listed_terms(self, *, places: list[int]) -> list[tuple]:
-        """Each term named from a field referencing a list, as `(schema, field, category, as named, action)`: a category
-        action's destination term, its source terms where its source references a list, and each such field's default,
-        whose action is `None`. Each action by the place `places` gives it."""
+        """Return each term in use from a field that references a term list.
+
+        A term is in use in an action's script, as a source or a destination term, or as a field's default.
+
+        Parameters:
+          places: Each action's position in the crosswalk.
+
+        Returns:
+          For each term, its schema, its field, its category, its text in the script, and the action's position, which
+          is `None` for a default.
+        """
         found = []
         for index, _, script in self.crud.placed():
             place = places[index]
@@ -441,9 +495,12 @@ class CrosswalkDefinition(BaseDefinition):
     def whole(
         self, *, places: list[int], data_source: DataSourceModel | dict | Path | str | None
     ) -> list[FindingModel]:
-        """The errors of this crosswalk's actions taken together, each by the place `places` gives its action: a field
-        read after it was melted into rows, or before any action built it, a row past the end of the data source's file,
-        and a required destination field no action builds."""
+        """Return the errors of the actions taken together, rather than of any one script.
+
+        Parameters:
+          places: Each action's position in the crosswalk.
+          data_source: The data source, to validate the rows that the actions specify.
+        """
         name, found = self.model.name, []
 
         def error(code: str, message: str, action: int | None = None) -> FindingModel:

@@ -32,35 +32,50 @@ if TYPE_CHECKING:
 
 
 class CRUDAction(CRUDBase[ActionScriptModel]):
-    """Create, read, update, and delete a crosswalk's actions. Usually instantiated as part of a
-    [CrosswalkDefinition](crosswalk.md) and accessed as `.actions`.
+    """The actions of a crosswalk, as `crosswalk.actions`: add, change, and remove them.
+
+    A [CrosswalkDefinition](crosswalk.md) creates this for you. The actions are performed in order.
+
+    A script reads from left to right: perform this **action**, to create this **destination field**, from these
+    **source fields**. Each action, and its script, is described under Actions in the reference, such as
+    [`RENAME`](../actions/rename.md).
+
+    Parameters:
+      schema_source: The source schema, as a [SchemaDefinition](schema.md).
+      schema_destination: The destination schema, as a [SchemaDefinition](schema.md).
 
     Examples:
       ```python
       import whyqd as qd
 
-      crosswalk = qd.CrosswalkDefinition()
-      crosswalk.set(schema_source=SCHEMA_SOURCE, schema_destination=SCHEMA_DESTINATION)
-      # Create the crosswalk
-      schema_scripts = [
-          "DEBLANK",
-          "DEDUPE",
-          "DELETE_ROWS < [0, 1, 2, 3]",
-          "PIVOT_LONGER > ['year', 'values'] < ['1960', '1961', '1962']",
-          "RENAME > 'indicator_code' < ['Indicator Code']",
-          "RENAME > 'indicator_name' < ['Indicator Name']",
-          "RENAME > 'country_code' < ['Country Code']",
-          "RENAME > 'country_name' < ['Country Name']",
-      ]
-      crosswalk.actions.add_multi(terms=schema_scripts)
+      crosswalk = qd.CrosswalkDefinition(
+          schema_source={
+              "name": "world_bank",
+              "fields": [
+                  {"name": "Country Code", "type": "string"},
+                  {"name": "1960", "type": "string"},
+                  {"name": "1961", "type": "string"},
+              ],
+          },
+          schema_destination={
+              "name": "urban_population",
+              "fields": [
+                  {"name": "country_code", "type": "string"},
+                  {"name": "year", "type": "year"},
+                  {"name": "population", "type": "integer"},
+              ],
+          },
+      )
+      crosswalk.actions.add_multi(
+          terms=[
+              "RENAME > 'country_code' < ['Country Code']",
+              "PIVOT_LONGER > ['year', 'population'] < ['1960', '1961']",
+          ]
+      )
       ```
-
-    Parameters:
-      schema_source: A [SchemaDefinition](schema.md) for access to source schema definitions and operations.
-      schema_destination: A [SchemaDefinition](schema.md) for access to destination schema definitions.
     """
 
-    # A destination column's name during a run, so a source field of the same name stays as read
+    # The prefix of a destination column during a run, so that it cannot replace a source column of the same name
     DESTINATION: ClassVar[str] = "__destination__"
     NESTED: ClassVar[str] = "__nested__"
 
@@ -80,13 +95,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.set_schema(schema_source=schema_source, schema_destination=schema_destination)
 
     def get(self, *, name: str | UUID) -> ActionScriptModel | None:
-        """Get a specific script from the list of scripts, called by a unique id.
+        """Return one action.
 
         Parameters:
-          name: Scripts may be duplicated, but UUIDs will be unique.
+          name: The action's UUID, as a crosswalk may have the same script twice.
 
         Returns:
-          An ActionScriptModel or None, of no such script is found.
+          The action's model, or `None` if there is no such action.
         """
         uid = self.get_hex(name=name)
         if self.multi:
@@ -94,20 +109,29 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return None
 
     def add(self, *, term: str | ActionScriptModel, before: int | None = None) -> None:
-        """Add the string term for an action script. Validate as well. Does not test for uniqueness.
+        """Validate an action, and add it to the crosswalk.
 
         Parameters:
-          term: A string term, or ActionScriptModel conforming to the script structure for a specific action.
-          before: The place of the action to add it before, from 0; by default it is added last. Actions run in order.
+          term: The action's script. Or, to specify its `policy`, `reason`, or `correspondence` too, a dictionary
+            conforming to the [ActionScriptModel][whyqd.models.ActionScriptModel], or the model.
+          before: The position of the action to add it before, counted from 0. By default, it is added last.
 
         Raises:
-          ValueError: If script is invalid. In most cases, you should get reasonable feedback from the error message
-                      as to how to fix the problem. Or if no action is at `before`.
+          ValueError: If the script is invalid, or there is no action at `before`. The message describes what to
+            correct.
+
+        Examples:
+          ```python
+          crosswalk.actions.add(term="DEBLANK", before=0)
+          print(crosswalk.actions.get_all()[0].script)
+          ```
+
+          ```text
+          DEBLANK
+          ```
         """
         if before is not None and not 0 <= before < len(self.multi):
             raise ValueError(self.absent(place=before, count=len(self.multi)))
-        # Validate the script
-
         if isinstance(term, (dict, ActionScriptModel)):
             if isinstance(term, dict):
                 term = ActionScriptModel(**term)
@@ -120,21 +144,35 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
 
     @staticmethod
     def absent(*, place: int, count: int) -> str:
-        """The error for an action's place past the `count` actions there are."""
+        """Return the error message for a position at which there is no action."""
         holds = f"Its actions are 0 to {count - 1}" if count else "It has no actions"
         return f"The crosswalk has no action {place}. {holds}. [whyqd:action-absent]"
 
     def update(self, *, term: ActionScriptModel | dict) -> None:
-        """Replace an action, found by its `uuid`, with the one given, whole: its script, policy, reason, and
-        correspondence.
+        """Replace an action, in the same position.
+
+        The whole action is replaced, so specify its `policy`, `reason`, and `correspondence` again if it has them.
 
         Parameters:
-          term: The action, or a dictionary conforming to the ActionScriptModel, with the `uuid` of the one it replaces.
+          term: A dictionary conforming to the [ActionScriptModel][whyqd.models.ActionScriptModel], or the model, with
+            the `uuid` of the action to replace.
 
         Raises:
-          ValueError: If no action has its `uuid`, or the action does not parse or fails its own checks.
+          ValueError: If there is no action with that `uuid`, or the new action is invalid.
+
+        Examples:
+          ```python
+          (rename, _) = crosswalk.actions.get_all()
+          script = "RENAME > 'country_code' < ['1960']"
+          crosswalk.actions.update(term={"uuid": rename.uuid, "script": script})
+          print(crosswalk.actions.get_all()[0].script)
+          ```
+
+          ```text
+          RENAME > 'country_code' < ['1960']
+          ```
         """
-        # Validated whole, so a slot set without validation, as `model_copy` sets one, meets the action's checks
+        # Validated whole, as `model_copy` can set a key without validating it
         term = self.model.model_validate(term if isinstance(term, dict) else term.model_dump(by_alias=True))
         old_term = self.get(name=term.uuid.hex)
         if not old_term:
@@ -149,10 +187,21 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         self.recount()
 
     def remove(self, *, name: str | UUID) -> None:
-        """Remove a specific term, called by a unique `UUID`.
+        """Remove one action. If there is no such action, nothing changes.
 
         Parameters:
-          name: Unique model UUID for the script.
+          name: The action's UUID.
+
+        Examples:
+          ```python
+          (rename, _) = crosswalk.actions.get_all()
+          crosswalk.actions.remove(name=rename.uuid)
+          print([field.name for field in crosswalk.actions.validate()])
+          ```
+
+          ```text
+          ['country_code']
+          ```
         """
         script = self.get(name=name)
         if script:
@@ -160,24 +209,26 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.recount()
 
     def parse(self, *, script: str | ActionScriptModel) -> SchemaScriptModel | MorphScriptModel | CategoryScriptModel:
-        """Parse a script for any action, checking it against the action's structure and the schemas.
+        """Parse an action's script, and validate it against the schemas.
 
         Parameters:
-          script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
-
-        Raises:
-          ValueError: If the script term is not valid, or if the schemas are not set; for an action, if its `policy` or
-            `correspondence` does not suit its action.
+          script: The action's script, or its model.
 
         Returns:
-          The script as parsed, its kind the action's: a `SchemaScriptModel`, `MorphScriptModel`, or
-          `CategoryScriptModel`.
+          The parsed script: a `SchemaScriptModel`, `MorphScriptModel`, or `CategoryScriptModel`, by the kind of action.
+
+        Raises:
+          ValueError: If the script is invalid, the schemas are not set, or the action cannot use its `policy` or
+            `correspondence`.
 
         Examples:
           ```python
-          parsed = crosswalk.actions.parse(script="RENAME > 'name' < ['Name']")
-          parsed.action.name  # "RENAME"
-          [field.name for field in parsed.source]  # ["Name"]
+          parsed = crosswalk.actions.parse(script="RENAME > 'country_code' < ['Country Code']")
+          print(parsed.action.name, [field.name for field in parsed.source])
+          ```
+
+          ```text
+          RENAME ['Country Code']
           ```
         """
         if isinstance(script, ActionScriptModel):
@@ -188,14 +239,12 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return self.get_action_parser(script=script, action=action).parse(script=script, action=action)
 
     def reference(self, *, given: Iterable[CorrespondenceModel] = (), fetch: bool = False) -> None:
-        """The correspondences the actions may reference, looked among before the stored copies, and whether to fetch
-        one neither given nor stored."""
+        """Set the correspondences that the actions can reference, and whether to download one that is not stored."""
         self.given = list(given)
         self.fetch = fetch
 
     def correspondence(self, *, reference: ReferenceModel) -> CorrespondenceModel:
-        """The correspondence an action references, found once by its checksum, as `CorrespondenceParser.find` finds
-        it."""
+        """Return the correspondence an action references, finding it only once."""
         key = reference.checksum.checksumValue
         if key not in self.correspondences:
             self.correspondences[key] = self.correspondence_parser.find(
@@ -204,21 +253,21 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return self.correspondences[key]
 
     def placed(self) -> list[tuple[int, ActionScriptModel, str]]:
-        """Each action as it runs, by its place among the actions, from 0, with the action itself and its script, or,
-        for a `CATEGORISE` referencing a correspondence, each script `expand` gives it."""
+        """Return each script as it is performed, with its action and the action's position, counted from 0."""
         return [
             (place, script, each) for place, script in enumerate(self.get_all()) for each in self.expand(script=script)
         ]
 
     def expand(self, *, script: str | ActionScriptModel) -> list[str]:
-        """An action's scripts as it runs: itself, or, for a `CATEGORISE` referencing a correspondence, one script for
-        each term the correspondence maps the source field's terms to, naming the term by its identifier and the source
-        terms mapped to it. A source term mapped to `sssom:NoTermFound` assigns nothing, so its rows take the
-        destination's default, or nothing; a source term it does not map fails the run (`TransformDefinition.conform`).
+        """Return the scripts performed for an action, which are several for a `CATEGORISE` with a correspondence.
+
+        There is one script for each destination term that the correspondence maps a source term to. A source term mapped
+        to `sssom:NoTermFound` is not assigned, so its rows have the destination field's default, or no value. An
+        unmapped term is an error when the crosswalk is run (`TransformDefinition.conform`).
 
         Raises:
-          ValueError: If the action writes terms beside its correspondence, the correspondence maps onto another list or
-            none of the source field's terms, or it maps one of them to several terms.
+          ValueError: If the script contains terms as well as a correspondence, or the correspondence is for a different
+            term list, maps none of the source terms, or maps one of them to several terms.
         """
         if not isinstance(script, ActionScriptModel):
             return [script]
@@ -266,12 +315,15 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         ]
 
     def unmapped(self, *, df: pl.DataFrame) -> dict[int, dict[str, int]]:
-        """Each source term an action referencing a correspondence reads from its source column that the correspondence
-        does not map, with the cells holding it, by the action's place among the actions, from 0; an action with none
-        left out. A source term mapped to `sssom:NoTermFound` is mapped, to no term on purpose.
+        """Return the unmapped terms of each action that references a correspondence, by the action's position.
+
+        A source term mapped to `sssom:NoTermFound` is deliberately mapped to no term, so it is not included.
 
         Parameters:
-          df: The source table, as a run reads it before any action.
+          df: The source data, before any action is performed.
+
+        Returns:
+          The number of cells that contain each unmapped term. An action without any is left out.
         """
         found = {}
         for place, script in enumerate(self.get_all()):
@@ -289,9 +341,12 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def unmapped_findings(self, *, df: pl.DataFrame, places: list[int] | None = None) -> list[FindingModel]:
-        """An error for each action referencing a correspondence whose source column holds a source term it does not
-        map, as `unmapped` finds them: a run fails on one, as it cannot say what such a source term is. Each action by
-        the place `places` gives it, where these actions are a copy's; by its own place otherwise."""
+        """Return an error for each action with an unmapped term.
+
+        Parameters:
+          df: The source data, before any action is performed.
+          places: Each action's position in the crosswalk, if these actions are only some of it.
+        """
         findings = []
         for index, source_terms in self.unmapped(df=df).items():
             place = places[index] if places else index
@@ -316,11 +371,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return findings
 
     def referencing_fields(self, *, script: str) -> tuple[FieldModel, FieldModel]:
-        """The destination and source fields a `CATEGORISE` referencing a correspondence names, `> 'destination' <
-        'source'`, its names masked so one holding the grammar's marks cannot break the split.
+        """Return the destination and source fields of a `CATEGORISE` that references a correspondence.
 
         Raises:
-          ValueError: If it writes a term or source terms beside its correspondence, or names a field its schema lacks.
+          ValueError: If the script contains terms as well as a correspondence, or uses a field that is not in its
+            schema.
         """
         action = self.get_action(script=script)
         parser = self.get_action_parser(script=script, action=action)
@@ -351,12 +406,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return destination, source
 
     def fits(self, *, script: ActionScriptModel) -> None:
-        """Raise an error for an action whose `policy` or `correspondence` does not suit it: a policy only on an action
-        building text, one per destination field where it builds several, and a correspondence only where the action
-        maps by one.
+        """Raise an error if an action cannot use its `policy` or `correspondence`.
+
+        Only an action that produces text can use a policy, with one for each destination field if it has several. Only
+        `CATEGORISE` can use a correspondence.
 
         Raises:
-          ValueError: Naming what to move or change.
+          ValueError: If the action cannot use one of them. The message describes what to move or change.
         """
         action = self.get_action(script=script.script)
         if script.policy is not None:
@@ -382,13 +438,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             )
 
     def extend(self, *, extensions: list[ExtensionModel]) -> None:
-        """Let the scripts name the extension actions a crosswalk declares, and no others.
+        """Load the extension actions that a crosswalk specifies, so that its scripts can use them.
 
         Parameters:
-          extensions: The crosswalk's declarations; any type among them is the schemas' to read.
+          extensions: The crosswalk's extensions. Any extension type among them is ignored, as a schema loads those.
 
         Raises:
-          ValueError: If a declared action cannot be loaded, as `ExtensionParser.load` says.
+          ValueError: If an action cannot be loaded.
         """
         loader = ExtensionParser()
         self.parser.extend(
@@ -400,13 +456,22 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         )
 
     def validate(self, *, required: bool = False) -> list[FieldModel]:
-        """Return the list of destination schema fields which are still to be crosswalked.
+        """Return the destination fields that no action creates yet.
 
         Parameters:
-          required: Limit the unreconciled crosswalk fields to only those which are required.
+          required: Return only those that are required.
 
         Returns:
-          List of FieldModels which are required but are still undefined by an ActionScriptModel.
+          The fields' models. The list is empty once every field has an action.
+
+        Examples:
+          ```python
+          print(crosswalk.actions.validate())
+          ```
+
+          ```text
+          []
+          ```
         """
         if required:
             return [
@@ -417,14 +482,14 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return [f for f in self.schema_destination.get.fields if f.uuid in self.uncrossed]
 
     def transform(self, *, df: pl.DataFrame, script: str | ActionScriptModel) -> pl.DataFrame:
-        """The table with one action run on it, each destination column under `DESTINATION` until the run ends.
+        """Perform one action on a dataframe.
 
         Parameters:
-          df: The table.
-          script: A string term, or ActionScriptModel conforming to the script structure for a specific action.
+          df: The data so far.
+          script: The action's script, or its model.
 
         Returns:
-          The table.
+          The data after the action, with each destination column's name prefixed by `DESTINATION`.
         """
         if isinstance(script, ActionScriptModel):
             script = script.script
@@ -436,9 +501,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
     def unnested(
         self, *, df: pl.DataFrame, parsed: SchemaScriptModel | MorphScriptModel | CategoryScriptModel, place: str = ""
     ) -> tuple[pl.DataFrame, SchemaScriptModel | MorphScriptModel | CategoryScriptModel]:
-        """The table with each script nested in `parsed` run first, however deep, each into a column named by its place
-        in the tree (`__nested__3`, `__nested__3.1`); and the script, reading those columns where it nested the
-        others."""
+        """Perform each script nested in another, at any depth, and replace it with the column it produces.
+
+        Each column's name has its position in the script, such as `__nested__3` or, inside that, `__nested__3.1`.
+
+        Returns:
+          The data with those columns, and the script that uses them.
+        """
         if not isinstance(parsed, SchemaScriptModel) or not parsed.source:
             return df, parsed
         source = []
@@ -454,8 +523,10 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return df, parsed.model_copy(update={"source": source})
 
     def namespaced(self, *, parsed: SchemaScriptModel | MorphScriptModel | CategoryScriptModel):
-        """The script with each field of the destination schema, alone, under `DESTINATION`, so it names a column of its
-        own: one it writes, or one an earlier action wrote; a nested script's terms too."""
+        """Return a parsed script with the prefix `DESTINATION` on each field that only the destination schema has.
+
+        Such a field is one the action creates, or one an earlier action created. Nested scripts are included.
+        """
         source = {field.uuid for field in self.schema_source.fields.get_all()}
         destination = {field.uuid for field in self.schema_destination.fields.get_all()} - source
 
@@ -476,12 +547,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return parsed.model_copy(update={"destination": written, "source": named(parsed.source)})
 
     def destined(self, field: FieldModel) -> FieldModel:
-        """A field an action writes, under `DESTINATION`."""
+        """Return a field with the prefix `DESTINATION` on its name."""
         return field.model_copy(update={"name": f"{self.DESTINATION}{field.name}"})
 
     def rows(self) -> dict[int, list[int]]:
-        """The rows each action names, a morph's or a pivot's header rows, by the action's place among the actions, from
-        0; an action naming none is left out."""
+        """Return the row indexes in each script, by the action's position. An action without any is left out."""
         found = {}
         for place, script in enumerate(self.get_all()):
             parsed = self.parse(script=script)
@@ -490,7 +560,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def named(self) -> set[str]:
-        """The name of every action the crosswalk performs, in capitals, a nested script's included."""
+        """Return the name of every action the crosswalk performs, in capitals, including those in nested scripts."""
         found = set()
 
         def walk(term) -> None:
@@ -507,7 +577,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def flatten(self, terms) -> list:
-        """A script's source terms, however deeply nested."""
+        """Return a script's source fields as one list, including those in nested scripts."""
         if not terms:
             return []
         if isinstance(terms, SchemaScriptModel):
@@ -517,8 +587,12 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return [terms]
 
     def melted(self) -> dict[int, dict[str, str]]:
-        """The fields each action reads after an earlier action melted them into rows, each with the action that melted
-        it, by the reading action's place among the actions, from 0; an action reading none is left out."""
+        """Return the fields each action uses after an earlier action has pivoted them into rows, which is an error.
+
+        Returns:
+          The action that pivoted each field, by the position of the action that uses it. An action without any is left
+          out.
+        """
         gone, found = {}, {}
         for place, script in enumerate(self.get_all()):
             parsed = self.parse(script=script)
@@ -531,8 +605,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def unbuilt(self) -> dict[int, list[str]]:
-        """The fields of the destination schema, alone, that each action reads and no earlier action built, by the
-        reading action's place among the actions, from 0; an action reading none is left out."""
+        """Return the destination fields each action uses before any action has created them, which is an error.
+
+        Returns:
+          The fields' names, by the position of the action that uses them. An action without any is left out.
+        """
         source = {field.uuid for field in self.schema_source.fields.get_all()}
         waiting = {field.uuid for field in self.schema_destination.fields.get_all()} - source
         found = {}
@@ -545,8 +622,11 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return found
 
     def used_as_text(self) -> set[str]:
-        """The source fields whose values these actions use as text: assigned to a text field, joined or separated as
-        text, or matched as source terms, whether directly or through a destination field a later action reads."""
+        """Return the names of the source fields whose values these actions use as text.
+
+        An action uses a value as text if it assigns it to a text field, joins or separates it, or matches it as a
+        source term. A value is included if a later action does so, through the destination field it was assigned to.
+        """
         source = {field.uuid for field in self.schema_source.fields.get_all()}
         text = {
             field.uuid
@@ -584,14 +664,14 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
     def transform_all(
         self, *, df: pl.DataFrame, each: Callable[[int, ActionScriptModel, pl.DataFrame], None] | None = None
     ) -> pl.DataFrame:
-        """The table with every action run on it in order, each destination column under `DESTINATION`.
+        """Perform every action on a dataframe, in order.
 
         Parameters:
-          df: The table.
-          each: Called after each action with its place, from 0, its script, and the table it left.
+          df: The source data.
+          each: A function to call after each action, with the action's position, its model, and the data so far.
 
         Returns:
-          The table.
+          The data after every action, with each destination column's name prefixed by `DESTINATION`.
         """
         for place, script in enumerate(self.get_all()):
             for each_script in self.expand(script=script):
@@ -603,11 +683,14 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
     def set_schema(
         self, *, schema_source: SchemaDefinition | None = None, schema_destination: SchemaDefinition | None = None
     ) -> None:
-        """Set the schemas the actions map between, every destination field unmapped until an action builds it.
+        """Set the schemas against which each action is validated.
 
         Parameters:
-          schema_source: The source [SchemaDefinition](schema.md).
-          schema_destination: The destination [SchemaDefinition](schema.md).
+          schema_source: The source schema, as a [SchemaDefinition](schema.md).
+          schema_destination: The destination schema, as a [SchemaDefinition](schema.md).
+
+        Raises:
+          ValueError: If either schema is missing, or a field's name begins with a prefix that whyqd reserves.
         """
         if not schema_source or not schema_destination:
             raise ValueError(SchemaPairParser.SCHEMAS_MISSING)
@@ -625,16 +708,16 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}
 
     def get_action(self, *, script: str) -> BaseSchemaAction | BaseMorphAction | BaseCategoryAction:
-        """Return the first action term from a script as its Model type.
+        """Return the action that a script performs.
 
         Parameters:
-          script: A string term conforming to the script structure for a specific action.
-
-        Raises:
-          ValueError: If not a valid ACTION.
+          script: The action's script.
 
         Returns:
-          The action model type conforming to the requirements for a script.
+          An instance of the action's class.
+
+        Raises:
+          ValueError: If the script does not begin with the name of an action.
         """
         action = self.parser.get_action_from_script(script=script)
         return self.parser.get_action_class(actn=action)()
@@ -642,18 +725,17 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
     def get_action_parser(
         self, *, script: str, action: BaseSchemaAction | BaseMorphAction | BaseCategoryAction | None = None
     ) -> ActionParser | MorphParser | CategoryParser:
-        """Return the parser for a script's kind of action, its schemas set.
+        """Return the parser for a script's kind of action, with the schemas set.
 
         Parameters:
-          script: A string term conforming to the script structure for a specific action.
-          action: The action model type conforming to the requirements for a script.
-
-        Raises:
-          ValueError: If the script names no action this crosswalk knows.
+          script: The action's script.
+          action: An instance of the action's class, if you already have it.
 
         Returns:
-          An `ActionParser`, `MorphParser`, or `CategoryParser`, sharing this crosswalk's actions, as
-          [TransformDefinition](transform.md) and [CrosswalkDefinition](crosswalk.md) use it.
+          An `ActionParser`, `MorphParser`, or `CategoryParser`.
+
+        Raises:
+          ValueError: If the script does not begin with the name of an action.
         """
         if not action:
             action = self.get_action(script=script)
@@ -665,7 +747,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         return parser
 
     def reconcile_crosswalk(self, *, fields: FieldModel | list[FieldModel] | None) -> None:
-        """Mark the destination fields an action builds as mapped."""
+        """Record that an action creates these destination fields."""
         if fields is None:
             return
         if not isinstance(fields, list):
@@ -676,8 +758,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.uncrossed = self.uncrossed - {target.uuid}
 
     def recount(self) -> None:
-        """Count again, from every action, the destination fields none builds, as a removal or change needs: a field
-        two actions build stays mapped while either remains."""
+        """Determine again which destination fields no action creates, after an action is removed or replaced."""
         self.uncrossed = {field.uuid for field in self.schema_destination.get.fields}
         for action in self.multi:
             self.reconcile_crosswalk(fields=self.parse(script=action).destination)

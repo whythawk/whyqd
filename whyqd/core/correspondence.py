@@ -14,27 +14,50 @@ if TYPE_CHECKING:
 
 
 class CorrespondenceDefinition(BaseDefinition):
-    """One version of a correspondence: a source's terms, or one list's terms, mapped onto a term list's terms or a
-    destination schema's fields, each mapping with its reason, in the shape of an SSSOM mapping set.
+    """Define a correspondence: a mapping of source terms, or of column names, that you can save and use again.
 
-    A `CATEGORISE` action references a correspondence by its `correspondence`: where it is published or kept, its
-    release, and the checksum of the copy relied on. whyqd reads that copy from those given to it, then from those it
-    holds, and fetches one only when asked; a stored copy whose checksum differs from the reference is an error.
+    It maps source terms onto a term list, or column names onto a schema, with a reason for each, and follows
+    [SSSOM](https://mapping-commons.github.io/sssom/), the standard for sharing mappings.
+
+    A `CATEGORISE` action references a correspondence by its address, its version, and a checksum. whyqd looks for that
+    version in the correspondences you specify, then among your stored copies, and downloads one only if you ask it to.
+    A stored copy that has changed is an error.
 
     Parameters:
-      source: A path to a saved correspondence, or a dictionary conforming to the CorrespondenceModel.
+      source: A saved correspondence's path, a dictionary conforming to the
+        [CorrespondenceModel][whyqd.models.CorrespondenceModel], or the model.
 
     Examples:
+      Map the terms one council uses onto a term list:
+
       ```python
       import whyqd as qd
 
-      features = qd.CorrespondenceDefinition(source="lab-features-2026-12.correspondence")
-      features.store(directory="store")
-      action["correspondence"] = features.reference(source="correspondences/lab-features.correspondence")
+      reliefs = qd.TermListDefinition(
+          source={
+              "name": "reliefs",
+              "release": "2026-04",
+              "terms": [
+                  {"code": "EPR", "label": "Empty property relief"},
+                  {"code": "SBR", "label": "Small business rate relief"},
+              ],
+          }
+      )
+      council = qd.CorrespondenceDefinition(
+          source={
+              "name": "council_reliefs",
+              "release": "2026-04",
+              "object": reliefs.reference(source="reliefs.termlist"),
+              "mappings": [
+                  {"subjectLabel": "empty", "objectCode": "EPR"},
+                  {"subjectLabel": "none", "objectId": "sssom:NoTermFound"},
+              ],
+          }
+      )
       ```
     """
 
-    # Each finding's kind, and what its message says, its source terms and cells filled in
+    # Each finding's kind and its message, with the source terms and the number of cells to fill in
     FINDINGS: ClassVar[dict[SourceTermFinding, tuple[FindingKind, str]]] = {
         SourceTermFinding.UNMAPPED: (
             FindingKind.WARNING,
@@ -52,7 +75,7 @@ class CorrespondenceDefinition(BaseDefinition):
             ),
         ),
     }
-    # Each kind of source term a proposal gives no mapping, and what its message says, its source terms and cells filled in
+    # The same, for each reason that no mapping is proposed for a source term
     UNPROPOSED: ClassVar[dict[TermUnproposed, tuple[FindingKind, str]]] = {
         TermUnproposed.UNMATCHED: (
             FindingKind.FACT,
@@ -75,39 +98,48 @@ class CorrespondenceDefinition(BaseDefinition):
 
     @property
     def get(self) -> CorrespondenceModel | None:
-        """The correspondence's model, or `None` before one is set."""
+        """The correspondence's model, or `None` if you have not derived or set one."""
         return self.model
 
     def set(self, *, correspondence: Path | str | CorrespondenceModel | dict) -> None:
-        """Set the correspondence.
+        """Create the correspondence, or import a saved one. It replaces any there already.
 
         Parameters:
-          correspondence: A dictionary, or path to a saved correspondence, conforming to the CorrespondenceModel.
+          correspondence: A saved correspondence's path, a dictionary conforming to the
+            [CorrespondenceModel][whyqd.models.CorrespondenceModel], or the model.
         """
         self.model = self.definitions.build(kind=CorrespondenceModel, source=correspondence)
 
     def add(self, *, mappings: Iterable[MappingModel | dict], release: str | None = None) -> None:
-        """Add mappings, each a source term to a term, or to `sssom:NoTermFound` where it has none, as a crosswalk's
-        `unmapped` asks; the correspondence checked again whole. Its checksum changes with its mappings, so an action
-        referencing it is referenced again: give it a new `release` here or with `set`.
+        """Add mappings, such as those for the unmapped terms that `CrosswalkDefinition.unmapped` returns.
 
-        A source term meaningless for the list, or with no term in it, maps to `sssom:NoTermFound`, its `reason.comment`
-        saying why, so a considered "nothing" stays apart from one never looked at; a lossy match maps to the nearer
-        term with a broader `predicate`, such as `skos:broadMatch`, and a `confidence` where it helps. No mapping stands
-        for every source term not otherwise named, as such a rule would let a new source term pass unseen.
+        This changes the correspondence's checksum, so specify a new `release`, and then reference the new version in
+        any action that uses it.
+
+        - If a source term has no equivalent in the term list, map it to `sssom:NoTermFound`, and put your reason in
+          `reason.comment`. That distinguishes a term you decided has none from one you have not looked at.
+        - If the nearest term is only an approximate match, specify a broader `predicate`, such as `skos:broadMatch`.
+
+        You cannot map every remaining term at once, as a new source term would then be mapped without your noticing.
 
         Parameters:
-          mappings: The mappings to add, each a `MappingModel` or a dictionary conforming to one.
-          release: The correspondence's new version; its own kept where none is given.
+          mappings: The mappings, each a dictionary conforming to the [MappingModel][whyqd.models.MappingModel], or the
+            model.
+          release: The correspondence's new version. By default, its version does not change.
 
         Raises:
-          ValueError: If a mapping has no subject or no object.
+          ValueError: If a mapping is invalid, such as one without a source term.
 
         Examples:
           ```python
-          left = crosswalk.unmapped(data_source=DATASOURCE)[3]  # {"operon": 4}
-          unmapped = {"objectId": "sssom:NoTermFound", "reason": {"comment": "no term for an operon in this list"}}
-          features.add(mappings=[{"subjectLabel": label} | unmapped for label in left], release="2027-01")
+          council.add(
+              mappings=[{"subjectLabel": "small shop", "objectCode": "SBR"}], release="2026-05"
+          )
+          print(council.get.release, len(council.get.mappings))
+          ```
+
+          ```text
+          2026-05 3
           ```
         """
         added = [m if isinstance(m, MappingModel) else MappingModel(**m) for m in mappings]
@@ -117,51 +149,66 @@ class CorrespondenceDefinition(BaseDefinition):
     def derive_model(
         self, *, crosswalk: CrosswalkDefinition, release: str, field: str | None = None
     ) -> list[FindingModel]:
-        """Derive a correspondence from a crosswalk's own actions, so a stored crosswalk seeds one.
+        """Derive a correspondence from a crosswalk's actions, to use the mappings again in another crosswalk.
 
-        Given a destination `field` referencing a term list, each source term the crosswalk's `CATEGORISE` actions
-        assign to one of the list's terms; without one, each source column an action maps to one destination field, as
-        `RENAME` does, or a `CATEGORISE` from its source column, the destination schema the object. Each mapping keeps
-        its action's reason. An action reading several columns together maps no one column, and is left out.
+        Each mapping has the reason of the action it is from.
 
         Parameters:
-          crosswalk: The crosswalk, its schemas read.
-          release: The correspondence's version, which a reference names.
-          field: A destination field referencing a term list, for its terms; its columns where none.
-
-        Raises:
-          ValueError: If `field` is not a destination field referencing a term list.
+          crosswalk: The crosswalk, with its schemas.
+          release: The correspondence's version.
+          field: A destination field that references a term list, to derive the source terms that `CATEGORISE` assigns
+            in it. By default, derive the column names instead, from each action that maps one column to one field, such
+            as `RENAME`.
 
         Returns:
-          Each action left out, as a fact naming its place and why.
+          A finding for each action left out, with the reason, such as one that uses several columns together.
+
+        Raises:
+          ValueError: If `field` is not a destination field that references a term list.
 
         Examples:
           ```python
-          import whyqd as qd
-
-          features = qd.CorrespondenceDefinition()
-          left = features.derive_model(crosswalk=crosswalk, release="2026-12", field="track_feature")
+          crosswalk = qd.CrosswalkDefinition(
+              schema_source={"name": "a", "fields": [{"name": "Relief", "type": "string"}]},
+              schema_destination={"name": "b", "fields": [{"name": "relief", "type": "string"}]},
+          )
+          crosswalk.actions.add(term="RENAME > 'relief' < ['Relief']")
           columns = qd.CorrespondenceDefinition()
-          columns.derive_model(crosswalk=crosswalk, release="2026-12")
+          columns.derive_model(crosswalk=crosswalk, release="2026-04")
+          print([(mapping.subject, mapping.target) for mapping in columns.get.mappings])
+          ```
+
+          ```text
+          [('Relief', 'relief')]
           ```
         """
         self.model, left = self.correspondences.derive(crosswalk=crosswalk, release=release, field=field)
         return left
 
     def diagnose(self, *, source_terms: dict[bool | str, int] | Iterable[bool | str]) -> list[FindingModel]:
-        """Where a source's terms fall short of this correspondence, one finding for each way, its source terms listed:
-        a source term it does not map, a warning, since a run referencing it would fail; one it maps to
-        `sssom:NoTermFound`, a fact, with no term on purpose; and one mapped to several objects, an error, since no run
-        can apply it.
+        """Report which of a column's source terms this correspondence does not map to one term.
+
+        There is one finding of each kind, which lists its source terms:
+
+        - An **error** lists those mapped to several terms, so that no transform can use them.
+        - A **warning** lists the unmapped terms. A transform that uses the correspondence would fail.
+        - A **fact** lists those mapped to `sssom:NoTermFound`, which deliberately have no destination term.
 
         Parameters:
-          source_terms: A source's terms, with their counts as `FieldsCRUD.source_terms` gives them, or without.
+          source_terms: The source terms, as a list, or with the number of cells that contain each, as
+            `schema.fields.source_terms` returns them.
+
+        Returns:
+          The findings. The list is empty if every source term is mapped to one term.
 
         Examples:
           ```python
-          source_terms = schema.fields.source_terms(name="Feature type", terms=df)
-          for finding in features.diagnose(source_terms=source_terms):
-              print(finding.code, finding.message)
+          for finding in council.diagnose(source_terms={"empty": 4, "small shop": 2}):
+              print(finding.kind, finding.code, finding.count)
+          ```
+
+          ```text
+          warning term-unmapped 2
           ```
         """
         return self.findings(
@@ -180,47 +227,48 @@ class CorrespondenceDefinition(BaseDefinition):
         match: TermMatch | str = TermMatch.EXACT,
         source: str | None = None,
     ) -> list[FindingModel]:
-        """Propose mappings for a source's terms, or a schema's column names, from a correspondence given: each source
-        term matched against its subjects, as written, then case-folded, then by its words alone, punctuation and
-        blanks parting them, up to the level `match` declares, the first level at which any subject matches deciding. A
-        matched source term takes that subject's predicate and object, `sssom:NoTermFound` among them, as a
-        `semapv:LexicalMatching` mapping with the text it matched on and the steps that text needed; a source term whose
-        matching subjects are mapped to different objects is given none.
+        """Propose a correspondence for new source terms, or column names, from one you already have.
 
-        A proposal is evidence, never applied. Each mapping references the correspondence given in `reason.reference`,
-        which an action categorising by a mapping taken from it references too; a mapping taken is the wrangler's
-        curation, its `reason.justification` changed to say so.
+        whyqd matches each source term by its text, first exactly, and then, if you specify it in `match`, by ignoring
+        case or punctuation. A source term that matches several mappings with different destination terms is left for you
+        to decide.
+
+        This is only a proposal. Review each mapping, and change the `reason.justification` of those you accept, to
+        record that the decision is yours.
 
         Parameters:
-          correspondence: The correspondence to propose from, whose object the proposal maps onto.
-          source_terms: A source's terms, with their counts as `FieldsCRUD.source_terms` gives them, or without; or
-            column names.
-          release: The proposal's version.
-          match: How far a source term may be normalised to match, a `TermMatch` or its value: `exact`, the default,
-            `case`, or `punctuation`.
-          source: Where the correspondence given is kept, where it is private, for its reference.
-
-        Raises:
-          ValueError: If the correspondence given has no IRI and no `source` is given.
+          correspondence: The correspondence to match against.
+          source_terms: The source terms, as a list, or with the number of cells that contain each, as
+            `schema.fields.source_terms` returns them. Or a list of column names.
+          release: The proposed correspondence's version.
+          match: How closely the text must match: `exact`; `case`, to ignore capitals; or `punctuation`, to ignore
+            capitals and treat any punctuation as a space.
+          source: Where `correspondence` is saved, if it is private. Each proposed mapping references it.
 
         Returns:
-          For each kind of source term given no mapping, a finding listing them: one matching no subject, a fact; one
-          whose subjects disagree, a warning.
+          A finding that lists the source terms that match nothing, and another that lists those with several different
+          matches. The list is empty if there are none.
+
+        Raises:
+          ValueError: If `correspondence` has no IRI, and you do not specify `source`.
 
         Examples:
           ```python
-          import whyqd as qd
-
-          features = qd.CorrespondenceDefinition(source="lab-features-2026-12.correspondence")
-          source_terms = schema.fields.source_terms(name="Feature type", terms=df)
           proposal = qd.CorrespondenceDefinition()
-          left = proposal.propose_model(
-              correspondence=features, source_terms=source_terms, release="2027-01", match="punctuation",
-              source="correspondences/lab-features.correspondence",
+          findings = proposal.propose_model(
+              correspondence=council,
+              source_terms=["Empty", "small shop"],
+              release="2026-04",
+              match="case",
+              source="council_reliefs.correspondence",
           )
-          columns = proposal.propose_model(
-              correspondence=columns_before, source_terms=[field.name for field in schema.fields.get_all()],
-          release="2027-01" )
+          print([(mapping.subject, mapping.target) for mapping in proposal.get.mappings])
+          print([finding.code for finding in findings])
+          ```
+
+          ```text
+          [('Empty', 'EPR')]
+          ['term-unmatched']
           ```
         """
         given = correspondence.get
@@ -238,8 +286,7 @@ class CorrespondenceDefinition(BaseDefinition):
         says: dict[SourceTermFinding | TermUnproposed, tuple[FindingKind, str]],
         source_terms: dict[bool | str, int] | Iterable[bool | str],
     ) -> list[FindingModel]:
-        """One finding for each kind of source term found, its source terms listed and, where `source_terms` has counts,
-        their cells."""
+        """Return a finding for each kind of source term, which lists them and, if known, the number of cells."""
         counts = source_terms if isinstance(source_terms, dict) else {}
         listed = []
         for why, named in found.items():
@@ -255,30 +302,48 @@ class CorrespondenceDefinition(BaseDefinition):
 
     @property
     def checksum(self) -> ChecksumModel:
-        """The checksum of what the correspondence says, which a reference pins."""
+        """The checksum of the correspondence's content, by which a reference identifies this version.
+
+        It covers everything but the correspondence's name, UUID, and version history.
+        """
         return self.correspondences.checksum(model=self.model)
 
     def reference(self, *, source: str | None = None) -> ReferenceModel:
-        """A reference to the correspondence, for an action's `correspondence`.
+        """Return a reference to this version of the correspondence, for an action's `correspondence`.
 
         Parameters:
-          source: Where a private correspondence is kept; a published one is referenced by its IRI.
+          source: Where the correspondence is saved, if it is private. A published one is referenced by its IRI.
+
+        Returns:
+          The reference's model.
 
         Raises:
-          ValueError: If it has no IRI and no `source` is given.
+          ValueError: If the correspondence has no IRI, and you do not specify `source`.
+
+        Examples:
+          ```python
+          reference = council.reference(source="council_reliefs.correspondence")
+          action = {"script": "CATEGORISE > 'relief' < 'Relief'", "correspondence": reference}
+          print(reference.source, reference.version)
+          ```
+
+          ```text
+          council_reliefs.correspondence 2026-04
+          ```
         """
         return self.correspondences.reference(model=self.model, source=source)
 
     def store(self, *, directory: Path | str | None = None) -> Path:
-        """Save a copy among the stored copies, under its checksum, so a reference to it is found there.
+        """Store a copy, named by its checksum, so that whyqd can find it from a reference.
 
         Parameters:
-          directory: The folder of stored copies, where it is not `settings.WHYQD_STORE`.
-
-        Raises:
-          ValueError: If no folder is given and `settings.WHYQD_STORE` names none.
+          directory: The folder for stored copies. By default, the one set as `WHYQD_STORE`, which is where whyqd looks
+            for them.
 
         Returns:
-          The stored copy's path.
+          The copy's path.
+
+        Raises:
+          ValueError: If you do not specify a folder, and `WHYQD_STORE` is not set.
         """
         return self.correspondences.store(model=self.model, directory=directory)

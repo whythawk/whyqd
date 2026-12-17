@@ -1,7 +1,5 @@
 # Fields
 
-A schema's fields, as `schema.fields`. See [SchemaDefinition](schema.md).
-
 ::: whyqd.crud.field.CRUDField
     options:
       inherited_members: true
