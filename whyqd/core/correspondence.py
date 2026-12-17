@@ -17,7 +17,18 @@ class CorrespondenceDefinition(BaseDefinition):
     """Define a correspondence: a mapping of source terms, or of column names, that you can save and use again.
 
     It maps source terms onto a term list, or column names onto a schema, with a reason for each, and follows
-    [SSSOM](https://mapping-commons.github.io/sssom/), the standard for sharing mappings.
+    [SSSOM](https://mapping-commons.github.io/sssom/), the standard for sharing mappings. In SSSOM, what you map is the
+    **subject**, what you map it to is the **object**, and the **predicate** is how they are related:
+
+    | Key | Describes | In SSSOM |
+    |---|---|---|
+    | `subjectLabel` | The source term, as its publisher wrote it | `subject_label` |
+    | `predicate` | How they are related: `skos:exactMatch`, the default, or another, such as `skos:broadMatch` | `predicate_id` |
+    | `objectId`, or `objectCode` | The destination term, by its IRI, or by its code if the term list is private | `object_id` |
+    | `reason.justification` | Who or what decided: you, the default, or a tool | `mapping_justification` |
+    | `reason.comment` | Why, in your own words | `comment` |
+    | `reason.author`, `reason.date` | Who decided, and when | `author_label`, `mapping_date` |
+    | `reason.confidence` | How certain you are, from 0 to 1 | `confidence` |
 
     A `CATEGORISE` action references a correspondence by its address, its version, and a checksum. whyqd looks for that
     version in the correspondences you specify, then among your stored copies, and downloads one only if you ask it to.
@@ -55,6 +66,26 @@ class CorrespondenceDefinition(BaseDefinition):
           }
       )
       ```
+
+      Each of those is an exact match, or has no match. When a mapping is less certain, record why:
+
+      ```python
+      mapping = {
+          "subjectLabel": "small shop",
+          "predicate": "skos:broadMatch",
+          "objectCode": "SBR",
+          "reason": {
+              "justification": "semapv:ManualMappingCuration",
+              "comment": "The council has a relief for shops alone. The list has none.",
+              "author": ["A. N. Author"],
+              "date": "2026-04-01",
+              "confidence": 0.8,
+          },
+      }
+      ```
+
+      It reads as a sentence: *small shop* has a broader match in *Small business rate relief*, because the council has
+      a relief for shops alone, and the list has none.
     """
 
     # Each finding's kind and its message, with the source terms and the number of cells to fill in
@@ -131,15 +162,16 @@ class CorrespondenceDefinition(BaseDefinition):
           ValueError: If a mapping is invalid, such as one without a source term.
 
         Examples:
+          Using the `mapping` at the top of this page:
+
           ```python
-          council.add(
-              mappings=[{"subjectLabel": "small shop", "objectCode": "SBR"}], release="2026-05"
-          )
-          print(council.get.release, len(council.get.mappings))
+          council.add(mappings=[mapping], release="2026-05")
+          added = council.get.mappings[-1]
+          print(council.get.release, added.subject, added.predicate, added.target)
           ```
 
           ```text
-          2026-05 3
+          2026-05 small shop skos:broadMatch SBR
           ```
         """
         added = [m if isinstance(m, MappingModel) else MappingModel(**m) for m in mappings]
