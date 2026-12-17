@@ -35,8 +35,6 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
     """Create, read, update, and delete a crosswalk's actions. Usually instantiated as part of a
     [CrosswalkDefinition](crosswalk.md) and accessed as `.actions`.
 
-    [Base CRUD operations](basecrud.md) are common for both `CRUDField` and `CRUDAction`.
-
     Examples:
       ```python
       import whyqd as qd
