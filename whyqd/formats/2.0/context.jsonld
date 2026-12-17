@@ -307,6 +307,10 @@
       "@id": "skos:hasTopConcept",
       "@type": "@id"
     },
+    "notation": {
+      "@id": "wq:notation",
+      "@type": "@id"
+    },
     "variantOf": "wq:variantOf",
     "origin": "wq:origin",
     "location": "dcat:downloadURL",

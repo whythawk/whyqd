@@ -54,6 +54,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="month"></a>`whyqd:month` | Property | The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation. |
 | <a id="name"></a>`whyqd:name` | Property | A definition's machine-readable name: trimmed, lower case, its spaces underscores; or an extension's name. |
 | <a id="names"></a>`whyqd:names` | Property | If the source data has no header row, explicitly pass a list of column names - in the correct order - to address the data. May not be known until after initial wrangling. |
+| <a id="notation"></a>`whyqd:notation` | Property | The system of the terms' codes, by its IRI, such as ISO 3166's; absent if the publisher specifies none. |
 | <a id="note"></a>`whyqd:note` | Property | Miscellaneous extra information. |
 | <a id="origin"></a>`whyqd:origin` | Property | The publisher's file from which the list was derived. |
 | <a id="pages"></a>`whyqd:pages` | Property | The PDF pages that contain the table, counted from 1: `5-7`, or `1,3,5-7`. Absent for every page. |

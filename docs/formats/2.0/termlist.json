@@ -474,6 +474,19 @@
       "title": "Roots",
       "type": "array"
     },
+    "notation": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The system of the terms' codes, by its IRI, such as ISO 3166's; absent if the publisher specifies none.",
+      "title": "Notation"
+    },
     "variantOf": {
       "anyOf": [
         {

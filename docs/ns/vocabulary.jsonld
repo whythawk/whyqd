@@ -538,6 +538,23 @@
       ]
     },
     {
+      "@id": "whyqd:notation",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "notation"
+      ],
+      "rdfs:comment": [
+        "The system of the terms' codes, by its IRI, such as ISO 3166's; absent if the publisher specifies none."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
       "@id": "whyqd:note",
       "@type": [
         "rdf:Property"
