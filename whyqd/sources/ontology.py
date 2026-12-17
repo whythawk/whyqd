@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 import posixpath
+import re
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 from urllib.parse import urlsplit
@@ -24,6 +26,10 @@ class OntologyParser:
     has retired it (`owl:deprecated`), the terms replacing it or to consider instead. A retired term keeps its place
     even without a label, as a forwarding address. The list's version is read from the file (`owl:versionInfo`, DOAP's
     `Version`, then `owl:versionIRI`) or declared, and an error if neither says one.
+
+    A publisher may give one term a code in each of several systems, such as a country's in ISO 3166 and the UN's, each
+    typed by its system ([SKOS Primer, section 4.6](https://www.w3.org/TR/skos-primer/#secnotations)). It is an error
+    until the wrangler specifies which of them is the term's code, by `notation`.
 
     A list may be cut to the branches under named roots, by `rdfs:subClassOf` or `skos:broader`. Publishers move a
     retired term out of its branch, so a cut keeps one whose replacement, or a term to consider, is in it.
@@ -101,6 +107,7 @@ class OntologyParser:
         iri: str | None = None,
         name: str | None = None,
         language: str = LANGUAGE,
+        notation: str | None = None,
     ) -> TermListModel:
         """The term list a publisher's file holds.
 
@@ -112,11 +119,13 @@ class OntologyParser:
           iri: The ontology or concept scheme to read, where the file holds several.
           name: The list's machine-readable name; its title, or its IRI's last part, where none.
           language: The language of the labels to read, by its tag; a label with none is read where none is in it.
+          notation: The system of the terms' codes, where they have codes in several: its IRI, or the IRI's last part.
 
         Raises:
           ImportError: If the `rdf` extra is not installed.
           ValueError: If the file's format is unknown or unreadable, it holds no list or several, it states no version
-            and none is declared or another, a root is not one of its terms, or a live term has no label.
+            and none is declared or another, a root is not one of its terms, a live term has no label, or a term's code
+            is one of several.
         """
         rdflib = self.rdflib()
         path = self.location.locate(source=source)
@@ -141,7 +150,9 @@ class OntologyParser:
             ) from e
         is_skos = (None, rdflib.RDF.type, rdflib.URIRef(f"{self.SKOS}Concept")) in graph
         scheme = self.scheme(graph=graph, is_skos=is_skos, iri=iri, filename=path.name)
-        terms = self.terms(graph=graph, is_skos=is_skos, scheme=scheme, language=language)
+        terms = self.terms(
+            graph=graph, is_skos=is_skos, scheme=scheme, language=language, notation=notation, filename=path.name
+        )
         if roots:
             terms = self.cut(graph=graph, is_skos=is_skos, terms=terms, roots=roots, filename=path.name)
         title = self.first(graph=graph, subject=scheme, predicates=self.TITLE, language=language)
@@ -201,7 +212,9 @@ class OntologyParser:
             )
         return stated or declared
 
-    def terms(self, *, graph: Graph, is_skos: bool, scheme: URIRef, language: str) -> dict[str, TermModel]:
+    def terms(
+        self, *, graph: Graph, is_skos: bool, scheme: URIRef, language: str, notation: str | None, filename: str
+    ) -> dict[str, TermModel]:
         """Each term of the list, by its IRI: a named class not of OWL's own, or a concept in the scheme."""
         from rdflib import RDF, Literal, URIRef
 
@@ -216,11 +229,12 @@ class OntologyParser:
                 for s in graph.subjects(RDF.type, URIRef(f"{self.OWL}Class"))
                 if isinstance(s, URIRef) and not str(s).startswith(self.OWL)
             }
+        codes = self.codes(graph=graph, concepts=concepts, notation=notation, filename=filename)
         terms = {}
         for concept in concepts:
             terms[str(concept)] = TermModel(
                 iri=str(concept),
-                code=self.first(graph=graph, subject=concept, predicates=self.CODE, language=None),
+                code=codes.get(concept),
                 label=self.first(graph=graph, subject=concept, predicates=self.LABEL, language=language),
                 description=self.first(graph=graph, subject=concept, predicates=self.DEFINITION, language=language),
                 deprecated=(concept, URIRef(f"{self.OWL}deprecated"), Literal(True)) in graph,
@@ -228,6 +242,44 @@ class OntologyParser:
                 consider=self.all(graph=graph, subject=concept, predicates=self.CONSIDER),
             )
         return terms
+
+    def codes(self, *, graph: Graph, concepts: set[URIRef], notation: str | None, filename: str) -> dict[URIRef, str]:
+        """Each term's code, in the one system its codes have or the one named. A code typed by no system is text, so
+        its system is `string`. An error lists first the systems that the most terms have a code in."""
+        from rdflib import XSD, Literal, URIRef
+
+        found: dict[URIRef, dict[str, set[str]]] = {}
+        for concept in concepts:
+            for predicate in self.CODE:
+                for value in graph.objects(concept, URIRef(predicate)):
+                    system = str((value.datatype if isinstance(value, Literal) else None) or XSD.string)
+                    found.setdefault(concept, {}).setdefault(system, set()).add(str(value))
+                if concept in found:
+                    break
+        used = Counter(system for systems in found.values() for system in systems)
+        parts = {system: re.split(r"[#/]", system)[-1] for system in used}
+        chosen = {s for s in used if notation is None or notation in (s, parts[s])}
+        if notation is not None and len(chosen) != 1 or any(len(chosen & s.keys()) > 1 for s in found.values()):
+            systems = sorted(used, key=lambda s: (-used[s], s))
+            listed = FindingModel.listed([f"`{parts[s]}`" for s in systems], limit=settings.REPORT_TERMS)
+            none = f", and none is `{notation}`" if notation is not None else ""
+            raise ValueError(
+                (
+                    f"The terms of `{filename}` have codes in {len(used)} systems{none}: {listed}. Specify the one to use "
+                    "by `notation`. [whyqd:term-list-codes]"
+                )
+            )
+        codes = {concept: [c for s in chosen for c in systems.get(s, ())] for concept, systems in found.items()}
+        if several := sorted(str(concept) for concept, values in codes.items() if len(values) > 1):
+            listed = FindingModel.listed([f"`{iri}`" for iri in several], limit=settings.REPORT_TERMS)
+            system = FindingModel.listed([f"`{parts[s]}`" for s in sorted(chosen)])
+            raise ValueError(
+                (
+                    f"`{filename}` has terms with several codes in one system, {system}, so none identifies them: "
+                    f"{listed}. Specify another system by `notation`. [whyqd:term-list-codes]"
+                )
+            )
+        return {concept: values[0] for concept, values in codes.items() if values}
 
     def cut(
         self, *, graph: Graph, is_skos: bool, terms: dict[str, TermModel], roots: list[str], filename: str

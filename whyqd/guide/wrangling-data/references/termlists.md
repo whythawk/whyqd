@@ -25,7 +25,7 @@ whyqd schema field trees.schema "Common name" --categories-from trees.data
 whyqd crosswalk new --source trees.schema --destination species-2025.json --output species.crosswalk --reference species-2025.termlist
 ```
 
-`derive` needs `--release` if the file does not state its version. `--output` saves the changed schema to a new file, and leaves the wrangler's own unchanged.
+`derive` needs `--release` if the file does not state its version, `--iri` if it contains several lists, and `--notation` if its terms have codes in several systems, such as a country's. The error lists them. If the wrangler has not told you which, ask. `--output` saves the changed schema to a new file, and leaves the wrangler's own unchanged.
 
 Each cell of the output then contains its term's IRI, which stays the same if the publisher changes the term's label. If the wrangler wants the label instead, add `--term-value label` to `schema field`.
 
