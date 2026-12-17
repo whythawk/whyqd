@@ -693,10 +693,11 @@ class DataSourceParser:
         named = [d for d in given if d.sheet is not None]
         if not named:
             if given and len(given) != len(sheets):
+                listed = ", ".join(f"`{name}`" for name in sheets)
                 raise ValueError(
                     (
-                        f"`{Path(source).name}` has {len(sheets)} sheets but {len(given)} dialects without a `sheet`. Specify "
-                        "one for each sheet, in order, or specify each one's `sheet`. [whyqd:dialects-count]"
+                        f"`{Path(source).name}` has {len(sheets)} sheets, {listed}, but settings for {len(given)}. Specify "
+                        "one as `sheet`, or settings for each, in order. [whyqd:dialects-count]"
                     )
                 )
             return {name: given[i] if given else DialectModel() for i, name in enumerate(sheets)}

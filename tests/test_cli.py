@@ -154,6 +154,11 @@ class TestSourceDerive:
         assert len(result.stdout.splitlines()) == 4
         assert not list(folder.iterdir())
 
+    def test_a_setting_without_its_sheet_lists_the_sheets(self, folder):
+        result = run("source", "derive", WORLD_BANK, "--skip-rows", 3, code=1)
+        assert "`Metadata - Countries`" in result.stderr and "Specify one as `sheet`" in result.stderr
+        assert not list(folder.iterdir())
+
     def test_every_sheet(self, folder):
         made = told("source", "derive", WORLD_BANK, "--all-sheets")
         assert sorted(made["written"]) == sorted(path.name for path in folder.iterdir())
