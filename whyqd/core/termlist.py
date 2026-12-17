@@ -121,7 +121,7 @@ class TermListDefinition(BaseDefinition):
 
         It covers everything but the term list's name, UUID, and version history.
         """
-        return self.lists.checksum(model=self.model)
+        return self.lists.checksum(model=self._defined())
 
     def reference(self, *, source: str | None = None) -> ReferenceModel:
         """Return a reference to this version of the term list, for a field's `termList`.
@@ -150,7 +150,7 @@ class TermListDefinition(BaseDefinition):
           ['Empty property relief', 'Small business rate relief']
           ```
         """
-        return self.lists.reference(model=self.model, source=source)
+        return self.lists.reference(model=self._defined(), source=source)
 
     def store(self, *, directory: Path | str | None = None) -> Path:
         """Store a copy, named by its checksum, so that whyqd can find it from a reference.
@@ -165,7 +165,7 @@ class TermListDefinition(BaseDefinition):
         Raises:
           ValueError: If you do not specify a folder, and `WHYQD_STORE` is not set.
         """
-        return self.lists.store(model=self.model, directory=directory)
+        return self.lists.store(model=self._defined(), directory=directory)
 
     def changes(self, *, to: TermListDefinition | TermListModel) -> list[FindingModel]:
         """Compare this version of the term list with another, and report each term that differs.
@@ -202,4 +202,4 @@ class TermListDefinition(BaseDefinition):
           term-added
           ```
         """
-        return self.lists.changes(was=self.model, now=to.get if isinstance(to, TermListDefinition) else to)
+        return self.lists.changes(was=self._defined(), now=to._defined() if isinstance(to, TermListDefinition) else to)

@@ -208,6 +208,12 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             self.multi[:] = [m for m in self.multi if m.uuid.hex != script.uuid.hex]
             self.recount()
 
+    def reset(self) -> None:
+        """Remove every action."""
+        super().reset()
+        if self.schema_destination:
+            self.recount()
+
     def parse(self, *, script: str | ActionScriptModel) -> SchemaScriptModel | MorphScriptModel | CategoryScriptModel:
         """Parse an action's script, and validate it against the schemas.
 

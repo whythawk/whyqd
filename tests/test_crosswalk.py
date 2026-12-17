@@ -274,6 +274,12 @@ class TestMapped:
         crosswalk.actions.remove(name=second.uuid)
         assert [field.name for field in crosswalk.actions.validate()] == ["x"]
 
+    def test_removing_every_action_leaves_no_field_mapped(self):
+        crosswalk = numbers()
+        crosswalk.actions.add(term="RENAME > 'x' < ['a']")
+        crosswalk.actions.reset()
+        assert [field.name for field in crosswalk.actions.validate()] == ["x"]
+
 
 class TestSetAgain:
     """Setting one part of a definition leaves the rest as it is, whatever was changed since it was last read."""
