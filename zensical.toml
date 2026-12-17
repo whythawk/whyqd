@@ -1,0 +1,104 @@
+[project]
+site_name = "Whyqd"
+site_description = "Data wrangling simplicity, complete audit transparency, and at speed"
+site_url = "https://whyqd.readthedocs.io/"
+site_author = "Gavin Chait"
+repo_name = "whythawk/whyqd"
+repo_url = "https://github.com/whythawk/whyqd"
+nav = [
+  { "Overview" = "index.md" },
+  { "Install" = "installation.md" },
+  { "Quick start" = "quickstart.md" },
+  { "Strategies" = [
+    { "Curation" = "strategies/curation.md" },
+    { "Schema" = "strategies/schema.md" },
+    { "Data source" = "strategies/datasource.md" },
+    { "Reading types" = "strategies/reading.md" },
+    { "Crosswalks" = "strategies/crosswalk.md" },
+  ] },
+  { "Tutorials" = [
+    { "Multiple sources" = "tutorials/tutorial1.md" },
+    { "Pivoting to long" = "tutorials/tutorial2.md" },
+    { "Cthulhu data" = "tutorials/tutorial3.md" },
+    { "Arrays and US dates" = "tutorials/tutorial4.md" },
+    { "Hierarchical schemas" = "tutorials/tutorial5.md" },
+  ] },
+  { "Definitions API" = [
+    { "SchemaDefinition" = "api/schema.md" },
+    { "CRUDField" = "api/field.md" },
+    { "DataSourceDefinition" = "api/datasource.md" },
+    { "CrosswalkDefinition" = "api/crosswalk.md" },
+    { "CRUDAction" = "api/action.md" },
+    { "TransformDefinition" = "api/transform.md" },
+    { "TermListDefinition" = "api/termlist.md" },
+    { "CorrespondenceDefinition" = "api/correspondence.md" },
+    { "BaseDefinition" = "api/base.md" },
+    { "CRUDBase" = "api/basecrud.md" },
+  ] },
+  { "Vocabulary" = "ns/index.md" },
+  { "Actions API" = [
+    { "CALCULATE" = "actions/calculate.md" },
+    { "CATEGORISE" = "actions/categorise.md" },
+    { "COLLATE" = "actions/collate.md" },
+    { "DEBLANK" = "actions/deblank.md" },
+    { "DEDUPE" = "actions/dedupe.md" },
+    { "DELETE_ROWS" = "actions/delete_rows.md" },
+    { "NEW" = "actions/new.md" },
+    { "PIVOT_CATEGORIES" = "actions/pivot_categories.md" },
+    { "PIVOT_LONGER" = "actions/pivot_longer.md" },
+    { "RENAME" = "actions/rename.md" },
+    { "SELECT" = "actions/select.md" },
+    { "SELECT_NEWEST" = "actions/select_newest.md" },
+    { "SELECT_OLDEST" = "actions/select_oldest.md" },
+    { "SEPARATE" = "actions/separate.md" },
+    { "UNITE" = "actions/unite.md" },
+  ] },
+  { "Contributing to whyqd" = "contributing.md" },
+  { "Changelog" = "changelog.md" },
+]
+
+[project.theme]
+variant = "modern"
+logo = "assets/temp-logo.svg"
+favicon = "assets/temp-logo.svg"
+features = [
+  "navigation.path",
+  "navigation.footer",
+  "content.code.copy",
+  "content.tabs.link",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "amber"
+accent = "amber"
+toggle.icon = "material/lightbulb-outline"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "amber"
+accent = "amber"
+toggle.icon = "material/lightbulb"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+tables = {}
+toc.permalink = true
+toc.title = "Contents"
+admonition = {}
+pymdownx.highlight = {}
+pymdownx.extra = {}
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.tabbed.alternate_style = true
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["."]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+show_source = false
