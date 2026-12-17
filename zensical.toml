@@ -13,6 +13,7 @@ nav = [
   ] },
   { "Workflow" = [
     { "Quick start" = "quickstart.md" },
+    { "Import source data" = "workflow/import.md" },
     { "Data source" = "strategies/datasource.md" },
     { "Schema" = "strategies/schema.md" },
     { "Crosswalks" = "strategies/crosswalk.md" },

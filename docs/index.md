@@ -35,8 +35,9 @@ Work in Python, at the command line, or through an AI agent.
 
 | You have... | Start with |
 |---|---|
-| Source data to import | [Data source](strategies/datasource.md) |
-| Source data in an awkward structure: a complex header, or none | [*Minimum transformable schema*](strategies/datasource.md#derive-a-minimum-transformable-schema-from-ugly-data) |
+| Source data to import | [Import source data](workflow/import.md) |
+| Source data that open wrongly | [Find the setting for what you see](workflow/import.md#find-the-setting-for-what-you-see) |
+| A data source, and need its schema | [Derive schema models](strategies/datasource.md#derive-schema-models-from-data-models) |
 | Dates, numbers, or booleans that are ambiguous, or cause an error | [Reading types](strategies/reading.md) |
 | Dates that Excel has changed | [What Excel did](strategies/reading.md#what-excel-did-before-whyqd-saw-the-file) |
 | A destination schema to define | [Schema](strategies/schema.md) |
