@@ -16,28 +16,34 @@ if TYPE_CHECKING:
 
 
 class SchemaDefinition(BaseDefinition):
-    """Create and manage a metadata schema.
+    """Define a schema: the fields that source data have, or that destination data must have.
 
-    !!! tip "Strategy"
-        Guidance on how to use this definition is in the strategies section on
-        [Schema Strategies](../strategies/schema.md).
+    Derive a **source schema** from a data source, and define a **destination schema** yourself.
+    [Schema strategies](../strategies/schema.md) describes how to design one.
 
     Parameters:
-      source: A path to a json file containing a saved schema, or a dictionary conforming to the SchemaModel.
+      source: A saved schema's path, a dictionary conforming to the [SchemaModel][whyqd.models.SchemaModel], or the
+        model. Without one, the schema is empty, with a random name.
+      term_lists: Term lists that the schema's fields reference, as `set` uses them.
+      fetch: Download a referenced term list that is neither in `term_lists` nor stored.
 
     Examples:
-      Create a new `SchemaDefinition` as follows:
-
       ```python
       import whyqd as qd
 
-      schema: qd.models.SchemaModel = {
-          "name": "urban_population",
-          "title": "Urban population",
-          "description": "People living in urban areas, as national statistical offices define them.",
-      }
-      schema_destination = qd.SchemaDefinition()
-      schema_destination.set(schema=schema)
+      schema = qd.SchemaDefinition()
+      schema.set(
+          schema={
+              "name": "urban_population",
+              "title": "Urban population",
+              "description": "People living in urban areas, by country and year.",
+              "fields": [
+                  {"name": "country_code", "type": "string"},
+                  {"name": "year", "type": "year"},
+                  {"name": "population", "type": "integer"},
+              ],
+          }
+      )
       ```
     """
 
@@ -55,12 +61,12 @@ class SchemaDefinition(BaseDefinition):
         self.set(schema=source, term_lists=term_lists, fetch=fetch)
 
     def _refresh_model_terms(self) -> None:
-        """Refreshes the list of terms and connects them to the Form Model"""
+        """Update the model from this definition's fields."""
         if self.model:
             self.model.fields = self.crud.get_all()
 
     def _refresh_model_fields(self) -> None:
-        """Refreshes the list of terms and connects them to the Field CRUD"""
+        """Update this definition's fields from the model."""
         if self.model and self.model.fields:
             self.crud.reset()
             if isinstance(self.model.fields[0], dict):
@@ -76,11 +82,7 @@ class SchemaDefinition(BaseDefinition):
 
     @property
     def get(self) -> SchemaModel | None:
-        """Get the schema model.
-
-        Returns:
-          Pydantic SchemaModel or None
-        """
+        """The schema's model, its fields included."""
         self._refresh_model_terms()
         return self.model
 
@@ -91,17 +93,32 @@ class SchemaDefinition(BaseDefinition):
         term_lists: Iterable[TermListModel | TermListDefinition] = (),
         fetch: bool = False,
     ) -> None:
-        """Update or create the schema. A field referencing a term list (`termList`) takes the list's terms as its
-        categories: the list given, else the stored copy, else, with `fetch`, the one fetched.
+        """Create the schema, or update it.
+
+        An update replaces only what you specify, so you can name a derived schema without changing its fields.
+
+        If a field references a term list, the list's terms become the field's categories. whyqd looks for the list in
+        `term_lists`, then among your stored copies.
 
         Parameters:
-          schema: A dictionary, or path to a dictionary or json file, conforming to the SchemaModel.
-          term_lists: Term lists its fields may reference, looked among before the stored copies.
-          fetch: Fetch a referenced list neither given nor stored, from where the reference says it is.
+          schema: A saved schema's path, a dictionary conforming to the [SchemaModel][whyqd.models.SchemaModel], or the
+            model.
+          term_lists: Term lists that the schema's fields reference.
+          fetch: Download a referenced term list that is neither in `term_lists` nor stored, from the address in the
+            reference.
 
         Raises:
-          ValueError: If a referenced list is neither given nor stored, and not fetched, or differs from the copy
-            referenced.
+          ValueError: If a referenced term list cannot be found, or is not the version referenced.
+
+        Examples:
+          ```python
+          schema.set(schema={"name": "urban", "title": "Urban by country"})
+          print(schema.get.title, len(schema.get.fields))
+          ```
+
+          ```text
+          Urban by country 3
+          ```
         """
         self.model = self.definitions.build(kind=SchemaModel, source=schema, model=self.model)
         given = [t.get if isinstance(t, TermListDefinition) else t for t in term_lists]
@@ -111,14 +128,13 @@ class SchemaDefinition(BaseDefinition):
             self.types()
 
     def types(self) -> dict[str, BaseExtensionType]:
-        """The reader of each extension type the schema declares, by its name, each loaded now.
+        """Load the extension types the schema specifies.
 
         Returns:
-          Each type's reader, for `ReadingParser.extend`.
+          The class that coerces each type, by the type's name, for `ReadingParser.extend`.
 
         Raises:
-          ValueError: If a declared type cannot be loaded, as `ExtensionParser.load` says, or a field's `policy`
-            declares a part its type does not read.
+          ValueError: If a type cannot be loaded, or a field's `policy` specifies something its type does not use.
         """
         if not self.model:
             return {}
@@ -145,22 +161,40 @@ class SchemaDefinition(BaseDefinition):
 
     @property
     def fields(self) -> CRUDField:
-        """Returns the active crud model for all Field operations. See [Field CRUD](field.md) for API.
+        """The schema's fields, to add, change, or remove, as [Fields](field.md) describes.
 
-        Returns:
-          For all Field CRUD behaviours.
+        Examples:
+          ```python
+          schema.fields.add(term={"name": "country_name", "type": "string"})
+          print([field.name for field in schema.fields.get_all()])
+          ```
+
+          ```text
+          ['country_code', 'year', 'population', 'country_name']
+          ```
         """
         return self.crud
 
     def field_iri(self, *, name: str) -> str | None:
-        """A field's IRI: the schema's, then `#` and the field's name, as CSV on the Web's `propertyUrl` `{#_name}`
-        names a column ([Metadata Vocabulary for Tabular Data, section 5.6](https://www.w3.org/TR/tabular-metadata/#columns)).
-        Never stored, so it follows the field's name. `None` where the schema has no IRI.
+        """Return a field's IRI: the schema's IRI, `#`, and the field's name.
+
+        CSV on the Web identifies a column in the same way, by its `propertyUrl`
+        ([Metadata Vocabulary for Tabular Data, section 5.6](https://www.w3.org/TR/tabular-metadata/#columns)).
+
+        Parameters:
+          name: The field's name. It is not checked against the schema's fields.
+
+        Returns:
+          The IRI, or `None` if the schema has none.
 
         Examples:
           ```python
-          schema.set(schema={"name": "rates", "iri": "https://example.org/schemas/rates", "fields": [...]})
-          schema.field_iri(name="ratepayer")  # "https://example.org/schemas/rates#ratepayer"
+          schema.set(schema={"name": "urban", "iri": "https://example.org/urban"})
+          print(schema.field_iri(name="year"))
+          ```
+
+          ```text
+          https://example.org/urban#year
           ```
         """
         if self.model.iri is None:
@@ -168,10 +202,39 @@ class SchemaDefinition(BaseDefinition):
         return f"{self.model.iri}{SchemaModel.FRAGMENT}{name}"
 
     def derive_model(self, *, data: DataSourceModel | dict) -> None:
-        """Derive a schema model from a data source model, a field for each of its columns.
+        """Derive a source schema from a data source, with one field for each column.
+
+        Each field has its column's name and the type `string`, as whyqd opens every value as text. Name the schema with
+        `set`, as it otherwise has a random name.
 
         Parameters:
-          data: A data source, or a dictionary of one.
+          data: The data source's model, or a dictionary conforming to the
+            [DataSourceModel][whyqd.models.DataSourceModel]. For a workbook of several sheets, derive one schema from
+            each sheet's model.
+
+        Raises:
+          ValueError: If the schema already has a field with the name of one of the columns.
+
+        Examples:
+          Using `world_bank.xlsx`, from [Import source data](../workflow/import.md):
+
+          ```python
+          datasource = qd.DataSourceDefinition()
+          datasource.derive_model(
+              source="world_bank.xlsx",
+              mimetype="xlsx",
+              sheet="Data",
+              dialect={"skipRows": 3},
+          )
+          schema_source = qd.SchemaDefinition()
+          schema_source.derive_model(data=datasource.get)
+          schema_source.set(schema={"name": "urban_population_source"})
+          print([field.name for field in schema_source.get.fields][:3])
+          ```
+
+          ```text
+          ['Country Name', 'Country Code', 'Indicator Name']
+          ```
         """
         if isinstance(data, dict):
             data = DataSourceModel(**self.definitions.formats.read(source=data))

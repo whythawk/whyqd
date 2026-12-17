@@ -1,7 +1,5 @@
 # DataSourceDefinition
 
-A data source is the definition of one source: its path, its columns, how it is written, and its checksum. See [Import source data](../workflow/import.md).
-
 ::: whyqd.core.datasource.DataSourceDefinition
     options:
       inherited_members: true
