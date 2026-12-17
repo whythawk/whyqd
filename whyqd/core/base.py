@@ -63,8 +63,13 @@ class BaseDefinition:
           The fields of the [CitationModel][whyqd.models.CitationModel] that have a value.
 
         Raises:
-          ValueError: If the definition has no citation.
+          ValueError: If there is no definition yet, or it has no citation.
         """
+        if not self.model:
+            raise ValueError(
+                f"This {self.model_name} definition is empty, so it has no citation. Set or derive it first. "
+                "[whyqd:definition-empty]"
+            )
         if not self.model.citation:
             raise ValueError(f"`{self.model.name}` has no citation yet. Set it first. [whyqd:citation-none]")
         return self.model.citation.model_dump(by_alias=True, exclude_defaults=True, exclude_none=True)
@@ -78,6 +83,9 @@ class BaseDefinition:
         Parameters:
           citation: A dictionary conforming to the [CitationModel][whyqd.models.CitationModel]. It must have an `author`
             and a `title`, even to update another field.
+
+        Raises:
+          ValueError: If there is no definition yet, or the citation is invalid.
 
         Examples:
           ```python
@@ -97,6 +105,11 @@ class BaseDefinition:
           A schema for urban populations
           ```
         """
+        if not self.model:
+            raise ValueError(
+                f"This {self.model_name} definition is empty, so there is nothing to cite. Set or derive it first. "
+                "[whyqd:definition-empty]"
+            )
         self.model.citation = self.definitions.build(kind=CitationModel, source=citation, model=self.model.citation)
 
     def exclude_uuid(self, *, model: BaseModel | dict) -> dict:
