@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import json
+import re
 
 import polars as pl
 import pytest
@@ -343,6 +344,49 @@ class TestSetAgain:
         crosswalk.actions.remove(name=crosswalk.actions.get_all()[1].uuid)
         transform.set(transform={"name": "named"})
         assert self.scripts(transform.crosswalk) == self.SCRIPTS[:1]
+
+
+class TestUnusedTerms:
+    """A script that contains something its action does not use, or lacks something it needs, is an error as it is
+    written, as the wrangler means something by everything they write."""
+
+    def crosswalk(self) -> qd.CrosswalkDefinition:
+        def schema(names: str) -> dict:
+            return {"name": names, "fields": [{"name": n, "type": "string"} for n in names]}
+
+        return qd.CrosswalkDefinition(schema_source=schema("abc"), schema_destination=schema("xy"))
+
+    @pytest.mark.parametrize(
+        "script, says",
+        [
+            ("RENAME > 'x' < ['a', 'b']", "`a` and `b`, but renames only one"),
+            ("RENAME > 'x' < []", "no source field"),
+            ("RENAME > ['x', 'y'] < ['a']", "2 destination fields, but needs 1"),
+            ("RENAME < ['a']", "0 destination fields, but needs 1"),
+            ("RENAME > 'x' < ['a'] then more", "outside its brackets"),
+            ("CALCULATE > ['x', 'y'] < [+ 'a']", "2 destination fields, but needs 1"),
+            ("COLLATE > ['x', 'y'] < ['a', 'b']", "2 destination fields, but needs 1"),
+            ("COLLATE > 'x' < []", "no source field"),
+            ("COLLATE > 'x' < ['a', [RENAME < []]]", "no source field"),
+            ("SELECT > ['x', 'y'] < ['a', 'b']", "2 destination fields, but needs 1"),
+            ("NEW > 'x' < ['p', 'q']", "2 values, but writes only one"),
+            ("NEW > 'x' < []", "0 values, but writes only one"),
+            ("NEW > 'x'", "0 values, but writes only one"),
+            ("UNITE > ['x', 'y'] < ['a', 'b']", "2 destination fields, but needs 1"),
+            ("UNITE > 'x'", "no source field"),
+            ("DEBLANK < [0]", "accepts nothing after `<`"),
+            ("DEDUPE < ['a']", "accepts nothing after `<`"),
+            ("DELETE_ROWS < ['a']", "not whole numbers"),
+        ],
+    )
+    def test_it_is_an_error_with_a_code(self, script, says):
+        with pytest.raises(ValueError, match=rf"{re.escape(says)}.*\[whyqd:(action-structure|script-form)\]"):
+            self.crosswalk().actions.add(term=script)
+
+    def test_one_destination_in_brackets_is_one(self):
+        crosswalk = self.crosswalk()
+        crosswalk.actions.add(term="RENAME > ['x'] < ['a']")
+        assert [field.name for field in crosswalk.actions.validate()] == ["y"]
 
 
 class TestPivotLonger:

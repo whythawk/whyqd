@@ -23,6 +23,7 @@ class Action(BaseMorphAction):
         "UNITE > 'reference' < ['Reference 1', 'Reference 2']",
     )
     outputs = TextOutput.ONE
+    destinations = 1
     BY: ClassVar[str] = ", "
 
     def __init__(self) -> None:

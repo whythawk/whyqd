@@ -20,6 +20,7 @@ class BaseAction:
       references_correspondence: It may reference the correspondence it maps by.
       takes_value: Its script gives a value, written into every row, in place of source fields.
       melts: Its sources become rows, so no later action can read them as columns.
+      destinations: How many destination fields its script must have; any number, or none, if `None`.
 
     Examples:
       ```python
@@ -38,6 +39,7 @@ class BaseAction:
     references_correspondence: ClassVar[bool] = False
     takes_value: ClassVar[bool] = False
     melts: ClassVar[bool] = False
+    destinations: ClassVar[int | None] = None
 
     def data(self) -> str | None:
         """What the action runs with apart from its code, as a transform records it: an extension carrying a trained

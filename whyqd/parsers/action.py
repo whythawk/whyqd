@@ -43,14 +43,18 @@ class ActionParser(SchemaPairParser):
             else:
                 destination = self.parser.get_schema_field(term=destination, schema=self.schemas)
                 assert isinstance(destination, FieldModel)
+        fields = destination if isinstance(destination, list) else [destination] if destination else []
+        self.counted(action=action, destination=fields)
+        if action.destinations == 1:
+            destination = fields[0]
         # Get source term
         source = None
         if len(root) > 1:
             source = self.parser.SOURCE.join(root[1:])
         # Process initial response
         if action.takes_value:
-            value = self.parser.get_literal(text=root[1])
-            if len(value) > 1:
+            value = self.parser.get_literal(text=source) if source else []
+            if len(value) != 1:
                 raise ValueError(
                     (
                         f"`{action.name}` has {len(value)} values, but writes only one. Write a single value, as `['value']`. "
@@ -60,7 +64,7 @@ class ActionParser(SchemaPairParser):
             return SchemaScriptModel(action=action.settings, destination=destination, value=value[0])
         if not source:
             if action.settings.structure:
-                raise ValueError(f"`{action.name}` has no source field. Write one after `<`. [whyqd:action-structure]")
+                raise ValueError(self.sourceless(action=action.name))
             return SchemaScriptModel(action=action.settings, destination=destination)
         if not action.settings.structure:
             raise ValueError(
@@ -70,6 +74,8 @@ class ActionParser(SchemaPairParser):
                 )
             )
         source = self.terms(text=source, action=action)
+        if not source:
+            raise ValueError(self.sourceless(action=action.name))
         action.validate(destination=destination, source=source)
         return SchemaScriptModel(action=action.settings, destination=destination, source=source)
 
@@ -88,6 +94,11 @@ class ActionParser(SchemaPairParser):
         found = []
         for part in self.parts(text=text):
             if part.startswith(self.parser.OPEN):
+                if not part.endswith(self.parser.CLOSE):
+                    raise ValueError(
+                        f"`{action.name}` has text outside its brackets. Write every source term inside them. "
+                        "[whyqd:action-structure]"
+                    )
                 found.append(self.nested(text=part, action=action))
                 continue
             term = self.parser.get_literal(text=part)
@@ -132,6 +143,8 @@ class ActionParser(SchemaPairParser):
                 )
             )
         terms = self.terms(text=source, action=nested)
+        if not terms:
+            raise ValueError(self.sourceless(action=nested.name))
         nested.validate(destination=None, source=terms)
         return SchemaScriptModel(action=nested.settings, source=terms)
 
