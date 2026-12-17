@@ -56,6 +56,13 @@ class BaseDefinition:
         """Update this definition's fields or actions from the model."""
         pass
 
+    def _defined(self) -> BaseModel | list[BaseModel]:
+        """Return the model, or raise an error if there is none yet."""
+        if not self.model:
+            name = self.definitions.formats.NAMES.get(self.model_name, "data source")
+            raise ValueError(f"This {name} is empty. Set or derive it first. [whyqd:definition-empty]")
+        return self.model
+
     def get_citation(self) -> dict[str, str | dict[str, str]]:
         """Return the citation as a dictionary.
 
@@ -65,12 +72,7 @@ class BaseDefinition:
         Raises:
           ValueError: If there is no definition yet, or it has no citation.
         """
-        if not self.model:
-            raise ValueError(
-                f"This {self.model_name} definition is empty, so it has no citation. Set or derive it first. "
-                "[whyqd:definition-empty]"
-            )
-        if not self.model.citation:
+        if not self._defined().citation:
             raise ValueError(f"`{self.model.name}` has no citation yet. Set it first. [whyqd:citation-none]")
         return self.model.citation.model_dump(by_alias=True, exclude_defaults=True, exclude_none=True)
 
@@ -105,12 +107,8 @@ class BaseDefinition:
           A schema for urban populations
           ```
         """
-        if not self.model:
-            raise ValueError(
-                f"This {self.model_name} definition is empty, so there is nothing to cite. Set or derive it first. "
-                "[whyqd:definition-empty]"
-            )
-        self.model.citation = self.definitions.build(kind=CitationModel, source=citation, model=self.model.citation)
+        model = self._defined()
+        model.citation = self.definitions.build(kind=CitationModel, source=citation, model=model.citation)
 
     def exclude_uuid(self, *, model: BaseModel | dict) -> dict:
         """Return a definition without its UUIDs, in the current format, to compare two that differ only by them.
@@ -190,11 +188,7 @@ class BaseDefinition:
           ```
         """
         self._refresh_model_terms()
-        if not self.model:
-            raise ValueError(
-                f"This {self.model_name} definition is empty, so there is nothing to save. Set or derive it first. "
-                "[whyqd:definition-empty]"
-            )
+        self._defined()
         if path is None:
             path = self.definitions.directory(directory) / self.filename(filename)
         else:

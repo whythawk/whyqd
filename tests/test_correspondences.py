@@ -70,6 +70,25 @@ class TestCite:
         assert private.reference(source="correspondences/features.correspondence").source.endswith(".correspondence")
 
 
+@pytest.mark.parametrize(
+    "use",
+    [
+        lambda empty: empty.checksum,
+        lambda empty: empty.reference(source="empty.correspondence"),
+        lambda empty: empty.store(directory="store"),
+        lambda empty: empty.add(mappings=FEATURES["mappings"]),
+        lambda empty: empty.diagnose(source_terms=["gene"]),
+        lambda empty: qd.CorrespondenceDefinition().propose_model(
+            correspondence=empty, source_terms=["gene"], release="1", source="empty.correspondence"
+        ),
+    ],
+    ids=["checksum", "reference", "store", "add", "diagnose", "propose"],
+)
+def test_an_empty_correspondence_is_an_error_with_a_code(use):
+    with pytest.raises(ValueError, match=r"\[whyqd:definition-empty\]"):
+        use(qd.CorrespondenceDefinition())
+
+
 class TestHeld:
     def test_held_under_its_checksum_and_found(self, tmp_path):
         features = qd.CorrespondenceDefinition(source=FEATURES)
@@ -203,6 +222,11 @@ class TestGaps:
         (finding,) = curated("Feature type").diagnose(source_terms={"gene": 2, "Gene": 1, "operon": 4})
         assert (finding.code, finding.kind, finding.count) == ("term-unmapped", "warning", 6)
         assert "`gene` and `operon`" in finding.message
+
+    @pytest.mark.parametrize("count, says", [(1, "in 1 cell."), (2, "in 2 cells.")])
+    def test_one_cell_is_not_several(self, count, says):
+        (finding,) = curated("Feature type").diagnose(source_terms={"operon": count})
+        assert says in finding.message
 
     def test_labels_without_counts(self):
         (finding,) = curated("Feature type").diagnose(source_terms=["operon"])

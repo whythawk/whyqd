@@ -143,7 +143,7 @@ class CorrespondenceDefinition(BaseDefinition):
           ```
         """
         added = [m if isinstance(m, MappingModel) else MappingModel(**m) for m in mappings]
-        written = self.model.model_dump() | {"mappings": [*self.model.mappings, *added]}
+        written = self._defined().model_dump() | {"mappings": [*self.model.mappings, *added]}
         self.model = CorrespondenceModel(**(written | ({"release": release} if release else {})))
 
     def derive_model(
@@ -212,7 +212,7 @@ class CorrespondenceDefinition(BaseDefinition):
           ```
         """
         return self.findings(
-            name=self.model.name,
+            name=self._defined().name,
             found=self.correspondences.diagnose(model=self.model, source_terms=source_terms),
             says=self.FINDINGS,
             source_terms=source_terms,
@@ -271,7 +271,7 @@ class CorrespondenceDefinition(BaseDefinition):
           ['term-unmatched']
           ```
         """
-        given = correspondence.get
+        given = correspondence._defined()
         reference = self.correspondences.reference(model=given, source=source)
         self.model, left = self.correspondences.propose(
             model=given, reference=reference, source_terms=source_terms, release=release, match=TermMatch(match)
@@ -295,7 +295,7 @@ class CorrespondenceDefinition(BaseDefinition):
             kind, message = says[why]
             names = FindingModel.listed([f"`{source_term}`" for source_term in named])
             cells = sum(n for source_term, n in counts.items() if str(source_term) in named) if counts else None
-            held = f", in {cells} cells" if cells else ""
+            held = f", in {cells} cell{'s' if cells != 1 else ''}" if cells else ""
             message = f"Correspondence `{name}` {message.format(names=names, held=held)}"
             listed.append(FindingModel(code=why.value, kind=kind, message=message, count=cells))
         return listed
@@ -306,7 +306,7 @@ class CorrespondenceDefinition(BaseDefinition):
 
         It covers everything but the correspondence's name, UUID, and version history.
         """
-        return self.correspondences.checksum(model=self.model)
+        return self.correspondences.checksum(model=self._defined())
 
     def reference(self, *, source: str | None = None) -> ReferenceModel:
         """Return a reference to this version of the correspondence, for an action's `correspondence`.
@@ -331,7 +331,7 @@ class CorrespondenceDefinition(BaseDefinition):
           council_reliefs.correspondence 2026-04
           ```
         """
-        return self.correspondences.reference(model=self.model, source=source)
+        return self.correspondences.reference(model=self._defined(), source=source)
 
     def store(self, *, directory: Path | str | None = None) -> Path:
         """Store a copy, named by its checksum, so that whyqd can find it from a reference.
@@ -346,4 +346,4 @@ class CorrespondenceDefinition(BaseDefinition):
         Raises:
           ValueError: If you do not specify a folder, and `WHYQD_STORE` is not set.
         """
-        return self.correspondences.store(model=self.model, directory=directory)
+        return self.correspondences.store(model=self._defined(), directory=directory)
