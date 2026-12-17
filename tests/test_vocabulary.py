@@ -172,7 +172,7 @@ class TestServed:
         assert [name for name in names if f'<a id="{name}"></a>' not in page] == []
 
     def test_the_page_in_the_navigation(self):
-        assert f"ns/{VocabularyParser.PAGE}" in (DOCS.parent / "mkdocs.yml").read_text(encoding="utf-8")
+        assert f"ns/{VocabularyParser.PAGE}" in (DOCS.parent / "zensical.toml").read_text(encoding="utf-8")
 
 
 class TestRead:
