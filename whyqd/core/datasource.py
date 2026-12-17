@@ -24,44 +24,26 @@ if TYPE_CHECKING:
 
 
 class DataSourceDefinition(BaseDefinition):
-    """Create and manage a data source schema.
+    """Define a data source: a file's path, its columns, how it is written, and a checksum that identifies it.
 
-    !!! tip "Strategy"
-        Guidance on how to use this definition is in the strategies section on
-        [DataSource Strategies](../strategies/datasource.md).
-
-    !!! info
-        **whyqd** supports any of the following file mime types:
-
-        - `CSV`: "text/csv"
-        - `XLS`: "application/vnd.ms-excel"
-        - `XLSX`: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        - `PARQUET` (or `PRQ`): "application/vnd.apache.parquet"
-        - `FEATHER` (or `FTR`): "application/vnd.apache.feather"
-
-        Declare it like so:
-
-        ```python
-        MIMETYPE = "xlsx" # upper- or lower-case is fine
-        ```
-
-        Specify the mime type as a text string, uppper- or lower-case. Neither of
-        [Parquet](https://parquet.apache.org/docs/overview/) or [Feather](https://arrow.apache.org/docs/python/feather.html)
-        yet have official mimetypes, so this is what we're using for now.
+    whyqd opens the file as it is, every value as text, and never changes it.
+    [Import source data](../workflow/import.md) describes how to find the settings a file needs.
 
     Parameters:
-      source: A path to a json file containing a saved schema, or a dictionary conforming to the DataSourceModel.
+      source: A saved data source's path, a dictionary conforming to the
+        [DataSourceModel][whyqd.models.DataSourceModel], or the model.
 
     Examples:
-      Create and validate a new `DataSourceDefinition` as follows:
+      Every example on this page uses `world_bank.xlsx`, from [Import source data](../workflow/import.md). Its first
+      sheet has a title above the header, which is on row 4.
 
       ```python
       import whyqd as qd
 
       datasource = qd.DataSourceDefinition()
-      datasource.derive_model(source=DATASOURCE_PATH, mimetype=MIMETYPE)
-      datasource.save(directory=DIRECTORY)
-      datasource.validate()
+      datasource.derive_model(
+          source="world_bank.xlsx", mimetype="xlsx", sheet="Data", dialect={"skipRows": 3}
+      )
       ```
     """
 
@@ -73,44 +55,61 @@ class DataSourceDefinition(BaseDefinition):
 
     @property
     def get(self) -> DataSourceModel | list[DataSourceModel] | None:
-        """Get the data source model.
+        """The data source's model, or `None` if you have not derived or set one.
 
         !!! warning
-            If your source data are `Excel`, and that spreadsheet consists of multiple `sheets`, then **whyqd** will
-            produce multiple data models which will be returned as a list. Each model will reflect the metadata for
-            each sheet.
-
-            As always *look* at your data and test before implementing in code. Each sheet's data source names its
-            sheet in `dialect.sheet`.
-
-        Returns:
-          Pydantic DataSourceModel as a list, a single, or None
+            If you derive a workbook of several sheets without specifying one, this is a list, with a model for each
+            sheet. Each model's `dialect.sheet` is the name of its sheet. As always, *look* at your data, and test
+            before implementing in code.
         """
         return self.model
 
     def set(self, *, schema: Path | str | DataSourceModel | None = None) -> None:
-        """Update or create the schema.
+        """Import a saved data source, or update this one.
 
         Parameters:
-          schema: A dictionary conforming to the DataSourceModel.
+          schema: A saved data source's path, a dictionary conforming to the
+            [DataSourceModel][whyqd.models.DataSourceModel], or the model. It must have every field the model requires,
+            even to update another.
         """
         if schema:
             self.structures = None
             self.model = self.definitions.build(kind=DataSourceModel, source=schema, model=self.model)
 
     def get_data(self, *, refresh: bool = False, sheet: str | None = None) -> pl.DataFrame | None:
-        """Get the data source's table as a Polars dataframe, every cell its text, keyed by `__row__`
-        (`.to_pandas()` for pandas, with the `pandas` extra).
+        """Return the source data as a Polars dataframe, every value as text.
+
+        The first column, `__row__`, is each row's index, counted from 0 after the header. Call `.to_pandas()` on the
+        result for a pandas dataframe, which needs the `pandas` extra.
 
         Parameters:
-          refresh: Force an update of the dataframe if there have been attribute changes.
-          sheet: The sheet to get, where the data source is a workbook of several.
-
-        Raises:
-          ValueError: For a workbook of several sheets with none named, or a sheet it does not have.
+          refresh: Open the file again, instead of returning the data already in memory.
+          sheet: The name of the sheet, if the data source has several.
 
         Returns:
-          A dataframe, or none.
+          The dataframe, or `None` if there is no data source yet.
+
+        Raises:
+          ValueError: If the data source has several sheets and you do not specify one, or it has no such sheet.
+
+        Examples:
+          ```python
+          df = datasource.get_data()
+          print(df.select("__row__", "Country Name", "1960").head(3))
+          ```
+
+          ```text
+          shape: (3, 3)
+          ┌─────────┬──────────────┬────────┐
+          │ __row__ ┆ Country Name ┆ 1960   │
+          │ ---     ┆ ---          ┆ ---    │
+          │ u32     ┆ str          ┆ str    │
+          ╞═════════╪══════════════╪════════╡
+          │ 0       ┆ Aruba        ┆ 27526  │
+          │ 1       ┆ Afghanistan  ┆ 755836 │
+          │ 2       ┆ Angola       ┆ 569222 │
+          └─────────┴──────────────┴────────┘
+          ```
         """
         if not self.model:
             return self.data
@@ -122,10 +121,13 @@ class DataSourceDefinition(BaseDefinition):
         return self.data
 
     def one(self, *, sheet: str | None = None) -> DataSourceModel:
-        """The data source, or the one of a workbook's several that reads `sheet`.
+        """Return one data source's model, from a workbook's several if need be.
+
+        Parameters:
+          sheet: The name of the sheet, if the data source has several.
 
         Raises:
-          ValueError: Where there is none, several and no sheet named, or no such sheet; the last two list the sheets.
+          ValueError: If there is no data source, it has several sheets and none is specified, or it has no such sheet.
         """
         if not self.model:
             raise ValueError("This data source is empty. Derive it first. [whyqd:definition-empty]")
@@ -146,14 +148,25 @@ class DataSourceDefinition(BaseDefinition):
         raise ValueError(f"`{path}` has no sheet `{sheet}`. Its sheets are {named}. [whyqd:sheet-unknown]")
 
     def structure(self) -> list[DataStructureModel]:
-        """The structure of the source data, one for each sheet: the sheet, its header, and its rows and
-        columns as the file and as whyqd number them, to compare with another application showing the same file.
+        """Return the structure of each sheet: where its header, rows, and columns are.
+
+        Compare it with the file open in a spreadsheet, to confirm that whyqd has found all of your data.
+
+        Returns:
+          A [DataStructureModel][whyqd.models.DataStructureModel] for each sheet. Its `rows` are row numbers, as a
+          spreadsheet shows them, and its `index` is the same rows as whyqd counts them, from 0 after the header.
+
+        Raises:
+          ValueError: If there is no data source yet.
 
         Examples:
           ```python
-          datasource.derive_model(source="rates.xlsx", mimetype="xlsx", dialect={"skipRows": 3})
-          structure = datasource.structure()[0]
-          str(structure.rows), str(structure.index), str(structure.letters)  # ("5:268", "0:263", "A:BL")
+          (structure,) = datasource.structure()
+          print(structure.header, structure.rows, structure.index, structure.letters)
+          ```
+
+          ```text
+          4:4 5:268 0:263 A:BL
           ```
         """
         if self.structures is None:
@@ -162,39 +175,54 @@ class DataSourceDefinition(BaseDefinition):
         return self.structures
 
     def row_index(self, *, rows: str, sheet: str | None = None) -> list[int]:
-        """The row indexes of rows named as the file numbers them, for a crosswalk action such as `DELETE_ROWS`.
+        """Convert row numbers to the row indexes that an action such as `DELETE_ROWS` needs.
 
         Parameters:
-          rows: Rows as a spreadsheet numbers and writes them, from 1, both ends of a range included: `1:15,145:181`.
-            A text file's are its lines.
-          sheet: The sheet, where the data source is a workbook of several.
+          rows: Row numbers, as a spreadsheet shows them, or line numbers in a text file. A range includes both its
+            ends: `5:8,12`.
+          sheet: The name of the sheet, if the data source has several.
+
+        Returns:
+          The row indexes, counted from 0 after the header.
 
         Raises:
-          ValueError: For anything but rows, or a row the table does not hold, its header's among them.
+          ValueError: If `rows` is not written as row numbers, or includes a row that is not in the data, such as the
+            header.
 
         Examples:
           ```python
-          indexes = datasource.row_index(rows="1:15,145:181")
-          crosswalk.actions.add(term=f"DELETE_ROWS < {indexes}")
+          indexes = datasource.row_index(rows="5:8,12")
+          print(f"DELETE_ROWS < {indexes}")
+          ```
+
+          ```text
+          DELETE_ROWS < [0, 1, 2, 3, 7]
           ```
         """
         _, places, place = self.reader.placed_table(source=self.one(sheet=sheet))
         return self.reader.tables.address.row_index(rows=rows, places=places, place=place)
 
     def column_names(self, *, letters: str, sheet: str | None = None) -> list[str]:
-        """The names of columns given by their letters, for a crosswalk action.
+        """Convert column letters to the column names that an action needs.
 
         Parameters:
-          letters: Columns as a spreadsheet writes them, both ends of a range included: `E:BL`, or `A,C:F`.
-          sheet: The sheet, where the data source is a workbook of several.
+          letters: Column letters, as a spreadsheet shows them. A range includes both its ends: `A,C:F`.
+          sheet: The name of the sheet, if the data source has several.
+
+        Returns:
+          The columns' names, in the order of `letters`.
 
         Raises:
-          ValueError: For anything but letters, or a column the table does not have.
+          ValueError: If `letters` is not written as column letters, or includes a column that is not in the data.
 
         Examples:
           ```python
-          years = datasource.column_names(letters="E:BL")
-          crosswalk.actions.add(term=f"PIVOT_LONGER > ['year', 'values'] < {years}")
+          years = datasource.column_names(letters="E:G")
+          print(f"PIVOT_LONGER > ['year', 'population'] < {years}")
+          ```
+
+          ```text
+          PIVOT_LONGER > ['year', 'population'] < ['1960', '1961', '1962']
           ```
         """
         names = [c.name for c in self.one(sheet=sheet).columns]
@@ -208,17 +236,32 @@ class DataSourceDefinition(BaseDefinition):
         letters: str | None = None,
         sheet: str | None = None,
     ) -> ShownModel:
-        """Rows of the data source as whyqd reads them, each with both its numbers, to check against another
-        application showing the same file.
+        """Return the rows you specify, each with its row number and its row index.
+
+        Compare them with the file open in a spreadsheet, to confirm that each row is the one you expect.
 
         Parameters:
-          rows: Rows as the file numbers them, from 1: `5:8,12`. Give this or `index`.
-          index: Rows as a crosswalk action numbers them, from 0 after the header: `3:6`.
-          letters: The columns to show, by their letters: `A:D`. By default, every one.
-          sheet: The sheet, where the data source is a workbook of several.
+          rows: Row numbers, as a spreadsheet shows them: `5:8,12`. Specify either this or `index`.
+          index: Row indexes, as an action uses them, counted from 0 after the header: `0:3,7`.
+          letters: The letters of the columns to return: `A:D`. By default, every column.
+          sheet: The name of the sheet, if the data source has several.
+
+        Returns:
+          The rows, and the columns' names and letters.
 
         Raises:
-          ValueError: Unless exactly one of `rows` and `index` is given, or for a row or column the table does not have.
+          ValueError: If you specify both `rows` and `index`, or neither, or a row or column that is not in the data.
+
+        Examples:
+          ```python
+          for row in datasource.show(rows="5:6", letters="A:B").rows:
+              print(row.rows, row.index, row.cells)
+          ```
+
+          ```text
+          5:5 0 ['Aruba', 'ABW']
+          6:6 1 ['Afghanistan', 'AFG']
+          ```
         """
         if (rows is None) == (index is None):
             raise ValueError(
@@ -258,28 +301,48 @@ class DataSourceDefinition(BaseDefinition):
         sheet: str | None = None,
         **settings: object,
     ) -> DataSourceModel | list[DataSourceModel]:
-        """Derive a data source from a file, or one a sheet from a workbook. Every cell is read as its text.
+        """Derive a data source from a file.
 
         Parameters:
-          source:  Source filename.
-          mimetype:  **whyqd** supports `xls`, `xlsx`, `csv`, `parquet` and `feather`.
-          dialect: How the file is written, so it can be read: the dialect of CSV on the Web, as `DialectModel`
-                   describes it. Undeclared, each setting takes its default; a CSV's encoding, undeclared, is settled by
-                   whyqd's ladder and recorded. For a workbook, a list, each naming its `sheet`, or one a sheet in
-                   order.
-          names: One name per column, for a file with no header row or a header over several rows; for a workbook, a
-                 mapping of sheet to names. Names past the file's last filled column are added as empty columns;
-                 columns past the last name are named by position, with a warning.
-          sheet: For a workbook, the one sheet to derive, `dialect` and `names` then its own. No other sheet is read.
-          settings: An error, naming the dialect: `header` and pandas' keywords are no longer read.
+          source: The file's path, or its address on the web.
+          mimetype: The file's format: `csv`, `xls`, `xlsx`, `parquet`, `feather`, or, with the `pdf` extra, `pdf`.
+          dialect: How the file is written, such as the rows to skip before its header, as the
+            [DialectModel][whyqd.models.DialectModel] describes. If you do not specify a CSV's encoding, whyqd
+            determines it, and records how. For several sheets, specify a list, with a dialect for each sheet in order,
+            or with each dialect's `sheet`.
+          names: A name for each column, if the file has no header, or one that extends over several rows. For several
+            sheets, specify a dictionary of names by sheet. An extra name adds an empty column, and a column without
+            one is named by its position, with a warning.
+          sheet: The name of the one sheet to derive from a workbook. `dialect` and `names` are then for that sheet.
+          settings: Not used. Any other setting, such as pandas' `header`, is an error.
 
         Returns:
-          The data source, or one a sheet of a workbook.
+          The data source's model, or a list with one for each sheet if a workbook has several and you do not specify
+          `sheet`.
+
+        Raises:
+          ValueError: If whyqd cannot open the file with these settings.
+          TypeError: If you specify any other setting.
+
+        Examples:
+          Without a `sheet`, derive every sheet:
+
+          ```python
+          workbook = qd.DataSourceDefinition()
+          for sheet in workbook.derive_model(source="world_bank.xlsx", mimetype="xlsx"):
+              print(sheet.dialect.sheet, len(sheet.columns))
+          ```
+
+          ```text
+          Data 64
+          Metadata - Countries 5
+          Metadata - Indicators 4
+          ```
         """
         self.model, table, self.structures = self.reader.derive_data_model(
             source=source, mimetype=mimetype, dialect=dialect, names=names, sheet=sheet, **settings
         )
-        # Held so the first `get_data` need not read the file again
+        # So that the first `get_data` does not open the file again
         self.data = None if isinstance(self.model, list) else table
         return self.model
 
@@ -292,43 +355,56 @@ class DataSourceDefinition(BaseDefinition):
         propose: bool = False,
         schema: SchemaDefinition | None = None,
     ) -> list[ReportModel]:
-        """How whyqd read a file and what it found there, to review before going on. Nothing is applied, and this
-        definition does not change: declare what you decide in `derive_model`'s `dialect`.
+        """Report how whyqd opens a file, and what it finds there.
 
-        With a `schema`, the report also reads each field it declares, so a declaration can be checked before any
-        crosswalk exists. A cell that does not fit is an error here, and stops nothing.
+        Nothing is changed, this definition included. Review the report, then specify the settings you decide on in
+        `derive_model`.
 
-        A report says which setting took which value, and whether you declared it. An error is a file that cannot be
-        read as written, or was read with a loss; a fact is something the file holds, with no claim of what it means,
-        for the crosswalk to act on. A file that cannot be read gives a report saying why, rather than raising.
+        A report lists each setting and whether you specified it, a preview of the rows, and its findings. Each finding
+        is one of three kinds:
+
+        - An **error** is a problem that stops whyqd opening the file, or that loses some of what it contains.
+        - A **warning** is something to check.
+        - A **fact** is something in the file that your crosswalk may need to act on, such as a blank row.
 
         Parameters:
-          source:  Source filename.
-          mimetype:  **whyqd** supports `xls`, `xlsx`, `csv`, `parquet`, `feather`, and, with its extra, `pdf`.
-          dialect: How the file is written, as in `derive_model`. For a workbook, one naming its `sheet` reports on that
-                   sheet alone; otherwise each sheet reads by it, and has its own report.
-          propose: Also propose settings that would read past an error, and the policy that corrects a column's swapped
-                   dates, each with its evidence.
-          schema: A source schema whose declared fields to read against the file.
+          source: The file's path, or its address on the web.
+          mimetype: The file's format: `csv`, `xls`, `xlsx`, `parquet`, `feather`, or, with the `pdf` extra, `pdf`.
+          dialect: How the file is written, as in `derive_model`. To report on one sheet of a workbook, specify its
+            `sheet`.
+          propose: Also propose settings that correct an error, and a policy that corrects swapped dates, each with its
+            evidence.
+          schema: A source schema, to report each value that cannot be coerced to its field's type.
 
         Returns:
-          One ReportModel, or one a sheet of a workbook.
+          A [ReportModel][whyqd.models.ReportModel] for each sheet, or one for a file without sheets. If whyqd cannot
+          open the file, the report describes why.
+
+        Raises:
+          FileNotFoundError: If there is no such file.
+          ValueError: If a setting is invalid, or whyqd does not support the format.
 
         Examples:
           ```python
-          import whyqd as qd
-
-          report = qd.DataSourceDefinition().diagnose(source=DATASOURCE_PATH, mimetype=MIMETYPE)[0]
-          print(report.preview)
+          (report,) = datasource.diagnose(
+              source="world_bank.xlsx",
+              mimetype="xlsx",
+              dialect={"sheet": "Data", "skipRows": 3},
+          )
           for finding in report.findings:
-              print(finding)
+              print(f"{finding.kind}: {finding.message}")
+          ```
+
+          ```text
+          fact: Row 3 is blank.
+          ...
           ```
         """
         reports = self.reader.diagnose(source=source, mimetype=mimetype, dialect=dialect, propose=propose)
         if schema is not None:
             names = {field.name for field in schema.fields.get_all()}
             for report in reports:
-                # The schema's own read says whether a field of its is still to be corrected
+                # A field in the schema is reported by the schema's policy for it, not by the file alone
                 report.findings = [found for found in report.findings if found.field not in names]
                 report.findings += self.reader.schema_findings(
                     source=source, mimetype=mimetype, dialect=dialect, sheet=report.sheet, schema=schema
@@ -338,19 +414,29 @@ class DataSourceDefinition(BaseDefinition):
         return reports
 
     def validate(self) -> bool:
-        """Verify the source data against the data source's checksum.
+        """Confirm that the source data have not changed since you derived the data source.
 
-        A checksum of the table as 1.x read it (`table-1x`) verifies through 1.x's own read, which needs the
-        `verify-1x` extra. Once it verifies, the `fp0` of what its dialect reads and the file's byte hash are added
-        beside it. A data source without one verifies by its byte hash, else by `fp0`, warning that the file was saved
-        again with no cell changed.
+        whyqd compares the file's checksum with the one recorded. If the file has been saved again, but every cell is
+        the same, it is valid, with a warning.
 
-        Raises:
-          ImportError: If a 1.x checksum needs verifying and the `verify-1x` extra is not installed.
-          ValueError: If the file is not the one the data source was derived from, or there is no model.
+        A data source from whyqd 1.x is validated as 1.x did it, which needs the `verify-1x` extra. whyqd then adds
+        current checksums, so that once you save it, it no longer needs the extra.
 
         Returns:
-          True if every data source verifies.
+          `True` if the file is the one recorded, or, for several sheets, if every sheet is.
+
+        Raises:
+          ValueError: If the file has changed, or there is no data source or no checksum.
+          ImportError: If the data source is from whyqd 1.x, and the `verify-1x` extra is not installed.
+
+        Examples:
+          ```python
+          print(datasource.validate())
+          ```
+
+          ```text
+          True
+          ```
         """
         if not self.model:
             raise ValueError(
@@ -367,13 +453,14 @@ class DataSourceDefinition(BaseDefinition):
         return True
 
     def get_citation(self) -> dict[str, str | dict[str, str]] | list[dict[str, str | dict[str, str]]]:
-        """Get the citation as a dictionary, or one a cited sheet of a workbook.
-
-        Raises:
-          ValueError: If no citation has been declared or the build is incomplete.
+        """Return the citation as a dictionary.
 
         Returns:
-          A dictionary conforming to the CitationModel, or a list of them.
+          The fields of the [CitationModel][whyqd.models.CitationModel] that have a value. For several sheets, a list
+          with one for each sheet that has a citation.
+
+        Raises:
+          ValueError: If the data source has no citation.
         """
         if not isinstance(self.model, list):
             return super().get_citation()
@@ -384,13 +471,33 @@ class DataSourceDefinition(BaseDefinition):
         ]
 
     def set_citation(self, *, citation: CitationModel, index: int | None = None) -> None:
-        """Update or create the citation.
+        """Create the citation, or update it.
+
+        **whyqd** is designed to support a research process and ensure citation of the incredible work done by
+        research-based data scientists.
 
         Parameters:
-          citation: A dictionary conforming to the CitationModel.
-          index: For a workbook, the sheet to cite, counted from 0; by default, every sheet.
+          citation: A dictionary conforming to the [CitationModel][whyqd.models.CitationModel]. It must have an `author`
+            and a `title`, even to update another field.
+          index: The sheet to cite, counted from 0, if the data source has several. By default, every sheet.
+
+        Examples:
+          ```python
+          datasource.set_citation(
+              citation={
+                  "author": "World Bank",
+                  "title": "Urban population",
+                  "year": 2020,
+                  "licence": "Attribution 4.0 International (CC BY 4.0)",
+              }
+          )
+          print(datasource.get_citation()["author"])
+          ```
+
+          ```text
+          World Bank
+          ```
         """
-        # Create a temporary CitationModel
         if not isinstance(self.model, list):
             super().set_citation(citation=citation)
         elif index is not None:
@@ -404,16 +511,18 @@ class DataSourceDefinition(BaseDefinition):
                 )
 
     def get_json(self, hide_uuid: bool = False, format: str | None = None) -> Json | list[Json] | None:
-        """Get the json model, or one per sheet.
+        """Return the data source as JSON, as `save` writes it.
 
         Parameters:
-          hide_uuid: Hide all UUIDs in the nested JSON output. Mostly useful for validation assertions where the only
-                     differences between sources are the UUIDs.
-          format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
-                  Defaults to the current one.
+          hide_uuid: Leave out every UUID, to compare two definitions that differ only by them.
+          format: The definition format. Specify `"1.x"` to share the definition with someone who has an older whyqd. By
+            default, the current format.
 
         Returns:
-          Json-conforming output, a list of them, or None.
+          The JSON as text, a list with one for each of several sheets, or `None` if there is no data source yet.
+
+        Raises:
+          ValueError: If whyqd does not recognise `format`, or the definition contains something that format cannot.
         """
         if not isinstance(self.model, list):
             return super().get_json(hide_uuid=hide_uuid, format=format)
@@ -429,22 +538,37 @@ class DataSourceDefinition(BaseDefinition):
         format: str | None = None,
         path: Path | str | None = None,
     ) -> bool:
-        """Save model as a json file.
+        """Save the data source as a JSON file, or one for each of several sheets.
+
+        An existing file is overwritten, and a folder that does not exist is created.
 
         Parameters:
-          directory:  Defaults to working directory
-          filename:  Defaults to model name
-          created_by:  Declare the model creator/updater
-          hide_uuid:  Hide all UUIDs in the nested JSON output.
-          format: The definition format to write, one of `settings.FORMAT_VERSIONS` (`whyqd.config.settings`).
-                  Defaults to the current one.
-          path: The file to write, exactly as named, in place of `directory` and `filename`; for one sheet alone.
-
-        Raises:
-          ValueError: For a `path` and a workbook of several sheets, each of which is a file of its own.
+          directory: The folder to save in. By default, `WHYQD_DIRECTORY` if it is set, otherwise the current folder.
+          filename: The file's name, to which `.data` is added. By default, the source's name, such as
+            `world_bank.data`. For several sheets, each sheet's name is added too, such as `world_bank-Data.data`.
+          created_by: Not used, as a data source has no version history.
+          hide_uuid: Leave out every UUID.
+          format: The definition format. Specify `"1.x"` to share the definition with someone who has an older whyqd. By
+            default, the current format.
+          path: The file to save, exactly as named, instead of `directory` and `filename`. It is an error for several
+            sheets.
 
         Returns:
-          Boolean True if saved.
+          `True` once saved.
+
+        Raises:
+          ValueError: If there is no data source to save, you specify `path` for several sheets, whyqd does not
+            recognise `format`, or the definition contains something that format cannot.
+
+        Examples:
+          ```python
+          datasource.save(path="urban_population.data")
+          print(qd.DataSourceDefinition(source="urban_population.data").get.path)
+          ```
+
+          ```text
+          world_bank.xlsx
+          ```
         """
         if path is not None or not isinstance(self.model, list):
             model = self.one()

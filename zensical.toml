@@ -115,3 +115,4 @@ show_bases = false
 show_root_full_path = false
 group_by_category = false
 extensions = ["tools/model_fields.py"]
+docstring_options = { returns_multiple_items = false }

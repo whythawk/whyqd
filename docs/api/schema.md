@@ -1,7 +1,5 @@
 # SchemaDefinition
 
-A schema defines the fields that data have, as a source schema, or must have, as a destination schema. See [Schema](../strategies/schema.md).
-
 ::: whyqd.core.schema.SchemaDefinition
     options:
       inherited_members: true
