@@ -47,16 +47,16 @@ nav = [
       { "UNITE" = "actions/unite.md" },
     ] },
     { "API" = [
-      { "SchemaDefinition" = "api/schema.md" },
-      { "CRUDField" = "api/field.md" },
       { "DataSourceDefinition" = "api/datasource.md" },
-      { "CrosswalkDefinition" = "api/crosswalk.md" },
-      { "CRUDAction" = "api/action.md" },
-      { "TransformDefinition" = "api/transform.md" },
+      { "SchemaDefinition" = "api/schema.md" },
+      { "Fields" = "api/field.md" },
       { "TermListDefinition" = "api/termlist.md" },
       { "CorrespondenceDefinition" = "api/correspondence.md" },
-      { "BaseDefinition" = "api/base.md" },
-      { "CRUDBase" = "api/basecrud.md" },
+      { "CrosswalkDefinition" = "api/crosswalk.md" },
+      { "Actions" = "api/action.md" },
+      { "TransformDefinition" = "api/transform.md" },
+      { "Models" = "api/models.md" },
+      { "Types" = "api/dtypes.md" },
     ] },
     { "Vocabulary" = "ns/index.md" },
   ] },
@@ -111,3 +111,6 @@ paths = ["."]
 
 [project.plugins.mkdocstrings.handlers.python.options]
 show_source = false
+show_bases = false
+show_root_full_path = false
+group_by_category = false

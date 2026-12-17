@@ -15,8 +15,6 @@ class CRUDField(CRUDBase[FieldModel]):
     """Create, Read, Update and Delete Field Models. Usually instantiated as part of a
     [SchemaDefinition](schema.md) and accessed as `.fields`.
 
-    [Base CRUD operations](basecrud.md) are common for both `CRUDField` and `CRUDAction`.
-
     Examples:
       ```python
       import whyqd as qd

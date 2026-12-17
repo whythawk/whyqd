@@ -101,8 +101,25 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "B"]
-ignore = ["E501"]
+select = ["E", "F", "W", "B", "D"]
+# D100 and D104 ask for a docstring on every module and package, D107 on every `__init__`, which its class describes
+ignore = ["E501", "D100", "D104", "D107"]
 
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+# Each package under "D" has docstrings not yet written to these rules. Remove its line once they are.
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
+"tests/**" = ["D"]
+"whyqd/__init__.py" = ["D"]
+"whyqd/cli/**" = ["D"]
+"whyqd/config/**" = ["D"]
+"whyqd/core/**" = ["D"]
+"whyqd/crosswalk/**" = ["D"]
+"whyqd/crud/**" = ["D"]
+"whyqd/dtypes/**" = ["D"]
+"whyqd/models/**" = ["D"]
+"whyqd/parsers/**" = ["D"]
+"whyqd/reading/**" = ["D"]
+"whyqd/sources/**" = ["D"]
