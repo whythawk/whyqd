@@ -1,40 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""
-Actions
--------
+"""whyqd's own actions, each a module with a class named `Action`, found when this package is imported.
 
-Definitions and validation for actions anchoring structures in methods. Describes how an Action performs its roll.
-New transforms inherit from the core.BaseSchemaAction class and are automatically available as a plugin.
-
-Key functions are:
-
-  - Define action settings
-  - Specify any modifiers
-  - Validate action structure
-  - Perform action dataframe transformation
-
-The structure of an action (JSON or dict) saved in a method (and presented to the `action.transform` funtion)::
-
-    [
-        {
-            "description": "",
-            "name": "ACTION",
-            "structure": [
-                "field"
-            ],
-            "title": "Title",
-            "type": "action"
-        },
-        {
-            "name": "field",
-            "type": "type"
-        }
-    ]
-
-Where the first term in the list if the action (as would appear in `action.settings`) and the subsequent fields
-must conform to the structure defined in the action's structure, but with a format that can be accessed in the
-`action.transform` function. Normally this would be a `name` and `type`, but any created value would have a `value`
-instead of a `name`.
+Each class inherits from one of the bases in `whyqd.crosswalk.base`, which describe what an action must define.
 """
 
 import pkgutil
@@ -45,6 +12,7 @@ __action_path__ = str(Path(__file__).resolve().parent)
 
 
 def load_dynamic(name, module_path):
+    """Import one module of this package by its name, and return its `Action`."""
     # https://bugs.python.org/issue43540
     module_path = f"{module_path}/{name}"
     if not module_path.endswith(".py"):

@@ -10,10 +10,33 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """A row is judged on its values alone, never the row key, which is never blank.
+    """A row is blank if it has no value in any column.
 
-    Every column stays, a blank one included, so a later action can still read it; only the destination schema's fields
-    reach the output, so a blank spacer column never does.
+    It does not remove blank columns. There is no need to, as your output has only the destination schema's fields.
+
+    Examples:
+      From these source data:
+
+      | Country | Population |
+      |---|---|
+      | Aruba | 27526 |
+      | | |
+      | Angola | |
+
+      These actions:
+
+      ```text
+      DEBLANK
+      RENAME > 'country' < ['Country']
+      RENAME > 'population' < ['Population']
+      ```
+
+      Produce these destination data:
+
+      | country | population |
+      |---|---|
+      | Aruba | 27526 |
+      | Angola | |
     """
 
     templates = ("DEBLANK",)
@@ -26,6 +49,7 @@ class Action(BaseMorphAction):
         self.structure = []
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
+        """Remove each row without a value, other than its row index."""
         import polars as pl
 
         from whyqd.sources.row_key import RowKeyParser

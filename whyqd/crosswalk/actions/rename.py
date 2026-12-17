@@ -48,7 +48,7 @@ class Action(BaseSchemaAction):
         super().__init__()
         self.name = "RENAME"
         self.title = "Rename"
-        self.description = "Rename a source field as a destination field, with its values unchanged."
+        self.description = "Rename a source field as a destination field."
         self.structure = [FieldModel]
 
     def validate(self, *, destination: FieldModel | None, source: list) -> bool:
@@ -69,6 +69,7 @@ class Action(BaseSchemaAction):
         return True
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Add a copy of the source column with the destination field's name."""
         import polars as pl
 
         return df.with_columns(pl.col(script.source[0].name).alias(script.destination.name))

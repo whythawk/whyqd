@@ -3,22 +3,23 @@
 
 Create a destination field with the same value in every row.
 
-| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
-|---|---|---|---|---|
-| schema | `value` | None | The field's type | No |
-
-## Templates
-
 ```text
 NEW > 'destination_field' < ['value']
 ```
 
-## Examples
+::: whyqd.crosswalk.actions.new.Action
+    options:
+      members: false
+      show_root_toc_entry: false
+
+## More scripts
 
 ```text
 NEW > 'la_code' < ['E06000044']
 ```
 
-::: whyqd.crosswalk.actions.new
-    options:
-      show_source: false
+## Properties
+
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
+|---|---|---|---|---|
+| Fields | `value` | None | The field's type | No |

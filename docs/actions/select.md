@@ -3,22 +3,23 @@
 
 Select the value for a destination field from the last of a list of source fields that has one.
 
-| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
-|---|---|---|---|---|
-| schema | `field` | None | The field's type | No |
-
-## Templates
-
 ```text
 SELECT > 'destination_field' < ['source_field', 'source_field', etc.]
 ```
 
-## Examples
+::: whyqd.crosswalk.actions.select.Action
+    options:
+      members: false
+      show_root_toc_entry: false
+
+## More scripts
 
 ```text
 SELECT > 'occupation_state_date' < ['Account Start date', 'Current Relief Award Start Date']
 ```
 
-::: whyqd.crosswalk.actions.select
-    options:
-      show_source: false
+## Properties
+
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
+|---|---|---|---|---|
+| Fields | `field` | None | The field's type | No |

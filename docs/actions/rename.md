@@ -1,24 +1,25 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `RENAME`: Rename
 
-Rename a source field as a destination field, with its values unchanged.
-
-| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
-|---|---|---|---|---|
-| schema | `field` | None | The field's type | No |
-
-## Templates
+Rename a source field as a destination field.
 
 ```text
 RENAME > 'destination_field' < ['source_field']
 ```
 
-## Examples
+::: whyqd.crosswalk.actions.rename.Action
+    options:
+      members: false
+      show_root_toc_entry: false
+
+## More scripts
 
 ```text
 RENAME > 'occupant_name' < ['Primary Liable party name']
 ```
 
-::: whyqd.crosswalk.actions.rename
-    options:
-      show_source: false
+## Properties
+
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
+|---|---|---|---|---|
+| Fields | `field` | None | The field's type | No |

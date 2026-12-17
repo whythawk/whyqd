@@ -12,22 +12,18 @@ if TYPE_CHECKING:
 
 
 class BaseSchemaAction(BaseAction):
-    """Actions inherit from this base class which describes the core functions and methodology for an Action.
+    """The base of an action that creates a destination field from source fields.
 
-    Actions should redefine `name`, `title`, `description`, `modifiers` and `structure`, as well as produce a
-    `transform` function. Everything else will probably remain as defined, but particularly complex Actions should
-    modify as required.
+    Each action defines its `name`, `title`, `description`, and `structure`, its `templates` and `examples`, and its
+    `transform`. One that uses modifiers defines `modifiers` too.
 
-    `structure` can be an empty list, but an Action may be defined by these parameters:
+    The `structure` is the kinds of term in its source, in order, which repeat: `[ModifierModel, FieldModel]` is a
+    modifier and then a field, as in `[+ 'income', - 'expenses']`.
 
-    * `modifier`: modifiers, of type `ModifierModel` defined by the ACTION and defining a `transform`.
-    * `field`: the specific columns effected by the morph, a `list` of `ColumnModel` or, rarely, `FieldModel`.
-
-    A standard script is::
-
-        "ACTION > 'destination_field' < [modifier 'source_field', modifier 'source_field']"
-
-    Where the structure of the source list is defined by the ACTION.
+    Examples:
+      ```python
+      "CALCULATE > 'balance' < [+ 'income', - 'expenses']"
+      ```
     """
 
     kind = ActionKind.SCHEMA
@@ -37,75 +33,38 @@ class BaseSchemaAction(BaseAction):
         self.name = ""
         self.title = ""
         self.description = ""
-        # `structure` defines the format in which an action is written, and validated
-        # can be - typically - any of `ColumnModel`, `ModifierModel`
-        # additional terms will require overriding the `has_valid_structure` function
         self.structure = []
 
     @property
     def modifiers(self) -> Union[None, List[ModifierModel]]:
-        """
-        Describes the ModifierModels for the Action. Typical modifiers are `+` or `-` but the Action can implement any
-        type of modifier as part of the `transform` function.
+        """The modifiers that a script can use, or `None` if the action has none.
 
-        As an example::
-
-            [
-                ModifierModel(**{
-                    "name": "+",
-                    "title": "Add",
-                    "type": "modifier"
-                }),
-                ModifierModel(**{
-                    "name": "-",
-                    "title": "Subtract",
-                    "type": "modifier"
-                })
-            ]
-
-        Returns
-        -------
-        None or ModifierModel
-            ModifierModel representation of the modifiers.
+        Examples:
+          ```python
+          [ModifierModel(name="+", title="Add"), ModifierModel(name="-", title="Subtract")]
+          ```
         """
         return None
 
     def chunks(self, *, lst: list, n: int) -> Iterator[list]:
-        """Successive `n`-sized parts of `lst`, as the structure groups a script's source terms."""
+        """Return a script's source terms in groups of `n`, the length of the structure."""
         for i in range(0, len(lst), n):
             yield lst[i : i + n]
 
     @property
     def modifier_terms(self) -> list[str]:
+        """The modifiers' names, such as `+`."""
         if self.modifiers:
             return [m.name for m in self.modifiers]
         return []
 
     def get_modifier(self, *, term: str) -> Union[ModifierModel, None]:
-        """Return a specific set of Modifier definitions in response to an Modifier name.
-
-        Parameters
-        ----------
-        term: str
-            A Modifier name.
-
-        Returns
-        -------
-        ModifierModel, or None
-            For the requested Modifier name. Or None, if it doesn't exist.
-        """
+        """Return a modifier by its name, or `None` if the action has no such modifier."""
         return next((m for m in self.modifiers if m.name == term), None)
 
     @property
     def settings(self) -> SchemaActionModel:
-        """
-        Returns the dict representation of the Action.
-
-        Returns
-        -------
-        dict
-            Dict representation of an Action.
-        """
+        """The action's name, title, description, structure, and modifiers, as a model."""
         from whyqd.models import SchemaActionModel
 
         action_settings = {
@@ -119,11 +78,12 @@ class BaseSchemaAction(BaseAction):
         return SchemaActionModel(**action_settings)
 
     def validate(self, *, destination: FieldModel | list[FieldModel] | None, source: list) -> bool:
-        """Whether a script's source terms follow the action's structure, group by group: `[ModifierModel, FieldModel]`
-        reads `[+, 'a', -, 'b']`. A nested script stands where a field does, checked at its own level.
+        """Confirm that a script's source terms follow the action's structure.
+
+        A nested script can replace any field. An action with other requirements adds its own checks to this.
 
         Raises:
-          ValueError: If a term is not of the kind its place in the structure takes.
+          ValueError: If a term is not the kind that the structure has in that position.
         """
         from whyqd.models import FieldModel, SchemaScriptModel
 
@@ -142,8 +102,10 @@ class BaseSchemaAction(BaseAction):
         return True
 
     def read(self, values: pl.Series, field: FieldModel) -> pl.Series:
-        """A source's text read as `reads_as` by its field's declaration, a cell that cannot be read left empty, since
-        the transform has already recorded it as invalid."""
+        """Return a source field's values, coerced to the type in `reads_as` by the field's policy.
+
+        An invalid value is empty, as the transform has already reported it.
+        """
         import polars as pl
 
         from whyqd.reading.reading import ReadingParser
@@ -153,13 +115,13 @@ class BaseSchemaAction(BaseAction):
         return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
-        """The table with the action run on it. Each action overrides this with what it does.
+        """Perform the action on a dataframe. Each action defines its own.
 
         Parameters:
-          df: The table.
-          script: The action's script as parsed, already checked against its structure.
+          df: The data so far.
+          script: The parsed script, which has already been validated.
 
         Returns:
-          The table, the script's destination written.
+          The data, with the destination column added.
         """
         return df

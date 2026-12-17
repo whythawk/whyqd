@@ -12,16 +12,15 @@ if TYPE_CHECKING:
 
 
 class BaseMorphAction(BaseAction):
-    """A morph reshapes the table, its rows or its columns, where an action builds a column. A morph never nests in
-    another script, and a row it names is a row index, so after `PIVOT_LONGER` it names every row that row became.
+    """The base of an action that works on the whole table, to change its rows or its columns.
 
-    Each morph sets `name`, `title`, `description`, and `structure`, and writes its `transform`. `structure` may be
-    empty, or hold `rows`, the row indexes a script names, or `fields`, the columns it reads.
+    It cannot be nested in another script.
+
+    Each action defines its `name`, `title`, `description`, and `structure`, its `templates` and `examples`, and its
+    `transform`. The `structure` is what a script contains after `<`: `fields`, or `rows`, which are row indexes. If it
+    is empty, the script is only the action's name.
 
     Examples:
-      A script, the presence and order of its arrays set by `structure`, its destinations after `>` and its sources or
-      rows after `<`:
-
       ```python
       "UNITE > 'reference' < ', '::['Reference 1', 'Reference 2']"
       "DELETE_ROWS < [0, 1, 2]"
@@ -38,7 +37,7 @@ class BaseMorphAction(BaseAction):
 
     @property
     def settings(self) -> MorphActionModel:
-        """The morph as a definition saves it: its name, title, description, and structure."""
+        """The action's name, title, description, and structure, as a model."""
         morph_settings = {
             "name": self.name,
             "title": self.title,
@@ -48,23 +47,21 @@ class BaseMorphAction(BaseAction):
         return MorphActionModel(**morph_settings)
 
     def validate(self, *, script: MorphScriptModel) -> bool:
-        """Whether a parsed script fits the morph beyond its structure, checked as the action is written. A morph that
-        needs more than its structure overrides this.
+        """Confirm that a parsed script is valid, for an action with more requirements than its structure.
 
         Raises:
-          ValueError: If the script does not fit.
+          ValueError: If the script is invalid.
         """
         return True
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
-        """The table with the morph run on it, which may add, remove, or reshape its columns and rows. Each morph
-        overrides this with what it does.
+        """Perform the action on a dataframe. Each action defines its own.
 
         Parameters:
-          df: The table.
-          script: The morph's script as parsed, already checked against its structure.
+          df: The data so far.
+          script: The parsed script, which has already been validated.
 
         Returns:
-          The table, reshaped.
+          The data, with its rows or columns changed.
         """
         return df

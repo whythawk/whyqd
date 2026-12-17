@@ -115,7 +115,6 @@ convention = "google"
 "whyqd/__init__.py" = ["D"]
 "whyqd/cli/**" = ["D"]
 "whyqd/config/**" = ["D"]
-"whyqd/crosswalk/**" = ["D"]
 "whyqd/dtypes/**" = ["D"]
 "whyqd/models/**" = ["D"]
 "whyqd/parsers/**" = ["D"]
