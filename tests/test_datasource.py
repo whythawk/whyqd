@@ -63,6 +63,15 @@ class TestDataSource:
         datasource.set_citation(citation={"author": "A. N. Author", "title": "First"}, index=0)
         assert [m.citation.title if m.citation else None for m in datasource.get] == ["First", None, None]
 
+    def test_nothing_is_cited_or_derived_from_before_there_is_a_data_source(self):
+        datasource, empty = qd.DataSourceDefinition(), r"\[whyqd:definition-empty\]"
+        with pytest.raises(ValueError, match=empty):
+            datasource.get_citation()
+        with pytest.raises(ValueError, match=empty):
+            datasource.set_citation(citation={"author": "A. N. Author", "title": "Nothing"})
+        with pytest.raises(ValueError, match=empty):
+            qd.SchemaDefinition().derive_model(data=datasource.get)
+
     def test_a_workbook_saves_a_file_a_sheet(self, tmp_path):
         datasource = qd.DataSourceDefinition()
         datasource.derive_model(source=DATA["MULTI"], mimetype=MIMETYPE)

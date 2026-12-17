@@ -53,6 +53,19 @@ class DataSourceDefinition(BaseDefinition):
         self.structures = None
         self.set(schema=source)
 
+    def __repr__(self) -> str:
+        """Return the definition's kind and name, or the name of each of several sheets."""
+        if not isinstance(self.model, list):
+            return super().__repr__()
+        return f"{self.model_name.title()}: `{'`, `'.join(model.name for model in self.model)}`"
+
+    @property
+    def describe(self) -> dict[str, None] | list[dict[str, None]] | None:
+        """The data source's `name`, `title`, and `description`, as a dictionary, or a list of them for several sheets."""
+        if not isinstance(self.model, list):
+            return super().describe
+        return [{"name": m.name, "title": m.title, "description": m.description} for m in self.model]
+
     @property
     def get(self) -> DataSourceModel | list[DataSourceModel] | None:
         """The data source's model, or `None` if you have not derived or set one.
@@ -460,7 +473,7 @@ class DataSourceDefinition(BaseDefinition):
           with one for each sheet that has a citation.
 
         Raises:
-          ValueError: If the data source has no citation.
+          ValueError: If there is no data source yet, or it has no citation.
         """
         if not isinstance(self.model, list):
             return super().get_citation()
@@ -480,6 +493,9 @@ class DataSourceDefinition(BaseDefinition):
           citation: A dictionary conforming to the [CitationModel][whyqd.models.CitationModel]. It must have an `author`
             and a `title`, even to update another field.
           index: The sheet to cite, counted from 0, if the data source has several. By default, every sheet.
+
+        Raises:
+          ValueError: If there is no data source yet, or the citation is invalid.
 
         Examples:
           ```python

@@ -213,7 +213,8 @@ class SchemaDefinition(BaseDefinition):
             each sheet's model.
 
         Raises:
-          ValueError: If the schema already has a field with the name of one of the columns.
+          ValueError: If `data` is empty or has several sheets, or the schema already has a field with the name of one
+            of the columns.
 
         Examples:
           Using `world_bank.xlsx`, from [Import source data](../workflow/import.md):
@@ -236,6 +237,18 @@ class SchemaDefinition(BaseDefinition):
           ['Country Name', 'Country Code', 'Indicator Name']
           ```
         """
+        if not data:
+            raise ValueError(
+                "The data source is empty, so it has no columns. Derive the data source first. [whyqd:definition-empty]"
+            )
+        if isinstance(data, list):
+            sheets = FindingModel.listed(
+                [f"`{m.dialect.sheet if m.dialect else m.sheet_name}`" for m in data], limit=None
+            )
+            raise ValueError(
+                f"The data source has {len(data)} sheets: {sheets}. Derive a schema from one of them, such as "
+                "`datasource.get[0]`. [whyqd:sheet-several]"
+            )
         if isinstance(data, dict):
             data = DataSourceModel(**self.definitions.formats.read(source=data))
         if not self.model:

@@ -136,6 +136,20 @@ class TestSheets:
         with pytest.raises(ValueError, match=r"`Data`, `Metadata - Countries`.*\[whyqd:sheet-several\]"):
             derived(WORKBOOK, "xlsx", DIALECT).get_data()
 
+    def test_a_schema_is_derived_from_one_of_several_sheets(self):
+        source = derived(WORKBOOK, "xlsx", DIALECT)
+        with pytest.raises(ValueError, match=r"3 sheets: `Data`, `Metadata - Countries`.*\[whyqd:sheet-several\]"):
+            qd.SchemaDefinition().derive_model(data=source.get)
+        schema = qd.SchemaDefinition()
+        schema.derive_model(data=source.get[1])
+        assert [field.name for field in schema.get.fields][:2] == ["Country Code", "Region"]
+
+    def test_several_sheets_are_each_described_and_named(self):
+        source = derived(WORKBOOK, "xlsx", DIALECT)
+        names = [f"{WORKBOOK.name}::{s}" for s in ("Data", "Metadata - Countries", "Metadata - Indicators")]
+        assert source.describe == [{"name": name, "title": None, "description": None} for name in names]
+        assert repr(source) == f"Data: `{'`, `'.join(names)}`"
+
     @pytest.mark.parametrize("dialect", [{"skipRows": 3}, [{"skipRows": 3}, {}]], ids=["one", "two"])
     def test_settings_for_fewer_sheets_than_there_are_list_them(self, dialect):
         with pytest.raises(ValueError, match=r"3 sheets.*`Data`, `Metadata - Countries`.*\[whyqd:dialects-count\]"):
