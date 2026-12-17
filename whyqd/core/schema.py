@@ -120,6 +120,8 @@ class SchemaDefinition(BaseDefinition):
           Urban by country 3
           ```
         """
+        # So that an update starts from the fields as they are now
+        self._refresh_model_terms()
         self.model = self.definitions.build(kind=SchemaModel, source=schema, model=self.model)
         given = [t.get if isinstance(t, TermListDefinition) else t for t in term_lists]
         self.term_lists = self.lists.resolve(fields=self.model.fields, given=given, fetch=fetch)
