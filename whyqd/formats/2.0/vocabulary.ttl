@@ -518,7 +518,7 @@ whyqd:RENAME
     rdf:type skos:Concept ;
     skos:notation "RENAME" ;
     skos:prefLabel "Rename" ;
-    skos:definition "Rename a source field as a destination field, with its values unchanged." ;
+    skos:definition "Rename a source field as a destination field." ;
     skos:inScheme whyqd:actionScheme .
 
 whyqd:SELECT

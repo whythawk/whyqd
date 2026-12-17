@@ -11,8 +11,32 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """Useful where files form a series, each transformed and then joined into one larger table: the value marks which
-    file a row came from. The value is the action's alone: the destination field keeps what its schema declares."""
+    """This is useful if your source data are a series of files, to record in each row which file it is from.
+
+    The value is coerced to the destination field's type.
+
+    Examples:
+      From these source data:
+
+      | Property |
+      |---|
+      | 1 High Street |
+      | 2 High Street |
+
+      These actions:
+
+      ```text
+      NEW > 'council' < ['Portsmouth']
+      RENAME > 'property' < ['Property']
+      ```
+
+      Produce these destination data:
+
+      | council | property |
+      |---|---|
+      | Portsmouth | 1 High Street |
+      | Portsmouth | 2 High Street |
+    """
 
     templates = ("NEW > 'destination_field' < ['value']",)
     examples = ("NEW > 'la_code' < ['E06000044']",)
@@ -27,6 +51,7 @@ class Action(BaseSchemaAction):
         self.structure = ["value"]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Add a column that contains the value in every row."""
         import polars as pl
 
         return df.with_columns(pl.lit(script.value).alias(script.destination.name))

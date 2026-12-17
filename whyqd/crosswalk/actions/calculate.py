@@ -12,11 +12,34 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """Each source takes a modifier, the first included: `+` adds it, `-` subtracts it. To change a sum's sign before
-    it is added, nest a `CALCULATE` in place of a field, as the second template shows.
+    """Write a modifier before every source field, including the first: `+` to add it, or `-` to subtract it.
+
+    An empty value counts as zero, unless every value in the row is empty. To add or subtract the result of several
+    fields, nest another `CALCULATE` in place of a field, as in the second template.
 
     !!! warning
-        This is still very rudimentary. Enhancements should stick to basic `reverse Polish notation` arithmetic.
+        This is still very rudimentary, as it only adds and subtracts.
+
+    Examples:
+      From these source data:
+
+      | Income | Expenses |
+      |---|---|
+      | 100 | 40 |
+      | 80 | |
+
+      This action:
+
+      ```text
+      CALCULATE > 'balance' < [+ 'Income', - 'Expenses']
+      ```
+
+      Produces these destination data:
+
+      | balance |
+      |---|
+      | 60.0 |
+      | 80.0 |
     """
 
     templates = (
@@ -43,14 +66,14 @@ class Action(BaseSchemaAction):
 
     @property
     def modifiers(self) -> list[ModifierModel]:
+        """The modifiers `+` and `-`."""
         return [
             ModifierModel(**{"name": self.ADD, "title": "Add"}),
             ModifierModel(**{"name": self.SUBTRACT, "title": "Subtract"}),
         ]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
-        """The sum of the added sources less the sum of the subtracted, each read as a number, an empty term counting
-        as nothing; empty where every term is."""
+        """Add a column with the result in each row, which is empty if every source value is."""
         import polars as pl
 
         pairs = self.chunks(lst=script.source, n=len(self.structure))
@@ -62,8 +85,7 @@ class Action(BaseSchemaAction):
         return df.with_columns(pl.when(present).then(total).otherwise(None).alias(script.destination.name))
 
     def number(self, values: pl.Series, field: FieldModel) -> pl.Series:
-        """A source as numbers: as it is where it holds them, else its text read by the field's declaration, a cell
-        that cannot be read left empty, since the transform has already recorded it as invalid."""
+        """Return a source field's values as numbers, coerced by its policy if they are text."""
         import polars as pl
 
         if values.dtype.is_numeric():

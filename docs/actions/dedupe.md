@@ -3,22 +3,23 @@
 
 Remove every duplicate row from a table, preserving the first of each.
 
+```text
+DEDUPE
+```
+
+::: whyqd.crosswalk.actions.dedupe.Action
+    options:
+      members: false
+      show_root_toc_entry: false
+
+## More scripts
+
+```text
+DEDUPE
+```
+
+## Properties
+
 | Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
 |---|---|---|---|---|
-| morph | None | None | The field's type | No |
-
-## Templates
-
-```text
-DEDUPE
-```
-
-## Examples
-
-```text
-DEDUPE
-```
-
-::: whyqd.crosswalk.actions.dedupe
-    options:
-      show_source: false
+| The whole table | None | None | The field's type | No |

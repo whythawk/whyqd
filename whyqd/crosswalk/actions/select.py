@@ -11,9 +11,32 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """Each source has priority over those before it: for sources A, B, and C, a row takes C's value, else B's where C
-    is empty, else A's. So in the example, a relief's start date wins, and the account's start date fills each row
-    that has none."""
+    """Write the source fields in order, with the one you prefer last.
+
+    For the fields A, B, and C, each row has the value of C. If C is empty it has the value of B, and if that is empty
+    too, the value of A.
+
+    Examples:
+      Prefer the date a relief starts, and use the date the account starts if there is none. From these source data:
+
+      | Account start | Relief start |
+      |---|---|
+      | 2019-04-01 | 2021-06-15 |
+      | 2020-04-01 | |
+
+      This action:
+
+      ```text
+      SELECT > 'start' < ['Account start', 'Relief start']
+      ```
+
+      Produces these destination data:
+
+      | start |
+      |---|
+      | 2021-06-15 |
+      | 2020-04-01 |
+    """
 
     templates = ("SELECT > 'destination_field' < ['source_field', 'source_field', etc.]",)
     examples = ("SELECT > 'occupation_state_date' < ['Account Start date', 'Current Relief Award Start Date']",)
@@ -29,10 +52,10 @@ class Action(BaseSchemaAction):
         self.structure = [FieldModel]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Add a column with the last value in each row, or any the destination already has from an earlier action."""
         import polars as pl
 
         destination = script.destination.name
-        # The last source holding a value wins, then the earlier ones, then what the destination already held
         ranked = [pl.col(field.name) for field in reversed(script.source)]
         if destination in df.columns:
             ranked.append(pl.col(destination))

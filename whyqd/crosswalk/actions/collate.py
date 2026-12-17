@@ -11,15 +11,39 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """The order of the sources is the order of the items, and `~` holds a place with an empty item. Collating several
-    corresponding columns (a date, a description, and a value for each of four reliefs, say) gives lists of the same
-    length, which a table pivots together into rows by Polars' `explode`, each relief its own row:
+    """The items are in the order of the source fields. Write `~` for an item that is always empty.
+
+    If an earlier action has already created the list, the items are added to it. If the source fields have different
+    types, every item is text.
+
+    This is useful for related columns, such as a date, a description, and an amount for each of four reliefs. Collate
+    each set into a list of four items, and you can then pivot all the lists together, to one row for each relief, with
+    Polars' `explode`:
 
     ```python
-    "CATEGORISE > 'laReliefExemptionType'::'mandatory' < 'Mandatory Relief Code'::['MANDATORY 80%']"
-    "CATEGORISE > 'laReliefExemptionType'::'discretionary' < 'Discretionary Relief Code'::['20%']"
-    df = df.explode(["laReliefExemptionType", "laReliefExemptionAmount"])
+    df = transform.data.explode(["relief_date", "relief_description", "relief_amount"])
     ```
+
+    Examples:
+      From these source data:
+
+      | Mandatory | Discretionary |
+      |---|---|
+      | 800 | 200 |
+      | 500 | |
+
+      This action:
+
+      ```text
+      COLLATE > 'amounts' < ['Mandatory', 'Discretionary', ~]
+      ```
+
+      Produces these destination data:
+
+      | amounts |
+      |---|
+      | ['800', '200', None] |
+      | ['500', None, None] |
     """
 
     templates = ("COLLATE > 'destination_field' < ['source_field', ~, 'source_field', etc.]",)
@@ -41,14 +65,14 @@ class Action(BaseSchemaAction):
 
     @property
     def modifiers(self) -> list[ModifierModel]:
+        """The modifier `~`."""
         return [ModifierModel(**{"name": "~", "title": "Spacer"})]
 
     def validate(self, *, destination: FieldModel, source: list) -> bool:
-        """Whether each source term is a field, a nested script, or a spacer, in any order and number, unlike the
-        structure's fixed groups that other actions read.
+        """Confirm that each source term is a field, a nested script, or `~`, in any order.
 
         Raises:
-          ValueError: If a term is a list of terms, which a collation cannot hold.
+          ValueError: If a term is a list.
         """
         from whyqd.models import SchemaScriptModel
 
@@ -63,8 +87,10 @@ class Action(BaseSchemaAction):
         return True
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
-        """A list a row of each source's value in order, a spacer's as an empty item, a list source's items in place,
-        after any the destination already holds. A list holds one type, so sources of several are collated as text."""
+        """Add a column with a list in each row, after any items the destination already has.
+
+        A source field that is itself a list adds each of its items.
+        """
         import polars as pl
 
         destination = script.destination.name
@@ -80,13 +106,13 @@ class Action(BaseSchemaAction):
         return df.with_columns(pl.concat_list(terms).alias(destination))
 
     def item_type(self, dtype: pl.DataType) -> pl.DataType:
-        """The type of a column's items: a list's inner type, else its own."""
+        """Return the type of a list's items, or the type itself if it is not a list."""
         import polars as pl
 
         return dtype.inner if isinstance(dtype, pl.List) else dtype
 
     def as_text(self, term: pl.Expr, dtype: pl.DataType) -> pl.Expr:
-        """A term's values, or a list's items, as the text a destination list holds them as."""
+        """Return a source field's values, or a list's items, as the text of an item in a destination list."""
         import polars as pl
 
         from whyqd.reading.conformance import ConformanceParser

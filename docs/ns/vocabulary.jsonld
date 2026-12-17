@@ -1470,7 +1470,7 @@
         "Rename"
       ],
       "skos:definition": [
-        "Rename a source field as a destination field, with its values unchanged."
+        "Rename a source field as a destination field."
       ],
       "skos:inScheme": [
         {

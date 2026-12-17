@@ -5,8 +5,33 @@ from whyqd.crosswalk.base import BaseDatedAction
 
 
 class Action(BaseDatedAction):
-    """`+` pairs a value with the field holding its date, so the dates order the values; unlike `SELECT`, the order of
-    the pairs does not."""
+    """Write each source field with the field that contains its date, joined by `+`.
+
+    A value without a date is selected only if there is no other value in the row. If two values have the same date, the
+    later one in the script is selected. To select the oldest date itself, write its field as both the value and the
+    date.
+
+    Examples:
+      From these source data:
+
+      | Tenant | Moved in | Owner | Bought |
+      |---|---|---|---|
+      | Ada | 2021-03-01 | Grace | 2018-07-20 |
+      | Alan | 2015-01-10 | Edith | 2022-11-05 |
+
+      This action:
+
+      ```text
+      SELECT_OLDEST > 'occupant' < ['Tenant' + 'Moved in', 'Owner' + 'Bought']
+      ```
+
+      Produces these destination data:
+
+      | occupant |
+      |---|
+      | Grace |
+      | Alan |
+    """
 
     templates = (
         "SELECT_OLDEST > 'destination_field' < ['source_field' + 'source_field_date', 'source_field' + "

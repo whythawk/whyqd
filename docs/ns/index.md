@@ -108,7 +108,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="NEW"></a>`whyqd:NEW` | New | Create a destination field with the same value in every row. |
 | <a id="PIVOT_CATEGORIES"></a>`whyqd:PIVOT_CATEGORIES` | Pivot categories | Pivot the rows of a field that contain category headings into a destination field, assigning each heading to the rows beneath it. |
 | <a id="PIVOT_LONGER"></a>`whyqd:PIVOT_LONGER` | Pivot longer | Pivot source fields into rows, from wide to long: their names into one destination field, their values into another. |
-| <a id="RENAME"></a>`whyqd:RENAME` | Rename | Rename a source field as a destination field, with its values unchanged. |
+| <a id="RENAME"></a>`whyqd:RENAME` | Rename | Rename a source field as a destination field. |
 | <a id="SELECT"></a>`whyqd:SELECT` | Select | Select the value for a destination field from the last of a list of source fields that has one. |
 | <a id="SELECT_NEWEST"></a>`whyqd:SELECT_NEWEST` | Select by newest | Select the value with the newest date for a destination field, from pairs of source fields, each a value and its date. |
 | <a id="SELECT_OLDEST"></a>`whyqd:SELECT_OLDEST` | Select by oldest | Select the value with the oldest date for a destination field, from pairs of source fields, each a value and its date. |

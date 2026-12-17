@@ -6,6 +6,7 @@ from typing import ClassVar
 from pydantic import BaseModel
 
 from whyqd.config.settings import settings
+from whyqd.dtypes import ActionKind
 from whyqd.models import ActionEntryModel, CatalogueModel, FieldModel, FindingModel, ModifierModel
 from whyqd.parsers.script import ScriptParser
 
@@ -26,6 +27,12 @@ class CatalogueParser:
 
     # A structure's term held as a model, by the word a script's reader knows it by
     TERMS: ClassVar[dict[type, str]] = {ModifierModel: "modifier", FieldModel: "field"}
+    # What an action works on, by its kind
+    WORKS_ON: ClassVar[dict[str, str]] = {
+        ActionKind.SCHEMA.value: "Fields",
+        ActionKind.MORPH.value: "The whole table",
+        ActionKind.CATEGORY.value: "Categories",
+    }
     MODULE: ClassVar[str] = "whyqd.crosswalk.actions"
     SUFFIX: ClassVar[str] = ".md"
     NONE: ClassVar[str] = "None"
@@ -57,7 +64,7 @@ class CatalogueParser:
         return CatalogueModel(actions=entries)
 
     def page(self, entry: ActionEntryModel) -> str:
-        """An action's documentation page: its entry, then its class's reference, rendered from the docstrings."""
+        """Return an action's documentation page: its entry, with its class's docstring between the two parts."""
         modifiers = FindingModel.listed([f"`{m.name}` {m.title.lower()}" for m in entry.modifiers], limit=None)
         terms = FindingModel.listed([f"`{term}`" for term in entry.structure], limit=None)
         reads = f"`{entry.reads_as}`" if entry.reads_as else "The field's type"
@@ -68,13 +75,15 @@ class CatalogueParser:
             f"write the pages again. -->\n"
             f"# `{entry.name}`: {entry.title}\n\n"
             f"{entry.description}\n\n"
+            f"```text\n{templates}\n```\n\n"
+            f"::: {self.MODULE}.{entry.name.lower()}.Action\n"
+            "    options:\n      members: false\n      show_root_toc_entry: false\n\n"
+            f"## More scripts\n\n```text\n{examples}\n```\n\n"
+            "## Properties\n\n"
             "| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |\n"
             "|---|---|---|---|---|\n"
-            f"| {entry.kind} | {terms or self.NONE} | {modifiers or self.NONE} | {reads} | "
-            f"{'Yes' if entry.melts else 'No'} |\n\n"
-            f"## Templates\n\n```text\n{templates}\n```\n\n"
-            f"## Examples\n\n```text\n{examples}\n```\n\n"
-            f"::: {self.MODULE}.{entry.name.lower()}\n    options:\n      show_source: false\n"
+            f"| {self.WORKS_ON[entry.kind]} | {terms or self.NONE} | {modifiers or self.NONE} | {reads} | "
+            f"{'Yes' if entry.melts else 'No'} |\n"
         )
 
     def write(self, *, directory: Path | str) -> list[Path]:

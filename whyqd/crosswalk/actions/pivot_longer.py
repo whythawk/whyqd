@@ -11,8 +11,35 @@ if TYPE_CHECKING:
 
 
 class Action(BaseSchemaAction):
-    """`name_field` holds each source field's name, and `value_field` its value in that row. Its source fields become
-    rows, so a later action cannot read them; read them before the pivot."""
+    """Each source field becomes a row, with its name in `name_field` and its value in `value_field`.
+
+    Every other field is repeated in each of those rows. A later action cannot use the source fields, as they are no
+    longer columns, so write any action that needs one of them first.
+
+    Examples:
+      From these source data:
+
+      | Country | 1960 | 1961 |
+      |---|---|---|
+      | Aruba | 27526 | 28141 |
+      | Angola | 569222 | 597288 |
+
+      These actions:
+
+      ```text
+      RENAME > 'country' < ['Country']
+      PIVOT_LONGER > ['year', 'population'] < ['1960', '1961']
+      ```
+
+      Produce these destination data:
+
+      | country | year | population |
+      |---|---|---|
+      | Aruba | 1960 | 27526 |
+      | Aruba | 1961 | 28141 |
+      | Angola | 1960 | 569222 |
+      | Angola | 1961 | 597288 |
+    """
 
     templates = ("PIVOT_LONGER > ['name_field', 'value_field'] < ['source_field', 'source_field', etc.]",)
     examples = ("PIVOT_LONGER > ['year', 'values'] < ['1990', '1991', '1992', '1993']",)
@@ -30,10 +57,10 @@ class Action(BaseSchemaAction):
         self.structure = [FieldModel]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
-        """The named columns melted into rows, the other columns kept in the table's order. Each row takes the next
-        part of the row key, its column's place among those melted in the table's column order, not the script's, and
-        the rows are sorted by every part, so each source row's melted rows sit together. Where the melted columns hold
-        more than one type, each value is text, as a list holds it.
+        """Pivot the source fields into rows, with the rows from each source row together.
+
+        They are in the order of the columns in the source data, not in the script, and each has a second part to its
+        row index for its position there. If the source fields have different types, every value becomes text.
         """
         import polars as pl
 
