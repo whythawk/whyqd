@@ -79,10 +79,9 @@ class CrosswalkDefinition(BaseDefinition):
 
     def _refresh_model_fields(self) -> None:
         """Refreshes the list of terms and connects them to the Field CRUD"""
+        self.crud.reset()
         if self.model and self.model.actions:
             self.crud.add_multi(terms=self.model.actions)
-        if self.model and not self.model.actions:
-            self.crud.reset()
 
     @property
     def get(self) -> CrosswalkModel | None:
@@ -119,6 +118,12 @@ class CrosswalkDefinition(BaseDefinition):
           fetch: Fetch a referenced list or correspondence neither given nor stored, from where the reference says it
             is.
         """
+        # So that an update starts from the actions and the schemas as they are now
+        self._refresh_model_terms()
+        if self.model and self.model.schemaSource:
+            self.model.schemaSource = self.schema_source.get
+        if self.model and self.model.schemaDestination:
+            self.model.schemaDestination = self.schema_destination.get
         self.model = self.definitions.build(kind=CrosswalkModel, source=crosswalk, model=self.model)
         self.crud.extend(extensions=self.model.extensions)
         self.crud.reference(

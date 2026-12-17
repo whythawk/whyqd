@@ -137,6 +137,9 @@ class TransformDefinition(BaseDefinition):
             is.
         """
         referenced = {"term_lists": term_lists, "correspondences": correspondences, "fetch": fetch}
+        # So that an update starts from the crosswalk as it is now
+        if self.model and self.model.crosswalk:
+            self.model.crosswalk = self.crosswalk.get
         self.model = self.definitions.build(kind=TransformModel, source=transform, model=self.model)
         # And update the original data
         # https://fastapi.tiangolo.com/tutorial/body-updates/#partial-updates-with-patch

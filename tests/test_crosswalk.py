@@ -275,6 +275,70 @@ class TestMapped:
         assert [field.name for field in crosswalk.actions.validate()] == ["x"]
 
 
+class TestSetAgain:
+    """Setting one part of a definition leaves the rest as it is, whatever was changed since it was last read."""
+
+    SCRIPTS = ("RENAME > 'p' < ['x']", "RENAME > 'q' < ['y']")
+
+    def schema(self, *names: str) -> qd.SchemaDefinition:
+        return qd.SchemaDefinition(source={"name": "s", "fields": [{"name": n, "type": "string"} for n in names]})
+
+    def crosswalk(self) -> qd.CrosswalkDefinition:
+        crosswalk = qd.CrosswalkDefinition(
+            schema_source=self.schema("x", "y"), schema_destination=self.schema("p", "q")
+        )
+        crosswalk.actions.add_multi(terms=list(self.SCRIPTS))
+        return crosswalk
+
+    def scripts(self, crosswalk: qd.CrosswalkDefinition) -> tuple[str, ...]:
+        return tuple(action.script for action in crosswalk.get.actions)
+
+    @pytest.mark.parametrize("seen", [False, True], ids=["unread", "read"])
+    def test_a_crosswalk_named_keeps_each_action_once(self, seen):
+        crosswalk = self.crosswalk()
+        if seen:
+            assert crosswalk.get
+        crosswalk.set(crosswalk={"name": "named"})
+        assert (crosswalk.get.name, self.scripts(crosswalk), crosswalk.actions.validate()) == (
+            "named",
+            self.SCRIPTS,
+            [],
+        )
+
+    def test_a_crosswalk_given_another_schema_keeps_its_actions(self):
+        crosswalk = self.crosswalk()
+        crosswalk.set(schema_destination=self.schema("p", "q", "r"))
+        assert self.scripts(crosswalk) == self.SCRIPTS
+        assert [field.name for field in crosswalk.actions.validate()] == ["r"]
+
+    def test_a_crosswalk_imported_twice_has_each_action_once(self, tmp_path):
+        crosswalk = self.crosswalk()
+        crosswalk.save(path=tmp_path / "c.crosswalk")
+        crosswalk.set(crosswalk=tmp_path / "c.crosswalk")
+        assert self.scripts(crosswalk) == self.SCRIPTS
+
+    def test_a_crosswalk_keeps_a_field_added_to_its_schema(self):
+        crosswalk = self.crosswalk()
+        crosswalk.schema_destination.fields.add(term={"name": "r", "type": "string"})
+        crosswalk.set(crosswalk={"name": "named"})
+        assert [field.name for field in crosswalk.get.schemaDestination.fields] == ["p", "q", "r"]
+
+    def test_a_schema_named_keeps_what_was_done_to_its_fields(self):
+        schema = self.schema("x", "y")
+        schema.fields.add(term={"name": "z", "type": "string"})
+        schema.fields.remove(name="y")
+        schema.fields.update(term={"name": "x", "type": "string", "title": "X"})
+        schema.set(schema={"name": "named"})
+        assert [(field.name, field.title) for field in schema.get.fields] == [("x", "X"), ("z", None)]
+
+    def test_a_transform_named_keeps_its_crosswalks_actions(self):
+        crosswalk = self.crosswalk()
+        transform = qd.TransformDefinition(crosswalk=crosswalk)
+        crosswalk.actions.remove(name=crosswalk.actions.get_all()[1].uuid)
+        transform.set(transform={"name": "named"})
+        assert self.scripts(transform.crosswalk) == self.SCRIPTS[:1]
+
+
 class TestPivotLonger:
     @pytest.mark.parametrize("destinations", [["n"], ["n", "v", "w"]])
     def test_refuses_any_count_of_destinations_but_two(self, destinations):
