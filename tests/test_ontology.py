@@ -188,6 +188,12 @@ class TestNotation:
         with pytest.raises(ValueError, match=r"3 systems.*`EP`, `ISO_3166_1_ALPHA_3`.*\[whyqd:term-list-codes\]"):
             self.codes(countries())
 
+    def test_several_systems_need_one_named_though_no_term_has_two(self, tmp_path):
+        path = scheme(tmp_path)
+        path.write_text(path.read_text(encoding="utf-8").replace('"EPR" ;', '"EPR"^^ex:code ;'), encoding="utf-8")
+        with pytest.raises(ValueError, match=r"2 systems.*\[whyqd:term-list-codes\]"):
+            self.codes(path)
+
     @pytest.mark.parametrize("notation", ["ISO_3166_1_ALPHA_3", "https://example.org/codes#ISO_3166_1_ALPHA_3"])
     def test_the_system_named(self, countries, notation):
         assert self.codes(countries(), notation=notation) == {
@@ -209,6 +215,35 @@ class TestNotation:
 
     def test_one_system_needs_no_naming(self, tmp_path):
         assert set(self.codes(scheme(tmp_path)).values()) == {"EPR", "SBR"}
+
+    @pytest.mark.parametrize(
+        "notation, system",
+        [
+            ("ISO_3166_1_ALPHA_3", "https://example.org/codes#ISO_3166_1_ALPHA_3"),
+            ("string", "http://www.w3.org/2001/XMLSchema#string"),
+        ],
+    )
+    def test_the_system_is_saved(self, countries, notation, system):
+        term_list = qd.TermListDefinition()
+        term_list.derive_model(source=countries(), notation=notation)
+        assert json.loads(term_list.get_json())["notation"] == system
+
+    def test_one_typed_system_is_saved_unasked(self, tmp_path):
+        path = scheme(tmp_path)
+        typed = (
+            path.read_text(encoding="utf-8")
+            .replace('"EPR" ;', '"EPR"^^ex:code ;')
+            .replace('"SBR" ;', '"SBR"^^ex:code ;')
+        )
+        path.write_text(typed, encoding="utf-8")
+        term_list = qd.TermListDefinition()
+        term_list.derive_model(source=path)
+        assert term_list.get.notation == "https://example.org/reliefs/code"
+
+    def test_codes_of_no_system_save_none(self, tmp_path):
+        term_list = qd.TermListDefinition()
+        term_list.derive_model(source=scheme(tmp_path))
+        assert "notation" not in json.loads(term_list.get_json())
 
 
 class TestRefused:

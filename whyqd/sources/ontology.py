@@ -150,9 +150,9 @@ class OntologyParser:
             ) from e
         is_skos = (None, rdflib.RDF.type, rdflib.URIRef(f"{self.SKOS}Concept")) in graph
         scheme = self.scheme(graph=graph, is_skos=is_skos, iri=iri, filename=path.name)
-        terms = self.terms(
-            graph=graph, is_skos=is_skos, scheme=scheme, language=language, notation=notation, filename=path.name
-        )
+        concepts = self.concepts(graph=graph, is_skos=is_skos, scheme=scheme)
+        codes, system = self.codes(graph=graph, concepts=concepts, notation=notation, filename=path.name)
+        terms = self.terms(graph=graph, concepts=concepts, codes=codes, language=language)
         if roots:
             terms = self.cut(graph=graph, is_skos=is_skos, terms=terms, roots=roots, filename=path.name)
         title = self.first(graph=graph, subject=scheme, predicates=self.TITLE, language=language)
@@ -169,6 +169,7 @@ class OntologyParser:
             release=self.release(graph=graph, scheme=scheme, declared=release, filename=path.name),
             origin=OriginModel(location=str(source), mime=mime, checksums=[checksum]),
             roots=list(roots or []),
+            notation=system,
             terms=[terms[key] for key in sorted(terms)],
         )
 
@@ -212,24 +213,28 @@ class OntologyParser:
             )
         return stated or declared
 
-    def terms(
-        self, *, graph: Graph, is_skos: bool, scheme: URIRef, language: str, notation: str | None, filename: str
-    ) -> dict[str, TermModel]:
-        """Each term of the list, by its IRI: a named class not of OWL's own, or a concept in the scheme."""
-        from rdflib import RDF, Literal, URIRef
+    def concepts(self, *, graph: Graph, is_skos: bool, scheme: URIRef) -> set[URIRef]:
+        """What the list's terms are: each named class not of OWL's own, or each concept in the scheme."""
+        from rdflib import RDF, URIRef
 
-        if is_skos:
-            concepts = {s for s in graph.subjects(RDF.type, URIRef(f"{self.SKOS}Concept")) if isinstance(s, URIRef)}
-            placed = {URIRef(f"{self.SKOS}inScheme"), URIRef(f"{self.SKOS}topConceptOf")}
-            if any((None, p, None) in graph for p in placed):
-                concepts = {c for c in concepts if any((c, p, scheme) in graph for p in placed)}
-        else:
-            concepts = {
+        if not is_skos:
+            return {
                 s
                 for s in graph.subjects(RDF.type, URIRef(f"{self.OWL}Class"))
                 if isinstance(s, URIRef) and not str(s).startswith(self.OWL)
             }
-        codes = self.codes(graph=graph, concepts=concepts, notation=notation, filename=filename)
+        concepts = {s for s in graph.subjects(RDF.type, URIRef(f"{self.SKOS}Concept")) if isinstance(s, URIRef)}
+        placed = {URIRef(f"{self.SKOS}inScheme"), URIRef(f"{self.SKOS}topConceptOf")}
+        if any((None, p, None) in graph for p in placed):
+            concepts = {c for c in concepts if any((c, p, scheme) in graph for p in placed)}
+        return concepts
+
+    def terms(
+        self, *, graph: Graph, concepts: set[URIRef], codes: dict[URIRef, str], language: str
+    ) -> dict[str, TermModel]:
+        """Each term of the list, by its IRI."""
+        from rdflib import Literal, URIRef
+
         terms = {}
         for concept in concepts:
             terms[str(concept)] = TermModel(
@@ -243,9 +248,12 @@ class OntologyParser:
             )
         return terms
 
-    def codes(self, *, graph: Graph, concepts: set[URIRef], notation: str | None, filename: str) -> dict[URIRef, str]:
-        """Each term's code, in the one system its codes have or the one named. A code typed by no system is text, so
-        its system is `string`. An error lists first the systems that the most terms have a code in."""
+    def codes(
+        self, *, graph: Graph, concepts: set[URIRef], notation: str | None, filename: str
+    ) -> tuple[dict[URIRef, str], str | None]:
+        """Each term's code, in the one system its codes have or the one named, and that system's IRI, or `None` if the
+        publisher specifies none. A code typed by no system is text, so its system is `string`. An error lists first the
+        systems that the most terms have a code in."""
         from rdflib import XSD, Literal, URIRef
 
         found: dict[URIRef, dict[str, set[str]]] = {}
@@ -259,7 +267,7 @@ class OntologyParser:
         used = Counter(system for systems in found.values() for system in systems)
         parts = {system: re.split(r"[#/]", system)[-1] for system in used}
         chosen = {s for s in used if notation is None or notation in (s, parts[s])}
-        if notation is not None and len(chosen) != 1 or any(len(chosen & s.keys()) > 1 for s in found.values()):
+        if len(chosen) != 1 and (used or notation is not None):
             systems = sorted(used, key=lambda s: (-used[s], s))
             listed = FindingModel.listed([f"`{parts[s]}`" for s in systems], limit=settings.REPORT_TERMS)
             none = f", and none is `{notation}`" if notation is not None else ""
@@ -279,7 +287,8 @@ class OntologyParser:
                     f"{listed}. Specify another system by `notation`. [whyqd:term-list-codes]"
                 )
             )
-        return {concept: values[0] for concept, values in codes.items() if values}
+        system = None if used.keys() <= {str(XSD.string)} else next(iter(chosen))
+        return {concept: values[0] for concept, values in codes.items() if values}, system
 
     def cut(
         self, *, graph: Graph, is_skos: bool, terms: dict[str, TermModel], roots: list[str], filename: str

@@ -54,6 +54,10 @@ class TermListModel(BaseModel):
     roots: list[str] = Field(
         [], description="The terms, by IRI, whose branches the list contains; empty for the whole list."
     )
+    notation: Optional[str] = Field(
+        None,
+        description="The system of the terms' codes, by its IRI, such as ISO 3166's; absent if the publisher specifies none.",
+    )
     variantOf: Optional[ReferenceModel] = Field(
         None, description="The published list of which a private one is a variant."
     )

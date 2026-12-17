@@ -191,6 +191,12 @@ whyqd:names
     rdfs:comment "If the source data has no header row, explicitly pass a list of column names - in the correct order - to address the data. May not be known until after initial wrangling." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
+whyqd:notation
+    rdf:type rdf:Property ;
+    rdfs:label "notation" ;
+    rdfs:comment "The system of the terms' codes, by its IRI, such as ISO 3166's; absent if the publisher specifies none." ;
+    rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
+
 whyqd:note
     rdf:type rdf:Property ;
     rdfs:label "note" ;

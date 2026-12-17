@@ -177,6 +177,7 @@
     "replacedBy": "dcterms:isReplacedBy",
     "consider": "wq:consider",
     "roots": {"@id": "skos:hasTopConcept", "@type": "@id"},
+    "notation": {"@id": "wq:notation", "@type": "@id"},
     "variantOf": "wq:variantOf",
     "origin": "wq:origin",
     "location": "dcat:downloadURL",
@@ -245,6 +246,7 @@
     "wq:whyqd": "TransformModel.whyqd",
     "wq:terms": "TermListModel.terms",
     "wq:consider": "TermModel.consider",
+    "wq:notation": "TermListModel.notation",
     "wq:variantOf": "TermListModel.variantOf",
     "wq:origin": "TermListModel.origin"
   }
