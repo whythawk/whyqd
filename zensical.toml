@@ -114,3 +114,4 @@ show_source = false
 show_bases = false
 show_root_full_path = false
 group_by_category = false
+extensions = ["tools/model_fields.py"]
