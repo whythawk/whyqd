@@ -3,102 +3,116 @@ title: whyqd - simplicity, transparency, speed
 summary: Transform messy data into structured schemas using readable, auditable methods. Perform schema-to-schema crosswalks for interoperability and data reuse.
 authors:
   - Gavin Chait
-date: 2023-05-03
 tags: wrangling, crosswalks, introduction
 ---
 # whyqd: simplicity, transparency, speed
 
-## What is it?
-
 !!! tip ""
     More research, less wrangling
 
-[**whyqd**](https://whyqd.com) (/wɪkɪd/) is a curatorial toolkit intended to produce well-structured and predictable 
-data for research analysis.
+[**whyqd**](https://whyqd.com) (/wɪkɪd/) is a curatorial toolkit intended to produce well-structured and predictable
+data for research analysis. It provides an intuitive method for creating schema-to-schema crosswalks for restructuring
+messy data to conform to a standardised metadata schema.
 
-It provides an intuitive method for creating schema-to-schema crosswalks for restructuring messy data to conform to a 
-standardised metadata schema. It supports rapid and continuous transformation of messy data using a simple series of 
-steps. Once complete, you can import wrangled data into more complex analytical or database systems.
+It is also an approach to data wrangling. Source data usually reach you from someone else, prepared for a purpose that
+is not yours, and must conform to your schema before you can safely reuse them. **whyqd** performs that transformation
+from definitions that you write, save, and share, so that anyone can read what you decided, and validate that your
+output is the product of your source data. It supports [FAIR data](https://doi.org/10.1038/sdata.2016.18), with a focus
+on interoperability.
 
-**whyqd** plays well with your existing Python-based data-analytical tools. It uses [Pandas](https://pandas.pydata.org/) 
-for data, and [Pydantic](https://pydantic-docs.helpmanual.io/) for data models. 
+Work in Python, at the command line, or through an AI agent.
 
-Each definition is saved as [JSON Schema-compliant](https://json-schema.org/) file. This permits others to read and 
-scrutinise your approach, validate your methodology, or even use your crosswalks to import and transform data in 
-production.
+## You have... → Start with
 
-Once complete, a transform file can be shared, along with your input data, and anyone can import and validate your 
-crosswalk to verify that your output data is the product of these inputs.
+| You have... | Start with |
+|---|---|
+| **whyqd** to install | [Installation](installation.md) |
+| A question about how to approach source data, before any code | [Curation](strategies/curation.md) |
+| No experience of **whyqd**, and want to see the whole workflow | [Quick start](quickstart.md) |
+| An AI agent to work with | [Through an agent](installation.md#through-an-agent) |
+
+**Data to transform**
+
+| You have... | Start with |
+|---|---|
+| Source data to import | [Data source](strategies/datasource.md) |
+| Source data in an awkward structure: a complex header, or none | [*Minimum transformable schema*](strategies/datasource.md#derive-a-minimum-transformable-schema-from-ugly-data) |
+| Dates, numbers, or booleans that are ambiguous, or cause an error | [Reading types](strategies/reading.md) |
+| Dates that Excel has changed | [What Excel did](strategies/reading.md#what-excel-did-before-whyqd-saw-the-file) |
+| A destination schema to define | [Schema](strategies/schema.md) |
+| A crosswalk to write | [Crosswalks](strategies/crosswalk.md) |
+| An output to validate | [Validating crosswalks](strategies/crosswalk.md#validating-crosswalks) |
+
+**An example to follow**
+
+| You have... | Start with |
+|---|---|
+| Several sources, or sheets, for one schema | [Multiple sources](tutorials/tutorial1.md) |
+| A column for each year, where you need a row for each | [Pivoting to long](tutorials/tutorial2.md) |
+| A spreadsheet laid out for people to read | [Cthulhu data](tutorials/tutorial3.md) |
+| American dates, currencies as text, or lists in a cell | [Arrays and US dates](tutorials/tutorial4.md) |
+| A hierarchical metadata standard to conform to | [Hierarchical schemas](tutorials/tutorial5.md) |
+
+**Something to look up**
+
+| You have... | Start with |
+|---|---|
+| An action, and its script | [Every action](quickstart.md#crosswalk-scripting-language), each linked to its page |
+| A command, and its options | [The command line](installation.md#the-command-line) |
+| A method, and its parameters | The API: [schemas](api/schema.md), [data sources](api/datasource.md), [crosswalks](api/crosswalk.md), [transforms](api/transform.md), [term lists](api/termlist.md), and [correspondences](api/correspondence.md) |
+| A saved definition, and what its keys mean | [Vocabulary](ns/index.md) |
+| A question, a problem, or a change to propose | [Contributing](contributing.md) |
+| A release, and what it changed | [Changelog](changelog.md) |
 
 ## Why use it?
 
 **whyqd** allows you to get to work without requiring you to achieve buy-in from anyone or change your existing code.
+Use it when you don't want to spend days or weeks slogging through data just to test whether they are even useful, or
+to change your code every time your source data change.
 
-If you don't want to spend days or weeks slogging through data when all you want to do is test whether your source 
-data are even useful. If you already have a workflow and established software which includes Python and pandas, and 
-don't want to change your code every time your source data changes.
-
-If you want to go from a [Cthulhu dataset](tutorials/tutorial3.md) like this:
+It takes a [Cthulhu dataset](tutorials/tutorial3.md) like this:
 
 ![UNDP Human Development Index 2007-2008](images/undp-hdi-2007-8.jpg)
 *UNDP Human Development Index 2007-2008: a beautiful example of messy data.*
 
-To this:
+To this, shown here for one country:
 
-|    | country_name           | indicator_name   | reference   |   year |   values |
-|:---|:-----------------------|:-----------------|:------------|:-------|:---------|
-|  0 | Hong Kong, China (SAR) | HDI rank         | e           |   2008 |       21 |
-|  1 | Singapore              | HDI rank         | nan         |   2008 |       25 |
-|  2 | Korea (Republic of)    | HDI rank         | nan         |   2008 |       26 |
-|  3 | Cyprus                 | HDI rank         | nan         |   2008 |       28 |
-|  4 | Brunei Darussalam      | HDI rank         | nan         |   2008 |       30 |
-|  5 | Barbados               | HDI rank         | e,g,f       |   2008 |       31 |
+| country_name | indicator_name | year | values | reference |
+|:---|:---|:---|---:|:---|
+| Sierra Leone | HDI rank | | 177 | e, e |
+| Sierra Leone | Human poverty index (HPI-1) - Rank | 2008 | 102 | e, e |
+| Sierra Leone | Human poverty index (HPI-1) - Value (%) | 2008 | 51.7 | e, e |
+| Sierra Leone | Probability at birth of not surviving to age 40 (% of cohort) | 2000-05 | 45.6 | e, e |
+| Sierra Leone | Adult illiteracy rate (% aged 15 and older) | 1995-2005 | 65.2 | e, e |
+| Sierra Leone | Population not using an improved water source (%) | 2004 | 43 | e, e |
 
-With a readable set of scripts to ensure that your process can be audited and repeated:
+By a script for each action, which anyone can read. These are three of them:
 
-```python
-schema_scripts = [
-    f"UNITE > 'reference' < {REFERENCE_COLUMNS}",
-    "RENAME > 'country_name' < ['Country']",
-    "PIVOT_LONGER > ['indicator_name', 'values'] < ['HDI rank', 'HDI Category', 'Human poverty index (HPI-1) - Rank;;2008', 'Human poverty index (HPI-1) - Value (%);;2008', 'Probability at birth of not surviving to age 40 (% of cohort);;2000-05', 'Adult illiteracy rate (% aged 15 and older);;1995-2005', 'Population not using an improved water source (%);;2004', 'Children under weight for age (% under age 5);;1996-2005', 'Population below income poverty line (%) - $1 a day;;1990-2005', 'Population below income poverty line (%) - $2 a day;;1990-2005', 'Population below income poverty line (%) - National poverty line;;1990-2004', 'HPI-1 rank minus income poverty rank;;2008']",
-    "SEPARATE > ['indicator_name', 'year'] < ';;'::['indicator_name']",
-    "DEBLANK",
-    "DEDUPE",
-]
+```text
+RENAME > 'country_name' < ['Country']
+SEPARATE > ['indicator_name', 'year'] < ';;'::['indicator_name']
+DEDUPE
 ```
-
-Then **whyqd** may be for you.
 
 ## How does it work?
 
 !!! quote "Definition"
-    Crosswalks are mappings of the relationships between fields defined in different metadata 
+    Crosswalks are mappings of the relationships between fields defined in different metadata
     [schemas](strategies/schema.md). Ideally, these are one-to-one, where a field in one has an exact match in
     the other. In practice, it's more complicated than that.
 
 Your workflow is:
 
-1. Define a single destination schema,
-2. Derive a source schema from a data source,
-3. Review your source data structure,
-4. Develop a crosswalk to define the relationship between source and destination,
-5. Transform and validate your outputs,
-6. Share your output data, transform definitions, and a citation.
+1. Import your source data, and review their structure,
+2. Derive a source schema,
+3. Define a destination schema,
+4. Prepare a correspondence, if your source data have categories to map to a published list of terms,
+5. Define a crosswalk, as a series of actions,
+6. Transform your source data,
+7. Validate your output, and share it with its definitions and a citation.
 
-It starts like this:
-
-```python
-import whyqd as qd
-```
-
-[Install](installation.md) and then read the [quickstart](quickstart.md).
-
-!!! abstract "Tutorials"
-    There are three worked tutorials to guide you through three typical scenarios:
-
-    - [Aligning multiple data disparate sources to a single schema](tutorials/tutorial1.md)
-    - [Pivoting wide-format data into archival long-format](tutorials/tutorial2.md)
-    - [Wrangling Cthulhu data without losing your mind](tutorials/tutorial3.md)
+Every definition is saved as a JSON file that follows a published [JSON Schema](https://json-schema.org/). Others can
+scrutinise your approach, validate your methodology, or use your crosswalk on source data of their own.
 
 ## Licence
 

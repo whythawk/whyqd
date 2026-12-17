@@ -1,66 +1,103 @@
 ---
-title: Installation and environment settings
-summary: Transform messy data into structured schemas using readable, auditable methods. Perform schema-to-schema crosswalks for interoperability and data reuse.
+title: Installation
+summary: Install whyqd as a Python library or a command, add the extras your work needs, and change its settings.
 authors:
   - Gavin Chait
-date: 2023-12-12
-tags: wrangling, crosswalks, installation
+tags: installation, command line, extras, settings
 ---
-# Installation and environment settings
+# Installation
 
-**whyqd** (/wɪkɪd/) can be integrated into an existing data importer, or you could use it as part of your
-data analysis and exploration in Jupyter Notebooks.
+**whyqd** (/wɪkɪd/) needs Python 3.12 or later. Install it in a project to use it from Python, or as a tool to run the
+`whyqd` command from any folder. Both work on the same saved definitions, so you can start in one and continue in the
+other.
 
-## Install
+## In Python
 
-Install with your favourite package manager. You'll need Python 3.12 or later.
+Add **whyqd** to your project's environment with your favourite package manager:
 
 ```bash
 pip install whyqd
 ```
 
-Then import in Python:
+Then import it, in a script, a data importer, or a Jupyter Notebook:
 
 ```python
 import whyqd as qd
 ```
 
-**whyqd** returns [Polars](https://pola.rs) dataframes. Extras add what only some work needs:
+**whyqd** returns [Polars](https://pola.rs) dataframes. The `whyqd` command is installed too, but only runs while that
+environment is active.
 
-| Extra | Installs | For |
-|---|---|---|
-| `whyqd[pandas]` | pandas, pyarrow | `.to_pandas()` on a dataframe **whyqd** returns |
-| `whyqd[excel]` | xlsxwriter | Saving a transform's output as XLSX |
-| `whyqd[verify-1x]` | pandas, pyarrow, numpy, openpyxl, xlrd | Verifying a checksum saved by **whyqd** 1.x |
-| `whyqd[pdf]` | pdfplumber | Reading a table from a PDF |
-| `whyqd[diagnose]` | charset-normalizer | Proposing a CSV's encoding |
+## The command line
+
+Install **whyqd** as a tool, with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
+
+```bash
+uv tool install whyqd
+```
+
+```bash
+pipx install whyqd
+```
+
+Either installs `whyqd` in an environment of its own, and adds the command to a folder on your shell's `PATH`. Check
+that it runs, and list its commands:
+
+```bash
+whyqd --version
+whyqd --help
+```
+
+If your shell reports that the command is not found, that folder is not on your `PATH` yet. Run `uv tool update-shell`,
+or `pipx ensurepath`, then open a new terminal.
+
+The commands are grouped by the definition they work on: `source`, `schema`, `crosswalk`, `transform`, `termlist`, and
+`correspondence`. Each describes its own options, such as `whyqd crosswalk add --help`.
+
+## Through an agent
+
+An AI agent that can run commands can use **whyqd** for you. Install the command, then tell the agent to read the guide
+that **whyqd** prints for it:
+
+> Use the whyqd command line. Read `whyqd guide` first, before you open any file.
+
+The guide asks the agent not to open your data, but cannot prevent it. Whatever an agent opens is sent to its model's
+provider, so save confidential data where the agent cannot open them.
+
+## Extras
+
+An extra installs what only some work needs:
+
+| You want to... | Install |
+|---|---|
+| Convert the dataframes **whyqd** returns to pandas, by `.to_pandas()` | `whyqd[pandas]` |
+| Save an output as XLSX | `whyqd[excel]` |
+| Have an encoding proposed for a CSV whose text looks wrong | `whyqd[diagnose]` |
+| Derive a term list from a published ontology or concept scheme | `whyqd[rdf]` |
+| Open a table in a PDF | `whyqd[pdf]` |
+| Validate a checksum that **whyqd** 1.x saved | `whyqd[verify-1x]` |
+
+!!! warning "PDFs are experimental"
+    A PDF is a printed page, not a table, so opening one can lose text without a warning. If the publisher has the
+    original spreadsheet, use that.
+
+Name several extras together, in quotation marks, as some shells give square brackets another meaning:
 
 ```bash
 pip install "whyqd[pandas,excel]"
+uv tool install "whyqd[diagnose,rdf]"
 ```
 
 ## Settings
 
-The following can be set in your root `.env` project file:
+Each setting is an environment variable, and none is required:
 
-- `WHYQD_DIRECTORY`: a working directory for local storage (default is "").
-- `WHYQD_DEFAULT_MIMETYPE`: a default mime type for destination data (default output is 
-  "application/vnd.apache.parquet").
+| Setting | Specifies | Default |
+|---|---|---|
+| `WHYQD_DIRECTORY` | The folder where definitions and outputs are saved, if you specify no other | The current folder |
+| `WHYQD_STORE` | The folder where copies of term lists and correspondences are stored, for every definition that references them | None |
+| `WHYQD_DEFAULT_MIMETYPE` | The format of an output, if you specify no other: the media type of CSV, XLSX, Parquet, or Feather | `application/vnd.apache.parquet` |
 
-**whyqd** supports any of the following file mime types:
-
-- `CSV`: "text/csv"
-- `XLS`: "application/vnd.ms-excel"
-- `XLSX`: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-- `PARQUET` (or `PRQ`): "application/vnd.apache.parquet"
-- `FEATHER` (or `FTR`): "application/vnd.apache.feather"
-
-A transform's output is saved as CSV, XLSX, Parquet, or Feather; XLS is read, never written. Declare a type like so:
-
-```python
-MIMETYPE = "xlsx" # upper- or lower-case is fine
-```
-
-Neither of [Parquet](https://parquet.apache.org/docs/overview/) or 
-[Feather](https://arrow.apache.org/docs/python/feather.html) yet have official mimetypes, so this is what we're using 
-for now.
+You can also write them in a file named `.env`, in the folder you run **whyqd** from. **whyqd** ignores any setting in
+it that belongs to another application. A setting that starts with `WHYQD_` and is not in this table is an error, as it
+is misspelt, or one that only **whyqd** 1.x had: `Extra inputs are not permitted`, with the setting's name.
