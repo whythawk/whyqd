@@ -10,15 +10,32 @@ import textwrap
 
 import pytest
 
-from tests.test_pages import WORLD_BANK, Block, following, same
-from whyqd import DataSourceDefinition, SchemaDefinition
+from tests.test_pages import DATA, WORLD_BANK, Block, following, same
+from whyqd import (
+    CorrespondenceDefinition,
+    CrosswalkDefinition,
+    DataSourceDefinition,
+    SchemaDefinition,
+    TermListDefinition,
+    TransformDefinition,
+)
 from whyqd.core.base import BaseDefinition
+from whyqd.crud import CRUDAction, CRUDField
+from whyqd.crud.base import CRUDBase
 
+FILES = {"world_bank.xlsx": WORLD_BANK, "edam-1.25.owl": DATA / "term-lists" / "edam-1.25.owl"}
 # Each class, and the one whose example precedes its methods'
 CLASSES = {
     BaseDefinition: SchemaDefinition,
+    CRUDBase: CRUDField,
     DataSourceDefinition: DataSourceDefinition,
     SchemaDefinition: SchemaDefinition,
+    CRUDField: CRUDField,
+    TermListDefinition: TermListDefinition,
+    CorrespondenceDefinition: CorrespondenceDefinition,
+    CrosswalkDefinition: CrosswalkDefinition,
+    CRUDAction: CRUDAction,
+    TransformDefinition: TransformDefinition,
 }
 FENCE = re.compile(r"^ *```(?P<language>\w+)\n(?P<text>.*?)^ *```$", re.MULTILINE | re.DOTALL)
 EXAMPLES = [
@@ -38,7 +55,8 @@ def blocks(documented) -> list[Block]:
 
 @pytest.mark.parametrize(("first", "member"), EXAMPLES)
 def test_the_example_prints_what_it_shows(first, member, tmp_path, monkeypatch):
-    (tmp_path / "world_bank.xlsx").write_bytes(WORLD_BANK.read_bytes())
+    for file, source in FILES.items():
+        (tmp_path / file).write_bytes(source.read_bytes())
     monkeypatch.chdir(tmp_path)
     names = {}
     for block, shown in [*following(blocks(first)), *following(blocks(member))]:

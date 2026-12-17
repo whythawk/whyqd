@@ -98,7 +98,7 @@ class SchemaDefinition(BaseDefinition):
         An update replaces only what you specify, so you can name a derived schema without changing its fields.
 
         If a field references a term list, the list's terms become the field's categories. whyqd looks for the list in
-        `term_lists`, then among your stored copies.
+        `term_lists`, then among your stored copies, so if you have not stored it, specify it again in every update.
 
         Parameters:
           schema: A saved schema's path, a dictionary conforming to the [SchemaModel][whyqd.models.SchemaModel], or the

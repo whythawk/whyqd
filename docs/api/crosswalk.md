@@ -1,7 +1,5 @@
 # CrosswalkDefinition
 
-A crosswalk maps a source schema's fields to a destination schema's, as a series of actions. See [Crosswalks](../strategies/crosswalk.md).
-
 ::: whyqd.core.crosswalk.CrosswalkDefinition
     options:
       inherited_members: true

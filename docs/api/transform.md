@@ -1,7 +1,5 @@
 # TransformDefinition
 
-A transform performs a crosswalk on source data, and records both with the output.
-
 ::: whyqd.core.transform.TransformDefinition
     options:
       inherited_members: true

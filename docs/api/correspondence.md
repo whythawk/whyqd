@@ -1,7 +1,5 @@
 # CorrespondenceDefinition
 
-A correspondence is a saved mapping of source terms, or of column names, onto a term list or a schema.
-
 ::: whyqd.core.correspondence.CorrespondenceDefinition
     options:
       inherited_members: true
