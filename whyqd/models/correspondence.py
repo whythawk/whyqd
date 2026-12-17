@@ -48,7 +48,7 @@ class MappingModel(BaseModel):
         EXACT, description="How the subject relates to the object, a SKOS mapping property or another."
     )
     objectId: Optional[str] = Field(
-        None, description=f"The object's IRI, a destination field's among them, or `{NO_TERM}` if it has none."
+        None, description="The object's IRI, a destination field's among them, or `sssom:NoTermFound` if it has none."
     )
     objectCode: Optional[str] = Field(None, description="The object's code, where its list is private.")
     objectLabel: Optional[str] = Field(
