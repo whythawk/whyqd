@@ -15,8 +15,10 @@ from whyqd.models.version import VersionModel
 
 
 class SchemaModel(BaseModel):
-    """A set of fields that tabular data conforms to, as a source or a destination, with the text a source writes for a
-    missing value."""
+    """The fields that source data have, or that destination data must have.
+
+    Two fields cannot have the same name. A field may have a type of your own only if `extensions` specifies it.
+    """
 
     # What joins the schema's IRI and a field's name in the field's IRI
     FRAGMENT: ClassVar[str] = "#"
@@ -47,11 +49,11 @@ class SchemaModel(BaseModel):
     )
     fields: List[FieldModel] = Field(
         default=[],
-        description="A list of fields which define the schema. Fields, similarly, contain `name`, `title` and `description`, as well as `type` as compulsory.",
+        description="The schema's fields, in order. Each must have a `name` and a `type`.",
     )
     missingValues: list[str] = Field(
         default=[],
-        description="Indicates which string values should be treated as null values. There could be a variety of these, such as '..', or '-'.",
+        description="Text that means there is no value. There could be a variety of these, such as `..` or `-`.",
     )
     primaryKey: Optional[Union[list[str], str]] = Field(
         default=None,
@@ -64,7 +66,7 @@ class SchemaModel(BaseModel):
             "are validated against its data source's `index`."
         ),
     )
-    citation: Optional[CitationModel] = Field(None, description="Optional full citation for the source data.")
+    citation: Optional[CitationModel] = Field(None, description="The schema's citation.")
     extensions: list[ExtensionModel] = Field([], description="The extension types the schema's fields use.")
     version: List[VersionModel] = Field(default=[], description="Version and update history for the schema.")
     model_config = ConfigDict(validate_assignment=True)
@@ -72,6 +74,7 @@ class SchemaModel(BaseModel):
     @field_validator("iri")
     @classmethod
     def absolute(cls, v: Optional[str], info: ValidationInfo) -> Optional[str]:
+        """Raise an error for an IRI that is not absolute, or that contains a `#`."""
         if v is not None and (not PythonPatterns.ABSOLUTE_IRI.fullmatch(v) or cls.FRAGMENT in v):
             raise ValueError(
                 f"Schema `{info.data.get('name')}` has the IRI `{v}`, which is not an absolute IRI without a "
@@ -82,6 +85,7 @@ class SchemaModel(BaseModel):
     @field_validator("fields")
     @classmethod
     def are_fields_unique(cls, v: List[FieldModel], info: ValidationInfo):
+        """Raise an error for two fields with one name."""
         names = [f.name for f in v]
         repeated = sorted({name for name in names if names.count(name) > 1})
         if repeated:
@@ -95,6 +99,7 @@ class SchemaModel(BaseModel):
 
     @model_validator(mode="after")
     def types_declared(self) -> SchemaModel:
+        """Raise an error for a field whose extension type the schema does not specify."""
         builtin = {t.value for t in FieldType}
         declared = {e.name.lower() for e in self.extensions if e.kind == ExtensionKind.TYPE.value}
         if undeclared := [f.name for f in self.fields if f.dtype not in builtin and f.dtype.lower() not in declared]:

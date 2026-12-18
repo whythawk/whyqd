@@ -7,19 +7,14 @@ from whyqd.models.category import CategoryModel
 
 
 class ConstraintsModel(BaseModel):
-    """What a field's values must meet beyond their type: present, unique, one of its categories, within bounds on a
-    value or a string's length; and whether a zero counts as present."""
+    """The requirements a field's values must meet, beyond their type."""
 
-    required: Optional[bool] = Field(
-        default=False, description="Indicates whether a field must have a value for each instance."
-    )
-    unique: Optional[bool] = Field(
-        default=False, description="When `true`, each value defined by the field `MUST` be unique."
-    )
+    required: Optional[bool] = Field(default=False, description="Whether the field must have a value in every row.")
+    unique: Optional[bool] = Field(default=False, description="Whether every value in the field must be different.")
     category: Optional[List[CategoryModel]] = Field(
         None,
         alias="enum",
-        description="The set of unique category terms permitted in this field,  with `name` & (optional) `description`.",
+        description="The field's categories: the only terms its values may be. Each must have a different `name`.",
     )
     default: Optional[CategoryModel] = Field(
         None,
@@ -41,6 +36,7 @@ class ConstraintsModel(BaseModel):
     @field_validator("maximum", "maxLength")
     @classmethod
     def is_maximum(cls, v: Optional[Union[int, float]], info: ValidationInfo):
+        """Raise an error for a maximum below its minimum."""
         bound = {"maximum": "minimum", "maxLength": "minLength"}[info.field_name]
         least = info.data.get(bound)
         if least is not None and v is not None and v < least:
@@ -53,6 +49,7 @@ class ConstraintsModel(BaseModel):
     @field_validator("category")
     @classmethod
     def check_categories_unique(cls, v: Optional[List[CategoryModel]]):
+        """Raise an error for two categories with one name."""
         names = [c.name for c in v]
         repeated = sorted({name for name in names if names.count(name) > 1})
         if repeated:

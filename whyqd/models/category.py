@@ -8,9 +8,11 @@ from whyqd.models.text import Text
 
 
 class CategoryModel(BaseModel):
-    """One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its
-    code and IRI where it comes from a term list. Its `name` is the label as published, which a crosswalk names;
-    `title` gives the label for people, in one language or several."""
+    """One of a field's categories: a term, or `true` or `false` if the categories are booleans.
+
+    A crosswalk's scripts refer to a category by its `name`. A category derived from a term list also has the term's
+    code and IRI, if the list has them.
+    """
 
     # What a saved schema keeps of a default from a term list, by which the list's term is found again
     IDENTITY: ClassVar[tuple[str, ...]] = ("uuid", "name")
@@ -18,9 +20,9 @@ class CategoryModel(BaseModel):
     uuid: Identifier = Field(description="Unique identity for the category. Automatically generated.")
     # Little gotcha ... if bool is 2nd, then any bools are automatically coerced to string ... order is priority.
     # Second gotcha, Pydantic is quite liberal with what it classifies as bool https://docs.pydantic.dev/latest/usage/types/booleans/
-    name: Union[StrictBool, str] = Field(..., description="Unique category term.")
+    name: Union[StrictBool, str] = Field(..., description="The term, as a crosswalk's scripts write it.")
     title: Optional[Text] = Field(None, description="The term's human-readable label, in one language or several.")
-    description: Optional[Text] = Field(None, description="Description of the unique term")
+    description: Optional[Text] = Field(None, description="What the term means.")
     code: Optional[str] = Field(
         None, description="The term's code in its list, which identifies it where its label may change."
     )
