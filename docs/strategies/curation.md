@@ -240,7 +240,7 @@ data. **whyqd** uses a variation of JSON Schema, called [Table Schema](https://s
 }
 ```
 
-**whyqd's** [schema definitions](schema.md) show you how to create, or derive, a schema to reflect source data.
+**whyqd's** [schema definitions](../workflow/destination-schema.md) show you how to create, or derive, a schema to reflect source data.
 
 ## Auditable data transformation
 
@@ -257,7 +257,7 @@ of all source data.
 Researchers may disagree on conclusions derived from analytical results. What they should not have cause for 
 disagreement on is the probity of the underlying data used to produce those analytical results.
 
-The strategy guides for [schemas](schema.md), [data sources](datasource.md), and [crosswalks](crosswalk.md) cover the 
+The strategy guides for [schemas](../workflow/destination-schema.md), [data sources](datasource.md), and [crosswalks](crosswalk.md) cover the 
 process for transforming source data to conform to a base schema, crosswalks, and transformation and validation.
 
 ## Data structure and machine-readable standards

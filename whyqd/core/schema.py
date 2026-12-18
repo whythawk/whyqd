@@ -19,7 +19,7 @@ class SchemaDefinition(BaseDefinition):
     """Define a schema: the fields that source data have, or that destination data must have.
 
     Derive a **source schema** from a data source, and define a **destination schema** yourself.
-    [Schema strategies](../strategies/schema.md) describes how to design one.
+    [Define a destination schema](../workflow/destination-schema.md) describes how to design one.
 
     Parameters:
       source: A saved schema's path, a dictionary conforming to the [SchemaModel][whyqd.models.SchemaModel], or the

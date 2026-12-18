@@ -14,11 +14,16 @@ nav = [
   { "Workflow" = [
     { "Quick start" = "quickstart.md" },
     { "Import source data" = "workflow/import.md" },
-    { "Data source" = "strategies/datasource.md" },
-    { "Schema" = "strategies/schema.md" },
-    { "Crosswalks" = "strategies/crosswalk.md" },
+    { "Derive a source schema" = "workflow/source-schema.md" },
+    { "Define a destination schema" = "workflow/destination-schema.md" },
+    { "Prepare a correspondence" = "workflow/correspondence.md" },
+    { "Define a crosswalk" = "workflow/crosswalk.md" },
+    { "Transform your data" = "workflow/transform.md" },
+    { "Validate and share" = "workflow/share.md" },
   ] },
   { "Strategies" = [
+    { "Data source" = "strategies/datasource.md" },
+    { "Crosswalks" = "strategies/crosswalk.md" },
     { "Reading types" = "strategies/reading.md" },
   ] },
   { "Tutorials" = [

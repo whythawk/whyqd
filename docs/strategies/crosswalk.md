@@ -10,7 +10,7 @@ tags: wrangling, crosswalks, curation
 
 !!! quote "Definition"
     Crosswalks are mappings of the relationships between fields defined in different metadata 
-    [schemas](schema.md). Ideally, these are one-to-one, where a field in one has an exact match in
+    [schemas](../workflow/destination-schema.md). Ideally, these are one-to-one, where a field in one has an exact match in
     the other. In practice, it's more complicated than that.
 
 **whyqd** (/wɪkɪd/) reduces crosswalks to a series of action scripts, each defining an individual step which must be 

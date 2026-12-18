@@ -101,7 +101,7 @@ schema_destination.save()
 ```
 
 !!! abstract "Strategy quick links"
-    - [Schema](strategies/schema.md)
+    - [Schema](workflow/destination-schema.md)
     - [Fields](api/field.md)
 
 ## Derive a source schema from data
