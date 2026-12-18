@@ -49,6 +49,7 @@ OUTPUTS: dict[tuple[str, ...], Any] = {
     ("termlist", "show"): ShownList,
     ("termlist", "changes"): list[FindingModel],
     ("termlist", "store"): Stored,
+    ("correspondence", "new"): Made,
     ("correspondence", "derive"): Made,
     ("correspondence", "propose"): Made,
     ("correspondence", "add"): Made,

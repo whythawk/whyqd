@@ -259,6 +259,36 @@ def save_correspondence(
     )
 
 
+@correspondence.command("new")
+@click.option(
+    "--term-list", "listed", type=SAVED, required=True, help="The term list to map source terms to, a saved file."
+)
+@RELEASE
+@NAME_OUTPUT
+@REQUIRED_OUTPUT
+@REPLACE
+@AS_JSON
+def correspondence_new(
+    listed: Path, release: str, name: str | None, output: Path, replace: bool, as_json: bool
+) -> None:
+    """Create a correspondence, with no mappings, from source terms to a term list.
+
+    Add each mapping by `correspondence add`. To create one from a crosswalk that already assigns the terms, use
+    `correspondence derive`.
+    """
+
+    def call() -> Made:
+        path = terminal.output(output, replace=replace)
+        term_list = TermListDefinition(source=listed)
+        onto = term_list.reference(source=term_list.get.iri or str(listed))
+        definition = CorrespondenceDefinition(
+            source={"name": name or path.stem, "release": release, "object": onto, "mappings": []}
+        )
+        return save_correspondence(definition, path=path, name=name, findings=[])
+
+    terminal.run(call, as_json=as_json, render=lambda made: f"Wrote {made.written}, with no mappings.")
+
+
 @correspondence.command("derive")
 @click.argument("crosswalk_file", type=SAVED, metavar="CROSSWALK")
 @click.option(

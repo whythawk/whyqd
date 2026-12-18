@@ -272,8 +272,9 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         unmapped term is an error when the crosswalk is run (`TransformDefinition.conform`).
 
         Raises:
-          ValueError: If the script contains terms as well as a correspondence, or the correspondence is for a different
-            term list, maps none of the source terms, or maps one of them to several terms.
+          ValueError: If the script contains terms as well as a correspondence, or the correspondence references its term
+            list without a checksum, is for a different term list, maps none of the source terms, or maps one of them to
+            several terms.
         """
         if not isinstance(script, ActionScriptModel):
             return [script]
@@ -282,6 +283,14 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         destination, source = self.referencing_fields(script=script.script)
         model = self.correspondence(reference=script.correspondence)
         referenced = script.correspondence.source
+        if model.object.checksum is None:
+            raise ValueError(
+                (
+                    f"Correspondence `{referenced}` references term list `{model.object.source}` without its checksum, so "
+                    "whyqd cannot tell which terms it maps to. Add the checksum to its `object`. "
+                    "[whyqd:correspondence-unpinned]"
+                )
+            )
         if destination.termList is None or model.object.checksum != destination.termList.checksum:
             raise ValueError(
                 (
