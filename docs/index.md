@@ -17,8 +17,8 @@ messy data to conform to a standardised metadata schema.
 It is also an approach to data wrangling. Source data usually reach you from someone else, prepared for a purpose that
 is not yours, and must conform to your schema before you can safely reuse them. **whyqd** performs that transformation
 from definitions that you write, save, and share, so that anyone can read what you decided, and validate that your
-output is the product of your source data. It supports [FAIR data](https://doi.org/10.1038/sdata.2016.18), with a focus
-on interoperability.
+output is the product of your source data. It supports [FAIR data](concepts/interoperability.md), with a focus on
+interoperability.
 
 Work in Python, at the command line, or through an AI agent.
 
@@ -27,7 +27,8 @@ Work in Python, at the command line, or through an AI agent.
 | You have... | Start with |
 |---|---|
 | **whyqd** to install | [Installation](installation.md) |
-| A question about how to approach source data, before any code | [Curation](strategies/curation.md) |
+| A question about how to approach source data, before any code | The concepts, from [Interoperability and FAIR](concepts/interoperability.md) |
+| A term these pages use, and you don't know | [Terminology](concepts/terminology.md) |
 | No experience of **whyqd**, and want to see the whole workflow | [Quick start](quickstart.md) |
 | An AI agent to work with | [Through an agent](installation.md#through-an-agent) |
 

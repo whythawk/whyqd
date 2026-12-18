@@ -25,7 +25,7 @@ analysis.
 
     - [Data Wrangling and Validation](https://github.com/whythawk/data-wrangling-and-validation) is an introductory
       course and starts with a basic introduction to Python. It assumes zero knowledge.
-    - [Data as a Science](https://github.com/whythawk/data-as-a-science) consists of four modules of a data science
+    - [Data as a Science](https://data-as-a-science.com) consists of four modules of a data science
       Masters degree course (out of what will eventually be 20). It teaches data science through peer review of clinical
       trials and the development of synthetic data.
 
