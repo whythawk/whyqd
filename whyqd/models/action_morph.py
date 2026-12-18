@@ -13,6 +13,6 @@ class MorphActionModel(BaseModel):
     description: str = Field(..., description="What the action does.")
     structure: list[MorphTerm] | None = Field(
         default=[],
-        description="The lists its script accepts: source fields, row indexes, or a source term.",
+        description="What its script may contain: source fields or row indexes.",
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

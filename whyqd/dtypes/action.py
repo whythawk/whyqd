@@ -20,12 +20,10 @@ class MorphTerm(str, Enum):
 
     - `fields`: source fields.
     - `rows`: row indexes.
-    - `source`: a source term. None of whyqd's own actions uses it.
     """
 
     FIELDS = "fields"
     ROWS = "rows"
-    SOURCE = "source"
 
 
 class TextOutput(str, Enum):
