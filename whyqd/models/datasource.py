@@ -14,19 +14,25 @@ from whyqd.models.text import Text
 
 
 class DataSourceAttributeModel(RootModel):
-    """1.x's pandas reading keywords, kept so a 1.x data source loads, with an error by name: 2.0 reads by `dialect`."""
+    """The pandas settings a 1.x data source was read with, preserved so that its 1.x checksum can be validated.
+
+    whyqd opens a file by its `dialect`, so opening a data source that has any of these is an error.
+    """
 
     # https://docs.pydantic.dev/latest/concepts/models/#rootmodel-and-custom-root-types
     root: Dict[str, Any]
 
     @property
     def terms(self):
+        """The settings, by name."""
         return self.root
 
 
 class DataSourceModel(BaseModel):
-    """A source file as whyqd reads it: where it is, its format and how it is written, its columns as read, and the
-    checksums that validate it is the file."""
+    """The definition of one source: its path, format, dialect, columns, and checksums.
+
+    A workbook has one data source for each sheet.
+    """
 
     SHEET_JOIN: ClassVar[str] = "::"
 
@@ -37,30 +43,29 @@ class DataSourceModel(BaseModel):
         description="A complete description of the data source. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
     )
     path: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
-        ..., description="Full path to valid source data file."
+        ..., description="The path to the source data file, or its URL."
     )
-    mime: MimeType = Field(..., description="Mime type for source data. Automatically generated.")
+    mime: MimeType = Field(..., description="The file's format.")
     header: Optional[int] = Field(
-        0, description="Row (0-indexed) to use for the column labels of the parsed DataFrame. "
+        0, description="A 1.x data source's header row, counted from 0, preserved to validate its 1.x checksum."
     )
     sheet_name: Optional[str] = Field(
-        None,
-        description="Needed if MimeType is either of XLS or XLSX, and the data consists of multiple sheets.",
+        None, description="A 1.x data source's sheet. From 2.0, the sheet is the dialect's `sheet`."
     )
     names: Optional[List[str]] = Field(
         [],
-        description="If the source data has no header row, explicitly pass a list of column names - in the correct order - to address the data. May not be known until after initial wrangling.",
+        description="The columns' names, in order, if the source data have no header row, or to replace those in it.",
     )
-    columns: List[ColumnModel] = Field(
-        ..., description="List of ColumnModel with names & type derived from the source data. In table order."
-    )
+    columns: List[ColumnModel] = Field(..., description="The source data's columns, in order.")
     preserve: Optional[List[str]] = Field(
         [],
-        description="List of columns where variable type guessing must be prevented and the original data preserved. Critical for foreign key references with weird formats, like integers with leading `0`.",
+        description=(
+            "The columns that 1.x read as text, without guessing their types, preserved to validate its checksum. "
+            "From 2.0, every value is opened as text."
+        ),
     )
     key: Optional[List[str]] = Field(
-        [],
-        description="A list of key columns required before merging of multiple data sources into an interim data source.",
+        [], description="The columns by which to merge several data sources. whyqd does not yet use it."
     )
     dialect: Optional[DialectModel] = Field(None, description="How the file is written, so that it can be opened.")
     hidden: Optional[bool] = Field(
@@ -69,7 +74,7 @@ class DataSourceModel(BaseModel):
     )
     attributes: Optional[DataSourceAttributeModel] = Field(
         {},
-        description="Optional open dictionary for reader-specific attributes for Pandas' API. E.g. 'quoting' for the CSV library.",
+        description="The pandas settings a 1.x data source was read with, such as `quoting`.",
     )
     checksums: List[ChecksumModel] = Field(
         ...,
@@ -78,13 +83,14 @@ class DataSourceModel(BaseModel):
             "or the file's bytes."
         ),
     )
-    index: Optional[int] = Field(None, description="Count of rows in source data table.")
-    citation: Optional[CitationModel] = Field(None, description="Optional full citation for the source data.")
+    index: Optional[int] = Field(None, description="How many rows the source data have, without the header.")
+    citation: Optional[CitationModel] = Field(None, description="The source data's citation.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
     @field_validator("preserve", "key")
     @classmethod
     def in_columns(cls, v: Optional[List[str]], info: ValidationInfo):
+        """Raise an error for a name that is not one of the columns."""
         columns = info.data["columns"]
         absent = set(v).difference(c.name for c in columns or [])
         if not columns or absent:
@@ -98,11 +104,19 @@ class DataSourceModel(BaseModel):
         return v
 
     def get_checksum(self, content: str) -> str | None:
-        """The checksum value that hashed `content`, or None."""
+        """Return the value of one of the data source's checksums.
+
+        Parameters:
+          content: What was hashed, such as `bytes` or `fp0`.
+
+        Returns:
+          The value, or `None` if the data source has no checksum of that content.
+        """
         return next((c.checksumValue for c in self.checksums if c.content == content), None)
 
     @property
     def name(self) -> str:
+        """The file's name, followed by `::` and the sheet's name if it has one."""
         root = "".join(c for c in self.path.split("/")[-1] if c in f"-_. {string.ascii_letters}{string.digits}")
         sheet = self.sheet_name or (self.dialect.sheet if self.dialect else None)
         if sheet:

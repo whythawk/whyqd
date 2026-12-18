@@ -14,13 +14,13 @@
 whyqd:actions
     rdf:type rdf:Property ;
     rdfs:label "actions" ;
-    rdfs:comment "List of Actions in script format to be performed on these data, in this order. Will be parsed and validated separately." ;
+    rdfs:comment "The actions, in the order in which a transform performs them." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:attributes
     rdf:type rdf:Property ;
     rdfs:label "attributes" ;
-    rdfs:comment "Optional open dictionary for reader-specific attributes for Pandas' API. E.g. 'quoting' for the CSV library." ;
+    rdfs:comment "The pandas settings a 1.x data source was read with, such as `quoting`." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:cells
@@ -68,7 +68,7 @@ whyqd:correspondence
 whyqd:crosswalk
     rdf:type rdf:Property ;
     rdfs:label "crosswalk" ;
-    rdfs:comment "A method defining the source schema to destination schema crosswalk to be applied to tabular source data." ;
+    rdfs:comment "The crosswalk the transform performs." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:currencyMarks
@@ -92,25 +92,25 @@ whyqd:distribution
 whyqd:doi
     rdf:type rdf:Property ;
     rdfs:label "doi" ;
-    rdfs:comment "The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link." ;
+    rdfs:comment "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:editor
     rdf:type rdf:Property ;
     rdfs:label "editor" ;
-    rdfs:comment "Name of the person who modified the schema or method." ;
+    rdfs:comment "The name of the person who changed the definition." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:encodingMethod
     rdf:type rdf:Property ;
     rdfs:label "encoding method" ;
-    rdfs:comment "What settled the encoding." ;
+    rdfs:comment "How the encoding was determined." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:enum
     rdf:type rdf:Property ;
     rdfs:label "enum" ;
-    rdfs:comment "The set of unique category terms permitted in this field,  with `name` & (optional) `description`." ;
+    rdfs:comment "The field's categories: the only terms its values may be. Each must have a different `name`." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:extensions
@@ -128,7 +128,7 @@ whyqd:formatVersion
 whyqd:header
     rdf:type rdf:Property ;
     rdfs:label "header" ;
-    rdfs:comment "Row (0-indexed) to use for the column labels of the parsed DataFrame. " ;
+    rdfs:comment "A 1.x data source's header row, counted from 0, preserved to validate its 1.x checksum." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:hidden
@@ -140,7 +140,7 @@ whyqd:hidden
 whyqd:index
     rdf:type rdf:Property ;
     rdfs:label "index" ;
-    rdfs:comment "Count of rows in source data table." ;
+    rdfs:comment "How many rows the source data have, without the header." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:institution
@@ -158,7 +158,7 @@ whyqd:itemType
 whyqd:key
     rdf:type rdf:Property ;
     rdfs:label "key" ;
-    rdfs:comment "A list of key columns required before merging of multiple data sources into an interim data source." ;
+    rdfs:comment "The columns by which to merge several data sources. whyqd does not yet use it." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:kind
@@ -188,7 +188,7 @@ whyqd:name
 whyqd:names
     rdf:type rdf:Property ;
     rdfs:label "names" ;
-    rdfs:comment "If the source data has no header row, explicitly pass a list of column names - in the correct order - to address the data. May not be known until after initial wrangling." ;
+    rdfs:comment "The columns' names, in order, if the source data have no header row, or to replace those in it." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:notation
@@ -224,13 +224,13 @@ whyqd:policy
 whyqd:preserve
     rdf:type rdf:Property ;
     rdfs:label "preserve" ;
-    rdfs:comment "List of columns where variable type guessing must be prevented and the original data preserved. Critical for foreign key references with weird formats, like integers with leading `0`." ;
+    rdfs:comment "The columns that 1.x read as text, without guessing their types, preserved to validate its checksum. From 2.0, every value is opened as text." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:profile
     rdf:type rdf:Property ;
     rdfs:label "profile" ;
-    rdfs:comment "What the column contains, as read, in counts." ;
+    rdfs:comment "How many cells of each kind the column contains." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:quarter
@@ -266,7 +266,7 @@ whyqd:rules
 whyqd:script
     rdf:type rdf:Property ;
     rdfs:label "script" ;
-    rdfs:comment "An action script." ;
+    rdfs:comment "The action's script." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:sheet
@@ -278,7 +278,7 @@ whyqd:sheet
 whyqd:sheetName
     rdf:type rdf:Property ;
     rdfs:label "sheet name" ;
-    rdfs:comment "Needed if MimeType is either of XLS or XLSX, and the data consists of multiple sheets." ;
+    rdfs:comment "A 1.x data source's sheet. From 2.0, the sheet is the dialect's `sheet`." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:termList
@@ -302,13 +302,13 @@ whyqd:terms
 whyqd:unique
     rdf:type rdf:Property ;
     rdfs:label "unique" ;
-    rdfs:comment "When `true`, each value defined by the field `MUST` be unique." ;
+    rdfs:comment "Whether every value in the field must be different." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:url
     rdf:type rdf:Property ;
     rdfs:label "url" ;
-    rdfs:comment "The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field." ;
+    rdfs:comment "The URL of a web page or FTP download. It is not a standard BibTeX field." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:usdate

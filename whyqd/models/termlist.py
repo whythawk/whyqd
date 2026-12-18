@@ -14,8 +14,10 @@ from whyqd.models.version import VersionModel
 
 
 class OriginModel(BaseModel):
-    """The publisher's file a term list was imported from: where it was read, its format, and its checksums, so the
-    import can be repeated and its source validated."""
+    """The publisher's file from which a term list was derived.
+
+    It records enough to derive the list again, and to validate that the file is unchanged.
+    """
 
     location: str = Field(..., description="The file's IRI or path, as it was read.")
     mime: str = Field(..., description="The file's media type, such as `application/rdf+xml` or `text/turtle`.")
@@ -24,13 +26,12 @@ class OriginModel(BaseModel):
 
 
 class TermListModel(BaseModel):
-    """One version of a list of terms a field's categories are drawn from, published or private, as a
-    [SKOS](https://www.w3.org/TR/skos-reference/) concept scheme describes it. Its terms are exactly those it names:
-    whyqd reads a list as closed.
+    """A list of terms at one version, from which a field's categories can be derived.
 
-    A published list has an IRI, and so has each of its terms; a private list may have neither, its terms then
-    identified by their codes. `release` is the publisher's version, which a field's `termList` names beside the
-    checksum of the copy it relies on.
+    It is a [SKOS](https://www.w3.org/TR/skos-reference/) concept scheme. If the list has an IRI, each of its terms must
+    have one. A private list needs none, and its terms are then identified by their codes.
+
+    A field's `termList` references the list by its `release` and its checksum.
     """
 
     # A wrangler's bookkeeping, left out of the checksum a reference pins, so two copies of one list carry one checksum
@@ -62,12 +63,13 @@ class TermListModel(BaseModel):
         None, description="The published list of which a private one is a variant."
     )
     terms: list[TermModel] = Field(..., description="The list's terms, and no others.")
-    citation: Optional[CitationModel] = Field(None, description="Optional full citation for the list.")
-    version: list[VersionModel] = Field(default=[], description="Version and update history for the definition.")
+    citation: Optional[CitationModel] = Field(None, description="The list's citation.")
+    version: list[VersionModel] = Field(default=[], description="Version and update history for the term list.")
     model_config = ConfigDict(validate_assignment=True)
 
     @model_validator(mode="after")
     def terms_identified(self) -> TermListModel:
+        """Raise an error for a term without an identifier, or two terms with the same one."""
         if unidentified := [t.label for t in self.terms if (t.iri if self.iri else t.identifier) is None]:
             needs = "an IRI, as its list has one" if self.iri else "an IRI or a code"
             names = FindingModel.listed([f"`{label}`" for label in unidentified])

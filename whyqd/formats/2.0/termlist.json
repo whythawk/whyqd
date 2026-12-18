@@ -15,7 +15,7 @@
       "type": "string"
     },
     "ChecksumModel": {
-      "description": "A checksum in SPDX's shape, `algorithm` and `checksumValue`, with what it hashed.",
+      "description": "The hash by which a file or a definition is validated as unchanged.\n\n`algorithm` and `checksumValue` are [SPDX](https://spdx.dev/)'s names. `content` is whyqd's own.",
       "properties": {
         "algorithm": {
           "description": "SPDX's name for the hash algorithm, such as `BLAKE2b-512`.",
@@ -41,7 +41,7 @@
       "type": "object"
     },
     "CitationModel": {
-      "description": "BibTeX model for citations.\n\nhttps://www.bibtex.com/format/\n\nIncludes some non-standard fields.",
+      "description": "The bibliographic citation of a source or a definition.\n\nThe fields are those of [BibTeX](https://www.bibtex.com/format/), with some that are not standard.",
       "properties": {
         "author": {
           "description": "The name(s) of the author(s) (in the case of more than one author, separated by `and`).",
@@ -65,7 +65,7 @@
             }
           ],
           "default": null,
-          "description": "The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field.",
+          "description": "The URL of a web page or FTP download. It is not a standard BibTeX field.",
           "title": "Url"
         },
         "publisher": {
@@ -104,7 +104,7 @@
             }
           ],
           "default": null,
-          "description": "The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link.",
+          "description": "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field.",
           "title": "Doi"
         },
         "month": {
@@ -143,7 +143,7 @@
             }
           ],
           "default": null,
-          "description": "The terms under which the associated resource are licenced for reuse.",
+          "description": "The terms under which the work is licensed for reuse.",
           "title": "Licence"
         },
         "note": {
@@ -168,7 +168,7 @@
       "type": "object"
     },
     "OriginModel": {
-      "description": "The publisher's file a term list was imported from: where it was read, its format, and its checksums, so the\nimport can be repeated and its source validated.",
+      "description": "The publisher's file from which a term list was derived.\n\nIt records enough to derive the list again, and to validate that the file is unchanged.",
       "properties": {
         "location": {
           "description": "The file's IRI or path, as it was read.",
@@ -198,7 +198,7 @@
       "type": "object"
     },
     "ReferenceModel": {
-      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason references.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
+      "description": "The term list, correspondence, or other source that a definition uses, and its version.\n\nThe version is required, as a definition never changes to a newer one by itself. A publisher may change a file\nwithout changing its version, so a field's `termList` and an action's `correspondence` must also have the checksum\nof the copy used.",
       "properties": {
         "source": {
           "description": "The source's IRI, or its path if it is private.",
@@ -206,7 +206,7 @@
           "type": "string"
         },
         "version": {
-          "description": "The version relied on.",
+          "description": "The version used.",
           "title": "Version",
           "type": "string"
         },
@@ -220,7 +220,7 @@
             }
           ],
           "default": null,
-          "description": "The checksum of its copy, its `definition` content; required on a `termList`."
+          "description": "The checksum of the copy used, whose `content` is `definition`. Required for a field's `termList` and an action's `correspondence`."
         }
       },
       "required": [
@@ -231,7 +231,7 @@
       "type": "object"
     },
     "TermModel": {
-      "description": "One term of a term list, as [SKOS](https://www.w3.org/TR/skos-reference/) describes a concept: its IRI, its\ncode (`skos:notation`), its label (`skos:prefLabel`), and its definition (`skos:definition`), with whether its\npublisher has retired it, and the terms that replace it or that a wrangler should consider instead.\n\nA retired term may have no label, since a publisher may strip it on retiring the term: it stays as a forwarding\naddress, so data or a script naming its IRI or code is offered what replaced it.",
+      "description": "One term of a term list.\n\nIt is a [SKOS](https://www.w3.org/TR/skos-reference/) concept, with a code (`skos:notation`), a label\n(`skos:prefLabel`), and a definition (`skos:definition`).\n\nA term its publisher has retired stays in the list, so that whyqd can tell you which terms replace it. It may have\nno label, as some publishers remove it.",
       "properties": {
         "iri": {
           "anyOf": [
@@ -243,7 +243,7 @@
             }
           ],
           "default": null,
-          "description": "The term's IRI; absent only in a private list, whose codes identify.",
+          "description": "The term's IRI; absent only in a private list.",
           "title": "Iri"
         },
         "code": {
@@ -336,7 +336,7 @@
             }
           ],
           "default": null,
-          "description": "Name of the person who modified the schema or method.",
+          "description": "The name of the person who changed the definition.",
           "title": "Name"
         },
         "description": {
@@ -349,7 +349,7 @@
             }
           ],
           "default": null,
-          "description": "Description of what was done in this version.",
+          "description": "What they changed in this version.",
           "title": "Description"
         },
         "updated": {
@@ -517,11 +517,11 @@
         }
       ],
       "default": null,
-      "description": "Optional full citation for the list."
+      "description": "The list's citation."
     },
     "version": {
       "default": [],
-      "description": "Version and update history for the definition.",
+      "description": "Version and update history for the term list.",
       "items": {
         "$ref": "#/$defs/VersionModel"
       },

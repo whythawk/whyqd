@@ -9,8 +9,8 @@ from whyqd.models.utc import UtcParser, UtcTime
 class VersionModel(BaseModel):
     """One entry in a definition's history: who changed it, what they did, and when."""
 
-    name: Optional[str] = Field(None, description="Name of the person who modified the schema or method.")
-    description: Optional[str] = Field(None, description="Description of what was done in this version.")
+    name: Optional[str] = Field(None, description="The name of the person who changed the definition.")
+    description: Optional[str] = Field(None, description="What they changed in this version.")
     updated: Optional[UtcTime] = Field(
         default_factory=UtcParser().now, description="When this version was created, in UTC."
     )

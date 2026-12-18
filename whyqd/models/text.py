@@ -7,22 +7,25 @@ from whyqd.config.patterns import JsonSchemaPatterns, PythonPatterns
 
 
 class TextParser:
-    """Text written for people, such as a title or a description: one string, or the same text in several languages,
-    each under its language tag, as a [JSON-LD language map](https://www.w3.org/TR/json-ld11/#language-indexing).
+    """Validate a title or a description, which may be in one language or several.
 
-    A tag is checked to be well formed by the grammar of
-    [RFC 5646, section 2.1](https://www.rfc-editor.org/rfc/rfc5646#section-2.1), and is kept as written; whether the
-    language it names is registered is not checked, so a private tag (`x-local`) is accepted. A key that a crosswalk
-    names or matches by its value, such as a field's or a category's `name`, is never a text of this kind.
+    In several languages, it is a [JSON-LD language map](https://www.w3.org/TR/json-ld11/#language-indexing), with the
+    text for each language tag. A tag must be well formed
+    ([RFC 5646, section 2.1](https://www.rfc-editor.org/rfc/rfc5646#section-2.1)), but need not be registered, so a
+    private tag such as `x-local` is valid.
+
+    A `name` that a crosswalk refers to, such as a field's or a category's, is never in several languages.
 
     Examples:
       ```python
       "Business rates"
       {"en": "Business rates", "cy": "Ardrethi busnes"}
       ```
+
     """
 
     def read(self, value: str | dict[str, str]) -> str | dict[str, str]:
+        """Return the text, or raise an error for a language map that is empty or has an invalid tag."""
         if isinstance(value, str):
             return value
         if not value:

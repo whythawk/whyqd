@@ -8,15 +8,16 @@ from pydantic import AfterValidator, Field, StringConstraints
 
 
 class IdentifierParser:
-    """Identifiers for definitions and their parts: UUIDv7, as the IETF's UUID standard defines it
-    ([RFC 9562, section 5.7](https://www.rfc-editor.org/rfc/rfc9562#section-5.7)).
+    """Create the identifiers of definitions and their parts, as UUIDv7.
 
-    A UUIDv7 opens with the Unix time in milliseconds, so identifiers sort by when they were made, as bytes and as
-    text. The standard fills the remaining 74 bits with random data, offering a counter only as an option for order
-    within one millisecond. whyqd uses random data alone: an identifier says what something is, not where it falls
-    among others made in the same millisecond.
+    A UUIDv7 ([RFC 9562, section 5.7](https://www.rfc-editor.org/rfc/rfc9562#section-5.7)) begins with the time in
+    milliseconds, so identifiers sort in the order in which they were created. Those created in the same millisecond
+    are in no order, as whyqd fills the remaining bits with random data, without the standard's optional counter.
 
-    Python's `uuid.uuid7()` exists only from 3.14; this gives the same layout on every Python whyqd supports.
+    A model's `uuid` has the type `Identifier`, which creates one if it is not specified. An identifier in a saved
+    definition is preserved, so a 1.x definition's remain UUIDv4.
+
+    Python's own `uuid.uuid7()` needs 3.14.
 
     Examples:
       ```python
@@ -26,8 +27,6 @@ class IdentifierParser:
       identifier.new()  # UUID('019a2f6c-…'), version 7
       ```
 
-    A model takes one through `Identifier`, its `uuid` field's type. An identifier read from a saved definition is
-    kept as written, so a 1.x definition keeps its UUIDv4s.
     """
 
     _VERSION_AT: ClassVar[int] = 76
@@ -36,16 +35,17 @@ class IdentifierParser:
     _VARIANT: ClassVar[int] = 0b10 << _VARIANT_AT
 
     def new(self) -> UUID:
-        """A new UUIDv7."""
+        """Return a new UUIDv7."""
         value = (time.time_ns() // 1_000_000 & (1 << 48) - 1) << 80 | int.from_bytes(os.urandom(10))
         value = value & ~(0xF << self._VERSION_AT) | self._VERSION
         value = value & ~(0b11 << self._VARIANT_AT) | self._VARIANT
         return UUID(int=value)
 
     def named(self, *, name: str) -> UUID:
-        """The UUIDv5 of a name in the URL namespace, the same for that name every time
-        ([RFC 9562, section 5.5](https://www.rfc-editor.org/rfc/rfc9562#section-5.5)): a term's identity from its
-        IRI."""
+        """Return the UUIDv5 of a name, such as a term's IRI, which is always the same for that name.
+
+        It is in the URL namespace ([RFC 9562, section 5.5](https://www.rfc-editor.org/rfc/rfc9562#section-5.5)).
+        """
         return uuid5(NAMESPACE_URL, name)
 
 

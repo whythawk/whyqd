@@ -9,14 +9,14 @@ from whyqd.dtypes import ExtensionKind
 
 
 class ExtensionModel(BaseModel):
-    """An action or type a definition uses that whyqd does not include, from the package that provides it.
+    """An action or type that a definition uses and another package provides.
 
-    An extension is known by its package and its name together, since one name in two packages need not do the same
-    thing. Its name begins with `ext_`, in any case (`ext_postcode`, `EXT_NORMALISE_ADDRESS`), which none of whyqd's
-    own names do, so an extension can never be taken for one of whyqd's, nor meet one whyqd adds later. Its version is
-    a range in the Python packaging standard's
-    [version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/) syntax, such as
-    `>=1.2.3,<2`; a transform records the exact version it ran, as `==1.2.3`.
+    Its name begins `ext_`, in any case, such as `ext_postcode` or `EXT_NORMALISE_ADDRESS`. None of whyqd's own names
+    do.
+
+    Specify the versions the definition accepts as a Python
+    [version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/), such as
+    `>=1.2.3,<2`.
     """
 
     PREFIX: ClassVar[str] = "ext_"
@@ -42,6 +42,7 @@ class ExtensionModel(BaseModel):
     @field_validator("version")
     @classmethod
     def is_specifier(cls, v: str, info: ValidationInfo) -> str:
+        """Raise an error for a version that is not a version specifier."""
         try:
             SpecifierSet(v)
         except InvalidSpecifier as e:
@@ -53,8 +54,10 @@ class ExtensionModel(BaseModel):
 
 
 class UsedExtensionModel(ExtensionModel):
-    """An extension as a transform ran it: its exact version (`==1.2.3`), and what it ran with apart from its code,
-    since a package's data, such as a trained model, can change while its version does not."""
+    """An extension that a transform used, at the exact version that ran, such as `==1.2.3`.
+
+    An extension's data, such as a trained model, can change when its version does not, so `data` identifies it.
+    """
 
     data: Optional[str] = Field(
         None,

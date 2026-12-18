@@ -7,19 +7,20 @@ from whyqd.models.checksum import ChecksumModel
 
 
 class ReferenceModel(BaseModel):
-    """A versioned source a definition relies on: a term list, a correspondence, or what a reason references.
+    """The term list, correspondence, or other source that a definition uses, and its version.
 
-    The pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the
-    [SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).
-    The version is required, since a
-    definition pins what it relies on and never follows a list's current version. A version alone does not pin
-    content, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's
-    `termList`, also names the checksum of the copy relied on.
+    The version is required, as a definition never changes to a newer one by itself. A publisher may change a file
+    without changing its version, so a field's `termList` and an action's `correspondence` must also have the checksum
+    of the copy used.
     """
 
     source: str = Field(..., description="The source's IRI, or its path if it is private.")
-    version: str = Field(..., description="The version relied on.")
+    version: str = Field(..., description="The version used.")
     checksum: Optional[ChecksumModel] = Field(
-        None, description="The checksum of its copy, its `definition` content; required on a `termList`."
+        None,
+        description=(
+            "The checksum of the copy used, whose `content` is `definition`. Required for a field's `termList` and "
+            "an action's `correspondence`."
+        ),
     )
     model_config = ConfigDict(validate_assignment=True)

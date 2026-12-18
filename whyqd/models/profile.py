@@ -6,11 +6,11 @@ from whyqd.dtypes import CellType
 
 
 class ProfileModel(BaseModel):
-    """What a column holds, as read, in counts. Profiling never changes a cell."""
+    """How many cells of each kind a column contains. Counting them never changes one."""
 
     cellTypes: dict[CellType, int] = Field({}, description="Cells of each type, as the reader found them.")
     blank: int = Field(0, ge=0, description="Empty cells.")
-    whitespace: int = Field(0, ge=0, description="Cells holding only whitespace.")
+    whitespace: int = Field(0, ge=0, description="Cells containing only whitespace.")
     hardSpace: int = Field(0, ge=0, description="Cells containing a no-break space.")
     zeroWidth: int = Field(0, ge=0, description="Cells containing a zero-width character.")
     control: int = Field(0, ge=0, description="Cells containing a control character.")

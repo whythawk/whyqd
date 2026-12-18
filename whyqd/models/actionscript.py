@@ -10,12 +10,14 @@ from whyqd.models.reference import ReferenceModel
 
 
 class ActionScriptModel(BaseModel):
-    """One action of a crosswalk: its script, why it holds, the correspondence a `CATEGORISE` action references, and how
-    to read the text it builds. Only `script` is required. Whether its `policy` and `correspondence` suit its action is
-    checked where the action is known, as the crosswalk parses the script (`CRUDAction.parse`)."""
+    """One action of a crosswalk: its script, and optionally its reason, correspondence, and policy.
 
-    uuid: Identifier = Field(description="Unique identity for the Action. Automatically generated.")
-    script: str = Field(..., description="An action script.")
+    Only a `CATEGORISE` action may have a `correspondence`, and only `NEW`, `SEPARATE`, and `UNITE` a `policy`. The
+    crosswalk validates both when you add the action.
+    """
+
+    uuid: Identifier = Field(description="Unique identity for the action. Automatically generated.")
+    script: str = Field(..., description="The action's script.")
     reason: Optional[ReasonModel] = Field(None, description="The reason for the action, covering every mapping in it.")
     correspondence: Optional[ReferenceModel] = Field(
         None, description="The versioned correspondence a `CATEGORISE` action references for its mappings."
@@ -31,6 +33,7 @@ class ActionScriptModel(BaseModel):
 
     @model_validator(mode="after")
     def correspondence_pinned(self) -> ActionScriptModel:
+        """Raise an error for a reference to a correspondence without its checksum."""
         if self.correspondence and self.correspondence.checksum is None:
             raise ValueError(
                 (
