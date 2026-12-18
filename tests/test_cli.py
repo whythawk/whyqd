@@ -1037,6 +1037,48 @@ class TestCorrespondences:
         run("correspondence", "propose", "columns.correspondence", *given, "--data", "next.data", code=2)
 
 
+class TestCite:
+    NAMED = ["--author", "A. N. Author", "--title", "People", "--year", "2026"]
+
+    def cited(self, *args: object) -> dict:
+        return json.loads(run("cite", *args, "--json").stdout)
+
+    def test_every_kind_of_definition(self, folder, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        run("transform", "run", people, "source.data", "--output", "a.parquet")
+        terms = [{"code": "a", "label": "A"}]
+        written(json.dumps({"name": "letters", "release": "1", "terms": terms}), "letters.termlist")
+        new = ["--term-list", "letters.termlist", "--release", "1", "--output", "letters.correspondence"]
+        run("correspondence", "new", *new)
+        kinds = {
+            "source.data": "data source",
+            "source.schema": "schema",
+            people: "crosswalk",
+            "a.transform": "transform",
+            "letters.termlist": "term list",
+            "letters.correspondence": "correspondence",
+        }
+        for file, kind in kinds.items():
+            assert self.cited(file, *self.NAMED)["kind"] == kind
+            assert self.cited(file)["citation"] == {"author": "A. N. Author", "title": "People", "year": 2026}
+        told("transform", "validate", "a.transform")
+
+    def test_an_update_changes_only_what_it_specifies(self, people):
+        run("cite", "source.data", *self.NAMED)
+        changed = self.cited("source.data", "--title", "Persons", "--url", "https://example.org/people")["citation"]
+        assert (changed["author"], changed["title"], changed["year"]) == ("A. N. Author", "Persons", 2026)
+        assert "url: https://example.org/people" in run("cite", "source.data").stdout
+
+    def test_errors_change_nothing(self, people):
+        before = Path("source.data").read_text("utf-8")
+        assert "[whyqd:citation-none]" in run("cite", "source.data", code=1).stderr
+        assert "`title`" in run("cite", "source.data", "--author", "A", code=1).stderr
+        assert "[whyqd:citation-month]" in run("cite", "source.data", *self.NAMED, "--month", "June", code=1).stderr
+        assert Path("source.data").read_text("utf-8") == before
+        other = written('{"a": 1}', "other.json")
+        assert "[whyqd:definition-source]" in run("cite", other, *self.NAMED, code=1).stderr
+
+
 class TestWarnings:
     def test_only_whyqds_own_reach_the_person(self, people):
         run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
