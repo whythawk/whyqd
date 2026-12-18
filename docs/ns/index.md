@@ -99,7 +99,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 
 | Action | Name | What it does |
 |---|---|---|
-| <a id="CALCULATE"></a>`whyqd:CALCULATE` | Calculate | Add and subtract the values of source fields, each coerced to a number, to produce a destination field; empty where every source field is. |
+| <a id="CALCULATE"></a>`whyqd:CALCULATE` | Calculate | Add and subtract the values of source fields, each coerced to a number, to produce a destination field; null where every source field is empty. |
 | <a id="CATEGORISE"></a>`whyqd:CATEGORISE` | Categorise | Assign terms of a source field to one term of a destination field; for a list field, each action adds one item to the list. |
 | <a id="COLLATE"></a>`whyqd:COLLATE` | Collate | Collate source fields, in order, into a list in a destination field, with a missing value as an empty item. |
 | <a id="DEBLANK"></a>`whyqd:DEBLANK` | De-blank | Remove every blank row from a table. |

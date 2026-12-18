@@ -60,7 +60,7 @@ class Action(BaseSchemaAction):
         self.title = "Calculate"
         self.description = (
             "Add and subtract the values of source fields, each coerced to a number, to produce a destination "
-            "field; empty where every source field is."
+            "field; null where every source field is empty."
         )
         self.structure = [ModifierModel, FieldModel]
 

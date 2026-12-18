@@ -455,7 +455,7 @@ whyqd:CALCULATE
     rdf:type skos:Concept ;
     skos:notation "CALCULATE" ;
     skos:prefLabel "Calculate" ;
-    skos:definition "Add and subtract the values of source fields, each coerced to a number, to produce a destination field; empty where every source field is." ;
+    skos:definition "Add and subtract the values of source fields, each coerced to a number, to produce a destination field; null where every source field is empty." ;
     skos:inScheme whyqd:actionScheme .
 
 whyqd:CATEGORISE
