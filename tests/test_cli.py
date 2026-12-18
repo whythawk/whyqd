@@ -947,6 +947,40 @@ class TestCorrespondences:
         run("source", "derive", DATA / "correspondences" / "source-b.csv", "--output", "b.data")
         return tracks
 
+    def test_one_started_from_its_term_list_and_used(self, folder, monkeypatch):
+        (folder / "store").mkdir()
+        monkeypatch.setattr("whyqd.parsers.reference.settings.WHYQD_STORE", "store")
+        terms = [{"code": "EPR", "label": "Empty property"}, {"code": "SBR", "label": "Small business"}]
+        written(json.dumps({"name": "reliefs", "release": "1", "terms": terms}), "reliefs.termlist")
+        run("termlist", "store", "reliefs.termlist")
+        new = [
+            "correspondence",
+            "new",
+            "--term-list",
+            "reliefs.termlist",
+            "--release",
+            "1",
+            "--output",
+            "r.correspondence",
+        ]
+        assert told(*new)["count"] == 0
+        assert told(*new, code=1)["error"]["code"] == "output-exists"
+        made = json.loads(Path("r.correspondence").read_text("utf-8"))
+        assert (made["name"], made["object"]["source"], made["object"]["version"]) == ("r", "reliefs.termlist", "1")
+        for source, code in (("empty", "EPR"), ("small", "SBR")):
+            run("correspondence", "add", "r.correspondence", "--source-term", source, "--to", code, "--release", "1")
+        run("correspondence", "store", "r.correspondence")
+        written("Kind\nempty\nsmall\n")
+        written(json.dumps({"name": "d", "fields": [{"name": "kind", "type": "string"}]}), "d.json")
+        run("schema", "field", "d.json", "kind", "--term-list", "reliefs.termlist", "--term-value", "code")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("schema", "field", "source.schema", "Kind", "--categories-from", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run("crosswalk", "add", "a.crosswalk", "CATEGORISE > 'kind' < 'Kind'", "--correspondence", "r.correspondence")
+        run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
+        assert pl.read_parquet("a.parquet")["kind"].to_list() == ["EPR", "SBR"]
+
     def test_a_new_sources_labels_are_checked_proposed_and_added(self, mapped):
         (gap,) = told("correspondence", "diagnose", "kinds.correspondence", "b.data", "File format")
         assert (gap["code"], gap["count"]) == ("term-unmapped", 2) and "`gff3`" in gap["message"]

@@ -564,6 +564,13 @@ class TestCiting:
         with pytest.raises(ValueError, match="whyqd:correspondence-mismatched"):
             citing(lists, other, tmp_path, monkeypatch)
 
+    def test_a_term_list_without_its_checksum_is_the_error_reported(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        written = features(lists)
+        onto = written.get.object.model_copy(update={"checksum": None})
+        written.set(correspondence=written.get.model_copy(update={"object": onto}))
+        with pytest.raises(ValueError, match=r"without its checksum.*whyqd:correspondence-unpinned"):
+            citing(lists, written, tmp_path, monkeypatch)
+
     def test_none_of_the_labels_refused(self, lists, tmp_path, monkeypatch):  # noqa: F811
         none = features(lists, [{"subjectLabel": "operon", "objectId": f"{SO}SO_0000704"}])
         with pytest.raises(ValueError, match="whyqd:correspondence-mismatched"):
