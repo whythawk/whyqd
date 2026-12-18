@@ -9,7 +9,12 @@ nav = [
   { "Home" = "index.md" },
   { "Installation" = "installation.md" },
   { "Concepts" = [
-    { "Curation" = "strategies/curation.md" },
+    { "Interoperability and FAIR" = "concepts/interoperability.md" },
+    { "Source data" = "concepts/source-data.md" },
+    { "Schemas" = "concepts/schemas.md" },
+    { "Crosswalks" = "concepts/crosswalks.md" },
+    { "Data probity" = "concepts/probity.md" },
+    { "Terminology" = "concepts/terminology.md" },
   ] },
   { "Workflow" = [
     { "Quick start" = "quickstart.md" },
@@ -22,6 +27,7 @@ nav = [
     { "Validate and share" = "workflow/share.md" },
   ] },
   { "Strategies" = [
+    { "Curation" = "strategies/curation.md" },
     { "Data source" = "strategies/datasource.md" },
     { "Crosswalks" = "strategies/crosswalk.md" },
     { "Reading types" = "strategies/reading.md" },
