@@ -12,7 +12,7 @@ class Action(BaseCategoryAction):
 
     - A row that contains none of the source terms is empty, or has the destination field's `default` if there is one.
     - If the destination field is a `list`, each action adds one item to the list in every row. The item is empty in a
-      row that contains none of its source terms, so four actions produce lists of four items.
+      row that contains none of its source terms, so two actions produce lists of two items, as in the second example.
     - If the destination field is a `boolean`, write the destination term as `True` or `False`, without quotes.
     - To assign a term to every row that has a value, whatever it is, write the source term as `[True]`. For every row
       without one, write `[False]`. The source field's categories must be booleans, set with `as_bool`. Zero does not
@@ -43,6 +43,29 @@ class Action(BaseCategoryAction):
       | retail |
       | retail |
       | other |
+
+      If the destination field is a `list`, from these source data:
+
+      | Mandatory | Discretionary |
+      |---|---|
+      | Charity | Hardship |
+      | Charity | |
+      | | Hardship |
+
+      These actions:
+
+      ```text
+      CATEGORISE > 'reliefs'::'charity' < 'Mandatory'::['Charity']
+      CATEGORISE > 'reliefs'::'hardship' < 'Discretionary'::['Hardship']
+      ```
+
+      Produce these destination data, with one item for each action:
+
+      | reliefs |
+      |---|
+      | ['charity', 'hardship'] |
+      | ['charity', None] |
+      | [None, 'hardship'] |
     """
 
     templates = ("CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term']",)
