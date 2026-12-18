@@ -1,4 +1,4 @@
-# Actions
+# Crosswalk actions
 
 ::: whyqd.crud.action.CRUDAction
     options:
