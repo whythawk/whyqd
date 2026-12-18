@@ -281,12 +281,17 @@ In Python, each setting is a key of `dialect`, except `sheet` and `names`, which
 `names`: a list with a name for each column, in order. If it has fewer names than the file has columns, the rest are
 named by position, with a warning. If it has more, the extra columns are added, and are empty.
 
+**A file may need several settings at once.** "CSV" is often a misnomer, as anything can be a separator. The Valuation
+Office's rating lists have `*` between their cells, no header, and no quoting, so they need `--delimiter "*"`,
+`--header-row-count 0`, and `--quote-char null`. Some of its files also have several kinds of record, each with its own
+columns. **whyqd** opens them as one table, as wide as its longest record.
+
 **Some text is already damaged in the file.** If `é` is saved in it as `Ã©`, no setting can correct it. Ask the
 publisher for the original, which is often a workbook that was exported as CSV.
 
 ## Leave the rest for the crosswalk
 
-A setting corrects how a file opens. Restructuring what is in it is the work of a [crosswalk](../strategies/crosswalk.md),
+A setting corrects how a file opens. Restructuring what is in it is the work of a [crosswalk](crosswalk.md),
 where every change is recorded as an action. Import these as they are:
 
 | Your source data have | An action for it |
@@ -334,5 +339,4 @@ If the file has changed in any way, validation fails, and you derive the data so
 
 ## Next
 
-[Derive a source schema](../strategies/datasource.md#derive-schema-models-from-data-models) from your data source. For
-every parameter, see [DataSourceDefinition](../api/datasource.md), or `whyqd source derive --help`.
+[Derive a source schema](source-schema.md) from your data source. For every parameter, see [DataSourceDefinition](../api/datasource.md), or `whyqd source derive --help`.

@@ -105,7 +105,7 @@ The header is on row 4, under a title, and there are two other sheets of context
 
 ## 2. Derive the source schema
 
-The [source schema](../strategies/schema.md) has a field for each column. Every field is text until you define it as
+The [source schema](../workflow/source-schema.md) has a field for each column. Every field is text until you define it as
 something else, and nothing here needs it: the pivot moves the values as they are, and the destination schema defines
 what they must be.
 

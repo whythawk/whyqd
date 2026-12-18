@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Every page named in `PAGES` is run as it is printed: each tab's code blocks in order, in a folder of their own, and
 each `text` block after one compared with what it printed. A line of `...` in a `text` block stands for any lines. A
-`json` block with a title is the file of that name, which a reader writes."""
+`json` block with a title is the file of that name, which a reader writes. A page that continues from others is run
+after them, in the same folder, with the files they saved."""
 
 import contextlib
 import io
@@ -23,7 +24,15 @@ PAGES = {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",
     },
+    "workflow/source-schema.md": {"portsmouth.xlsx": DATA / "raw_E06000044_014_0.XLSX"},
+    "workflow/destination-schema.md": {},
+    "workflow/correspondence.md": {},
+    "workflow/crosswalk.md": {},
+    "workflow/transform.md": {},
+    "workflow/share.md": {},
 }
+# The pages of the workflow, in order: each continues from those before it
+WORKFLOW = [page for page in PAGES if page.startswith("workflow/")]
 PYTHON, COMMANDS = "Python", "Command line"
 TAB = re.compile(r'^=== "(?P<name>[^"]+)"$')
 FENCE = re.compile(r'^ {4}```(?P<language>\w+)(?: title="(?P<title>[^"]+)")?$')
@@ -94,33 +103,50 @@ def equal(one: Path, other: Path) -> None:
         assert meaning(json.loads(one.read_text("utf-8"))) == meaning(json.loads(other.read_text("utf-8"))), one.name
 
 
-@pytest.mark.parametrize("page", PAGES)
-def test_the_tabs_run_and_agree(page, tmp_path, monkeypatch, shell):
-    def folder(name: str) -> Path:
-        path = tmp_path / name
-        path.mkdir()
-        for file, source in PAGES[page].items():
-            (path / file).write_bytes(source.read_bytes())
-        monkeypatch.chdir(path)
-        return path
-
-    parts = blocks(page)
-    python, names = folder("python"), {}
-    for block, shown in following(parts[PYTHON]):
+def run_python(page: str) -> None:
+    names = {}
+    for block, shown in following(blocks(page)[PYTHON]):
         assert block.language == "python", block.text
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             exec(compile(block.text, page, "exec"), names)
         assert shown is None or same(shown, output.getvalue()), f"{block.text}\nprinted:\n{output.getvalue()}"
-    commands = folder("commands")
-    for block, shown in following(parts[COMMANDS]):
+
+
+def run_commands(page: str, shell) -> None:
+    for block, shown in following(blocks(page)[COMMANDS]):
         if block.language == "json":
             Path(block.title).write_text(block.text, encoding="utf-8")
             continue
         assert block.language == "bash", block.text
-        output = shell(block.text, code=1 if (shown or "").startswith("Error:") else 0)
+        # `diagnose` reports an error, and does not fail with one
+        fails = (shown or "").startswith("Error:") and " diagnose " not in block.text
+        output = shell(block.text, code=1 if fails else 0)
         assert shown is None or same(shown, output), f"{block.text}\nprinted:\n{output}"
+
+
+@pytest.mark.parametrize("pages", [[page] for page in PAGES if page not in WORKFLOW] + [WORKFLOW], ids=lambda p: p[-1])
+def test_the_tabs_run_and_agree(pages, tmp_path, monkeypatch, shell):
+    files = {file: source for page in pages for file, source in PAGES[page].items()}
+
+    def folder(name: str) -> Path:
+        path, store = tmp_path / name, tmp_path / f"{name}-store"
+        path.mkdir()
+        store.mkdir()
+        for file, source in files.items():
+            (path / file).write_bytes(source.read_bytes())
+        monkeypatch.chdir(path)
+        monkeypatch.setattr("whyqd.parsers.reference.settings.WHYQD_STORE", str(store))
+        return path
+
+    python = folder("python")
+    for page in pages:
+        run_python(page)
+    commands = folder("commands")
+    for page in pages:
+        run_commands(page, shell)
     saved = {p.name for p in python.iterdir()}
-    assert saved == {p.name for p in commands.iterdir()}
-    for name in saved - set(PAGES[page]):
+    written = {block.title for page in pages for block in blocks(page)[COMMANDS] if block.title}
+    assert saved <= {p.name for p in commands.iterdir()} <= saved | written
+    for name in saved - set(files):
         equal(python / name, commands / name)

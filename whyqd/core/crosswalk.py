@@ -30,7 +30,7 @@ class CrosswalkDefinition(BaseDefinition):
     """Define a crosswalk: the mapping of a source schema's fields to a destination schema's, as a series of actions.
 
     A crosswalk is between schemas, not data, so you can use it for any source data that has the same source schema.
-    [Crosswalk strategies](../strategies/crosswalk.md) describes how to design one.
+    [Define a crosswalk](../workflow/crosswalk.md) describes how to design one.
 
     Parameters:
       crosswalk: A saved crosswalk's path, a dictionary conforming to the

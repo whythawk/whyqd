@@ -37,12 +37,14 @@ Work in Python, at the command line, or through an AI agent.
 |---|---|
 | Source data to import | [Import source data](workflow/import.md) |
 | Source data that open wrongly | [Find the setting for what you see](workflow/import.md#find-the-setting-for-what-you-see) |
-| A data source, and need its schema | [Derive schema models](strategies/datasource.md#derive-schema-models-from-data-models) |
+| A data source, and need its schema | [Derive a source schema](workflow/source-schema.md) |
 | Dates, numbers, or booleans that are ambiguous, or cause an error | [Reading types](strategies/reading.md) |
 | Dates that Excel has changed | [What Excel did](strategies/reading.md#what-excel-did-before-whyqd-saw-the-file) |
-| A destination schema to define | [Schema](strategies/schema.md) |
-| A crosswalk to write | [Crosswalks](strategies/crosswalk.md) |
-| An output to validate | [Validating crosswalks](strategies/crosswalk.md#validating-crosswalks) |
+| A destination schema to define | [Define a destination schema](workflow/destination-schema.md) |
+| Categories that each source names differently | [Prepare a correspondence](workflow/correspondence.md) |
+| A crosswalk to write | [Define a crosswalk](workflow/crosswalk.md) |
+| A transform to run, or one that fails | [Transform your data](workflow/transform.md) |
+| An output to validate, cite, or share | [Validate and share](workflow/share.md) |
 
 **An example to follow**
 
@@ -99,18 +101,18 @@ DEDUPE
 
 !!! quote "Definition"
     Crosswalks are mappings of the relationships between fields defined in different metadata
-    [schemas](strategies/schema.md). Ideally, these are one-to-one, where a field in one has an exact match in
+    [schemas](workflow/destination-schema.md). Ideally, these are one-to-one, where a field in one has an exact match in
     the other. In practice, it's more complicated than that.
 
 Your workflow is:
 
-1. Import your source data, and review their structure,
-2. Derive a source schema,
-3. Define a destination schema,
-4. Prepare a correspondence, if your source data have categories to map to a published list of terms,
-5. Define a crosswalk, as a series of actions,
-6. Transform your source data,
-7. Validate your output, and share it with its definitions and a citation.
+1. [Import your source data](workflow/import.md), and review their structure,
+2. [Derive a source schema](workflow/source-schema.md),
+3. [Define a destination schema](workflow/destination-schema.md),
+4. [Prepare a correspondence](workflow/correspondence.md), if your source data have categories to map to a list of terms,
+5. [Define a crosswalk](workflow/crosswalk.md), as a series of actions,
+6. [Transform your source data](workflow/transform.md),
+7. [Validate your output, and share it](workflow/share.md) with its definitions and a citation.
 
 Every definition is saved as a JSON file that follows a published [JSON Schema](https://json-schema.org/). Others can
 scrutinise your approach, validate your methodology, or use your crosswalk on source data of their own.
