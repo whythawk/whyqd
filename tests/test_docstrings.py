@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Every example in the docstrings of the classes named in `CLASSES` is run as the API reference prints it: after its
 class's own example, in a folder of its own, and each `text` block compared with what the code before it printed. An
-action's example is two tables with scripts between them: the scripts must produce the second from the first."""
+action's examples are each two tables with scripts between them: the scripts must produce the second from the first."""
 
+import ast
 import contextlib
 import csv
 import inspect
@@ -71,7 +72,7 @@ def test_the_example_prints_what_it_shows(first, member, tmp_path, monkeypatch):
 
 
 # The type of each destination field that is not text
-TYPES = {"amounts": "list", "balance": "number", "population": "integer"}
+TYPES = {"amounts": "list", "balance": "number", "population": "integer", "reliefs": "list"}
 
 
 def tables(documented) -> list[list[list[str]]]:
@@ -87,13 +88,26 @@ def tables(documented) -> list[list[list[str]]]:
 
 
 def categories(rows: list[list[str]], column: int) -> list[str]:
-    return list(dict.fromkeys(row[column] for row in rows[1:]))
+    """The terms in a table's column, a list's items among them."""
+    cells = [row[column] for row in rows[1:]]
+    terms = [term for cell in cells for term in (ast.literal_eval(cell) if cell.startswith("[") else [cell])]
+    return list(dict.fromkeys(term for term in terms if term))
 
 
-@pytest.mark.parametrize("name", actions)
-def test_an_actions_scripts_produce_its_second_table(name, tmp_path):
-    before, after = tables(actions[name])
-    (scripts,) = [block for block in blocks(actions[name]) if block.language == "text"]
+def examples(name: str) -> list:
+    """Each of an action's examples: its source table, its scripts, and its destination table."""
+    found = tables(actions[name])
+    scripts = [block for block in blocks(actions[name]) if block.language == "text"]
+    return [
+        pytest.param(name, before, block, after, id=f"{name}-{i}")
+        for i, (before, block, after) in enumerate(zip(found[::2], scripts, found[1::2], strict=True), start=1)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "before", "scripts", "after"), [example for name in actions for example in examples(name)]
+)
+def test_an_actions_scripts_produce_its_destination_table(name, before, scripts, after, tmp_path):
     with open(tmp_path / "source.csv", "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(before)
     datasource = DataSourceDefinition()
