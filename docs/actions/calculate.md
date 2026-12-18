@@ -1,7 +1,7 @@
 <!-- Rendered by `CatalogueParser.write` from the action's own declarations: change the action, then write the pages again. -->
 # `CALCULATE`: Calculate
 
-Add and subtract the values of source fields, each coerced to a number, to produce a destination field; empty where every source field is.
+Add and subtract the values of source fields, each coerced to a number, to produce a destination field; null where every source field is empty.
 
 ```text
 CALCULATE > 'destination_field' < [modifier 'source_field', modifier 'source_field', etc.]

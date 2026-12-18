@@ -1290,7 +1290,7 @@
         "Calculate"
       ],
       "skos:definition": [
-        "Add and subtract the values of source fields, each coerced to a number, to produce a destination field; empty where every source field is."
+        "Add and subtract the values of source fields, each coerced to a number, to produce a destination field; null where every source field is empty."
       ],
       "skos:inScheme": [
         {
