@@ -8,6 +8,7 @@ only by a command that says so in its help.
 
 import click
 
+from whyqd.cli.citations import cite
 from whyqd.cli.references import correspondence, termlist
 from whyqd.cli.crosswalks import crosswalk
 from whyqd.cli.description import describe
@@ -48,6 +49,6 @@ def whyqd() -> None:
     """
 
 
-for command in (guide, source, schema, crosswalk, transform, termlist, correspondence, describe):
+for command in (guide, source, schema, crosswalk, transform, termlist, correspondence, cite, describe):
     whyqd.add_command(command)
 del command

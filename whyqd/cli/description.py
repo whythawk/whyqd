@@ -11,6 +11,7 @@ from typing import Any, ClassVar
 import click
 from pydantic import TypeAdapter
 
+from whyqd.cli.citations import Cited
 from whyqd.cli.references import Stored, Made, ShownCorrespondence, ShownList
 from whyqd.cli.crosswalks import Actions, Valid
 from whyqd.cli.guidance import Guide, Topic
@@ -56,6 +57,7 @@ OUTPUTS: dict[tuple[str, ...], Any] = {
     ("correspondence", "show"): ShownCorrespondence,
     ("correspondence", "diagnose"): list[FindingModel],
     ("correspondence", "store"): Stored,
+    ("cite",): Cited,
 }
 
 
