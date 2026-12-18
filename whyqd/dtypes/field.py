@@ -4,7 +4,7 @@ from typing import ClassVar
 
 
 class FieldType(str, Enum):
-    """A field's type, as a schema declares it. What each holds: `describe`."""
+    """The type of a field's values."""
 
     STRING = "string"
     NUMBER = "number"
@@ -28,32 +28,32 @@ class FieldType(str, Enum):
             INTEGER: "Any integer-based value.",
             BOOLEAN: "A boolean [true, false] value. Can set category constraints to fix term used.",
             LIST: "An ordered list of values of one type, its `itemType`; text by default.",
-            TIME: "A time of day, in ISO 8601 format, hh:mm:ss.",
-            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as PT25M. Years and months are invalid, having no fixed length.",
+            TIME: "A time of day, in ISO 8601 format, `hh:mm:ss`.",
+            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as `PT25M`. Years and months are invalid, having no fixed length.",
             USDATE: "A 1.x type, coerced as a `date` whose patterns have the month first, with any separator.",
-            DATE: "Any date without a time, written as ISO 8601, YYYY-MM-DD; a specified pattern accepts other forms.",
+            DATE: "Any date without a time, written as ISO 8601, `YYYY-MM-DD`; a specified pattern accepts other forms.",
             DATETIME: (
                 "Any date with a time, written as ISO 8601. A cell's own offset is used; `rules.zone` specifies the "
                 "zone of a cell with none; with neither, the time has no zone."
             ),
-            MONTH: "Any month, as month end frequency, formatted as YYYY-MM",
-            QUARTER: "Any quarter, as quarter end frequency, formatted as YYYY-MM.",
-            YEAR: "Any year, as year end frequency, formatted as YYYY.",
+            MONTH: "Any month, as month end frequency, formatted as `YYYY-MM`.",
+            QUARTER: "Any quarter, as quarter end frequency, formatted as `YYYY-MM`.",
+            YEAR: "Any year, as year end frequency, formatted as `YYYY`.",
             ANY: "Any valid JSON data.",
         }
     )
 
     @property
     def describe(self) -> str:
-        """What a field of this type holds."""
+        """What a field of this type contains."""
         return self.DESCRIPTIONS[self.value]
 
 
 class FieldFamilies:
-    """Field types grouped by how they read, each rule asking one question of one set."""
+    """Sets of field types that whyqd coerces by the same rules, such as `NUMBERS` and `DATES`."""
 
     NUMBERS: ClassVar[frozenset[str]] = frozenset({FieldType.NUMBER.value, FieldType.INTEGER.value})
-    # Read as a date, any of which can hold another's
+    # Coerced to a date, and from one of these types to another
     DATES: ClassVar[frozenset[str]] = frozenset(
         {
             FieldType.DATE.value,
@@ -71,7 +71,7 @@ class FieldFamilies:
     QUANTITIES: ClassVar[frozenset[str]] = frozenset({FieldType.TIME.value, FieldType.DURATION.value})
     # A time of day is no date, and a year's own number is a year, so neither reads a bare number as a serial undeclared
     NO_SERIAL: ClassVar[frozenset[str]] = frozenset({FieldType.TIME.value, FieldType.YEAR.value})
-    # A reading policy has nothing to declare for these
+    # A policy has nothing to specify for these
     NO_POLICY: ClassVar[frozenset[str]] = frozenset({FieldType.STRING.value, FieldType.LIST.value, FieldType.ANY.value})
     # Never read cell by cell, being structures rather than values
     NOT_READ: ClassVar[frozenset[str]] = frozenset({FieldType.LIST.value, FieldType.ANY.value})

@@ -3,7 +3,7 @@ from enum import Enum, StrEnum, nonmember
 
 
 class FindingKind(str, Enum):
-    """What a report's finding is: an error, a warning, or a fact."""
+    """Whether a finding in a report is an error, a warning, or a fact."""
 
     ERROR = "error"
     FACT = "fact"
@@ -12,10 +12,10 @@ class FindingKind(str, Enum):
     DESCRIPTIONS = nonmember(
         {
             ERROR: (
-                "The file could not be read as it is written, or something was lost in reading it. Its publisher may "
+                "The file could not be opened as it is written, or something was lost in opening it. Its publisher may "
                 "correct it, or a setting may resolve it."
             ),
-            WARNING: "A value was read, with something to check. It stops nothing.",
+            WARNING: "Something to check, which stops nothing.",
             FACT: (
                 "Something the file contains, with no claim about what it means. What to do about it, if anything, "
                 "is for the crosswalk."
@@ -30,7 +30,7 @@ class FindingKind(str, Enum):
 
 
 class ReadingKind(str, Enum):
-    """What reading a cell as its field's type gave: a value, a blank, or invalid."""
+    """The result of coercing a cell to its field's type."""
 
     VALUE = "value"
     BLANK = "blank"
@@ -51,7 +51,11 @@ class ReadingKind(str, Enum):
 
 
 class ReadingWarning(str, Enum):
-    """A cell read as its type with one sensible reading the field did not declare, each confirmed by declaring it."""
+    """Why whyqd warns about a cell that it coerced to its field's type.
+
+    The cell is valid, but the field's policy does not specify something about it. For most, specify it to confirm it,
+    and the warning stops.
+    """
 
     CURRENCY = "currency-read"
     SIGN = "sign-read"
@@ -132,7 +136,7 @@ class ReadingWarning(str, Enum):
 
 
 class InvalidReason(str, Enum):
-    """Why a cell does not read as its field's type, which it is then never read as another way."""
+    """Why a cell cannot be coerced to its field's type, and so is invalid."""
 
     NO_NUMBER = "no-number"
     TWO_NUMBERS = "two-numbers"
@@ -186,8 +190,7 @@ class InvalidReason(str, Enum):
 
 
 class ConformanceFinding(str, Enum):
-    """What a transform found about a field as a whole, beside each invalid cell and warning: a conflict of types,
-    a failed constraint, or something worth checking."""
+    """What a transform reports about a field, rather than about how one of its cells was coerced."""
 
     TYPE_CONFLICT = "type-conflict"
     CONSTRAINT_REQUIRED = "constraint-required"
@@ -240,14 +243,19 @@ class ConformanceFinding(str, Enum):
 
 
 class Place(StrEnum):
-    """What a report's rows count, which its messages and preview name. A `StrEnum`, so a message prints `line`."""
+    """What a report's row numbers count.
 
+    - `line`: the lines of a text file.
+    - `row`: the rows of a sheet.
+    """
+
+    # A `StrEnum`, so that a message prints `line`
     LINE = "line"
     ROW = "row"
 
 
 class SettingSource(str, Enum):
-    """Where a read's setting came from: declared, a default, or the file itself."""
+    """Where the value of a setting came from, when a file was opened."""
 
     DECLARED = "declared"
     DEFAULT = "default"
@@ -255,8 +263,8 @@ class SettingSource(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            DECLARED: "Declared by the wrangler.",
-            DEFAULT: "Not specified, so its fixed default.",
+            DECLARED: "You specified it.",
+            DEFAULT: "You did not specify it, so it has its default, which is always the same.",
             FILE: (
                 "Determined by the file's contents, by a rule that never depends on anything else, such as an "
                 "encoding's."

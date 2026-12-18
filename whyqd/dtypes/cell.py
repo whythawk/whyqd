@@ -3,7 +3,7 @@ from enum import Enum, nonmember
 
 
 class SerialDate(str, Enum):
-    """How a bare number counts a date, as a declared `rules.serial` says. What each counts: `describe`."""
+    """How a number represents a date, as a policy's `rules.serial` specifies."""
 
     EXCEL_1900 = "excel-1900"
     EXCEL_1904 = "excel-1904"
@@ -25,8 +25,7 @@ class SerialDate(str, Enum):
 
 
 class FormatClass(str, Enum):
-    """What a workbook's number format code makes Excel show, against the stored value whyqd reads, by ECMA-376's
-    grammar. What each shows: `describe`."""
+    """What Excel shows for a cell, by its number format code, compared with the stored value that whyqd opens."""
 
     GENERAL = "general"
     DATE = "date"
@@ -66,13 +65,15 @@ class FormatClass(str, Enum):
 
     @property
     def describe(self) -> str:
-        """What Excel shows under this class."""
+        """What Excel shows for a cell of this class."""
         return self.DESCRIPTIONS[self.value]
 
 
 class CellType(str, Enum):
-    """The type a file stores a cell as, written beside its text where the format stores types. How each renders as
-    text, the rule every reader follows: `describe`."""
+    """The type of a cell as its file stores it, and how whyqd writes it as text.
+
+    The text is the same whichever library opens the file. A CSV's cells are all text.
+    """
 
     STRING = "s"
     NUMBER = "n"

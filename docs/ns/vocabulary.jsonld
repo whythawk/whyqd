@@ -665,7 +665,7 @@
         "quarter"
       ],
       "rdfs:comment": [
-        "Any quarter, as quarter end frequency, formatted as YYYY-MM."
+        "Any quarter, as quarter end frequency, formatted as `YYYY-MM`."
       ],
       "rdfs:isDefinedBy": [
         {
