@@ -6,7 +6,10 @@ from whyqd.dtypes import ChecksumContent
 
 
 class ChecksumModel(BaseModel):
-    """A checksum in SPDX's shape, `algorithm` and `checksumValue`, with what it hashed."""
+    """The hash by which a file or a definition is validated as unchanged.
+
+    `algorithm` and `checksumValue` are [SPDX](https://spdx.dev/)'s names. `content` is whyqd's own.
+    """
 
     algorithm: str = Field(..., description="SPDX's name for the hash algorithm, such as `BLAKE2b-512`.")
     checksumValue: str = Field(..., description="The digest, in lowercase hexadecimal.")

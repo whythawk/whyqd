@@ -116,7 +116,6 @@ convention = "google"
 "whyqd/cli/**" = ["D"]
 "whyqd/config/**" = ["D"]
 "whyqd/dtypes/**" = ["D"]
-"whyqd/models/**" = ["D"]
 "whyqd/parsers/**" = ["D"]
 "whyqd/reading/**" = ["D"]
 "whyqd/sources/**" = ["D"]

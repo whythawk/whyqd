@@ -13,8 +13,9 @@ from whyqd.models.modifier import ModifierModel
 
 
 class SchemaScriptModel(BaseModel):
-    """A schema action's script as parsed: the fields it writes, and the modifiers and fields it reads, a term
-    holding a nested script as an action of its own.
+    """The parsed script of an action such as `RENAME`: the fields it writes, and the modifiers and fields it reads.
+
+    A nested script is a source term, parsed as a script of its own.
 
     Examples:
       ```python
@@ -22,14 +23,15 @@ class SchemaScriptModel(BaseModel):
       parsed.action.name  # "RENAME"
       parsed.destination.name  # "name"
       ```
+
     """
 
-    action: SchemaActionModel = Field(..., description="The action's settings.")
+    action: SchemaActionModel = Field(..., description="The action.")
     destination: Optional[Union[FieldModel, list[FieldModel]]] = Field(
-        None, description="The field it writes, or the fields where the action writes several."
+        None, description="The field it writes, or a list if it writes several."
     )
     source: Optional[list[Union[ModifierModel, FieldModel, SchemaScriptModel]]] = Field(
-        None, description="The modifiers and fields it reads, in the order written."
+        None, description="The modifiers, fields, and nested scripts it reads, in the order written."
     )
     value: Optional[Union[StrictBool, str]] = Field(
         None, description="The value an action writes into every row, if it has one."
@@ -37,37 +39,39 @@ class SchemaScriptModel(BaseModel):
 
 
 class MorphScriptModel(BaseModel):
-    """A morph's script as parsed: the fields it reads and writes, the rows it names, and the parameters before its
-    lists."""
+    """The parsed script of an action that changes the table's rows or columns, such as `SEPARATE`."""
 
-    action: MorphActionModel = Field(..., description="The morph's settings.")
+    action: MorphActionModel = Field(..., description="The action.")
     destination: Optional[list[FieldModel]] = Field(None, description="The fields it writes.")
     source: Optional[list[FieldModel]] = Field(None, description="The fields it reads.")
     rows: Optional[list[int]] = Field(None, description="The rows it specifies, by row index.")
-    source_param: Optional[str] = Field(None, description="The parameter before its source list.")
-    destination_param: Optional[str] = Field(None, description="The parameter before its destination list.")
+    source_param: Optional[str] = Field(
+        None, description="The text before its source fields, such as the separator of `SEPARATE`."
+    )
+    destination_param: Optional[str] = Field(None, description="The text before its destination fields.")
 
 
 class CategoryTermsModel(BaseModel):
-    """A category action's script split into its terms as written, before any is found in a schema."""
+    """The parts of a `CATEGORISE` or `PIVOT_CATEGORIES` script as written, before they are matched to the schemas."""
 
-    action: str = Field(..., description="The action's name as written.")
-    destination: str = Field(..., description="The destination field's term.")
-    category: Optional[str] = Field(None, description="The destination's category term.")
-    source: str = Field(..., description="The source field's term.")
+    action: str = Field(..., description="The action's name, as written.")
+    destination: str = Field(..., description="The destination field, as written.")
+    category: Optional[str] = Field(None, description="The destination term, as written.")
+    source: str = Field(..., description="The source field, as written.")
     source_category: Optional[Union[str, list[int]]] = Field(
-        None, description="The source's assigned terms as written, or a pivot's header rows."
+        None, description="The source terms, as written, or the row indexes of a `PIVOT_CATEGORIES` action's headings."
     )
 
 
 class CategoryScriptModel(BaseModel):
-    """A category action's script as parsed: the field it writes and that field's term, and the field it reads with
-    the terms or rows assigned."""
+    """The parsed script of a `CATEGORISE` or `PIVOT_CATEGORIES` action: its fields, and the terms or rows assigned."""
 
-    action: CategoryActionModel = Field(..., description="The action's settings.")
+    action: CategoryActionModel = Field(..., description="The action.")
     destination: FieldModel = Field(..., description="The field it writes.")
     source: FieldModel = Field(..., description="The field it reads.")
     category: Optional[CategoryModel] = Field(None, description="The destination term it assigns.")
     assigned: Optional[list[CategoryModel]] = Field(None, description="The source terms assigned to it.")
-    unassigned: Optional[list[CategoryModel]] = Field(None, description="The source's terms left.")
-    rows: Optional[list[int]] = Field(None, description="The header rows a pivot reads its terms from, by row index.")
+    unassigned: Optional[list[CategoryModel]] = Field(None, description="The source field's other terms.")
+    rows: Optional[list[int]] = Field(
+        None, description="The row indexes of the headings that a `PIVOT_CATEGORIES` action reads."
+    )

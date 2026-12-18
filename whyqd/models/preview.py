@@ -8,30 +8,29 @@ from whyqd.models.report import FindingModel, ReportModel
 
 
 class PreviewActionModel(BaseModel):
-    """One action of a crosswalk as it ran: what it read and wrote, and the first rows after it."""
+    """One action of a preview: the fields it used, and the first rows after it."""
 
     action: int = Field(..., ge=0, description="The action's place among the crosswalk's actions, from 0.")
     script: str = Field(..., description="The action's script.")
     read: list[str] = Field([], description="The source fields the action reads, nested scripts' among them.")
     wrote: list[str] = Field([], description="The destination fields the action writes.")
-    height: int = Field(..., ge=0, description="The table's rows after the action, all of them.")
+    height: int = Field(..., ge=0, description="How many rows the whole table has after the action.")
     frame: Any = Field(
         ...,
-        description="A Polars `DataFrame` of the first rows after the action: the row key, then the columns read, then "
-        "those written, each by its own name.",
+        description="A Polars `DataFrame` of the first rows after the action: the row index, then the columns the "
+        "action read, then those it wrote.",
     )
 
 
 class PreviewModel(BaseModel):
-    """A transform's run, step by step, on the first rows after each: built when asked, never stored or saved."""
+    """What each action of a transform does to the data, shown by the first rows after it. It is never saved."""
 
     actions: list[PreviewActionModel] = Field([], description="Each action that ran, in order.")
     conformed: Any = Field(
-        None, description="A Polars `DataFrame` of the first rows of the conformed table, if the transform produced it."
+        None,
+        description="A Polars `DataFrame` of the first rows of the destination data, if the transform produced them.",
     )
-    report: ReportModel | None = Field(
-        None, description="What the transform reported, as `process` leaves it at `report`."
-    )
+    report: ReportModel | None = Field(None, description="The transform's report, the same as `process` produces.")
     error: FindingModel | None = Field(
         None, description="The error with which an action failed, which stopped the transform there."
     )

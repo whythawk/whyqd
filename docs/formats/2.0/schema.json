@@ -4,7 +4,7 @@
   "description": "A whyqd schema as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "CategoryModel": {
-      "description": "One of a field's categories: a term, or `true` or `false` where the field's categories are booleans, with its\ncode and IRI where it comes from a term list. Its `name` is the label as published, which a crosswalk names;\n`title` gives the label for people, in one language or several.",
+      "description": "One of a field's categories: a term, or `true` or `false` if the categories are booleans.\n\nA crosswalk's scripts refer to a category by its `name`. A category derived from a term list also has the term's\ncode and IRI, if the list has them.",
       "properties": {
         "uuid": {
           "description": "Unique identity for the category. Automatically generated.",
@@ -21,7 +21,7 @@
               "type": "string"
             }
           ],
-          "description": "Unique category term.",
+          "description": "The term, as a crosswalk's scripts write it.",
           "title": "Name"
         },
         "title": {
@@ -67,7 +67,7 @@
             }
           ],
           "default": null,
-          "description": "Description of the unique term",
+          "description": "What the term means.",
           "title": "Description"
         },
         "code": {
@@ -127,7 +127,7 @@
       "type": "string"
     },
     "ChecksumModel": {
-      "description": "A checksum in SPDX's shape, `algorithm` and `checksumValue`, with what it hashed.",
+      "description": "The hash by which a file or a definition is validated as unchanged.\n\n`algorithm` and `checksumValue` are [SPDX](https://spdx.dev/)'s names. `content` is whyqd's own.",
       "properties": {
         "algorithm": {
           "description": "SPDX's name for the hash algorithm, such as `BLAKE2b-512`.",
@@ -153,7 +153,7 @@
       "type": "object"
     },
     "CitationModel": {
-      "description": "BibTeX model for citations.\n\nhttps://www.bibtex.com/format/\n\nIncludes some non-standard fields.",
+      "description": "The bibliographic citation of a source or a definition.\n\nThe fields are those of [BibTeX](https://www.bibtex.com/format/), with some that are not standard.",
       "properties": {
         "author": {
           "description": "The name(s) of the author(s) (in the case of more than one author, separated by `and`).",
@@ -177,7 +177,7 @@
             }
           ],
           "default": null,
-          "description": "The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field.",
+          "description": "The URL of a web page or FTP download. It is not a standard BibTeX field.",
           "title": "Url"
         },
         "publisher": {
@@ -216,7 +216,7 @@
             }
           ],
           "default": null,
-          "description": "The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link.",
+          "description": "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field.",
           "title": "Doi"
         },
         "month": {
@@ -255,7 +255,7 @@
             }
           ],
           "default": null,
-          "description": "The terms under which the associated resource are licenced for reuse.",
+          "description": "The terms under which the work is licensed for reuse.",
           "title": "Licence"
         },
         "note": {
@@ -280,7 +280,7 @@
       "type": "object"
     },
     "ConstraintsModel": {
-      "description": "What a field's values must meet beyond their type: present, unique, one of its categories, within bounds on a\nvalue or a string's length; and whether a zero counts as present.",
+      "description": "The requirements a field's values must meet, beyond their type.",
       "properties": {
         "required": {
           "anyOf": [
@@ -292,7 +292,7 @@
             }
           ],
           "default": false,
-          "description": "Indicates whether a field must have a value for each instance.",
+          "description": "Whether the field must have a value in every row.",
           "title": "Required"
         },
         "unique": {
@@ -305,7 +305,7 @@
             }
           ],
           "default": false,
-          "description": "When `true`, each value defined by the field `MUST` be unique.",
+          "description": "Whether every value in the field must be different.",
           "title": "Unique"
         },
         "enum": {
@@ -321,7 +321,7 @@
             }
           ],
           "default": null,
-          "description": "The set of unique category terms permitted in this field,  with `name` & (optional) `description`.",
+          "description": "The field's categories: the only terms its values may be. Each must have a different `name`.",
           "title": "Enum"
         },
         "default": {
@@ -423,7 +423,7 @@
       "type": "string"
     },
     "ExtensionModel": {
-      "description": "An action or type a definition uses that whyqd does not include, from the package that provides it.\n\nAn extension is known by its package and its name together, since one name in two packages need not do the same\nthing. Its name begins with `ext_`, in any case (`ext_postcode`, `EXT_NORMALISE_ADDRESS`), which none of whyqd's\nown names do, so an extension can never be taken for one of whyqd's, nor meet one whyqd adds later. Its version is\na range in the Python packaging standard's\n[version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/) syntax, such as\n`>=1.2.3,<2`; a transform records the exact version it ran, as `==1.2.3`.",
+      "description": "An action or type that a definition uses and another package provides.\n\nIts name begins `ext_`, in any case, such as `ext_postcode` or `EXT_NORMALISE_ADDRESS`. None of whyqd's own names\ndo.\n\nSpecify the versions the definition accepts as a Python\n[version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/), such as\n`>=1.2.3,<2`.",
       "properties": {
         "name": {
           "description": "The action's or type's name, as a definition writes it, beginning `ext_`.",
@@ -468,7 +468,7 @@
       "type": "object"
     },
     "FieldModel": {
-      "description": "One field of a schema: its name and type, what its values must meet, and, for a type read from text, how to read\nit (`policy`). Its type is one of whyqd's, or an extension type its schema declares, named `ext_…`; a `list` may\nsay what its items are (`itemType`), as [Table Schema](https://datapackage.org/standard/table-schema/#list) has it.",
+      "description": "One field of a schema: its name, its type, the constraints on its values, and the policy that coerces them.\n\nThe type is one of whyqd's, or an extension type, whose name begins `ext_` and which the schema's `extensions`\nspecifies. The items of a `list` have a type of their own, `itemType`, as in\n[Table Schema](https://datapackage.org/standard/table-schema/#list).",
       "properties": {
         "uuid": {
           "description": "Unique identity for the field. Automatically generated.",
@@ -658,7 +658,7 @@
     },
     "NumberFormatModel": {
       "additionalProperties": false,
-      "description": "How a number is written: the number format of a CSV on the Web derived datatype\n([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)).",
+      "description": "How a number is written: its decimal mark, its grouping mark, and its pattern.\n\nIt is the number format of a CSV on the Web derived datatype\n([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)).",
       "properties": {
         "decimalChar": {
           "anyOf": [
@@ -705,7 +705,7 @@
     },
     "PolicyModel": {
       "additionalProperties": false,
-      "description": "How to read a field's text as its type: a CSV on the Web derived datatype\n([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)),\n`base` and `format`, with whyqd's own `rules` beside it.\n\nA date pattern may be written as Excel, Python's `strptime`, or [UAX 35](\nhttps://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) writes it. It is saved as UAX 35's,\nwhich is what CSV on the Web reads, so `dd/mm/yyyy` is saved as `dd/MM/yyyy`.\n\nA field without a policy is read as text.\n\nExamples:\n  ```python\n  {\"format\": {\"decimalChar\": \",\", \"groupChar\": \".\"}, \"rules\": {\"currency\": [\"€\"], \"negative\": [\"x-\"]}}\n  {\"format\": \"dd/mm/yy\", \"rules\": {\"yearStart\": 1950}}\n  {\"format\": \"d MMMM yyyy\", \"rules\": {\"language\": \"de\"}}\n  {\"format\": \"Y|N\", \"rules\": {\"alternateFormats\": [\"Yes|No\"]}}\n  ```",
+      "description": "The rules by which a field's text is coerced to its type.\n\n`base` and `format` are those of a CSV on the Web derived datatype\n([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)),\nand `rules` are whyqd's own.\n\nWrite a date pattern as Excel, Python's `strptime`, or [UAX 35](\nhttps://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) does. It is saved in UAX 35's form,\nwhich CSV on the Web uses, so `dd/mm/yyyy` is saved as `dd/MM/yyyy`.\n\nA source field without a policy stays text.\n\nExamples:\n  ```python\n  {\"format\": {\"decimalChar\": \",\", \"groupChar\": \".\"}, \"rules\": {\"currency\": [\"€\"], \"negative\": [\"x-\"]}}\n  {\"format\": \"dd/mm/yy\", \"rules\": {\"yearStart\": 1950}}\n  {\"format\": \"d MMMM yyyy\", \"rules\": {\"language\": \"de\"}}\n  {\"format\": \"Y|N\", \"rules\": {\"alternateFormats\": [\"Yes|No\"]}}\n  ```",
       "properties": {
         "base": {
           "anyOf": [
@@ -753,7 +753,7 @@
       "type": "object"
     },
     "ReferenceModel": {
-      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason references.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
+      "description": "The term list, correspondence, or other source that a definition uses, and its version.\n\nThe version is required, as a definition never changes to a newer one by itself. A publisher may change a file\nwithout changing its version, so a field's `termList` and an action's `correspondence` must also have the checksum\nof the copy used.",
       "properties": {
         "source": {
           "description": "The source's IRI, or its path if it is private.",
@@ -761,7 +761,7 @@
           "type": "string"
         },
         "version": {
-          "description": "The version relied on.",
+          "description": "The version used.",
           "title": "Version",
           "type": "string"
         },
@@ -775,7 +775,7 @@
             }
           ],
           "default": null,
-          "description": "The checksum of its copy, its `definition` content; required on a `termList`."
+          "description": "The checksum of the copy used, whose `content` is `definition`. Required for a field's `termList` and an action's `correspondence`."
         }
       },
       "required": [
@@ -787,7 +787,7 @@
     },
     "RulesModel": {
       "additionalProperties": false,
-      "description": "What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so\nnothing here is assumed of a file, and a rule whyqd does not know is an error rather than ignored.",
+      "description": "The rules of a policy that CSV on the Web has no way to specify.\n\nSpecify only what you know of the source data. A rule with a name whyqd does not recognise is an error.",
       "properties": {
         "currency": {
           "default": [],
@@ -1010,7 +1010,7 @@
             }
           ],
           "default": null,
-          "description": "Name of the person who modified the schema or method.",
+          "description": "The name of the person who changed the definition.",
           "title": "Name"
         },
         "description": {
@@ -1023,7 +1023,7 @@
             }
           ],
           "default": null,
-          "description": "Description of what was done in this version.",
+          "description": "What they changed in this version.",
           "title": "Description"
         },
         "updated": {
@@ -1137,7 +1137,7 @@
     },
     "fields": {
       "default": [],
-      "description": "A list of fields which define the schema. Fields, similarly, contain `name`, `title` and `description`, as well as `type` as compulsory.",
+      "description": "The schema's fields, in order. Each must have a `name` and a `type`.",
       "items": {
         "$ref": "#/$defs/FieldModel"
       },
@@ -1146,7 +1146,7 @@
     },
     "missingValues": {
       "default": [],
-      "description": "Indicates which string values should be treated as null values. There could be a variety of these, such as '..', or '-'.",
+      "description": "Text that means there is no value. There could be a variety of these, such as `..` or `-`.",
       "items": {
         "type": "string"
       },
@@ -1195,7 +1195,7 @@
         }
       ],
       "default": null,
-      "description": "Optional full citation for the source data."
+      "description": "The schema's citation."
     },
     "extensions": {
       "default": [],

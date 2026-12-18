@@ -9,17 +9,17 @@ from whyqd.models.profile import ProfileModel
 
 
 class ColumnModel(BaseModel):
-    """A data source's column, by its name as the source writes it, typed in whyqd's types only."""
+    """One column of a data source."""
 
     uuid: Identifier = Field(description="Unique identity for the column. Automatically generated.")
     name: str = Field(
         ...,
-        description="Column label / name from source data. In whatever format it was written, including leading/lagging spaces, non-printing characters, etc.",
+        description="The column's name, exactly as the source data have it, with any spaces and non-printing characters.",
     )
     dtype: FieldType = Field(
         default=FieldType.STRING,
         alias="type",
-        description="A column must contain values of a specific type. Default is 'string'.",
+        description="The column's type, one of whyqd's: `string` by default.",
     )
-    profile: Optional[ProfileModel] = Field(None, description="What the column contains, as read, in counts.")
+    profile: Optional[ProfileModel] = Field(None, description="How many cells of each kind the column contains.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True, populate_by_name=True)
