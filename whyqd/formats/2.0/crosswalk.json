@@ -168,7 +168,7 @@
       "type": "object"
     },
     "CellType": {
-      "description": "The type a file stores a cell as, written beside its text where the format stores types. How each renders as\ntext, the rule every reader follows: `describe`.",
+      "description": "The type of a cell as its file stores it, and how whyqd writes it as text.\n\nThe text is the same whichever library opens the file. A CSV's cells are all text.",
       "enum": [
         "s",
         "n",
@@ -180,7 +180,7 @@
       "type": "string"
     },
     "ChecksumContent": {
-      "description": "What a checksum hashed. The algorithm is named beside it, as SPDX names it.",
+      "description": "What a checksum hashed.\n\n- `bytes`: the file itself, so any change to the file changes it.\n- `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not\n  change it. A PDF has none.\n- `definition`: a definition's content, as canonical JSON\n  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.\n- `table-1x`: the table as whyqd 1.x read it with pandas.",
       "enum": [
         "table-1x",
         "fp0",
@@ -478,7 +478,7 @@
       "type": "object"
     },
     "ExtensionKind": {
-      "description": "What an installed extension adds to whyqd: an action, or a field type.",
+      "description": "What an extension adds to whyqd: an `action`, or a field `type`.",
       "enum": [
         "action",
         "type"
@@ -700,7 +700,7 @@
       "type": "object"
     },
     "FieldType": {
-      "description": "A field's type, as a schema declares it. What each holds: `describe`.",
+      "description": "The type of a field's values.",
       "enum": [
         "string",
         "number",
@@ -1300,7 +1300,7 @@
       "type": "object"
     },
     "SerialDate": {
-      "description": "How a bare number counts a date, as a declared `rules.serial` says. What each counts: `describe`.",
+      "description": "How a number represents a date, as a policy's `rules.serial` specifies.",
       "enum": [
         "excel-1900",
         "excel-1904",
@@ -1310,7 +1310,7 @@
       "type": "string"
     },
     "TermValue": {
-      "description": "What a cell categorised from a term list holds: the term's IRI, its code, or its label.",
+      "description": "What destination data contain for a term of a term list: its `iri`, its `code`, or its `label`.",
       "enum": [
         "iri",
         "code",

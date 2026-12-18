@@ -236,7 +236,7 @@ whyqd:profile
 whyqd:quarter
     rdf:type rdfs:Datatype ;
     rdfs:label "quarter" ;
-    rdfs:comment "Any quarter, as quarter end frequency, formatted as YYYY-MM." ;
+    rdfs:comment "Any quarter, as quarter end frequency, formatted as `YYYY-MM`." ;
     rdfs:isDefinedBy <https://w3id.org/whyqd/ns> .
 
 whyqd:reason

@@ -4,7 +4,7 @@
   "description": "A whyqd datasource as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "CellType": {
-      "description": "The type a file stores a cell as, written beside its text where the format stores types. How each renders as\ntext, the rule every reader follows: `describe`.",
+      "description": "The type of a cell as its file stores it, and how whyqd writes it as text.\n\nThe text is the same whichever library opens the file. A CSV's cells are all text.",
       "enum": [
         "s",
         "n",
@@ -16,7 +16,7 @@
       "type": "string"
     },
     "ChecksumContent": {
-      "description": "What a checksum hashed. The algorithm is named beside it, as SPDX names it.",
+      "description": "What a checksum hashed.\n\n- `bytes`: the file itself, so any change to the file changes it.\n- `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not\n  change it. A PDF has none.\n- `definition`: a definition's content, as canonical JSON\n  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.\n- `table-1x`: the table as whyqd 1.x read it with pandas.",
       "enum": [
         "table-1x",
         "fp0",
@@ -386,7 +386,7 @@
       "type": "object"
     },
     "EncodingMethod": {
-      "description": "How a file's encoding was determined, the methods a read tries in order.",
+      "description": "How a file's encoding was determined. whyqd tries each method in this order.",
       "enum": [
         "bom",
         "declared",
@@ -397,7 +397,7 @@
       "type": "string"
     },
     "FieldType": {
-      "description": "A field's type, as a schema declares it. What each holds: `describe`.",
+      "description": "The type of a field's values.",
       "enum": [
         "string",
         "number",
@@ -418,7 +418,7 @@
       "type": "string"
     },
     "MimeType": {
-      "description": "A source's format, by its media type. Neither Feather nor Parquet has an official one, so each takes the type its\nproject uses; `PRQ` and `FTR` are names for the same two, so `MimeType.value_of(\"prq\")` finds Parquet.",
+      "description": "A file's format, by its media type.\n\nWherever a method accepts a format, you can write its short name instead, in any case:\n\n- `csv`: `text/csv`\n- `xls`: `application/vnd.ms-excel`\n- `xlsx`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`\n- `parquet` or `prq`: `application/vnd.apache.parquet`\n- `feather` or `ftr`: `application/vnd.apache.feather`\n- `pdf`: `application/pdf`",
       "enum": [
         "text/csv",
         "application/vnd.ms-excel",

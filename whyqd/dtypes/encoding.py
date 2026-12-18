@@ -3,7 +3,7 @@ from enum import Enum, nonmember
 
 
 class EncodingMethod(str, Enum):
-    """How a file's encoding was determined, the methods a read tries in order."""
+    """How a file's encoding was determined. whyqd tries each method in this order."""
 
     BOM = "bom"
     DECLARED = "declared"
@@ -16,7 +16,7 @@ class EncodingMethod(str, Enum):
                 "The file starts with a byte-order mark that specifies its encoding, which overrides any other "
                 "specified."
             ),
-            DECLARED: "Declared by the wrangler.",
+            DECLARED: "You specified it, as the dialect's `encoding`.",
             UTF8: "The file decodes as strict UTF-8.",
             WINDOWS_1252: "Decoded as windows-1252, which decodes any byte and loses none, since no other method determined it.",
         }

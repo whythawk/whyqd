@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Every example in the docstrings of the classes named in `CLASSES` is run as the API reference prints it: after its
 class's own example, in a folder of its own, and each `text` block compared with what the code before it printed. An
-action's examples are each two tables with scripts between them: the scripts must produce the second from the first."""
+action's examples are each two tables with scripts between them: the scripts must produce the second from the first.
+Every value of a type in `whyqd.dtypes` must be described."""
 
 import ast
 import contextlib
@@ -10,6 +11,7 @@ import inspect
 import io
 import re
 import textwrap
+from enum import Enum
 
 import pytest
 
@@ -21,6 +23,7 @@ from whyqd import (
     SchemaDefinition,
     TermListDefinition,
     TransformDefinition,
+    dtypes,
 )
 from whyqd.core.base import BaseDefinition
 from whyqd.crud import CRUDAction, CRUDField
@@ -69,6 +72,14 @@ def test_the_example_prints_what_it_shows(first, member, tmp_path, monkeypatch):
         with contextlib.redirect_stdout(output):
             exec(compile(block.text, first.__name__, "exec"), names)
         assert shown is None or same(shown, output.getvalue()), f"{block.text}\nprinted:\n{output.getvalue()}"
+
+
+@pytest.mark.parametrize(
+    "kind", [kind for kind in vars(dtypes).values() if isinstance(kind, type) and issubclass(kind, Enum)]
+)
+def test_every_value_of_a_type_is_described(kind):
+    described = getattr(kind, "DESCRIPTIONS", {})
+    assert [v.value for v in kind if v.value not in described and f"`{v.value}`" not in inspect.getdoc(kind)] == []
 
 
 # The type of each destination field that is not text

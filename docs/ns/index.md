@@ -61,7 +61,7 @@ Terms for whyqd's definitions where no standard has one, at `https://w3id.org/wh
 | <a id="policy"></a>`whyqd:policy` | Property | The policy by which the field's text is coerced to its type. |
 | <a id="preserve"></a>`whyqd:preserve` | Property | The columns that 1.x read as text, without guessing their types, preserved to validate its checksum. From 2.0, every value is opened as text. |
 | <a id="profile"></a>`whyqd:profile` | Property | How many cells of each kind the column contains. |
-| <a id="quarter"></a>`whyqd:quarter` | Datatype | Any quarter, as quarter end frequency, formatted as YYYY-MM. |
+| <a id="quarter"></a>`whyqd:quarter` | Datatype | Any quarter, as quarter end frequency, formatted as `YYYY-MM`. |
 | <a id="reason"></a>`whyqd:reason` | Property | The reason for the action, covering every mapping in it. |
 | <a id="reference"></a>`whyqd:reference` | Property | The versioned source the mapping relies on. |
 | <a id="rowsPerRecord"></a>`whyqd:rowsPerRecord` | Property | The fields in each row of one record, header included, if a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent if a record is one row. |

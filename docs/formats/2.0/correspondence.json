@@ -4,7 +4,7 @@
   "description": "A whyqd correspondence as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "ChecksumContent": {
-      "description": "What a checksum hashed. The algorithm is named beside it, as SPDX names it.",
+      "description": "What a checksum hashed.\n\n- `bytes`: the file itself, so any change to the file changes it.\n- `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not\n  change it. A PDF has none.\n- `definition`: a definition's content, as canonical JSON\n  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.\n- `table-1x`: the table as whyqd 1.x read it with pandas.",
       "enum": [
         "table-1x",
         "fp0",
