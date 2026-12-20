@@ -73,9 +73,4 @@ temptation to explore the data, but that risks biased or destructive data strate
 transformation.
 
 Most projects start with the second, and become the first. With time, as you build a library of crosswalks, you spend
-less of it writing new ones.
-
-## Next
-
-[Data probity](probity.md) describes what anyone can then confirm. To write a crosswalk, start with
-[Define a crosswalk](../workflow/crosswalk.md).
+less of it writing new ones. [Define a crosswalk](../workflow/crosswalk.md) describes how to write your first.

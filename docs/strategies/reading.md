@@ -1,10 +1,13 @@
 ---
-title: How a cell is read as its type
+title: Specifying data types
 summary: What whyqd reads once you give a field a type, what it warns of, what only a declaration settles, and the way out for anything else.
 date: 2026-11-20
 tags: wrangling, types, dates, numbers, reading policy, warnings
 ---
-# How a cell is read as its type
+# Specifying data types
+
+Once you know that a [source can support your destination](resolution.md), decide what each of its values is. Everything
+in a source is text until you do.
 
 **whyqd** reads a cell by the type you give its field and what you declare about it, so the same cell reads the same
 way on any machine, in any locale, next year. **Nothing is typed until you say so**: a field with no type stays text.
@@ -159,7 +162,7 @@ A column or a field may also be warned of as a whole:
 |---|---|---|
 | `dates-swapped` | Excel may have exchanged the day and month of every date a column stores | See [What Excel did before whyqd saw the file](#what-excel-did-before-whyqd-saw-the-file) |
 | `value-unlisted` | A destination field contains values that are none of its categories, as an action copied them there | Assign the field's terms with `CATEGORISE`, or correct the action |
-| `term-unlisted` | A source field that `CATEGORISE` reads contains terms that its schema does not list, so its rows have no term | See [Reusing knowledge](reuse.md#the-next-file-from-the-same-publisher) |
+| `term-unlisted` | A source field that `CATEGORISE` reads contains terms that its schema does not list, so its rows have no term | See [Reusing crosswalks](reuse.md#the-next-file-from-the-same-publisher) |
 
 **A warning never stops a transform; a halt always does.** A transform either builds a table that conforms to its
 destination schema, or raises `ConformanceError` with a report of every cell and constraint that stopped it.

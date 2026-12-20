@@ -33,10 +33,11 @@ so with an eye to **structure** and not **analysis**:
 - Are categorical terms defined as sub-header data rows instead of as independent fields?
 - Are values overloaded, containing both quantitative and qualitative data, such as a term and a date?
 - Has contextual information been included as redundant rows above or below your data?
-- Are your data [wide or long](../strategies/curation.md#long-vs-wide-data-formats-for-archival-and-presentation)?
+- Are your data [wide or long](../strategies/long-or-wide.md)?
 
 When data are particularly messy, don't try and go straight to your final schema. First transform your source into an
-**interim** form which supports its actual structure, as [tutorial 3](../tutorials/tutorial3.md) does.
+[**interim**](../strategies/interim.md) form which supports its actual structure. **whyqd** will be doing the repetitive
+work.
 
 ## Read a script
 
@@ -175,7 +176,6 @@ A crosswalk may stop being valid if its schemas change, or if it was written for
 | Replace an action | `crosswalk.actions.update(term=…)` | `whyqd crosswalk remove portsmouth.crosswalk 2`, then `add --before 2` |
 | Use a schema you have changed | `crosswalk.set(schema_source=…)` | `whyqd crosswalk set portsmouth.crosswalk --source portsmouth.schema` |
 
-## Next
-
-[Transform your data](transform.md). For every parameter, see [CrosswalkDefinition](../api/crosswalk.md) and
-[Crosswalk actions](../api/action.md), or `whyqd crosswalk --help`.
+!!! abstract "API"
+    For every parameter, see [CrosswalkDefinition](../api/crosswalk.md) and [Crosswalk actions](../api/action.md), or
+    `whyqd crosswalk --help`.

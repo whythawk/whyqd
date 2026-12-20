@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Every page named in `PAGES` is run as it is printed: each tab's code blocks in order, in a folder of their own, and
 each `text` block after one compared with what it printed. A line of `...` in a `text` block stands for any lines. A
-`json` block with a title is the file of that name, which a reader writes. A page that continues from others is run
+block with a title is the file of that name, which a reader writes. A page that continues from others is run
 after them, in the same folder, with the files they saved."""
 
 import contextlib
@@ -30,6 +30,7 @@ PAGES = {
     "workflow/crosswalk.md": {},
     "workflow/transform.md": {},
     "workflow/share.md": {},
+    "strategies/gaps.md": {},
     "strategies/reuse.md": {
         "thurrock_january.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240112-reliefs.xlsx",
         "thurrock_may.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240523-reliefs.xlsx",
@@ -56,7 +57,7 @@ class Block(NamedTuple):
 
 
 def blocks(page: str) -> dict[str, list[Block]]:
-    """Each tab's code blocks, in the order of the page."""
+    """Each tab's code blocks, in the order of the page, and those outside any tab under `None`."""
     found, tab, fence, lines = {}, None, None, []
     for line in (ROOT / "docs" / page).read_text(encoding="utf-8").splitlines():
         if fence is not None:
@@ -120,7 +121,7 @@ def run_python(page: str) -> None:
 
 def run_commands(page: str, shell) -> None:
     for block, shown in following(blocks(page)[COMMANDS]):
-        if block.language == "json":
+        if block.title:
             Path(block.title).write_text(block.text, encoding="utf-8")
             continue
         assert block.language == "bash", block.text
@@ -132,14 +133,15 @@ def run_commands(page: str, shell) -> None:
 
 @pytest.mark.parametrize("pages", [[page] for page in PAGES if page not in WORKFLOW] + [WORKFLOW], ids=lambda p: p[-1])
 def test_the_tabs_run_and_agree(pages, tmp_path, monkeypatch, shell):
-    files = {file: source for page in pages for file, source in PAGES[page].items()}
+    files = {file: source.read_bytes() for page in pages for file, source in PAGES[page].items()}
+    files |= {b.title: b.text.encode() for page in pages for b in blocks(page).get(None, []) if b.title}
 
     def folder(name: str) -> Path:
         path, store = tmp_path / name, tmp_path / f"{name}-store"
         path.mkdir()
         store.mkdir()
-        for file, source in files.items():
-            (path / file).write_bytes(source.read_bytes())
+        for file, content in files.items():
+            (path / file).write_bytes(content)
         monkeypatch.chdir(path)
         monkeypatch.setattr("whyqd.parsers.reference.settings.WHYQD_STORE", str(store))
         return path

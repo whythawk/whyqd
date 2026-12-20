@@ -1,342 +1,153 @@
 ---
-title: Curation
-summary: Data curation includes all the processes and techniques needed for ethical and reproducible data creation, management, transformation and presentation for reuse.
+title: Data curation and management
+summary: The judgements that turn scattered source data into data you can trust and reuse, in the order you will need to make them.
 authors:
   - Gavin Chait
-date: 2023-05-03
-tags: wrangling, crosswalks, curation
+tags: strategies, curation, wrangling, crosswalks, schema, metadata, ethics
 ---
-# Strategies for data curation and management
+# Data curation and management
 
 !!! quote "Definition"
-    Data curation includes all the processes and techniques needed for ethical and reproducable data creation, 
+    Data curation includes all the processes and techniques needed for ethical and reproducible data creation,
     management, transformation, and presentation for reuse.
 
-The role of a data scientist is to support a research team in producing an answer to a research question that is robust, 
-stands up to scrutiny, and is supported by ethical measurement data acquired during a study process. 
+The role of a data scientist is to support a research team in producing an answer to a research question that is robust,
+stands up to scrutiny, and is supported by ethical measurement data acquired during a study process.
 
-Ensuring we know what we know would seem to be the simplest of our data curation responsibilities.
+Ensuring we know what we know would seem to be the simplest of our data curation responsibilities. It seldom is. Data
+arrive in whatever form suited the person who prepared them. You restructure them, and correct them, and combine them
+with others, and a year later somebody asks how you got that number.
 
-**whyqd** (/wɪkɪd/) is a curatorial toolkit intended to produce well-structured and predictable data for research
-analysis.
+**whyqd** (/wɪkɪd/) is a curatorial toolkit, intended to produce well-structured and predictable data for research
+analysis. It is **not** an analytical tool. It does as little as possible to your data, preserves everything it can, and
+records what it does. The judgements are yours, and they are what these pages are about.
 
-!!! info "Further learning"
-    I have written two Jupyter Notebook-based courses which go far deeper into data curation and data science:
+This page goes through them in the order that you will meet them. Each section gives the strategy, and links to a page
+that shows how to apply it.
 
-    - [Data Wrangling and Validation](https://github.com/whythawk/data-wrangling-and-validation) is an introductory
-      course and starts with a basic introduction to Python. It assumes zero knowledge.
-    - [Data as a Science](https://data-as-a-science.com) consists of four modules of a data science
-      Masters degree course (out of what will eventually be 20). It teaches data science through peer review of clinical
-      trials and the development of synthetic data.
-
-## Data transformation strategies for **whyqd**
+## Transform schemas, not data
 
 !!! tip "Strategy"
     Transformations are performed on schemas, not source data.
 
     Explicit is better than implicit. Don't leave transformation steps out.
 
-The objective of **whyqd** is not to explore data, or perform interim analysis, but to support schema-based workflows 
-and validations, and documented and auditable transformations. 
+It is tempting to open a spreadsheet and start tidying. Every change you make that way is made once, to one file, and
+nobody can review it.
 
-Your approach can follow variations on _schema-to-schema_ or _data-to-schema-to-schema_ strategies.
+Instead, describe the source with one [schema](../concepts/schemas.md), describe what you need with another, and write a
+[crosswalk](../concepts/crosswalks.md) between them. Ultimately, data are transformed, but the objective is that any
+data that conform to the source schema can be restructured by the same crosswalk.
 
-### Schema-to-Schema
+There are two ways to approach it.
 
-This can be thought of as a relatively abstract approach since source data are not involved until the final application 
-step.
+**Schema-to-schema** is the more abstract, as source data are not involved until the last step:
 
-1. Define, or import, a source schema with fields that describe and constrain columns in source data,
-2. Define, or import, a destination schema,
-3. Specify a crosswalk to perform a schema-to-schema transformation,
-4. Validate the transformation crosswalk,
-5. Save the crosswalk for future or automated / programmatic use,
-6. Apply this to source data.
+1. Define, or import, a source schema, with fields that describe the columns in the source data.
+2. Define, or import, a destination schema.
+3. Write a crosswalk from one to the other.
+4. Validate the crosswalk, and save it for future use.
+5. Apply it to source data.
 
-### Data-to-Schema-to-Schema
+**Data-to-schema-to-schema** begins with a file, and no schema that fits it:
 
-Here you derive a schema from source data and go from there. There is a temptation to explore the data, but that risks 
-biased or destructive data strategies. Focus on definitions and transformation.
+1. Import the source data.
+2. Derive a [minimum transformable schema](../concepts/schemas.md#the-minimum-transformable-schema) from them.
+3. Define a destination schema, or import the one you use for every source.
+4. Write a crosswalk from one to the other, and validate it.
+5. Apply it to the source data.
 
-1. Import a source data file,
-2. Apply an existing schema and test whether the source conforms to that schema,
-4. *Alternatively*, derive a minimal transformable schema from the data source,
-5. Specify a crosswalk to perform a schema-to-schema transformation,
-6. *Alternatively*, specify a destination schema, and define a crosswalk to transform the source to destination schema,
-7. Validate the transformation crosswalk,
-8. Apply this to the source data.
+There is a temptation to explore the data as you go, but that risks biased or destructive data strategies. Focus on
+definitions and transformation.
 
-## Transformations and the _Minimum Transformable Schema_
+If you have many sources, with different fields, and perhaps different but overlapping years, the approach is the same.
+Define **one** destination schema, and derive a source schema and write a crosswalk for each source. Every output then
+conforms to the same schema, and you can merge them into a single analytical database.
 
-No matter your approach, the transformation crosswalk can be saved and applied to multiple sources which conform to the 
-crosswalk. That requires any source data to be defined by a schema, and transformations applied to that schema.
+The [workflow](../workflow/import.md) describes each of these steps.
 
-Ultimately, data are transformed, but the objective is that any data meeting a particular schema definition can be 
-restructured using a schema transform.
+## Know what your source can support
 
-A **minimum transformable schema** has the following properties:
+Data can be made less detailed, and never more. If a study recorded its patients' ages in groups of twenty years, no
+transformation will give you groups of ten. Compare what your destination asks for with what your source has, before you
+write anything, and change the question if you must.
 
-- For every column in the data source, there is a matching field in the schema. Each column is either defined in the 
-  data's header row, or as a separate, ordered list of header names in the schema which match the listed fields.
-- A `string` is a legitimate default field type and can be converted during a transformation process.
-- If categorical terms are to form part of a transformation, then these categorical terms must be defined up-front as 
-  part of the schema, and not as part of a transformation. Once data are transformed - as part of analysis - you can 
-  introduce new categorisations or aggregations.
-
-That means that no matter how brutally ugly source data may be, they can be reduced to a defined schema and transformed 
-from there.
-
-## Classification and metadata
-
-The creator of a dataset would best know what their data are about and should assign keywords as descriptors. These data 
-about data are called metadata. The term is ambiguous, as it is used for two fundamentally different concepts, both of
-which are defined and documented in **whyqd** models:
-
-- **Structural metadata** correspond to internal metadata (i.e. metadata about the structure, or fields, of database 
-  objects such as tables, columns, keys and indexes),
-- **Descriptive metadata** correspond to external metadata. (i.e. metadata typically used for discovery and 
-  identification, as information used to search and locate an object such as title, author, subject, keywords, 
-  publisher).
-
-Each of these help with understanding the **aboutness** of what is otherwise a nebulous table of obscure values.
-
-Descriptive metadata permits discovery of the object. Structural metadata permits the data to be applied, interpreted, 
-analysed, restructured, and joined to other, similar, datasets. Metadata can permit interoperability between different 
-systems. An agreed-upon structure for querying the *aboutness* of a data series can permit unrelated software systems 
-to find and use remote data.
-
-Beyond metadata, there are also mechanisms for the structuring of relationships between hierarchies of keywords. These 
-are known as ontologies and, along with metadata, can be used to accurately define and permit discovery of data.
-
-Adding metadata to existing data resources can be a labour-intensive and expensive process. This may become a barrier 
-to implementing a comprehensive data management system.
-
-This presents the greatest risk for data consistency. Any format change or manipulation, or even copying a file from 
-one system to another, introduces the potential for data corruption. Similarly, it also increases the potential for 
-data - whether erroneous or not - to be accidentally released to users or the public before it is ready.
-
-**whyqd** supports data curation through providing an intuitive method for deriving and creating data schemas as a 
-[JSON Schema-compliant](https://json-schema.org/) file. It further supports schema-to-schema transformations using an 
-expressive action scripting language.
-
-## Data resolution, ethics and interoperability
+Detail is also a risk. A date of birth, a postcode, and a diagnosis may each be harmless, and together identify
+somebody. Combining datasets is exactly what a shared schema is for, so the risk is yours to consider, even if every
+publisher considered theirs.
 
 !!! danger "Ethics"
-    The best way to reduce ethical risks during a study is not to collect unnecessary subject-specific data. If you 
-    don't need it to answer a research question, don't collect it in the first place.
+    Schema transformations are not a cavalier solution to source data requirements. A study protocol must take
+    cognisance of source resolution, and adjust study protocols, and study data schemas, to ensure accord.
 
-The [NIH Clinical Centre](https://www.cc.nih.gov/recruit/ethics.html) lists seven principles for guiding the conduct of 
-ethical research. All of these are important, but some aspects of this methodology have implications for data reuse and 
-interoperability.
+[Data resolution and ethics](resolution.md) describes what to do when the detail is missing, and when there is too much.
 
-Singapore's Personal Data Protection Commission 
-[describe the following disclosure risks](https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Other-Guides/Guide-to-Anonymisation_v1-(250118).pdf):
+## Say what each value is
 
-- **Identity disclosure (re-identification)**: permitting the identity of an individual described by a specific record. 
-  This could arise from scenarios such as insufficient anonymisation, re-identification by linking, or pseudonym 
-  reversal.
-- **Attribute disclosure**: determining that an attribute described in the dataset belongs to a specific individual, 
-  even if the individual’s record cannot be distinguished.
-- **Inference disclosure**: making an inference about an individual even if they are not in the dataset, by statistical 
-  properties of the dataset.
+Everything in a source is text until you decide otherwise. `04/01/2024` is two different dates. `0000130842` is a
+reference, and a number only by accident. `1,234` is a thousand and something, or one and a bit, depending on where its
+publisher lives.
 
-The risk is not only from one dataset, but from the way in which multiple datasets can be recombined.
+Decide each of these on purpose, and record it in the schema. **whyqd** works to make each value fit the type you
+specify, tells you what it did, and stops if it would have to guess.
 
-A typical example of such a risk is in the release of medical history. e.g. a dataset containing anonymised patient 
-records of a surgeon reveals that all his patients below the age of 30 have undergone a particular procedure. If it is 
-known that a specific individual is 28 years old and is a client of this surgeon, we then know that this individual has 
-undergone the particular procedure, even if the individual's record cannot be distinguished from others in the 
-anonymised dataset.
+Some values are not going to fit, and should not. `..` says that nobody knows. `<2` says that the number was too small to
+measure, or too small to publish safely. Replacing either with a number makes the column valid, and makes the data
+wrong.
 
-Instead of collecting patient data at the resolution of birth date, the study may choose to redact these data through 
-collation by categorical age:
+[Specifying data types](reading.md) describes how text becomes numbers and dates, and what can go wrong.
+[Source data gaps, ranges, and inconsistency](gaps.md) describes how to preserve what will not.
 
-```python
-["20-40", "40-60", "60-80"]
-```
+## Choose a structure, and get there in stages
 
-That resolves the issue and ensures that patients are at far less risk to deanonymisation, even where data are 
-published. However, say you wish to reuse their data, but at greater resolution:
+Curation is about recognising contextual requirements, and looking at your source data *as they are*. People find it
+easier to read data as they read text, across the page, so when there are new data they add a new column. A database
+grows down the page, and adding a row to it is far easier than adding a field. Most source data are arranged for the
+first, and most destinations need the second.
 
-```python
-["20-30", "30-40", "40-50", "50-60", "60-70", "70-80"]
-```
+Choose how your destination is arranged deliberately, as everything you collect afterwards must fit it. Then look at how
+far your source is from it. If it is wide, and full of headings and notes as well, do not try to fix everything at once.
+Transform it into a tidy form of the structure it has already, and from there into the structure you want.
 
-There is no date of birth, and no means of allocating individuals to these categories, so transformation is not 
-possible. You would need to adjust your study protocol accordingly.
+[Arranging data as long or wide](long-or-wide.md) describes the choice, and
+[Sequences of interim transformations](interim.md) describes how to divide the work.
 
-!!! danger "Ethics"
-    Schema transformations are not a cavalier solution to source data requirements. A study protocol must take 
-    cognisance of source resolution and adjust study protocols, and study data schemas, to ensure accord.
+## Tidy without losing anything
 
-## Defining schema properties with standards
+A source has rows that are not data, such as titles, notes, and totals, and these must go. It also has rows that you do
+not happen to need, and these are somebody's data. Remove the first, and leave the second for whoever uses your output.
+They will have a question that you did not think of.
 
-[JSON Schema](https://json-schema.org/) is a suite of tools and definitions for defining and validating structural 
-metadata. It is not intrinsically designed to support data interoperability, but it is a useful set of definitions - 
-with a growing community of resources - for information curation.
+[Tidying and preserving data](tidying.md) describes how to tell one from the other.
 
-Let's look at a simple schema according to 
-[JSON Schema's tutorial](https://json-schema.org/learn/getting-started-step-by-step.html):
+## Use what you learned again
 
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Product",
-  "description": "A product from Acme's catalog",
-  "type": "object",
-  "properties": {
-    "productId": {
-      "description": "The unique identifier for a product",
-      "type": "integer"
-    }
-  },
-  "required": [ "productId" ]
-}
-```
+Adding metadata to existing data can be a labour-intensive and expensive process. It may become a barrier to
+implementing a comprehensive data management system, and people stop doing it. This presents the greatest risk for data
+consistency. Every change of format, and even copying a file from one system to another, introduces the potential for
+corruption, and for data to be released before they are ready.
 
-- [`$schema`](https://json-schema.org/draft/2020-12/json-schema-core.html#section-8.1.1) indicates that this schema is 
-  written according to a specific draft of the standard and used for a variety of reasons, primarily version control.
-- [`$id`](https://json-schema.org/draft/2020-12/json-schema-core.html#section-8.2.1) defines a URI for the schema, and 
-  the base URI that other URI references within the schema are resolved against.
-- [`title`](https://json-schema.org/draft/2020-12/json-schema-validation.html#section-9.1) and 
-  [`description`](https://json-schema.org/draft/2020-12/json-schema-validation.html#section-9.1) are descriptive 
-  annotation keywords. They do not add constraints to the data being validated. The intent of the schema is stated with 
-  these two keywords.
-- [`type`](https://json-schema.org/draft/2020-12/json-schema-validation.html#section-6.1.1) validation keyword the 
-  first constraint on our JSON data and in this case it has to be a JSON Object.
-- [`properties`](https://json-schema.org/draft/2020-12/json-schema-core.html#section-10.3.2.1) validation keyword. This 
-  contains a set of objects each defining a property within the schema:
-	- `productId` key.
-	    - `description` schema annotation and `type` validation keyword.
-- The [`required`](https://json-schema.org/draft/2020-12/json-schema-validation.html#section-6.5.3) validation keyword 
-  listing `productId`.
+So do the work once, and save it where it can be used again. A schema, a crosswalk, and a correspondence are all
+metadata that you have already paid for. The next file from the same publisher should need only the decisions you have
+not made yet.
 
-This is useful for reflecting a set of products for sale on a website, but not as concise or helpful for actual tabular 
-data. **whyqd** uses a variation of JSON Schema, called [Table Schema](https://specs.frictionlessdata.io/table-schema/):
+[Reusing crosswalks and correspondences](reuse.md) describes how, and how to find what is new.
 
-```json
-{
-  // fields is an ordered list of field descriptors
-  // one for each field (column) in the table
-  "fields": [
-    // a field-descriptor
-    {
-      "name": "name of field (e.g. column name)",
-      "title": "A nicer human readable label or title for the field",
-      "type": "A string specifying the type",
-      "format": "A string specifying a format",
-      "example": "An example value for the field",
-      "description": "A description for the field"
-      // ...
-    },
-    // ... more field descriptors
-  ],
-  // (optional) specification of missing values
-  "missingValues": [ ... ],
-  // (optional) specification of the primary key
-  "primaryKey": ...
-  // (optional) specification of the foreign keys
-  "foreignKeys": ...
-}
-```
+## Let anyone check it
 
-**whyqd's** [schema definitions](../workflow/destination-schema.md) show you how to create, or derive, a schema to reflect source data.
-
-## Auditable data transformation
-
-[Whyqd.com](https://whyqd.com) supports trust in research by ensuring complete and unambiguous probity in the curation 
-of all source data.
-
-**Data probity** refers to the following criteria:
-
-- Identifiable input source data,
-- Transparent methods for restructuring of that source data into the data used to support research analysis,
-- Accessible restructured data used to support research conclusions,
-- A repeatable, auditable curation process which produces the same data.
-
-Researchers may disagree on conclusions derived from analytical results. What they should not have cause for 
+Researchers may disagree on conclusions derived from analytical results. What they should not have cause for
 disagreement on is the probity of the underlying data used to produce those analytical results.
 
-The strategy guides for [schemas](../workflow/destination-schema.md), [data sources](datasource.md), and [crosswalks](crosswalk.md) cover the 
-process for transforming source data to conform to a base schema, crosswalks, and transformation and validation.
+If you have followed these strategies, you have nothing more to do. The source is identified, every change is an action
+that anyone can read, and the whole can be repeated to confirm that it produces the same data.
 
-## Data structure and machine-readable standards
+[Data probity](../concepts/probity.md) describes what that confirms, and what it does not.
+[Validate and share](../workflow/share.md) describes how.
 
-There are a number of common formats for data distribution. Some of these are considered "open" (such as CSV, XML, text 
-and others) and some proprietary (SAS, STATA, SPSS, etc.). XLS and XLSX, associated with Microsoft Excel, are relatively 
-open formats and a number of software systems can interpret the data.
+!!! info "Further learning"
+    I have written two courses, based on Jupyter Notebooks, which go far deeper into data curation and data science:
 
-Proprietary formats are legitimate for research publication since these are the software systems used by many 
-professional data users. However, since these formats are often not interoperable, the potential for data re-use is 
-limited unless open formats are also supported. Data dissemination in proprietary formats does not preclude 
-dissemination in open formats and vice versa.
-
-Spreadsheets and distributed data systems often lack an agreed data structure. A researcher who wishes to combine this 
-with other data first needs to normalise it and then decide on standardised terms to define the columns and data-types 
-in those columns.
-
-![A typical "human-readable" structured table of data](../images/undp-hdi-2007-8-demographic-trends.jpg)
-
-Converting semi-structured tabular data into a typical machine-readable format results in the comma-separated-value 
-(CSV) file. These are tabular files with a header row which defines each of the data in the columns and rows below.
-
-![A CSV-structured table of data](../images/synthetic-patient-data.jpg)
-
-Ignoring any further standards compliance, CSV files can be so arranged that they are "joined" on a common column. For 
-example, a set of geospatial coordinates can be used to connect a number of similar files covering different data 
-series.
-
-## Requirements for machine-readable tabular data
-
-Data.gov has a useful [Primer on Machine Readability for Online Documents and Data](https://www.data.gov/developers/blog/primer-machine-readability-online-documents-and-data) 
-and a comment thread at Data.gov.uk offers the following guidance:
-
-- A user can open the data file in freely-available and widely accessible software packages - this means that formats 
-  such as CSV should be preferred over, or offered in addition to formats like Excel, and proprietary formats which can 
-  only be opened with commercial or specialist software should be avoided.
-- It is possible to process the data directly, carrying out any appropriate operations on it such as sorting columns, 
-  filtering rows, running aggregates of values - this requires well structured data. Where possible, the meaning of the 
-  data should not be contained in the layout.
-- Common elements in the dataset are expressed in uniform ways - for example, dates are always in the same format, codes 
-  or names are always in the same case, and numbers are expressed consistently (e.g. 1,000 or 1000 but not a mixture of 
-  the two).
-- The meaning of fields and values is clearly documented - either through clear naming of fields, or through 
-  accompanying descriptions provided along with the data.
-- Machine readability is enhanced if the dataset uses common standards where they exist - including standard identifiers 
-  and standard field names. These might be standards like the public spending vocabulary developed for government, or 
-  third-party standards such as KML for indicating 'points of interest'.
-
-## _Long_ vs _wide_ data formats for archival and presentation
-
-Any data series consists of numerical values (usually) described by standardised metadata terms (time, area, a specific 
-description, etc). There are two main ways of presenting these machine-readable data, which can be summarised as _wide_ 
-or _long_. You need to make a deliberate choice as to which format you will choose, and each has its own particular 
-strengths and weaknesses:
-
-### Wide data
-
-**Wide data** present numerical data in multiple columns. Either as categories (e.g. each country is presented in its 
-own column) or by date (e.g. each annual update results in a new column). New data go across the screen from left to 
-right:
-
-![Wide data](https://raw.githubusercontent.com/whythawk/data-wrangling-and-validation/4f99146a9eac2966b1d314a2883c24fa5881a275//images/01-01-wide-data.jpg)
-
-**Wide data** are often used for data visualisation and processing since the data can easily be grouped into the 
-necessary axes for chart libraries. However, it's a difficult archival format since updating such a dataseries requires 
-the equivalent of creating a new field (the _year_ in the fields above) and then updating every row with appropriate 
-information. That can be an expensive operation in a large database, and also means that writing a programmatic method 
-for querying your data is more challenging.
-
-### Long data
-
-**Long data** present numerical data in multiple rows with only one column for values. New data go down the screen 
-from top to bottom:
-
-![Long data](https://raw.githubusercontent.com/whythawk/data-wrangling-and-validation/4f99146a9eac2966b1d314a2883c24fa5881a275//images/01-01-narrow-data.jpg)
-
-**Long data** are best for archival and for representing the structure you will ordinarily find in a database. Each row 
-in a _long_ dataseries represents a row in a database. Adding new information is relatively straightforward since you 
-only need update a single row at a time. In database terms, you'd be creating a single database entry.
-
-The preference is for the **long** format, and this will be the method usually recommended for release. That said, 
-conversion between them - as long as data are machine-readable with well-defined metadata - is straightforward.
+    - [Data Wrangling and Validation](https://github.com/whythawk/data-wrangling-and-validation) is an introductory
+      course, and starts with a basic introduction to Python. It assumes zero knowledge.
+    - [Data as a Science](https://data-as-a-science.com) teaches data science through peer review of clinical trials, and
+      the development of synthetic data.

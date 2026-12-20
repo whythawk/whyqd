@@ -28,7 +28,8 @@ This one has less for the eye, and more for the machine:
 ![A CSV-structured table of data](../images/synthetic-patient-data.jpg)
 
 There is one header row, each column is one kind of thing, and each row is one record. Everything you need to know is in
-a cell.
+a cell. Files arranged like this can be joined on a column they share, as a set of coordinates can connect several files
+about the same places.
 
 Data are **machine-readable** if:
 
@@ -37,6 +38,9 @@ Data are **machine-readable** if:
 - the same thing is always written in the same way, whether it is a date, a code, a name, or a number;
 - each field, and each value that is not obvious, is described somewhere;
 - they use standard identifiers and names, where there are any.
+
+Data.gov has a useful
+[primer on machine readability](https://www.data.gov/developers/blog/primer-machine-readability-online-documents-and-data).
 
 Proprietary formats are legitimate, as many professionals use the software that needs them. But if you publish in one,
 publish in an open format too.
@@ -78,7 +82,3 @@ With **whyqd**, you never edit the source. You describe it, with a [data source]
     - The [Data as a Science Leadership Bootcamps](https://leadership-bootcamps.data-as-a-science.com), at UCL, teach
       how to assess evidence from data and AI: interrogate real research, replicate published studies, and brief
       decision-makers under pressure. You can join one.
-
-## Next
-
-[Schemas](schemas.md) describes how to define what your data mean, separately from the data.

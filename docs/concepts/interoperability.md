@@ -56,7 +56,3 @@ description in the page itself, in the schema.org vocabulary. So wherever you pu
 We would like crosswalks to be as easy to find as data, so that nobody has to write one that somebody else has already
 written. No search engine lists them today. That will take a community that publishes them, and **whyqd** saves them in a
 form that is ready for it.
-
-## Next
-
-[Source data](source-data.md) describes what usually arrives, and why.

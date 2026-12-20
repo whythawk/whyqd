@@ -20,6 +20,16 @@ corrects it, and the data source records that setting, so that the same file ope
     therefore unreproducible by others. If you correct a file by hand before you import it, nobody can tell what its
     publisher wrote.
 
+It opens these formats. Specify one by its short name, as `mimetype` in Python, or by `--format` at the command line if
+the file's name does not end in it:
+
+| Format | Is |
+|---|---|
+| `csv` | Any text file with a character between its cells, whatever the character is |
+| `xlsx`, `xls` | An Excel workbook. Each sheet is a source of its own |
+| `parquet`, `feather` | Files that save each column's type, as **whyqd**'s own output can |
+| `pdf` | Tables in a PDF. This is experimental, and [can lose text](../installation.md) |
+
 Keep the file open in a spreadsheet or a text editor as you work, so that you can compare it with what **whyqd**
 reports.
 
@@ -337,6 +347,9 @@ together:
 
 If the file has changed in any way, validation fails, and you derive the data source again.
 
-## Next
+In Python, a source can also be a URL, and **whyqd** downloads the file. If your source data have a persistent URL, share
+the data source, and whoever receives it has everything that describes them: where they are, what is in them, how they
+open, and who to credit.
 
-[Derive a source schema](source-schema.md) from your data source. For every parameter, see [DataSourceDefinition](../api/datasource.md), or `whyqd source derive --help`.
+!!! abstract "API"
+    For every parameter, see [DataSourceDefinition](../api/datasource.md), or `whyqd source derive --help`.

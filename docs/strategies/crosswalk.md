@@ -88,7 +88,7 @@ When you look at source data, do so with an eye to **structure** and not **analy
 - Are categorical terms defined as sub-header data rows instead of as independent fields?
 - Are values overloaded, containing both quantitative and qualitative data (such as a term and a date)?
 - Has contextual information been included as redundant rows above or below your data?
-- Are your data [wide or long](curation.md#long-vs-wide-data-formats-for-archival-and-presentation)?
+- Are your data [wide or long](long-or-wide.md)?
 
 When data are particularly messy, don't try and go straight to your final schema. First transform your source into an 
 **interim** form which supports its actual structure.

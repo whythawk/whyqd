@@ -315,8 +315,9 @@ terms have no IRI, and we use the code.
 If you would rather not store a copy, specify the list each time: `term_lists=[relief_types]` in Python, or
 `--reference relief_types.termlist` at the command line. If you share the schema, share the list with it.
 
-## Next
+If no field references a term list, you do not need a correspondence, and can go straight to
+[the crosswalk](crosswalk.md).
 
-[Prepare a correspondence](correspondence.md), which assigns each source's terms to your term list. If no field
-references a term list, [define a crosswalk](crosswalk.md). For every parameter, see [SchemaDefinition](../api/schema.md), [Fields](../api/field.md), and
-[TermListDefinition](../api/termlist.md).
+!!! abstract "API"
+    For every parameter, see [SchemaDefinition](../api/schema.md), [Fields](../api/field.md), and
+    [TermListDefinition](../api/termlist.md), or `whyqd schema --help` and `whyqd termlist --help`.

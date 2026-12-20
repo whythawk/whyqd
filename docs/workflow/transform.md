@@ -281,7 +281,5 @@ Specify it, update the crosswalk's copy of the schema, and run the transform aga
 The output has no `relief`, as no action creates it. West Berkshire uses codes of its own, such as `SBR3`, which need
 mappings of their own.
 
-## Next
-
-[Validate and share](share.md) your output. For every parameter, see
-[TransformDefinition](../api/transform.md), or `whyqd transform --help`.
+!!! abstract "API"
+    For every parameter, see [TransformDefinition](../api/transform.md), or `whyqd transform --help`.

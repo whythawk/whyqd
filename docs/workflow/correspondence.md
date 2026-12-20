@@ -207,7 +207,5 @@ A crosswalk references a correspondence by its version and checksum, as a schema
 Once a crosswalk uses a correspondence, do not change that version. Add to it with a new `release`, such as `2`, store
 that, and reference it in the crosswalk. Any transform you have shared still refers to the version it used.
 
-## Next
-
-[Define a crosswalk](crosswalk.md) that uses it. For every parameter, see
-[CorrespondenceDefinition](../api/correspondence.md), or `whyqd correspondence --help`.
+!!! abstract "API"
+    For every parameter, see [CorrespondenceDefinition](../api/correspondence.md), or `whyqd correspondence --help`.

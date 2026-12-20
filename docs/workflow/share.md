@@ -19,7 +19,8 @@ data. A saved transform is a record of all three, and **whyqd** can validate it.
 
 ## Cite the source, and your work
 
-Two people deserve credit: whoever published the source data, and you. Cite the source in its data source, so that
+**whyqd** is designed to support a research process, and that includes credit for the work done by others. Two people
+deserve it: whoever published the source data, and you. Cite the source in its data source, so that
 every transform of it has the citation too:
 
 === "Python"
@@ -99,8 +100,21 @@ Then run the transform again with that data source, and cite it as your own work
 
     **Tell it** your name, and the licence you want others to use your data under. That choice is yours.
 
-A citation can also have a `url`, a `doi`, a `publisher`, an `institution`, a `month`, and a `note`. You can cite any
-definition, so if you design a schema that others might use, cite that too.
+A citation needs an `author` and a `title`. Everything else is optional:
+
+| Part | Is |
+|---|---|
+| `author` | The name of the author. If there are several, separate them with `and` |
+| `title` | The title of the work |
+| `year`, `month` | When it was published, or created if it has not been. Write the month as three letters, such as `feb` |
+| `licence` | The terms on which others may reuse it |
+| `url` | The address of the web page, or the file |
+| `doi` | Its digital object identifier. Write the DOI alone, and not a link |
+| `publisher` | The publisher's name |
+| `institution` | The institution involved in publishing it, if it is not the publisher |
+| `note` | Anything else |
+
+You can cite any definition, so if you design a schema that others might use, cite that too.
 
 ## Validate the transform
 
@@ -184,8 +198,10 @@ fields is a `list`, share Parquet or Feather instead, as a CSV cannot distinguis
 
     **Ask it** for the provenance, if whoever receives your data needs it.
 
-## Next
+## When the next file arrives
 
-You have finished the workflow. When the next file arrives, you will not need to repeat it: the schemas, the
-correspondence, and the crosswalk are there to use again. For every parameter, see
-[TransformDefinition](../api/transform.md), or `whyqd transform --help`.
+You have finished the workflow, and will not need to repeat it all. The schemas, the correspondence, and the crosswalk
+are there to [use again](../strategies/reuse.md).
+
+!!! abstract "API"
+    For every parameter, see [TransformDefinition](../api/transform.md), or `whyqd transform --help`.

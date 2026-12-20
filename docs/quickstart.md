@@ -147,7 +147,7 @@ This will identify all the unique terms in that table column and assign them as 
     yet have official mimetypes, so this is what we're using for now.
 
 !!! abstract "Strategy quick links"
-    - [Datasource](strategies/datasource.md)
+    - [Import source data](workflow/import.md)
 
 ## Crosswalk scripting language
 

@@ -66,7 +66,4 @@ data into compliance risks degrading their accuracy:
 
 **whyqd** reports all of these, and changes none of them unless you specify how.
 
-## Next
-
-[Terminology](terminology.md) lists the terms these pages use. To validate a transform, and share it, see
-[Validate and share](../workflow/share.md).
+[Validate and share](../workflow/share.md) describes how to validate a transform, and what to send with it.

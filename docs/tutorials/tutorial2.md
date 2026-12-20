@@ -28,7 +28,7 @@ from the way people need to see or use it.
     left-to-right, depending on language.
 
     This often means you need to
-    [pivot data from wide- to long- formats](../strategies/curation.md#long-vs-wide-data-formats-for-archival-and-presentation),
+    [pivot data from wide- to long- formats](../strategies/long-or-wide.md),
     and vice versa.
 
 One of the most obvious uses for wide-format data is for visualisation. Libraries like [D3.js](https://d3js.org/) expect

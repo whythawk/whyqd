@@ -1,11 +1,13 @@
 ---
-title: Reusing knowledge from one source to the next
+title: Reusing crosswalks and correspondences
 summary: Use the definitions and mappings you have already written for the next file, whoever published it, and find only what is new.
 authors:
   - Gavin Chait
 tags: strategies, reuse, crosswalk, correspondence, schema, policy
 ---
-# Reusing knowledge from one source to the next
+# Reusing crosswalks and correspondences
+
+The last strategy in [data curation](curation.md) is to make the others worth doing only once.
 
 The first source takes the most work. You learn what its columns mean, what its publisher calls things, and how they
 write a date, and then you record each decision in a definition. The next source should need only the decisions you
@@ -475,8 +477,6 @@ correspondence for every source that follows. If your terms are written in the s
 To find the new terms in many files at once, `CrosswalkDefinition.unmapped` and `CrosswalkDefinition.unlisted` return
 them for each file, with the number of cells that contain each.
 
-## Next
-
-[Prepare a correspondence](../workflow/correspondence.md) describes mappings and their reasons. For every parameter, see
-[CorrespondenceDefinition](../api/correspondence.md) and [CrosswalkDefinition](../api/crosswalk.md), or
-`whyqd correspondence --help`.
+!!! abstract "API"
+    For every parameter, see [CorrespondenceDefinition](../api/correspondence.md) and
+    [CrosswalkDefinition](../api/crosswalk.md), or `whyqd correspondence --help`.

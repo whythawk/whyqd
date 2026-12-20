@@ -10,6 +10,9 @@ tags: concepts, schema, metadata, minimum transformable schema, types
 A **schema** defines the structural organisation of tabular data. Each column is identified by a field name, and defined
 by its type, its constraints, and the terms it may contain.
 
+You can think of a field as a column in a table, or a field in a database. The fields of your destination schema are
+likely to be those in your database, or in your analytical software.
+
 It describes the data, and does not contain them. That separation is the idea that everything else in **whyqd** rests
 on. If you know the schema that your data will conform to, you can write your software and your analysis before any data
 arrive. If you know the schema that a source has, you can plan how to transform it without opening it again.
@@ -69,7 +72,3 @@ they mean, to everyone.
 !!! info "Standards"
     **whyqd**'s schemas are based on [Table Schema](https://datapackage.org/standard/table-schema/), and saved as JSON
     files that follow a published [JSON Schema](../ns/index.md#files).
-
-## Next
-
-[Crosswalks](crosswalks.md) describes how to get from one schema to the other.

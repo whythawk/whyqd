@@ -222,9 +222,8 @@ Find the policy for what you see. In Python, each is a field's `policy`:
 | `Y` or `N` | `boolean` | `{"format": "Y|N"}` | `--format "Y|N"` |
 
 You do not have to find them all now. When you [transform](transform.md#find-out-what-to-specify) the data, **whyqd** reports every value it cannot coerce, and proposes a policy if there is evidence for one.
-[How a cell is read as its type](../strategies/reading.md) describes every rule.
+[Specifying data types](../strategies/reading.md) describes every rule.
 
-## Next
-
-[Define a destination schema](destination-schema.md), which your data must conform to. For every parameter, see
-[SchemaDefinition](../api/schema.md) and [Fields](../api/field.md), or `whyqd schema field --help`.
+!!! abstract "API"
+    For every parameter, see [SchemaDefinition](../api/schema.md) and [Fields](../api/field.md), or
+    `whyqd schema field --help`.
