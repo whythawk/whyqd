@@ -93,7 +93,7 @@ schema and a crosswalk of its own. Import it, and derive the schema:
     **Check** one of those dates with the council before you agree.
 
 The names are the file's own, without a line break in the last one. The policy corrects dates that
-[Excel has swapped](reading.md#what-excel-did-before-whyqd-saw-the-file), which `whyqd source diagnose --propose` finds.
+[Excel has swapped](reading.md#dates-that-excel-has-swapped), which `whyqd source diagnose --propose` finds.
 
 Now ask what your correspondence does not know:
 

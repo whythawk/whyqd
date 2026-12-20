@@ -30,6 +30,9 @@ PAGES = {
     "workflow/crosswalk.md": {},
     "workflow/transform.md": {},
     "workflow/share.md": {},
+    "strategies/reading.md": {
+        "stockport.xlsx": DATA / "sample" / "stockport" / "2026-09-04-stockport-original.XLSX",
+    },
     "strategies/gaps.md": {},
     "strategies/reuse.md": {
         "thurrock_january.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240112-reliefs.xlsx",

@@ -39,8 +39,8 @@ Work in Python, at the command line, or through an AI agent.
 | Source data to import | [Import source data](workflow/import.md) |
 | Source data that open wrongly | [Find the setting for what you see](workflow/import.md#find-the-setting-for-what-you-see) |
 | A data source, and need its schema | [Derive a source schema](workflow/source-schema.md) |
-| Dates, numbers, or booleans that are ambiguous, or cause an error | [Reading types](strategies/reading.md) |
-| Dates that Excel has changed | [What Excel did](strategies/reading.md#what-excel-did-before-whyqd-saw-the-file) |
+| Dates, numbers, or booleans that are ambiguous, or cause an error | [Specifying data types](strategies/reading.md) |
+| Dates that Excel has changed | [Dates that Excel has swapped](strategies/reading.md#dates-that-excel-has-swapped) |
 | A destination schema to define | [Define a destination schema](workflow/destination-schema.md) |
 | Categories that each source names differently | [Prepare a correspondence](workflow/correspondence.md) |
 | A crosswalk to write | [Define a crosswalk](workflow/crosswalk.md) |
