@@ -430,9 +430,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             if name not in df.columns or field.dtype == FieldType.LIST.value:
                 continue
             # As the action compares them, so that a typed value is listed here if the action can assign it
-            counts = self.schema_source.fields.source_terms(name=name, terms=BaseCategoryAction().text(df[name], field))
-            listed = {str(category.name) for category in field.constraints.category}
-            if unlisted := {term: n for term, n in counts.items() if term.strip() and term not in listed}:
+            cells = BaseCategoryAction().text(df[name], field)
+            cells = cells.filter(~cells.is_in([str(category.name) for category in field.constraints.category]))
+            # Counting has a cost even where there is nothing to count, as there usually is not
+            if cells.is_empty():
+                continue
+            counts = self.schema_source.fields.source_terms(name=name, terms=cells)
+            if unlisted := {term: n for term, n in counts.items() if term.strip()}:
                 found[name] = unlisted
         return found
 
