@@ -15,8 +15,9 @@ class Action(BaseCategoryAction):
       row that contains none of its source terms, so two actions produce lists of two items, as in the second example.
     - If the destination field is a `boolean`, write the destination term as `True` or `False`, without quotes.
     - To assign a term to every row that has a value, whatever it is, write the source term as `[True]`. For every row
-      without one, write `[False]`. The source field's categories must be booleans, set with `as_bool`. Zero does not
-      count as a value in a number field, unless you also set `zero_as_true`.
+      without one, write `[False]`. The source field's categories must be booleans, set with `as_bool`. Specify the
+      field's type first, as anything but a blank counts as a value in a text field, `0` and `N` among them. Zero does
+      not count as a value in a number field, unless you also set `zero_as_true`.
     - To use a [correspondence](../api/correspondence.md), write only the fields, as
       `CATEGORISE > 'destination_field' < 'source_field'`, and put the reference in the action's `correspondence`.
 

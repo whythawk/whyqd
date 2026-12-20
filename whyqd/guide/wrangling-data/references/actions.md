@@ -58,7 +58,7 @@ whyqd transform run girths.crosswalk girths.data --output girths.parquet
 ## Categories
 
 - **Derive a source field's categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk exists already.
-- **To assign a term wherever a column has any value, do not list its values.** Specify `--categories-as-boolean` for the source field instead of `--categories-from`, and write the source term as `[True]`, without quotes. `[False]` is every row where the column is blank. For an amount, specify `--type number` too, so that a zero is `[False]`; in a text field, a zero is a value.
+- **To assign a term wherever a column has any value, do not list its values.** Specify `--categories-as-boolean` for the source field instead of `--categories-from`, and write the source term as `[True]`, without quotes. `[False]` is every row where the column is blank. Specify the column's `--type` too: `number` for an amount or a `1` and `0`, `date` for a date, or `boolean` with its `--format`, such as `Y|N`. In a text field, anything but a blank is a value, so `0`, `N`, and `-` are all `[True]`, with no warning.
 - **Write source terms exactly as the wrangler wrote them**, including capitals. A term that is not in the column is an error, which lists the nearest that are.
 - **Write a destination term as `schema show --categories --all` lists it**, in quotes. For a boolean field, write `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
 - **A source term that no action assigns leaves the destination field empty**, as does an empty cell.

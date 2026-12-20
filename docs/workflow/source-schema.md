@@ -146,6 +146,12 @@ You do not need to use every term, but every term in the column must be in the s
     If all you need to know is whether a column has a value, such as a date that means a property is empty, do not list
     its values. Derive `True` and `False` instead, with `as_bool=True`, or `--categories-as-boolean` at the command line.
 
+!!! warning "Specify the type first"
+    In a text field, anything but a blank is a value, so `0`, `N`, and `-` are all `True`, and nothing warns you. Before
+    you derive `True` and `False`, specify what the column contains: a `number`, a `date`, or a `boolean` with its
+    format, such as `Y|N`. A zero in a number field, or an `N` in that boolean field, is then `False`, and anything that
+    does not belong in the column is an error.
+
 ## Specify how values are written
 
 The reliefs from West Berkshire Council, which you imported in the last step, have these dates: `13/04/2024`,

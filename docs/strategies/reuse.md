@@ -35,8 +35,8 @@ depends on what has changed:
     `reliefs.correspondence`, and `portsmouth.crosswalk`, and with `WHYQD_STORE` set. Save these files there, as
     `thurrock_january.xlsx`, `thurrock_may.xlsx`, and `south_hams.xlsx`:
 
-    - [Business rates reliefs in Thurrock, January 2024](https://github.com/whythawk/whyqd/blob/COMMIT/tests/data/sample/thurrock/business-rates-20240112-reliefs.xlsx)
-      and [May 2024](https://github.com/whythawk/whyqd/blob/COMMIT/tests/data/sample/thurrock/business-rates-20240523-reliefs.xlsx),
+    - [Business rates reliefs in Thurrock, January 2024](https://github.com/whythawk/whyqd/blob/d8b9603747c893b044fcea5d02b2afed0bd22c54/tests/data/sample/thurrock/business-rates-20240112-reliefs.xlsx)
+      and [May 2024](https://github.com/whythawk/whyqd/blob/d8b9603747c893b044fcea5d02b2afed0bd22c54/tests/data/sample/thurrock/business-rates-20240523-reliefs.xlsx),
       three columns of the lists published by Thurrock Council
     - [Business rates in South Hams](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/sample/south-hams/south-hams-source.XLSX),
       published by South Hams District Council
