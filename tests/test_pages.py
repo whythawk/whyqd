@@ -34,6 +34,11 @@ PAGES = {
         "stockport.xlsx": DATA / "sample" / "stockport" / "2026-09-04-stockport-original.XLSX",
     },
     "strategies/gaps.md": {},
+    "strategies/files.md": {
+        "stockport.xlsx": DATA / "sample" / "stockport" / "2026-09-04-stockport-original.XLSX",
+        "accents.csv": DATA / "synthetic-excel" / "fixture-excel-mac.csv",
+        "maldon.pdf": DATA / "sample" / "pdf" / "NDR_Empty_Property_List___March_2026.pdf",
+    },
     "strategies/reuse.md": {
         "thurrock_january.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240112-reliefs.xlsx",
         "thurrock_may.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240523-reliefs.xlsx",

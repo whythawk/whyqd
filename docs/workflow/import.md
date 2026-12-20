@@ -28,7 +28,7 @@ the file's name does not end in it:
 | `csv` | Any text file with a character between its cells, whatever the character is |
 | `xlsx`, `xls` | An Excel workbook. Each sheet is a source of its own |
 | `parquet`, `feather` | Files that save each column's type, as **whyqd**'s own output can |
-| `pdf` | Tables in a PDF. This is experimental, and [can lose text](../installation.md) |
+| `pdf` | Tables in a PDF. This is experimental, and [can lose text](../strategies/files.md#a-pdf-is-not-a-table) |
 
 Keep the file open in a spreadsheet or a text editor as you work, so that you can compare it with what **whyqd**
 reports.
