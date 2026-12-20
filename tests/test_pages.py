@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import re
+import tomllib
 from pathlib import Path
 from typing import NamedTuple
 
@@ -39,6 +40,7 @@ PAGES = {
         "accents.csv": DATA / "synthetic-excel" / "fixture-excel-mac.csv",
         "maldon.pdf": DATA / "sample" / "pdf" / "NDR_Empty_Property_List___March_2026.pdf",
     },
+    "strategies/extend.md": {},
     "strategies/reuse.md": {
         "thurrock_january.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240112-reliefs.xlsx",
         "thurrock_may.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240523-reliefs.xlsx",
@@ -117,6 +119,22 @@ def equal(one: Path, other: Path) -> None:
         assert meaning(json.loads(one.read_text("utf-8"))) == meaning(json.loads(other.read_text("utf-8"))), one.name
 
 
+def install(files: dict[str, bytes], path: Path) -> None:
+    """The package that a page's `pyproject.toml` describes, in `path` as Python finds one installed."""
+    project = tomllib.loads(files["pyproject.toml"].decode())["project"]
+    info = path / f"{project['name'].replace('-', '_')}-{project['version']}.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {project['name']}\nVersion: {project['version']}\n")
+    groups = [
+        f"[{group}]\n" + "".join(f"{name} = {target}\n" for name, target in points.items())
+        for group, points in project["entry-points"].items()
+    ]
+    (info / "entry_points.txt").write_text("\n".join(groups))
+    for name, content in files.items():
+        if name.endswith(".py"):
+            (path / name).write_bytes(content)
+
+
 def run_python(page: str) -> None:
     names = {}
     for block, shown in following(blocks(page)[PYTHON]):
@@ -143,6 +161,9 @@ def run_commands(page: str, shell) -> None:
 def test_the_tabs_run_and_agree(pages, tmp_path, monkeypatch, shell):
     files = {file: source.read_bytes() for page in pages for file, source in PAGES[page].items()}
     files |= {b.title: b.text.encode() for page in pages for b in blocks(page).get(None, []) if b.title}
+    if "pyproject.toml" in files:
+        install(files, tmp_path / "installed")
+        monkeypatch.syspath_prepend(str(tmp_path / "installed"))
 
     def folder(name: str) -> Path:
         path, store = tmp_path / name, tmp_path / f"{name}-store"

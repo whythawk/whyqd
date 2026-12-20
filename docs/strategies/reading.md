@@ -293,7 +293,7 @@ describe. You can divide the column with a crosswalk action, or leave it to whoe
 
 If only some values do not fit, they may be [telling you something](gaps.md).
 
-If you work with a specialist type that **whyqd** does not have, you can write your own, as an **extension**.
+If you work with a specialist type that **whyqd** does not have, you can write your own, as an [extension](extend.md).
 
 ## If this gets in your way
 

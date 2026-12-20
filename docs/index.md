@@ -46,6 +46,7 @@ Work in Python, at the command line, or through an AI agent.
 | A crosswalk to write | [Define a crosswalk](workflow/crosswalk.md) |
 | A transform to run, or one that fails | [Transform your data](workflow/transform.md) |
 | An output to validate, cite, or share | [Validate and share](workflow/share.md) |
+| A result that is wrong, with no error | [Common gotchas](strategies/gotchas.md) |
 
 **An example to follow**
 

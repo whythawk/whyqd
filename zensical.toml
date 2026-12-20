@@ -36,6 +36,8 @@ nav = [
     { "Tidying and preserving data" = "strategies/tidying.md" },
     { "Reusing crosswalks" = "strategies/reuse.md" },
     { "Spreadsheets, encodings, and PDFs" = "strategies/files.md" },
+    { "Extending whyqd" = "strategies/extend.md" },
+    { "Common gotchas" = "strategies/gotchas.md" },
     { "Crosswalks" = "strategies/crosswalk.md" },
   ] },
   { "Tutorials" = [
