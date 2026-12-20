@@ -44,6 +44,7 @@ The output is saved, and conforms to the destination schema. `transform run` pri
 | `term-deprecated` | An action assigns a term that its term list has retired. See `whyqd guide termlists` |
 | `dates-swapped` | Excel may have exchanged the day and month of every date that the column stores. See [Dates that Excel may have swapped](#dates-that-excel-may-have-swapped-dates-swapped) |
 | `value-unlisted` | The destination field contains values that are none of its categories, because an action copied them from the source. If the action names the wrong column or field, correct it. Otherwise, ask the wrangler which category each value belongs to |
+| `term-unlisted` | A source field that `CATEGORISE` reads contains terms that its schema does not list, usually because the crosswalk was written for an earlier source. Its rows have no term. Tell the wrangler how many cells there are, and ask what the new terms mean. `crosswalk diagnose --data` lists them, and they are cells of the data. Then derive the field's categories again with `schema field --categories-from`, update the crosswalk by `crosswalk set --source`, and add an action for each term |
 
 ## Dates that Excel may have swapped: `dates-swapped`
 

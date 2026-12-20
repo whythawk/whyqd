@@ -615,6 +615,17 @@ class TestResolved:
         rows = DataSourceParser().get(source=data_source())["feature"].to_list()
         assert run(built).data["track_feature"].to_list() == [FEATURE_KEY["terms"]["track_feature"][r] for r in rows]
 
+    def test_a_mapped_term_the_source_schema_does_not_list_is_an_error(self, lists, tmp_path, monkeypatch):  # noqa: F811
+        built = citing(lists, features(lists), tmp_path, monkeypatch)
+        (source,) = [f for f in built.schema_source.fields.get_all() if f.name == "feature"]
+        source.constraints.category = [c for c in source.constraints.category if c.name != "CDS"]
+        assert built.unmapped(data_source=data_source()) == {}
+        assert built.unlisted(data_source=data_source()) == {"feature": {"CDS": 1}}
+        (found,) = [f for f in built.diagnose(data_source=data_source()).findings if f.kind == "error"]
+        assert (found.code, found.field, found.count) == ("term-unlisted", "feature", 1)
+        with pytest.raises(ValueError, match=r"Field `feature` .*: `CDS`, in 1 cell\..*whyqd:term-unlisted"):
+            run(built)
+
     def test_add_refuses_a_mapping_missing_a_side(self, lists):  # noqa: F811
         with pytest.raises(ValueError, match="whyqd:correspondence-unidentified"):
             features(lists).add(mappings=[{"subjectLabel": "operon"}])

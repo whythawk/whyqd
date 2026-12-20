@@ -5,7 +5,15 @@ from typing import ClassVar, TYPE_CHECKING
 from uuid import UUID
 
 from whyqd.crud.base import CRUDBase
-from whyqd.dtypes import ExtensionKind, FieldFamilies, FieldType, FindingKind, SourceTermFinding, TextOutput
+from whyqd.dtypes import (
+    ConformanceFinding,
+    ExtensionKind,
+    FieldFamilies,
+    FieldType,
+    FindingKind,
+    SourceTermFinding,
+    TextOutput,
+)
 from whyqd.models import (
     ActionScriptModel,
     CategoryScriptModel,
@@ -381,6 +389,77 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                     field=source.name,
                     count=cells,
                     action=place,
+                )
+            )
+        return findings
+
+    def categorised(self) -> dict[str, bool]:
+        """Return each source field whose terms a `CATEGORISE` assigns, and whether one does so by a correspondence.
+
+        A field whose categories are only whether it has a value has no terms, so it is left out.
+        """
+        found = {}
+        source_fields = {field.uuid for field in self.schema_source.fields.get_all()}
+        for script in self.get_all():
+            by_correspondence = script.correspondence is not None
+            if by_correspondence:
+                _, source = self.referencing_fields(script=script.script)
+            else:
+                parsed = self.parse(script=script)
+                if not isinstance(parsed, CategoryScriptModel) or not parsed.assigned:
+                    continue
+                source = parsed.source
+            terms = source.constraints.category if source.constraints else None
+            if source.uuid not in source_fields or not terms or any(isinstance(term.name, bool) for term in terms):
+                continue
+            found[source.name] = found.get(source.name, False) or by_correspondence
+        return found
+
+    def unlisted(self, *, df: pl.DataFrame) -> dict[str, dict[str, int]]:
+        """Return the source terms that are none of their field's categories, for each field in `categorised`.
+
+        Parameters:
+          df: The source data, each value coerced to its field's type, before any action is performed.
+
+        Returns:
+          The number of cells that contain each unlisted term, by the field's name. A field without any is left out.
+        """
+        found = {}
+        for name in self.categorised():
+            field = self.schema_source.fields.get(name=name)
+            if name not in df.columns or field.dtype == FieldType.LIST.value:
+                continue
+            # As the action compares them, so that a typed value is listed here if the action can assign it
+            counts = self.schema_source.fields.source_terms(name=name, terms=BaseCategoryAction().text(df[name], field))
+            listed = {str(category.name) for category in field.constraints.category}
+            if unlisted := {term: n for term, n in counts.items() if term.strip() and term not in listed}:
+                found[name] = unlisted
+        return found
+
+    def unlisted_findings(self, *, df: pl.DataFrame) -> list[FindingModel]:
+        """Return a finding for each field with an unlisted term.
+
+        It is an error if an action references a correspondence for the field, as the correspondence may map the term,
+        and the action still cannot assign it. Otherwise it is a warning.
+
+        Parameters:
+          df: The source data, as `unlisted` accepts it.
+        """
+        by_correspondence = self.categorised()
+        findings = []
+        for name, terms in self.unlisted(df=df).items():
+            names, cells = FindingModel.listed([f"`{term}`" for term in terms]), sum(terms.values())
+            findings.append(
+                FindingModel(
+                    code=ConformanceFinding.TERM_UNLISTED.value,
+                    kind=FindingKind.ERROR if by_correspondence[name] else FindingKind.WARNING,
+                    message=(
+                        f"Field `{name}` has source terms that its schema does not list, so no action can assign them: "
+                        f"{names}, in {cells} cell{'s' if cells != 1 else ''}. Derive the field's categories again, and "
+                        "update the crosswalk's source schema."
+                    ),
+                    field=name,
+                    count=cells,
                 )
             )
         return findings

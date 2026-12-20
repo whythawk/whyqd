@@ -534,6 +534,7 @@ class TransformDefinition(BaseDefinition):
             text=self.crosswalk.crud.used_as_text(),
             read_fields=read_fields,
         )
+        conformance.warnings += self.crosswalk.crud.unlisted_findings(df=df)
         df = self.crosswalk.crud.transform_all(df=df, each=each)
         conformance.settle_source(df=df, read_fields=read_fields)
         row_key = [c for c in df.columns if conformance.row_key.is_part(c)]

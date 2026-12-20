@@ -405,8 +405,9 @@ def crosswalk_diagnose(
 ) -> None:
     """Report every error in the crosswalk FILE, each with its action, and change nothing.
 
-    An error in a category lists the field's other categories, or the nearest of many. With `--data`, an error lists the
-    source terms that a correspondence does not map. Either may be cells of the data.
+    An error in a category lists the field's other categories, or the nearest of many. With `--data`, the report lists
+    the source terms that a correspondence does not map, and those that the source schema does not list. Any of these may
+    be cells of the data.
 
     Before a field references the next version of a term list, `--moving-to` validates each action against that version.
     A term it removes, or whose label it changes, is an error. A term it retires is a warning.

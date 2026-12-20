@@ -206,18 +206,50 @@ class CrosswalkDefinition(BaseDefinition):
           The number of cells that contain each unmapped term, by the action's position, counted from 0. The dictionary
           is empty if every source term is mapped.
         """
-        return self.crud.unmapped(df=self.source_table(data_source=data_source))
+        table, _ = self.source_tables(data_source=data_source)
+        return self.crud.unmapped(df=table)
 
-    def source_table(self, *, data_source: DataSourceModel | dict | Path | str):
-        """Open a data source's file, every value as text."""
+    def unlisted(self, *, data_source: DataSourceModel | dict | Path | str) -> dict[str, dict[str, int]]:
+        """Return the source terms in a data source that the source schema does not list as categories.
+
+        If you use a crosswalk again, the new source may contain a term that the source schema, derived from an earlier
+        source, does not list. No `CATEGORISE` action can assign it. Derive the field's categories again with
+        `fields.set_categories`, update the crosswalk with `set`, and then assign each term that needs one.
+
+        A term that the schema lists, but that no action assigns, was left out on purpose, so it is not returned.
+
+        Parameters:
+          data_source: The data source, as a saved definition's path, a dictionary, or the model.
+
+        Returns:
+          The number of cells that contain each unlisted term, by the name of the source field. The dictionary is empty
+          if every term is listed.
+        """
+        _, coerced = self.source_tables(data_source=data_source)
+        return self.crud.unlisted(df=coerced)
+
+    def source_tables(self, *, data_source: DataSourceModel | dict | Path | str) -> tuple:
+        """Open a data source's file, and return its values as text, and as a run coerces them for the actions."""
+        from whyqd.reading.conformance import ConformanceParser
         from whyqd.sources.datasource import DataSourceParser
 
-        source = (
-            data_source
-            if isinstance(data_source, DataSourceModel)
-            else self.definitions.build(kind=DataSourceModel, source=data_source)
+        table, types, _, _ = DataSourceParser().typed_table(source=self.source_model(data_source=data_source))
+        conformance = ConformanceParser()
+        conformance.extend(types=self.schema_source.types())
+        coerced = conformance.source(
+            table=table,
+            types=types,
+            fields=self.schema_source.fields.get_all(),
+            missing=self.schema_source.get.missingValues,
+            inputs={},
         )
-        return DataSourceParser().get(source=source)
+        return table, coerced
+
+    def source_model(self, *, data_source: DataSourceModel | dict | Path | str) -> DataSourceModel:
+        """Return a data source's model, and import it first if it is saved."""
+        if isinstance(data_source, DataSourceModel):
+            return data_source
+        return self.definitions.build(kind=DataSourceModel, source=data_source)
 
     @property
     def actions(self) -> CRUDAction:
@@ -286,7 +318,7 @@ class CrosswalkDefinition(BaseDefinition):
           True
           ```
         """
-        report = self.diagnose(data_source=data_source)
+        report = self.examine(data_source=data_source, warned=False)
         errors = [finding for finding in report.findings if finding.kind == FindingKind.ERROR.value]
         if not errors:
             return True
@@ -323,9 +355,10 @@ class CrosswalkDefinition(BaseDefinition):
           action has created it.
         - A required destination field that no action creates.
         - With a data source, an action that specifies a row that is not in the data, or whose correspondence does not
-          map one of the source terms.
+          map one of the source terms, or may map one that the source schema does not list as a category.
 
-        An action that assigns a retired term is a warning.
+        An action that assigns a retired term is a warning. With a data source, so is a source term that the source
+        schema does not list, if the terms are written in the scripts.
 
         Specify `moving_to` before you reference another version of a term list, to find which actions, and which
         fields' defaults, it affects. A term that it removes, or whose term label it changes, is an error. A term that
@@ -363,6 +396,38 @@ class CrosswalkDefinition(BaseDefinition):
           error crosswalk-required
           ```
         """
+        return self.examine(
+            crosswalk=crosswalk,
+            schema_source=schema_source,
+            schema_destination=schema_destination,
+            data_source=data_source,
+            propose=propose,
+            term_lists=term_lists,
+            correspondences=correspondences,
+            fetch=fetch,
+            moving_to=moving_to,
+        )
+
+    def examine(
+        self,
+        *,
+        crosswalk: CrosswalkModel | dict | Path | str | None = None,
+        schema_source: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
+        schema_destination: SchemaDefinition | SchemaModel | dict | Path | str | None = None,
+        data_source: DataSourceModel | dict | Path | str | None = None,
+        propose: bool = False,
+        term_lists: Iterable[TermListModel | TermListDefinition] = (),
+        correspondences: Iterable[CorrespondenceModel | CorrespondenceDefinition] = (),
+        fetch: bool = False,
+        moving_to: dict[str, TermListModel | TermListDefinition] | None = None,
+        warned: bool = True,
+    ) -> CrosswalkReportModel:
+        """Return the report that `diagnose` describes, and whose errors `validate` raises.
+
+        Parameters:
+          warned: Open the data source's file even if it could cause only a warning. A run validates the crosswalk
+            before it opens the file itself, so `validate` does not open it twice for a warning.
+        """
         model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
         if crosswalk is None:
             # Its own schemas, as they have already found the term lists they reference
@@ -395,9 +460,11 @@ class CrosswalkDefinition(BaseDefinition):
                         ProposalModel(setting="drop", value=place, evidence=f"`{action.script}`: {message}")
                     )
         report.findings += checked.whole(places=places, data_source=data_source)
-        if data_source is not None and any(action.correspondence for action in checked.crud.get_all()):
-            table = checked.source_table(data_source=data_source)
+        referencing = any(action.correspondence for action in checked.crud.get_all())
+        if data_source is not None and (referencing or (warned and checked.crud.categorised())):
+            table, coerced = checked.source_tables(data_source=data_source)
             report.findings += checked.crud.unmapped_findings(df=table, places=places)
+            report.findings += checked.crud.unlisted_findings(df=coerced)
         findings, proposals = checked.terms_named(places=places, moving_to=moving_to or {})
         report.findings += findings
         if propose:
@@ -534,11 +601,7 @@ class CrosswalkDefinition(BaseDefinition):
                 )
             )
         if data_source is not None and (named := self.crud.rows()):
-            source = (
-                data_source
-                if isinstance(data_source, DataSourceModel)
-                else self.definitions.build(kind=DataSourceModel, source=data_source)
-            )
+            source = self.source_model(data_source=data_source)
             if source.index is None:
                 found.append(
                     error(

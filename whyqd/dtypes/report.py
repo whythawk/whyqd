@@ -205,6 +205,7 @@ class ConformanceFinding(str, Enum):
     TERM_DEPRECATED = "term-deprecated"
     DATES_SWAPPED = "dates-swapped"
     VALUE_UNLISTED = "value-unlisted"
+    TERM_UNLISTED = "term-unlisted"
 
     DESCRIPTIONS = nonmember(
         {
@@ -232,6 +233,10 @@ class ConformanceFinding(str, Enum):
             ),
             VALUE_UNLISTED: (
                 "A destination field contains values that are none of its categories, copied there from the source."
+            ),
+            TERM_UNLISTED: (
+                "A source field that `CATEGORISE` reads contains terms that its schema does not list, so no action can "
+                "assign them."
             ),
         }
     )
