@@ -4,7 +4,7 @@
 Assign terms of a source field to one term of a destination field; for a list field, each action adds one item to the list.
 
 ```text
-CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term']
+CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term', 'source_term', etc.]
 ```
 
 ::: whyqd.crosswalk.actions.categorise.Action

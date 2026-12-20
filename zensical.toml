@@ -38,7 +38,6 @@ nav = [
     { "Spreadsheets, encodings, and PDFs" = "strategies/files.md" },
     { "Extending whyqd" = "strategies/extend.md" },
     { "Common gotchas" = "strategies/gotchas.md" },
-    { "Crosswalks" = "strategies/crosswalk.md" },
   ] },
   { "Tutorials" = [
     { "Multiple sources" = "tutorials/tutorial1.md" },
@@ -48,7 +47,17 @@ nav = [
     { "Hierarchical schemas" = "tutorials/tutorial5.md" },
   ] },
   { "Reference" = [
+    { "Commands" = [
+      { "Every command" = "commands/index.md" },
+      { "source" = "commands/source.md" },
+      { "schema" = "commands/schema.md" },
+      { "crosswalk" = "commands/crosswalk.md" },
+      { "transform" = "commands/transform.md" },
+      { "termlist" = "commands/termlist.md" },
+      { "correspondence" = "commands/correspondence.md" },
+    ] },
     { "Actions" = [
+      { "Every action" = "actions/index.md" },
       { "CALCULATE" = "actions/calculate.md" },
       { "CATEGORISE" = "actions/categorise.md" },
       { "COLLATE" = "actions/collate.md" },

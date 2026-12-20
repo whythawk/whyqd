@@ -62,8 +62,8 @@ Work in Python, at the command line, or through an AI agent.
 
 | You have... | Start with |
 |---|---|
-| An action, and its script | [Every action](quickstart.md#crosswalk-scripting-language), each linked to its page |
-| A command, and its options | [The command line](installation.md#the-command-line) |
+| An action, and its script | [Every action](actions/index.md), each linked to its page |
+| A command, and its options | [Every command](commands/index.md), each linked to its options |
 | A method, and its parameters | The API: [schemas](api/schema.md), [data sources](api/datasource.md), [crosswalks](api/crosswalk.md), [transforms](api/transform.md), [term lists](api/termlist.md), and [correspondences](api/correspondence.md) |
 | A saved definition, and what its keys mean | [Vocabulary](ns/index.md) |
 | A question, a problem, or a change to propose | [Contributing](contributing.md) |

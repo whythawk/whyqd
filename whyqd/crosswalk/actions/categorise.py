@@ -69,7 +69,9 @@ class Action(BaseCategoryAction):
       | [None, 'hardship'] |
     """
 
-    templates = ("CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term']",)
+    templates = (
+        "CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term', 'source_term', etc.]",
+    )
     examples = (
         "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', "
         "'Mandatory']",

@@ -52,7 +52,8 @@ If your shell reports that the command is not found, that folder is not on your 
 or `pipx ensurepath`, then open a new terminal.
 
 The commands are grouped by the definition they work on: `source`, `schema`, `crosswalk`, `transform`, `termlist`, and
-`correspondence`. Each describes its own options, such as `whyqd crosswalk add --help`.
+`correspondence`. Each describes its own options, such as `whyqd crosswalk add --help`, and so does
+[Every command](commands/index.md).
 
 ## Through an agent
 

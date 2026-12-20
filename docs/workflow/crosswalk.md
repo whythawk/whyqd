@@ -55,7 +55,7 @@ There are three variations:
 | `UNITE > 'address' < ', '::['Street', 'Town']` | Before `::` is text that joins the values, or that separates them, for `SEPARATE` |
 | `DELETE_ROWS < [0, 1, 2]` | Rows, by their row index. The actions that remove rows have no destination field |
 
-[The summary of every action](../strategies/crosswalk.md#action-scripting-summary) shows what each script contains.
+[The summary of every action](../actions/index.md) shows what each script contains.
 
 ## Write the actions
 
@@ -127,7 +127,14 @@ An action can have a reason, which is saved with it. Give one wherever somebody 
 !!! warning "Row numbers are not row indexes"
     Scripts refer to rows by **row index**, counted from `0` after the header. A spreadsheet's row numbers count from
     `1`, header included. At the command line, specify the numbers you see, with `--rows`, and **whyqd** finds the
-    indexes. In Python, `DataSourceDefinition.row_index` does the same. A blank line in a CSV is a row, and is counted.
+    indexes. In Python, `DataSourceDefinition.row_index` does the same.
+
+    A blank line in a CSV is a row, and is counted. A cell that contains a line break is in one row, however many lines of
+    the file it is on. Each sheet of a workbook starts again at `0`. Deleting rows does not change the indexes of the
+    rest.
+
+    Always look at your data while you assign an action to rows. If you work blind, you will get extremely erratic
+    results.
 
 ## Validate it
 

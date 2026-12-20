@@ -118,6 +118,9 @@ class TestExamples:
             for release, term in (("2025", "t2"), ("2026", "t9")):
                 named = pl.read_parquet(f"species-{release}.parquet")["species"].to_list()
                 assert named[:2] == ["https://example.org/trees/t1", f"https://example.org/trees/{term}"]
+            # The same terms by a correspondence, which maps the third to none
+            birch, maple = "https://example.org/trees/t1", "https://example.org/trees/t9"
+            assert pl.read_parquet("mapped.parquet")["species"].to_list() == [birch, maple, None, birch]
 
     def test_every_action_has_its_use(self):
         table = (REFERENCES / "actions.md").read_text(encoding="utf-8").partition("## A file of actions")[0]

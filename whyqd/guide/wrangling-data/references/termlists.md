@@ -77,4 +77,25 @@ The first output and its transform are unchanged, and are still validated with t
 
 ## Correspondences
 
-The `CATEGORISE` actions above map the terms of one source to a term list. A correspondence, derived from that crosswalk, saves the mapping for the next source with the same terms. `whyqd correspondence --help` describes its commands. An action references a correspondence as a schema references a term list, so store it, or specify it by `--reference`, in the same way.
+The `CATEGORISE` actions above map the terms of one source to a term list, in that crosswalk alone. A correspondence saves the mappings in a file of their own, each with its reason, for this source and the next with the same terms. Use one if the wrangler expects more files like this.
+
+Start one from the term list, and add each mapping the wrangler gives you. `--to` is the term's IRI, or its code in a private list, and `--no-term` is for a source term that has no equivalent:
+
+```
+whyqd correspondence new --term-list species-2026.termlist --release 1 --output species.correspondence
+whyqd correspondence add species.correspondence --source-term "Silver birch" --to https://example.org/trees/t1 --release 1
+whyqd correspondence add species.correspondence --source-term "Field maple" --to https://example.org/trees/t9 --reason "The list now calls it hedge maple" --release 1
+whyqd correspondence add species.correspondence --source-term "Common lime" --no-term --reason "The list has no limes" --release 1
+```
+
+One action then assigns every term. It names no terms, as they are in the correspondence:
+
+```
+whyqd crosswalk new --source trees.schema --destination species-2026.json --output mapped.crosswalk --reference species-2026.termlist
+whyqd crosswalk add mapped.crosswalk "CATEGORISE > 'species' < 'Common name'" --correspondence species.correspondence --reference species-2026.termlist
+whyqd transform run mapped.crosswalk trees.data --output mapped.parquet --reference species-2026.termlist --reference species.correspondence
+```
+
+A source term it does not map is an error, which lists the term. Ask the wrangler what it means, and do not map it yourself. Once a crosswalk references a correspondence, add to it with a new `--release`, and replace the action.
+
+If a crosswalk already assigns the terms, `whyqd correspondence derive` creates the correspondence from it. Like a term list, it can be stored once, by `whyqd correspondence store`, instead of specified by `--reference` each time.

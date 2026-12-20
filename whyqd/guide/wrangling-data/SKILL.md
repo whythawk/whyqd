@@ -150,6 +150,7 @@ Where the wrangler has asked you to go ahead without stopping, do so, and tell t
 - **Run whyqd commands plainly**: no `for` loops, variables, `$?`, `>`, heredocs, or `cp`, and no Python. Many hosts refuse them, and whyqd needs none. A command that fails reports the reason, and your host reports its exit code.
 - **To change a schema the wrangler gave you, save it to a new file** by `--output`. Without it, `schema field` and `schema set` change the original.
 - **After changing a source or destination schema, update the crosswalk's copy of it**: `whyqd crosswalk set trees.crosswalk --source trees.schema`. Its actions are preserved.
+- **To credit a source, or the wrangler's work**, run `whyqd cite FILE --author NAME --title TITLE`, on any saved definition. Use only what the wrangler told you, and never complete a citation yourself.
 - **An existing file is not overwritten** unless you add `--replace`.
 - **`whyqd COMMAND --help`** describes a command. `whyqd describe` prints the same as JSON, and is long.
 

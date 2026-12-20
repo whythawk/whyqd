@@ -59,7 +59,7 @@ CATEGORISE > 'relief'::'Charity' < 'Current Relief Type'::['Mandatory']
 business rates, and has never written code, can read that line and tell you that it is wrong. That is worth more than
 any test, because no software knows what *Mandatory* means.
 
-There are only fifteen [actions](../strategies/crosswalk.md#action-scripting-summary). That is a limit, on purpose. The
+There are only fifteen [actions](../actions/index.md). That is a limit, on purpose. The
 more ways there are to say something, the harder it is to read what was said.
 
 ## Two ways to work

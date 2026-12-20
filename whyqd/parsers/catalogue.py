@@ -36,6 +36,21 @@ class CatalogueParser:
     MODULE: ClassVar[str] = "whyqd.crosswalk.actions"
     SUFFIX: ClassVar[str] = ".md"
     NONE: ClassVar[str] = "None"
+    INDEX: ClassVar[str] = "index"
+    # Each part a script may contain, in the order it is written, by the words a template uses for it
+    PARTS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "`>` Field": ("destination_field", "name_field"),
+        "`>` Term": ("destination_term",),
+        "`<` Text": ("'by'", "'value'"),
+        "`<` Field": ("source_field",),
+        "`<` Terms": ("source_term",),
+        "`<` Rows": ("int",),
+    }
+    # A template's words for any number more of what comes before it, and a modifier
+    MORE: ClassVar[str] = "etc."
+    MODIFIER: ClassVar[str] = "modifier "
+    SPACER: ClassVar[str] = "~"
+    LINK: ClassVar[str] = " + "
 
     def build(self, *, actions: dict[str, tuple[type, BaseModel]] | None = None) -> CatalogueModel:
         """Every action, by name, as its class declares it.
@@ -86,14 +101,93 @@ class CatalogueParser:
             f"{'Yes' if entry.melts else 'No'} |\n"
         )
 
+    def contents(self, entry: ActionEntryModel) -> dict[str, str]:
+        """Return what each part of an action's script contains, by the headings of `PARTS`, from its first template.
+
+        A part is written as `X`, or in brackets if it is a list: `[X]` for one, `[X, X]` for exactly two, and `[X,]` for
+        any number, with `m` for a modifier.
+        """
+        script = ScriptParser
+        sides = entry.templates[0].removeprefix(entry.name).replace(f" {script.DESTINATION} ", "")
+        sides = sides.replace(f" {script.SOURCE} ", script.PARAMETER).split(script.PARAMETER)
+        found = {}
+        for written in filter(None, sides):
+            heading = next(h for h, words in self.PARTS.items() if any(word in written for word in words))
+            if not written.startswith(script.OPEN):
+                found[heading] = "X"
+                continue
+            items = written.strip(script.OPEN + script.CLOSE).split(", ")
+            kinds = [
+                "m X"
+                if item.startswith(self.MODIFIER)
+                else "m"
+                if item == self.SPACER
+                else "X m X"
+                if self.LINK in item
+                else "X"
+                for item in items
+                if item != self.MORE
+            ]
+            found[heading] = f"[{', '.join(dict.fromkeys(kinds))},]" if self.MORE in items else f"[{', '.join(kinds)}]"
+        return found
+
+    def summary(self, catalogue: CatalogueModel) -> str:
+        """Return the page that summarises every action: what it does, and what its script contains."""
+        linked = {entry.name: f"[`{entry.name}`]({entry.name.lower()}{self.SUFFIX})" for entry in catalogue.actions}
+        does = "\n".join(f"| {linked[entry.name]} | {entry.description} |" for entry in catalogue.actions)
+        rows = []
+        for entry in catalogue.actions:
+            contents = self.contents(entry)
+            cells = " | ".join(f"`{contents[heading]}`" if heading in contents else "" for heading in self.PARTS)
+            rows.append(f"| {linked[entry.name]} | {cells} |")
+        modifiers = "\n".join(
+            f"| {linked[entry.name]} | `{modifier.name}` | {modifier.title} |"
+            for entry in catalogue.actions
+            for modifier in entry.modifiers
+        )
+        contained = "\n".join(rows)
+        return (
+            "<!-- Rendered by `CatalogueParser.write` from the actions' own declarations: change an action, then "
+            "write the pages again. -->\n"
+            "# Every action\n\n"
+            "A crosswalk is a series of actions, and each is a script that reads as a sentence: perform this **action**, "
+            "to create this **destination field**, from these **source fields**. [Define a "
+            "crosswalk](../workflow/crosswalk.md#read-a-script) describes how to read and write one.\n\n"
+            "The names are like those in R's [tidyr](https://tidyr.tidyverse.org/articles/tidy-data.html).\n\n"
+            "## What each does\n\n"
+            f"| Action | Does |\n|---|---|\n{does}\n\n"
+            "## What each script contains\n\n"
+            "The columns are in the order that you write them: `>` is before the destination, and `<` before the "
+            "source.\n\n"
+            f"| Action | {' | '.join(self.PARTS)} |\n|---|{':---:|' * len(self.PARTS)}\n{contained}\n\n"
+            "Here:\n\n"
+            "- `X` is one, such as `'field'`.\n"
+            "- `[X]` is one, inside square brackets.\n"
+            "- `[X, X]` is exactly two.\n"
+            "- `[X,]` is any number.\n"
+            "- `[m X,]` is any number, each with a modifier before it.\n"
+            "- `[X, m,]` is any number, with modifiers among them in any order.\n"
+            "- `[X m X,]` is any number of pairs, each joined by a modifier.\n\n"
+            "A **field** is in the source schema, or the destination schema. A **term** is one of a field's categories. "
+            "**Text** joins or separates values, or is the value itself. **Rows** are row indexes, counted from 0 after "
+            "the header.\n\n"
+            "## Modifiers\n\n"
+            "A modifier changes how a field is used, as in `CALCULATE > 'total' < [+ 'income', - 'expenses']`.\n\n"
+            f"| Action | Modifier | Means |\n|---|---|---|\n{modifiers}\n"
+        )
+
     def write(self, *, directory: Path | str) -> list[Path]:
-        """Write each action's page into `directory`, named for the action, as the documentation's navigation names it.
+        """Write each action's page into `directory`, named for the action, as the documentation's navigation names it,
+        and the page that summarises them all.
 
         Returns:
           The pages written.
         """
-        written = []
-        for entry in self.build().actions:
+        catalogue = self.build()
+        summary = Path(directory) / f"{self.INDEX}{self.SUFFIX}"
+        summary.write_text(self.summary(catalogue), encoding=settings.FILE_ENCODING)
+        written = [summary]
+        for entry in catalogue.actions:
             path = Path(directory) / f"{entry.name.lower()}{self.SUFFIX}"
             path.write_text(self.page(entry), encoding=settings.FILE_ENCODING)
             written.append(path)

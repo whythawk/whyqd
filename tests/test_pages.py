@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "tests" / "data"
 WORLD_BANK = DATA / "working_test_world_bank_data.xlsx"
 PAGES = {
+    "quickstart.md": {},
     "tutorials/tutorial2.md": {"world_bank.xlsx": WORLD_BANK},
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
