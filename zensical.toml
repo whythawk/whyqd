@@ -31,6 +31,7 @@ nav = [
     { "Data source" = "strategies/datasource.md" },
     { "Crosswalks" = "strategies/crosswalk.md" },
     { "Reading types" = "strategies/reading.md" },
+    { "Reusing knowledge" = "strategies/reuse.md" },
   ] },
   { "Tutorials" = [
     { "Multiple sources" = "tutorials/tutorial1.md" },

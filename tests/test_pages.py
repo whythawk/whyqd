@@ -30,18 +30,23 @@ PAGES = {
     "workflow/crosswalk.md": {},
     "workflow/transform.md": {},
     "workflow/share.md": {},
+    "strategies/reuse.md": {
+        "thurrock_january.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240112-reliefs.xlsx",
+        "thurrock_may.xlsx": DATA / "sample" / "thurrock" / "business-rates-20240523-reliefs.xlsx",
+        "south_hams.xlsx": DATA / "sample" / "south-hams" / "south-hams-source.XLSX",
+    },
 }
-# The pages of the workflow, in order: each continues from those before it
-WORKFLOW = [page for page in PAGES if page.startswith("workflow/")]
+# The pages of the workflow, in order, and those that follow it: each continues from those before it
+WORKFLOW = [page for page in PAGES if page.startswith("workflow/")] + ["strategies/reuse.md"]
 PYTHON, COMMANDS = "Python", "Command line"
 TAB = re.compile(r'^=== "(?P<name>[^"]+)"$')
 FENCE = re.compile(r'^ {4}```(?P<language>\w+)(?: title="(?P<title>[^"]+)")?$')
 ELLIPSIS = "..."
-# What differs between two definitions that say the same: who made them and when, the checksums that cover both, and the
-# context whyqd adds on saving, which a schema written by hand does without
-IDENTITY = {"uuid", "version", "started", "ended", "checksums", "references", "@context"}
+# What differs between two definitions that say the same: who made them and when, the checksums that cover both, a
+# reference's among them, and the context whyqd adds on saving, which a schema written by hand does without
+IDENTITY = {"uuid", "version", "started", "ended", "checksum", "checksums", "references", "@context"}
 # The keys only a definition has, not a field or a column: its name is generated unless specified, so is left out too
-DEFINITION = {"fields", "actions", "crosswalk"}
+DEFINITION = {"fields", "actions", "crosswalk", "mappings"}
 
 
 class Block(NamedTuple):

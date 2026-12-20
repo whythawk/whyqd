@@ -159,6 +159,7 @@ A column or a field may also be warned of as a whole:
 |---|---|---|
 | `dates-swapped` | Excel may have exchanged the day and month of every date a column stores | See [What Excel did before whyqd saw the file](#what-excel-did-before-whyqd-saw-the-file) |
 | `value-unlisted` | A destination field contains values that are none of its categories, as an action copied them there | Assign the field's terms with `CATEGORISE`, or correct the action |
+| `term-unlisted` | A source field that `CATEGORISE` reads contains terms that its schema does not list, so its rows have no term | See [Reusing knowledge](reuse.md#the-next-file-from-the-same-publisher) |
 
 **A warning never stops a transform; a halt always does.** A transform either builds a table that conforms to its
 destination schema, or raises `ConformanceError` with a report of every cell and constraint that stopped it.
