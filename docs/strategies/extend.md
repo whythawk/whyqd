@@ -193,22 +193,18 @@ A schema that uses an extension type names the package it comes from, and the ve
     {
       "formatVersion": "2.0",
       "name": "premises",
-      "extensions": [
-        {
-          "name": "ext_postcode",
-          "kind": "type",
-          "distribution": "whyqd-premises",
-          "version": ">=1.0,<2"
-        }
-      ],
       "fields": [
         {"name": "ba_ref", "type": "string"},
-        {"name": "postcode", "type": "ext_postcode"}
+        {"name": "postcode", "type": "string"}
       ]
     }
     ```
 
+    Specify the extension, which fills in its package and the versions it accepts, and then use its type:
+
     ```bash
+    whyqd schema set premises.json --extension ext_postcode
+    whyqd schema field premises.json postcode --type ext_postcode
     whyqd source derive premises.csv
     whyqd schema derive premises.data
     whyqd crosswalk new --source premises.schema --destination premises.json --output premises.crosswalk
@@ -280,8 +276,9 @@ crosswalk.set(
 crosswalk.actions.add(term="EXT_PAD_REFERENCE > 'ba_ref' < ['Reference']")
 ```
 
-The reference `130842` is then `0000130842`. At the command line, add the same `extensions` to the saved crosswalk in a
-text editor, and then add the action.
+The reference `130842` is then `0000130842`. At the command line, specify the extension as you create the crosswalk, by
+`whyqd crosswalk new … --extension EXT_PAD_REFERENCE`, or for one you have, by `whyqd crosswalk set FILE --extension
+EXT_PAD_REFERENCE`, and then add the action.
 
 ## Share it
 

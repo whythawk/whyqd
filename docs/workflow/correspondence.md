@@ -17,6 +17,10 @@ for it. A crosswalk then references the correspondence, instead of listing the t
 You need this step only if a field in your destination schema references a [term list](destination-schema.md#define-the-terms).
 If not, assign the terms in the [crosswalk](crosswalk.md).
 
+A correspondence can also map a source's column names onto the destination schema's fields, and so derive the next
+source's `RENAME` actions. That is for a source after the first, as [Reusing crosswalks and
+correspondences](../strategies/reuse.md#when-you-have-not-saved-a-correspondence) describes.
+
 !!! abstract "To follow the examples"
     Continue in the same folder, with `portsmouth.data`, `portsmouth.schema`, and `relief_types.termlist`, and with
     `WHYQD_STORE` set.

@@ -495,8 +495,9 @@ class CrosswalkDefinition(BaseDefinition):
         """Return the report that `diagnose` describes, and whose errors `validate` raises.
 
         Parameters:
-          warned: Open the data source's file even if it could cause only a warning. A run validates the crosswalk
-            before it opens the file itself, so `validate` does not open it twice for a warning.
+          warned: Report warnings and facts as well as errors, opening the data source's file for them where needed. A
+            run validates the crosswalk before it opens the file itself, so `validate`, which reports errors alone,
+            neither opens it twice nor checks what cannot be one.
         """
         model = self.get if crosswalk is None else self.definitions.build(kind=CrosswalkModel, source=crosswalk)
         if crosswalk is None:
@@ -539,12 +540,14 @@ class CrosswalkDefinition(BaseDefinition):
         report.findings += findings
         if propose:
             report.proposals += proposals
-        report.findings += checked.assigned_terms(places=places, data_source=data_source)
-        report.findings += checked.list_items(places=places)
-        findings, proposals = checked.term_columns()
-        report.findings += findings
-        if propose:
-            report.proposals += proposals
+        if warned:
+            # Each returns warnings and facts alone, which `validate` never reports, and each parses every action again
+            report.findings += checked.assigned_terms(places=places, data_source=data_source)
+            report.findings += checked.list_items(places=places)
+            findings, proposals = checked.term_columns()
+            report.findings += findings
+            if propose:
+                report.proposals += proposals
         report.findings.sort(key=lambda finding: (finding.action is None, finding.action or 0))
         return report
 

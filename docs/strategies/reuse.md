@@ -463,8 +463,58 @@ Without a field, it derives the column names instead, which help you find your w
 
     **It should report** one, the property's reference, and leave the others for you to decide.
 
-This is for your review only. A crosswalk does not read it, so you still write a `RENAME` for each column. An action that
-reads several columns together is left out, as Portsmouth's `SELECT` is here.
+A proposal is never a decision, as above. Once you have checked a mapping, accept it, and derive a `RENAME` action from
+each mapping you accepted, here for a crosswalk of Thurrock's that has no actions yet:
+
+=== "Python"
+
+    ```python
+    matched.review(release="2", source_terms=["Property reference number"])
+    matched.save(path="thurrock_columns.correspondence")
+    derived = qd.CrosswalkDefinition(schema_source=schema_source, schema_destination="rates.json")
+    derived.derive_actions(correspondence=matched, source="thurrock_columns.correspondence")
+    derived.save(path="thurrock_derived.crosswalk")
+    print([action.script for action in derived.get.actions])
+    ```
+
+    ```text
+    ["RENAME > 'ba_ref' < ['Property reference number']"]
+    ```
+
+=== "Command line"
+
+    ```bash
+    whyqd correspondence review thurrock_columns.correspondence --source-term "Property reference number" --release 2
+    whyqd crosswalk new --source thurrock.schema --destination rates.json --output thurrock_derived.crosswalk
+    whyqd crosswalk derive thurrock_derived.crosswalk --correspondence thurrock_columns.correspondence
+    ```
+
+    ```text
+    Added:
+    0  RENAME > 'ba_ref' < ['Property reference number']
+    ```
+
+=== "Agent"
+
+    **Tell it** which of the proposed mappings you accept.
+
+    **It should report** that it added a `RENAME` for the property's reference, and that the other columns are yours to
+    map.
+
+Each action has its mapping's reason, which references the correspondence, so the crosswalk records where its names came
+from. A crosswalk does not read the correspondence when it runs. A mapping you have not accepted is left out and
+reported, and so is one to a field with categories, whose terms a `CATEGORISE` assigns. An action that reads several
+columns together is not in the correspondence at all, as Portsmouth's `SELECT` is here.
+
+### A column named for a term
+
+Some publishers have a column for each term, such as `SSB`, with an amount wherever small business relief applies. The
+same judgement applies as to a cell: `SSB` means `SBR`. So map it in the same correspondence of terms, and
+`CrosswalkDefinition.diagnose(correspondences=[…], propose=True)`, or `whyqd crosswalk diagnose FILE --propose
+--reference reliefs.correspondence`, reports each column whose name the correspondence maps, with the destination fields
+that can have its term. You choose the field. Where only one can, it proposes the action, such as
+`CATEGORISE > 'relief'::'SBR' < 'SSB'::[True]`. Specify the column's type first: in a text column, `0` and `N` count as
+values.
 
 ## Automate what does not change
 
