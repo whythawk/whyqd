@@ -74,6 +74,15 @@ nav = [
       { "SEPARATE" = "actions/separate.md" },
       { "UNITE" = "actions/unite.md" },
     ] },
+    { "Codes" = [
+      { "Overview" = "codes/index.md" },
+      { "Loading a file" = "codes/load.md" },
+      { "Reading a cell as a type" = "codes/types.md" },
+      { "Defining and saving" = "codes/definitions.md" },
+      { "Term lists and correspondences" = "codes/terms.md" },
+      { "Writing a crosswalk" = "codes/crosswalks.md" },
+      { "Running a transform" = "codes/transforms.md" },
+    ] },
     { "API" = [
       { "DataSourceDefinition" = "api/datasource.md" },
       { "SchemaDefinition" = "api/schema.md" },

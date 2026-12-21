@@ -257,7 +257,7 @@ class TestAssignedTerms:
             "CATEGORISE > 'relief'::'retail' < 'Relief'::['Shop']",
             "CATEGORISE > 'relief'::'other' < 'Relief'::['Shop', 'Pub']",
         )
-        (fact,) = found(crosswalk, "term-repeated")
+        (fact,) = found(crosswalk, "terms-together")
         assert (fact.kind, fact.field) == ("fact", "relief")
         assert fact.message == (
             "Actions 0 and 1 assign `retail` and `other` to `relief` from `Shop` in `Relief`, so every such row has both."
@@ -270,7 +270,7 @@ class TestAssignedTerms:
             "CATEGORISE > 'relief'::'other' < 'Flag'::[True]",
             flag="number",
         )
-        (fact,) = found(crosswalk, "term-repeated")
+        (fact,) = found(crosswalk, "terms-together")
         assert fact.message == (
             "Actions 0 and 1 assign `small` and `other` to `relief` wherever `Flag` has a value, so every such row has "
             "both."
@@ -285,7 +285,7 @@ class TestAssignedTerms:
             "CATEGORISE > 'relief'::'other' < 'Flag'::[False]",
             flag="number",
         )
-        assert found(crosswalk, "term-repeated") == [] and found(crosswalk, "category-overwritten") == []
+        assert found(crosswalk, "terms-together") == [] and found(crosswalk, "category-overwritten") == []
 
     def test_two_fields_assigning_one_value_is_a_warning(self, tmp_path):
         crosswalk, _ = assigning(
@@ -309,7 +309,7 @@ class TestAssignedTerms:
             listed=False,
         )
         assert [f.kind for f in found(crosswalk, "category-overwritten")] == ["warning"]
-        assert found(crosswalk, "term-repeated") == []
+        assert found(crosswalk, "terms-together") == []
 
     def test_with_data_it_counts_the_rows_where_both_apply(self, tmp_path):
         # Pub is rows 2 and 4, and as a number Flag has a value in row 4 alone, as `0` is zero and `N` none

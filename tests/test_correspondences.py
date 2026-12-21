@@ -651,7 +651,7 @@ class TestFixedExpansion:
         mappings = [*VENUE_MAPPINGS, {"subjectLabel": "Pub", "objectCode": "CLB"}]
         built = by_venues(["Shop", "Pub", "Club"], correspondence=venue_correspondence(mappings))
         assert slots(built) == [("RTL", ["Shop"]), ("PUB", ["Pub"]), ("CLB", ["Club", "Pub"])]
-        (fact,) = [f for f in built.diagnose().findings if f.code == "term-repeated"]
+        (fact,) = [f for f in built.diagnose().findings if f.code == "terms-together"]
         assert "from `Pub` in `Kind`" in fact.message
 
     def test_its_items_are_reported_with_the_correspondence_and_its_terms(self):

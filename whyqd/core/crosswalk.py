@@ -764,7 +764,7 @@ class CrosswalkDefinition(BaseDefinition):
                         f"every such row has {every}."
                     )
                     findings.append(
-                        FindingModel(code="term-repeated", kind=FindingKind.FACT, message=message, field=name)
+                        FindingModel(code="terms-together", kind=FindingKind.FACT, message=message, field=name)
                     )
                 continue
             sources = {parsed.source.name for _, parsed in writing}

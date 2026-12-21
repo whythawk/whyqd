@@ -53,7 +53,7 @@ Neither is an error, and the crosswalk is still valid. Tell the wrangler each on
 | Code | Means | Do |
 |---|---|---|
 | `presence-text` | An action assigns a term wherever a text field has a value, so `0` and `N` count as values | Ask how the values are written, and specify the field's type, as `whyqd guide types` describes |
-| `term-repeated` | One source term, or one column, is assigned several terms in a list field, so each such row has them all | Ask whether every row should |
+| `terms-together` | One source term, or one column, is assigned several terms in a list field, so each such row has them all | Ask whether every row should |
 | `category-overwritten` | Several actions assign a term to a field of one value, so where several apply, the last replaces the others | Ask which term wins, or whether the field should be a list |
 | `list-items` | What fills each item of a list field, item by item | Check that each list you will read side by side, such as terms and their amounts, has its items in the same order |
 | `column-term` | A column's name is a term that a correspondence maps | Ask the wrangler which field is meant, as `whyqd guide termlists` describes |
