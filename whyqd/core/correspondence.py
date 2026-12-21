@@ -99,10 +99,10 @@ class CorrespondenceDefinition(BaseDefinition):
             "maps {names}{held} to `sssom:NoTermFound`, so each deliberately has no destination term.",
         ),
         SourceTermFinding.SEVERAL: (
-            FindingKind.ERROR,
+            FindingKind.WARNING,
             (
-                "maps {names}{held} each to several destination terms, so no transform can use it. Remove all but "
-                "one mapping for each."
+                "maps {names}{held} each to several destination terms, which only a list field can contain. Remove all "
+                "but one mapping for each, unless the field is a list."
             ),
         ),
     }
@@ -189,8 +189,8 @@ class CorrespondenceDefinition(BaseDefinition):
           crosswalk: The crosswalk, with its schemas.
           release: The correspondence's version.
           field: A destination field that references a term list, to derive the source terms that `CATEGORISE` assigns
-            in it. By default, derive the column names instead, from each action that maps one column to one field, such
-            as `RENAME`.
+            in it, and the name of each column it assigns a term to wherever the column has a value. By default, derive
+            the column names instead, from each action that maps one column to one field, such as `RENAME`.
 
         Returns:
           A finding for each action left out, with the reason, such as one that uses several columns together.
@@ -222,7 +222,7 @@ class CorrespondenceDefinition(BaseDefinition):
 
         There is one finding of each kind, which lists its source terms:
 
-        - An **error** lists those mapped to several terms, so that no transform can use them.
+        - A **warning** lists those mapped to several terms, which only a list field can contain, each in its own item.
         - A **warning** lists the unmapped terms. A transform that uses the correspondence would fail.
         - A **fact** lists those mapped to `sssom:NoTermFound`, which deliberately have no destination term.
 

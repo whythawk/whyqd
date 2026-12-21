@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     REPORT_PLACES: ClassVar[int] = 100
     # The most terms an error lists of those a field has: every one of so few, and of more the nearest to the one named
     REPORT_TERMS: ClassVar[int] = 10
+    # The values a finding quotes from a column to show what it contains, the most frequent first, where it has many
+    REPORT_EXAMPLES: ClassVar[int] = 5
     REPORT_PREVIEW_HEAD: ClassVar[int] = 15
     REPORT_PREVIEW_TAIL: ClassVar[int] = 5
     REPORT_CELL_WIDTH: ClassVar[int] = 40

@@ -16,6 +16,7 @@ from whyqd.dtypes import (
 )
 from whyqd.models import (
     ActionScriptModel,
+    CategoryModel,
     CategoryScriptModel,
     CorrespondenceModel,
     ExtensionModel,
@@ -32,6 +33,7 @@ from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.extension import ExtensionParser
 from whyqd.parsers.morph import MorphParser
 from whyqd.parsers.script import SchemaPairParser, ScriptParser
+from whyqd.parsers.termlist import TermListParser
 from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategoryAction
 
 if TYPE_CHECKING:
@@ -222,11 +224,13 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         if self.schema_destination:
             self.recount()
 
-    def parse(self, *, script: str | ActionScriptModel) -> SchemaScriptModel | MorphScriptModel | CategoryScriptModel:
+    def parse(
+        self, *, script: str | ActionScriptModel | CategoryScriptModel
+    ) -> SchemaScriptModel | MorphScriptModel | CategoryScriptModel:
         """Parse an action's script, and validate it against the schemas.
 
         Parameters:
-          script: The action's script, or its model.
+          script: The action's script, or its model. A script `expand` has already parsed is returned as it is.
 
         Returns:
           The parsed script: a `SchemaScriptModel`, `MorphScriptModel`, or `CategoryScriptModel`, by the kind of action.
@@ -245,6 +249,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           RENAME ['Country Code']
           ```
         """
+        if isinstance(script, CategoryScriptModel):
+            return script
         if isinstance(script, ActionScriptModel):
             self.fits(script=script)
             parsed = [self.parse(script=each) for each in self.expand(script=script)]
@@ -272,17 +278,19 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             (place, script, each) for place, script in enumerate(self.get_all()) for each in self.expand(script=script)
         ]
 
-    def expand(self, *, script: str | ActionScriptModel) -> list[str]:
+    def expand(self, *, script: str | ActionScriptModel) -> list[str | CategoryScriptModel]:
         """Return the scripts performed for an action, which are several for a `CATEGORISE` with a correspondence.
 
-        There is one script for each destination term that the correspondence maps a source term to. A source term mapped
-        to `sssom:NoTermFound` is not assigned, so its rows have the destination field's default, or no value. An
-        unmapped term is an error when the crosswalk is run (`TransformDefinition.conform`).
+        A `CATEGORISE` with a correspondence is performed as one parsed script for each destination term the
+        correspondence maps to, in the order each first appears among its mappings, whatever this source contains, so
+        that a list field has the same items for every source. Each assigns every source term mapped to its term. A
+        source term mapped to `sssom:NoTermFound` is not assigned, so its rows have the destination field's default, or
+        no value. An unmapped term is an error when the crosswalk is run (`TransformDefinition.conform`).
 
         Raises:
           ValueError: If the script contains terms as well as a correspondence, or the correspondence references its term
-            list without a checksum, is for a different term list, maps none of the source terms, or maps one of them to
-            several terms.
+            list without a checksum, is for a different term list, maps none of the source terms, maps one of them to
+            several terms for a field that contains one value, or maps to a term the list lacks.
         """
         if not isinstance(script, ActionScriptModel):
             return [script]
@@ -307,21 +315,18 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                     "list. [whyqd:correspondence-mismatched]"
                 )
             )
-        source_terms = [str(c.name) for c in (source.constraints.category if source.constraints else None) or []]
-        several = self.correspondence_parser.diagnose(model=model, source_terms=source_terms)[SourceTermFinding.SEVERAL]
-        if several:
+        own = {str(c.name): c for c in (source.constraints.category if source.constraints else None) or []}
+        several = self.correspondence_parser.diagnose(model=model, source_terms=own)[SourceTermFinding.SEVERAL]
+        if several and destination.dtype != FieldType.LIST.value:
             names = FindingModel.listed([f"`{source_term}`" for source_term in several])
             raise ValueError(
                 (
-                    f"Correspondence `{referenced}` maps {names} of field `{source.name}` each to several terms, so no "
-                    "transform can use it. Remove all but one mapping for each. [whyqd:correspondence-several]"
+                    f"Correspondence `{referenced}` maps {names} of field `{source.name}` each to several terms, but "
+                    f"field `{destination.name}` contains one value. Remove all but one mapping for each, or specify the "
+                    "field as a list. [whyqd:correspondence-several]"
                 )
             )
-        terms = {}
-        for mapping in model.mappings:
-            if mapping.subject in source_terms and mapping.target != MappingModel.NO_TERM:
-                terms.setdefault(mapping.target, []).append(mapping.subject)
-        if not any(mapping.subject in source_terms for mapping in model.mappings):
+        if not any(mapping.subject in own for mapping in model.mappings):
             raise ValueError(
                 (
                     f"Correspondence `{referenced}` maps none of the source terms of field `{source.name}`, so action `"
@@ -329,13 +334,32 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
                     "[whyqd:correspondence-mismatched]"
                 )
             )
-        q, action = self.parser.QUOTE, self.get_action(script=script.script).name
-        return [
-            f"{action} {self.parser.DESTINATION} {q}{destination.name}{q}{self.parser.PARAMETER}{q}{term}{q} "
-            f"{self.parser.SOURCE} {q}{source.name}{q}{self.parser.PARAMETER}"
-            f"{self.parser.OPEN}{', '.join(f'{q}{source_term}{q}' for source_term in subjects)}{self.parser.CLOSE}"
-            for term, subjects in terms.items()
-        ]
+        terms = {}
+        for mapping in model.mappings:
+            if mapping.target != MappingModel.NO_TERM:
+                terms.setdefault(mapping.target, []).append(mapping.subject)
+        categories = {key: c for c in destination.constraints.category for key in (c.iri, c.code) if key}
+        action = self.get_action(script=script.script)
+        expanded = []
+        for term, subjects in terms.items():
+            if term not in categories:
+                parser = self.get_action_parser(script=script.script, action=action)
+                raise ValueError(parser.unknown_term(term=term, field=destination, is_source=False))
+            category = categories[term]
+            TermListParser().written(field=destination, category=category)
+            # A source term this source lacks is assigned as one, though it matches no cell, so the slot is the same
+            assigned = [own.get(subject) or CategoryModel(name=subject) for subject in dict.fromkeys(subjects)]
+            expanded.append(
+                CategoryScriptModel(
+                    action=action.settings,
+                    destination=destination,
+                    source=source,
+                    category=category,
+                    assigned=assigned,
+                    unassigned=[c for c in own.values() if c not in assigned],
+                )
+            )
+        return expanded
 
     def unmapped(self, *, df: pl.DataFrame) -> dict[int, dict[str, int]]:
         """Return the unmapped terms of each action that references a correspondence, by the action's position.
@@ -579,20 +603,22 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             ]
         return [f for f in self.schema_destination.get.fields if f.uuid in self.uncrossed]
 
-    def transform(self, *, df: pl.DataFrame, script: str | ActionScriptModel) -> pl.DataFrame:
+    def transform(self, *, df: pl.DataFrame, script: str | ActionScriptModel | CategoryScriptModel) -> pl.DataFrame:
         """Perform one action on a dataframe.
 
         Parameters:
           df: The data so far.
-          script: The action's script, or its model.
+          script: The action's script, or its model, or a script `expand` has parsed.
 
         Returns:
           The data after the action, with each destination column's name prefixed by `DESTINATION`.
         """
-        if isinstance(script, ActionScriptModel):
-            script = script.script
-        action = self.get_action(script=script)
-        parsed = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
+        if isinstance(script, CategoryScriptModel):
+            action, parsed = self.parser.get_action_class(actn=script.action)(), script
+        else:
+            script = script.script if isinstance(script, ActionScriptModel) else script
+            action = self.get_action(script=script)
+            parsed = self.get_action_parser(script=script, action=action).parse(script=script, action=action)
         df, parsed = self.unnested(df=df, parsed=self.namespaced(parsed=parsed))
         return action.transform(df=df, script=parsed)
 
@@ -655,6 +681,16 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             parsed = self.parse(script=script)
             if isinstance(parsed, (MorphScriptModel, CategoryScriptModel)) and parsed.rows:
                 found[place] = parsed.rows
+        return found
+
+    def reads(self) -> dict[str, int]:
+        """Return the position of the first action to read each source field. A field no action reads is left out."""
+        found = {}
+        source = {field.name: field.uuid for field in self.schema_source.fields.get_all()}
+        for place, script in enumerate(self.get_all()):
+            for term in self.flatten(self.parse(script=script).source):
+                if isinstance(term, FieldModel) and source.get(term.name) == term.uuid:
+                    found.setdefault(term.name, place)
         return found
 
     def named(self) -> set[str]:

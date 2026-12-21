@@ -126,9 +126,9 @@ class BaseCategoryAction(BaseAction):
             else None
         )
         otherwise = pl.col(destination.name) if held and not listed else pl.lit(default)
-        if len(assigned) == 1 and isinstance(assigned[0].name, bool):
+        if script.presence is not None:
             matched = self.present(df[source.name], source)
-            matched = matched if assigned[0].name else ~matched
+            matched = matched if script.presence else ~matched
         else:
             matched = self.text(df[source.name], source).is_in([term.name for term in assigned])
         term = pl.when(matched).then(pl.lit(written(field=destination, category=category))).otherwise(otherwise)

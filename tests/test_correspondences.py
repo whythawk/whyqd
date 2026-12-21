@@ -214,9 +214,9 @@ class TestGaps:
         findings = curated("Feature type").diagnose(source_terms=b_labels("Feature type"))
         assert [(f.code, f.kind, f.count) for f in findings] == [
             ("no-term-found", "fact", 1),
-            ("term-several", "error", 1),
+            ("term-several", "warning", 1),
         ]
-        assert "`gene/transcript`" in findings[1].message
+        assert "`gene/transcript`" in findings[1].message and "only a list field can contain" in findings[1].message
 
     def test_uncovered_a_warning_with_its_cells(self):
         (finding,) = curated("Feature type").diagnose(source_terms={"gene": 2, "Gene": 1, "operon": 4})
@@ -258,11 +258,34 @@ class TestDerived:
         assert (left.code, left.kind, left.action) == ("correspondence-left-out", "fact", 1)
         assert {m.subjectLabel for m in derived.get.mappings} == {"track"}
 
-    def test_an_action_by_presence_left_out(self, lists):  # noqa: F811
+    def test_an_action_by_presence_maps_its_columns_name_to_its_term(self, lists):  # noqa: F811
         built = crosswalk(lists, ["CATEGORISE > 'track_feature'::'gene' < 'feature'::[True]"])
         derived = qd.CorrespondenceDefinition()
-        (left,) = derived.derive_model(crosswalk=built, release="2026-12", field="track_feature")
-        assert "present" in left.message and derived.get.mappings == []
+        assert derived.derive_model(crosswalk=built, release="2026-12", field="track_feature") == []
+        (mapping,) = derived.get.mappings
+        gene = built.schema_destination.fields.get(name="track_feature").constraints.category
+        assert (mapping.subjectLabel, mapping.objectId) == ("feature", next(c.iri for c in gene if c.name == "gene"))
+
+    def test_an_action_by_presence_without_its_field_is_left_out_with_the_field_to_derive_with(self, lists):  # noqa: F811
+        built = crosswalk(lists, ["CATEGORISE > 'track_feature'::'gene' < 'feature'::[True]"])
+        derived = qd.CorrespondenceDefinition()
+        (left,) = derived.derive_model(crosswalk=built, release="2026-12")
+        assert left.message.endswith(
+            "assigns `gene` where `feature` has a value, so the correspondence leaves it out. Derive with field "
+            "`track_feature` to map the column to its term."
+        )
+        assert {m.subjectLabel for m in derived.get.mappings} == {"track"}
+
+    @pytest.mark.parametrize("field", [None, "track_feature"])
+    def test_an_action_by_absence_is_left_out(self, lists, field):  # noqa: F811
+        built = crosswalk(lists, ["CATEGORISE > 'track_feature'::'gene' < 'feature'::[False]"])
+        derived = qd.CorrespondenceDefinition()
+        (left,) = derived.derive_model(crosswalk=built, release="2026-12", field=field)
+        assert left.message.endswith(
+            "assigns `gene` where `feature` has no value, which a correspondence cannot record, so the correspondence "
+            "leaves it out."
+        )
+        assert "feature" not in {m.subjectLabel for m in derived.get.mappings}
 
     def test_a_field_with_no_list_refused(self, lists):  # noqa: F811
         built = crosswalk(lists, [])
@@ -285,6 +308,335 @@ class TestDerived:
             subject="gene", target="SO:0000704", field="track_feature", schema=built.schema_destination, reason=REASON
         )
         assert (mapped.objectId, mapped.objectCode, mapped.target) == (None, "SO:0000704", "SO:0000704")
+
+
+RATES_SOURCE = {
+    "name": "council",
+    "fields": [{"name": name, "type": "string"} for name in ("Prop Ref", "RV", "Rateable Value", "Relief", "Notes")],
+}
+RATES_DESTINATION = {
+    "name": "rates",
+    "fields": [
+        {"name": "ba_ref", "type": "string"},
+        {"name": "rateable_value", "type": "string"},
+        {"name": "charge", "type": "string"},
+        {"name": "relief", "type": "string", "constraints": {"category": [{"name": "retail"}, {"name": "other"}]}},
+    ],
+}
+
+
+def rates(*scripts: str, iri: str | None = None) -> qd.CrosswalkDefinition:
+    built = qd.CrosswalkDefinition(
+        schema_source=RATES_SOURCE, schema_destination=RATES_DESTINATION | ({"iri": iri} if iri else {})
+    )
+    built.actions.add_multi(terms=list(scripts))
+    return built
+
+
+def columns_for(built: qd.CrosswalkDefinition, *mappings: dict) -> qd.CorrespondenceDefinition:
+    """A column correspondence for the crosswalk's destination schema, each mapping a column to a field by its name."""
+    return qd.CorrespondenceDefinition(
+        source={
+            "name": "council columns",
+            "release": "2026-12",
+            "object": CorrespondenceParser().schema(crosswalk=built),
+            "mappings": [{"objectLabel": m.pop("field"), **m} for m in mappings],
+        }
+    )
+
+
+class TestDerivedActions:
+    def test_a_rename_for_each_mapping_in_the_sources_column_order(self):
+        built = rates()
+        columns = columns_for(
+            built, {"subjectLabel": "RV", "field": "rateable_value"}, {"subjectLabel": "Prop Ref", "field": "ba_ref"}
+        )
+        assert built.derive_actions(correspondence=columns, source="council.correspondence") == []
+        assert [a.script for a in built.get.actions] == [
+            "RENAME > 'ba_ref' < ['Prop Ref']",
+            "RENAME > 'rateable_value' < ['RV']",
+        ]
+
+    def test_each_action_has_its_mappings_reason_and_references_the_correspondence(self):
+        built = rates()
+        reason = {"comment": "The council's reference", "author": ["A. N. Author"]}
+        columns = columns_for(built, {"subjectLabel": "Prop Ref", "field": "ba_ref", "reason": reason})
+        built.derive_actions(correspondence=columns, source="council.correspondence")
+        (action,) = built.get.actions
+        assert (action.reason.comment, action.reason.author) == (reason["comment"], reason["author"])
+        assert action.reason.reference == columns.reference(source="council.correspondence")
+
+    def test_an_absent_column_and_no_term_found_derive_nothing_without_a_word(self):
+        built = rates()
+        columns = columns_for(
+            built,
+            {"subjectLabel": "Property Reference", "field": "ba_ref"},
+            {"subjectLabel": "Notes", "objectId": MappingModel.NO_TERM, "field": None},
+        )
+        assert built.derive_actions(correspondence=columns, source="c") == [] and built.get.actions == []
+
+    def test_an_unreviewed_mapping_is_one_warning(self):
+        built = rates()
+        lexical = {"justification": MappingModel.LEXICAL}
+        columns = columns_for(
+            built,
+            {"subjectLabel": "Prop Ref", "field": "ba_ref", "reason": lexical},
+            {"subjectLabel": "RV", "field": "rateable_value", "reason": lexical},
+        )
+        (finding,) = built.derive_actions(correspondence=columns, source="c")
+        assert (finding.code, finding.kind) == ("mapping-unreviewed", "warning")
+        assert "2 mappings" in finding.message and "`Prop Ref` and `RV`" in finding.message
+        assert built.get.actions == []
+
+    def test_a_column_to_several_fields_and_columns_to_one_field_are_warnings(self):
+        built = rates()
+        columns = columns_for(
+            built,
+            {"subjectLabel": "RV", "field": "rateable_value"},
+            {"subjectLabel": "RV", "field": "charge"},
+            {"subjectLabel": "Rateable Value", "field": "ba_ref"},
+            {"subjectLabel": "Prop Ref", "field": "ba_ref"},
+        )
+        findings = built.derive_actions(correspondence=columns, source="c")
+        assert [(f.code, f.kind) for f in findings] == [("mapping-several", "warning")] * 2
+        assert "maps `RV` to `rateable_value` and `charge`" in findings[0].message
+        assert "maps `Rateable Value` and `Prop Ref` both to `ba_ref`" in findings[1].message
+        assert built.get.actions == []
+
+    def test_a_field_with_categories_needs_categorise(self):
+        built = rates()
+        (finding,) = built.derive_actions(
+            correspondence=columns_for(built, {"subjectLabel": "Relief", "field": "relief"}), source="c"
+        )
+        assert (finding.code, finding.kind, finding.field) == ("mapping-categorised", "fact", "relief")
+        assert built.get.actions == []
+
+    @pytest.mark.parametrize(
+        ("script", "says"),
+        [
+            ("RENAME > 'charge' < ['Prop Ref']", "Action 0 already reads `Prop Ref`, so no action is derived for it."),
+            ("RENAME > 'ba_ref' < ['RV']", "Action 0 already writes `ba_ref`, so no action is derived for `Prop Ref`."),
+        ],
+    )
+    def test_a_column_read_or_a_field_written_is_left_alone(self, script, says):
+        built = rates(script)
+        (finding,) = built.derive_actions(
+            correspondence=columns_for(built, {"subjectLabel": "Prop Ref", "field": "ba_ref"}), source="c"
+        )
+        assert (finding.code, finding.kind, finding.message) == ("mapping-in-use", "fact", says)
+        assert [a.script for a in built.get.actions] == [script]
+
+    def test_a_field_by_its_iri_where_the_schema_has_one(self):
+        built = rates(iri=TRACKS)
+        columns = columns_for(built, {"subjectLabel": "Prop Ref", "objectId": f"{TRACKS}#ba_ref", "field": None})
+        built.derive_actions(correspondence=columns, source="c")
+        assert [a.script for a in built.get.actions] == ["RENAME > 'ba_ref' < ['Prop Ref']"]
+
+    def test_another_schemas_correspondence_is_an_error(self):
+        columns = columns_for(rates(), {"subjectLabel": "Prop Ref", "field": "ba_ref"})
+        other = qd.CrosswalkDefinition(
+            schema_source=RATES_SOURCE, schema_destination=RATES_DESTINATION | {"name": "rates_2027"}
+        )
+        with pytest.raises(
+            ValueError, match=r"not to this crosswalk's destination schema `rates_2027`.*correspondence-schema"
+        ):
+            other.derive_actions(correspondence=columns, source="c")
+
+    def test_a_field_the_schema_lacks_is_an_error(self):
+        built = rates()
+        with pytest.raises(ValueError, match="whyqd:field-unknown"):
+            built.derive_actions(
+                correspondence=columns_for(built, {"subjectLabel": "Prop Ref", "field": "uprn"}), source="c"
+            )
+
+    def test_a_private_correspondence_needs_its_source(self):
+        built = rates()
+        with pytest.raises(ValueError, match="whyqd:reference-source"):
+            built.derive_actions(correspondence=columns_for(built, {"subjectLabel": "Prop Ref", "field": "ba_ref"}))
+        assert built.get.actions == []
+
+
+RELIEFS = qd.TermListDefinition(
+    source={
+        "name": "reliefs",
+        "release": "2026-04",
+        "terms": [{"code": "EPR", "label": "Empty property relief"}, {"code": "SBR", "label": "Small business relief"}],
+    }
+)
+
+
+def relieved(*fields: str, source: list[dict] | None = None, scripts: tuple[str, ...] = ()) -> qd.CrosswalkDefinition:
+    """A crosswalk whose destination fields each reference the list of reliefs, from a council's columns."""
+    cited = RELIEFS.reference(source="reliefs.termlist").model_dump(exclude_none=True)
+    destination = {
+        "name": "reliefs",
+        "fields": [
+            {"name": "ba_ref", "type": "string"},
+            *({"name": f, "type": "string", "termList": cited} for f in fields),
+        ],
+    }
+    flag = {"name": "SSB", "type": "number", "constraints": {"category": [{"name": True}, {"name": False}]}}
+    built = qd.CrosswalkDefinition(
+        schema_source={"name": "council", "fields": source or [flag, {"name": "Prop Ref", "type": "string"}]},
+        schema_destination=qd.SchemaDefinition(source=destination, term_lists=[RELIEFS]),
+    )
+    built.actions.add_multi(terms=list(scripts))
+    return built
+
+
+TERM_COLUMNS = qd.CorrespondenceDefinition(
+    source={
+        "name": "council reliefs",
+        "release": "2026-04",
+        "object": RELIEFS.reference(source="reliefs.termlist"),
+        "mappings": [{"subjectLabel": "SSB", "objectCode": "SBR"}, {"subjectLabel": "empty", "objectCode": "EPR"}],
+    }
+)
+
+
+def column_terms(built: qd.CrosswalkDefinition, *given: qd.CorrespondenceDefinition):
+    report = built.diagnose(correspondences=given or [TERM_COLUMNS], propose=True)
+    found = [f for f in report.findings if f.code == "column-term"]
+    return found, [p for p in report.proposals if p.setting == "action"]
+
+
+class TestTermColumns:
+    def test_a_column_named_for_a_term_is_a_fact_with_its_action_proposed(self):
+        built = relieved("relief")
+        (found,), (proposed,) = column_terms(built)
+        assert (found.kind, found.field) == ("fact", "SSB")
+        assert found.message == (
+            "Source field `SSB` is named for `SBR`, a term of destination field `relief`, in correspondence "
+            "`council_reliefs` (2026-04). No action reads it."
+        )
+        assert (proposed.field, proposed.value) == ("relief", "CATEGORISE > 'relief'::'SBR' < 'SSB'::[True]")
+        built.actions.add(term=proposed.value)
+
+    def test_several_candidate_fields_are_listed_and_nothing_proposed(self):
+        (found,), proposed = column_terms(relieved("relief", "prior_relief"))
+        assert "destination fields `relief` and `prior_relief`" in found.message
+        assert found.message.endswith("Choose one.")
+        assert proposed == []
+
+    def test_a_column_an_action_reads_is_not_reported(self):
+        found, _ = column_terms(relieved("relief", scripts=("CATEGORISE > 'relief'::'SBR' < 'SSB'::[True]",)))
+        assert found == []
+
+    def test_a_text_column_without_boolean_categories_is_reported_with_what_to_set_first(self):
+        built = relieved("relief", source=[{"name": "SSB", "type": "string"}])
+        (found,), _ = column_terms(built)
+        assert found.message.endswith(
+            "Its type is text; specify a number, a date, or a boolean first. Set its categories to `True` and `False` "
+            "before you assign it."
+        )
+
+    def test_a_name_the_column_correspondence_also_maps_is_reported(self):
+        built = relieved("relief")
+        columns = columns_for(built, {"subjectLabel": "SSB", "field": "ba_ref"})
+        (found,), _ = column_terms(built, TERM_COLUMNS, columns)
+        assert "Correspondence `council_columns` also maps it to field `ba_ref`." in found.message
+
+    def test_nothing_without_a_term_correspondence_for_a_listed_field(self):
+        assert column_terms(relieved())[0] == []
+        assert relieved("relief").diagnose().findings == []
+
+
+VENUES = qd.TermListDefinition(
+    source={
+        "name": "venues",
+        "release": "2026-04",
+        "terms": [
+            {"code": "RTL", "label": "Retail"},
+            {"code": "PUB", "label": "Pub"},
+            {"code": "CLB", "label": "Club"},
+        ],
+    }
+)
+VENUE_MAPPINGS = [
+    {"subjectLabel": "Shop", "objectCode": "RTL"},
+    {"subjectLabel": "Pub", "objectCode": "PUB"},
+    {"subjectLabel": "Club", "objectCode": "CLB"},
+]
+
+
+def venue_correspondence(mappings: list[dict] = VENUE_MAPPINGS) -> qd.CorrespondenceDefinition:
+    return qd.CorrespondenceDefinition(
+        source={
+            "name": "council venues",
+            "release": "2026-04",
+            "object": VENUES.reference(source="venues.termlist"),
+            "mappings": mappings,
+        }
+    )
+
+
+def by_venues(terms: list[str], *, correspondence=None, listed: bool = True) -> qd.CrosswalkDefinition:
+    """A crosswalk categorising a council's `Kind` by a correspondence, its source schema listing `terms`."""
+    given = correspondence or venue_correspondence()
+    venue = {"name": "venue", "termList": VENUES.reference(source="venues.termlist").model_dump(exclude_none=True)}
+    venue |= {"type": "list", "itemType": "string"} if listed else {"type": "string"}
+    built = qd.CrosswalkDefinition(
+        schema_source={
+            "name": "council",
+            "fields": [{"name": "Kind", "type": "string", "constraints": {"category": [{"name": t} for t in terms]}}],
+        },
+        schema_destination=qd.SchemaDefinition(source={"name": "d", "fields": [venue]}, term_lists=[VENUES]),
+        correspondences=[given],
+    )
+    built.actions.add(
+        term={
+            "script": "CATEGORISE > 'venue' < 'Kind'",
+            "correspondence": given.reference(source="venues.correspondence"),
+        }
+    )
+    return built
+
+
+def slots(built: qd.CrosswalkDefinition) -> list[tuple[str, list[str]]]:
+    (action,) = built.get.actions
+    return [(s.category.code, [str(c.name) for c in s.assigned]) for s in built.crud.expand(script=action)]
+
+
+class TestFixedExpansion:
+    def test_a_source_lacking_a_term_has_the_same_slots(self):
+        expected = [("RTL", ["Shop"]), ("PUB", ["Pub"]), ("CLB", ["Club"])]
+        assert slots(by_venues(["Shop", "Pub", "Club"])) == expected
+        assert slots(by_venues(["Shop", "Club"])) == expected
+
+    def test_a_run_on_a_source_lacking_a_term_writes_each_item_in_its_place(self, tmp_path):
+        path = tmp_path / "source.csv"
+        path.write_text("Kind\nShop\nClub\n", encoding="utf-8")
+        data = qd.DataSourceDefinition()
+        data.derive_model(source=path, mimetype="csv")
+        transform = qd.TransformDefinition(crosswalk=by_venues(["Shop", "Club"]), data_source=data.get)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            transform.process()
+        assert transform.data["venue"].to_list() == [["RTL", None, None], [None, None, "CLB"]]
+
+    def test_the_slots_follow_each_terms_first_mapping(self):
+        mappings = [VENUE_MAPPINGS[2], VENUE_MAPPINGS[0], {"subjectLabel": "Bar", "objectCode": "CLB"}]
+        built = by_venues(["Shop", "Club"], correspondence=venue_correspondence(mappings))
+        assert slots(built) == [("CLB", ["Club", "Bar"]), ("RTL", ["Shop"])]
+
+    def test_a_source_term_to_two_terms_sits_in_both_slots_of_a_list(self):
+        mappings = [*VENUE_MAPPINGS, {"subjectLabel": "Pub", "objectCode": "CLB"}]
+        built = by_venues(["Shop", "Pub", "Club"], correspondence=venue_correspondence(mappings))
+        assert slots(built) == [("RTL", ["Shop"]), ("PUB", ["Pub"]), ("CLB", ["Club", "Pub"])]
+        (fact,) = [f for f in built.diagnose().findings if f.code == "term-repeated"]
+        assert "from `Pub` in `Kind`" in fact.message
+
+    def test_its_items_are_reported_with_the_correspondence_and_its_terms(self):
+        (items,) = [f for f in by_venues(["Shop", "Club"]).diagnose().findings if f.code == "list-items"]
+        assert items.message == (
+            "Field `venue` has 3 items: 1 to 3 from correspondence `council_venues` (2026-04) at action 0: `Retail`, "
+            "`Pub`, and `Club`."
+        )
+
+    def test_a_source_term_to_two_terms_of_one_value_is_still_an_error(self):
+        mappings = [*VENUE_MAPPINGS, {"subjectLabel": "Pub", "objectCode": "CLB"}]
+        with pytest.raises(ValueError, match=r"field `venue` contains one value.*whyqd:correspondence-several"):
+            by_venues(["Shop", "Pub", "Club"], correspondence=venue_correspondence(mappings), listed=False)
 
 
 TRACKS = "https://example.org/schemas/annotation-tracks"

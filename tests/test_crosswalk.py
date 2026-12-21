@@ -200,6 +200,175 @@ class TestCategoryParser:
         assert transform.data["empty"].to_list() == [False, otherwise, otherwise]
 
 
+RELIEF_TERMS = [{"name": "retail"}, {"name": "other"}, {"name": "small"}]
+AS_BOOLEAN = [{"name": True}, {"name": False}]
+
+
+def assigning(tmp_path, *scripts: str, flag: str = "string", listed: bool = True) -> tuple:
+    """A crosswalk from a council's reliefs and a flag column, to a list of reliefs or one, and its data source.
+
+    Rows: Shop with flag 0, Pub with N, Shop with none, and Pub with 120."""
+    path = tmp_path / "source.csv"
+    path.write_text("Relief,Flag\nShop,0\nPub,N\nShop,\nPub,120\n", encoding="utf-8")
+    data = qd.DataSourceDefinition()
+    data.derive_model(source=path, mimetype="csv")
+    source = {
+        "name": "council",
+        "fields": [
+            {"name": "Relief", "type": "string", "constraints": {"category": [{"name": "Shop"}, {"name": "Pub"}]}},
+            {"name": "Flag", "type": flag, "constraints": {"category": AS_BOOLEAN}},
+        ],
+    }
+    relief = {"name": "relief", "constraints": {"category": RELIEF_TERMS}}
+    relief |= {"type": "list", "itemType": "string"} if listed else {"type": "string"}
+    crosswalk = qd.CrosswalkDefinition(schema_source=source, schema_destination={"name": "d", "fields": [relief]})
+    crosswalk.actions.add_multi(terms=list(scripts))
+    return crosswalk, data.get
+
+
+def found(crosswalk: qd.CrosswalkDefinition, code: str, data_source=None) -> list:
+    return [f for f in crosswalk.diagnose(data_source=data_source).findings if f.code == code]
+
+
+class TestAssignedTerms:
+    def test_a_text_field_read_by_presence_is_a_warning(self, tmp_path):
+        crosswalk, _ = assigning(tmp_path, "CATEGORISE > 'relief'::'small' < 'Flag'::[True]")
+        (warned,) = found(crosswalk, "presence-text")
+        assert (warned.kind, warned.field) == ("warning", "Flag")
+        assert warned.message == (
+            "Action 0 assigns `small` to `relief` by whether `Flag` has a value, but the field is text, so `0`, `N`, "
+            "and `-` each count as one. Specify its type as a number, a date, or a boolean."
+        )
+
+    def test_with_data_it_shows_the_values_and_how_many_a_number_would_not_count(self, tmp_path):
+        crosswalk, data = assigning(tmp_path, "CATEGORISE > 'relief'::'small' < 'Flag'::[True]")
+        (warned,) = found(crosswalk, "presence-text", data)
+        assert warned.message.endswith(
+            " 3 cells have a value, most often `0` (1), `N` (1), and `120` (1); as a number, 2 would be zero or empty."
+        )
+
+    def test_a_number_field_read_by_presence_is_not_reported(self, tmp_path):
+        crosswalk, _ = assigning(tmp_path, "CATEGORISE > 'relief'::'small' < 'Flag'::[True]", flag="number")
+        assert found(crosswalk, "presence-text") == []
+
+    def test_a_source_term_assigned_two_terms_in_a_list_is_a_fact(self, tmp_path):
+        crosswalk, _ = assigning(
+            tmp_path,
+            "CATEGORISE > 'relief'::'retail' < 'Relief'::['Shop']",
+            "CATEGORISE > 'relief'::'other' < 'Relief'::['Shop', 'Pub']",
+        )
+        (fact,) = found(crosswalk, "term-repeated")
+        assert (fact.kind, fact.field) == ("fact", "relief")
+        assert fact.message == (
+            "Actions 0 and 1 assign `retail` and `other` to `relief` from `Shop` in `Relief`, so every such row has both."
+        )
+
+    def test_a_column_read_by_presence_assigned_two_terms_in_a_list_is_a_fact(self, tmp_path):
+        crosswalk, _ = assigning(
+            tmp_path,
+            "CATEGORISE > 'relief'::'small' < 'Flag'::[True]",
+            "CATEGORISE > 'relief'::'other' < 'Flag'::[True]",
+            flag="number",
+        )
+        (fact,) = found(crosswalk, "term-repeated")
+        assert fact.message == (
+            "Actions 0 and 1 assign `small` and `other` to `relief` wherever `Flag` has a value, so every such row has "
+            "both."
+        )
+
+    def test_different_source_terms_to_different_terms_are_not_reported(self, tmp_path):
+        crosswalk, _ = assigning(
+            tmp_path,
+            "CATEGORISE > 'relief'::'retail' < 'Relief'::['Shop']",
+            "CATEGORISE > 'relief'::'other' < 'Relief'::['Pub']",
+            "CATEGORISE > 'relief'::'small' < 'Flag'::[True]",
+            "CATEGORISE > 'relief'::'other' < 'Flag'::[False]",
+            flag="number",
+        )
+        assert found(crosswalk, "term-repeated") == [] and found(crosswalk, "category-overwritten") == []
+
+    def test_two_fields_assigning_one_value_is_a_warning(self, tmp_path):
+        crosswalk, _ = assigning(
+            tmp_path,
+            "CATEGORISE > 'relief'::'retail' < 'Relief'::['Shop']",
+            "CATEGORISE > 'relief'::'small' < 'Flag'::[True]",
+            flag="number",
+            listed=False,
+        )
+        (warned,) = found(crosswalk, "category-overwritten")
+        assert warned.message == (
+            "Actions 0 and 1 both assign a term to `relief`, which contains one value, so where both apply, action 1's "
+            "replaces the other. Specify the field as a list, or pivot the columns into rows."
+        )
+
+    def test_one_source_term_assigned_two_terms_of_one_value_is_a_warning(self, tmp_path):
+        crosswalk, _ = assigning(
+            tmp_path,
+            "CATEGORISE > 'relief'::'retail' < 'Relief'::['Shop']",
+            "CATEGORISE > 'relief'::'other' < 'Relief'::['Shop']",
+            listed=False,
+        )
+        assert [f.kind for f in found(crosswalk, "category-overwritten")] == ["warning"]
+        assert found(crosswalk, "term-repeated") == []
+
+    def test_with_data_it_counts_the_rows_where_both_apply(self, tmp_path):
+        # Pub is rows 2 and 4, and as a number Flag has a value in row 4 alone, as `0` is zero and `N` none
+        crosswalk, data = assigning(
+            tmp_path,
+            "CATEGORISE > 'relief'::'retail' < 'Relief'::['Pub']",
+            "CATEGORISE > 'relief'::'small' < 'Flag'::[True]",
+            flag="number",
+            listed=False,
+        )
+        (warned,) = found(crosswalk, "category-overwritten", data)
+        assert warned.message.endswith(" It applies in 1 row.")
+
+    def test_with_data_and_no_row_where_both_apply_it_is_left_out(self, tmp_path):
+        crosswalk, data = assigning(
+            tmp_path,
+            "CATEGORISE > 'relief'::'retail' < 'Relief'::['Shop']",
+            "CATEGORISE > 'relief'::'small' < 'Flag'::[True]",
+            flag="number",
+            listed=False,
+        )
+        assert found(crosswalk, "category-overwritten") != [] and found(crosswalk, "category-overwritten", data) == []
+
+
+def listing(*scripts: str) -> list[str]:
+    """The `list-items` facts for a crosswalk from a council's reliefs and their amounts, to two lists."""
+    names = ("Relief 1", "Relief 2", "Amount 1", "Amount 2", "Amounts")
+    fields = [
+        {"name": name, "type": "string", "constraints": {"category": [{"name": "Shop"}, {"name": "Pub"}]}}
+        for name in names[:2]
+    ]
+    fields += [{"name": name, "type": "string"} for name in names[2:4]]
+    fields += [{"name": "Amounts", "type": "list", "itemType": "string"}]
+    reliefs = {"name": "reliefs", "type": "list", "itemType": "string", "constraints": {"category": RELIEF_TERMS}}
+    amounts = {"name": "amounts", "type": "list", "itemType": "string"}
+    crosswalk = qd.CrosswalkDefinition(
+        schema_source={"name": "council", "fields": fields},
+        schema_destination={"name": "d", "fields": [reliefs, amounts]},
+    )
+    crosswalk.actions.add_multi(terms=list(scripts))
+    return [f.message for f in crosswalk.diagnose().findings if f.code == "list-items"]
+
+
+class TestListItems:
+    def test_each_lists_items_by_the_actions_that_fill_them(self):
+        assert listing(
+            "CATEGORISE > 'reliefs'::'retail' < 'Relief 1'::['Shop']",
+            "CATEGORISE > 'reliefs'::'other' < 'Relief 1'::['Pub']",
+            "CATEGORISE > 'reliefs'::'retail' < 'Relief 2'::['Shop']",
+            "COLLATE > 'amounts' < ['Amount 1', 'Amount 1', ~]",
+        ) == [
+            "Field `reliefs` has 3 items: 1 and 2 from `Relief 1` (actions 0 and 1) and 3 from `Relief 2` (2).",
+            "Field `amounts` has 3 items, from action 3: 1 and 2 `Amount 1` and 3 empty.",
+        ]
+
+    def test_a_list_collated_from_a_list_is_left_out(self):
+        assert listing("COLLATE > 'amounts' < ['Amount 1', 'Amounts']") == []
+
+
 class TestUnknownCategory:
     def test_refused_when_written(self):
         source, destination = categories()

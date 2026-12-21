@@ -32,7 +32,7 @@ class SourceTermFinding(str, Enum):
 
     - `term-unmapped`: no mapping has it as its subject.
     - `no-term-found`: it is mapped only to `sssom:NoTermFound`, so someone decided that it maps to nothing.
-    - `term-several`: it is mapped to several objects, and whyqd cannot choose between them.
+    - `term-several`: it is mapped to several objects, which only a list field can contain, each in its own item.
     """
 
     UNMAPPED = "term-unmapped"
@@ -78,3 +78,18 @@ class TermUnproposed(str, Enum):
 
     UNMATCHED = "term-unmatched"
     MIXED = "term-mixed"
+
+
+class MappingUnderived(str, Enum):
+    """Why whyqd derives no action from a mapping of a column correspondence. Each value is the code of a finding.
+
+    - `mapping-unreviewed`: it was proposed by matching text, and you have not yet reviewed it.
+    - `mapping-several`: its column is mapped to several fields, or its field from several columns.
+    - `mapping-categorised`: its field has categories, so its terms are assigned with `CATEGORISE`.
+    - `mapping-in-use`: an action already reads its column, or writes its field.
+    """
+
+    UNREVIEWED = "mapping-unreviewed"
+    SEVERAL = "mapping-several"
+    CATEGORISED = "mapping-categorised"
+    IN_USE = "mapping-in-use"

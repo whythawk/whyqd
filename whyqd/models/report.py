@@ -78,7 +78,7 @@ class ProposalModel(BaseModel):
         ...,
         description=(
             "The setting's name in the dialect, `policy` for a field's whole policy, `drop` for a crosswalk "
-            "action to leave out, or `term` for the term an action should use."
+            "action to leave out, `term` for the term an action should use, or `action` for a script to add."
         ),
     )
     field: Optional[str] = Field(None, description="The schema field the setting is for, if it is not the dialect's.")
@@ -90,7 +90,8 @@ class ProposalModel(BaseModel):
     value: SettingValue | PolicyModel = Field(
         None,
         description=(
-            "The value proposed: a setting's value, a term for an action, or the policy by which the field was coerced."
+            "The value proposed: a setting's value, a term or a script for an action, or the policy by which the field "
+            "was coerced."
         ),
     )
     type: Optional[str] = Field(

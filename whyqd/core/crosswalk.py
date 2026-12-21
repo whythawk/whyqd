@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from whyqd.config.patterns import PythonPatterns
-from whyqd.dtypes import FindingKind, TermChange
+from whyqd.config.settings import settings
+from whyqd.dtypes import FieldType, FindingKind, TermChange
 from whyqd.models import (
     ActionScriptModel,
     CatalogueModel,
@@ -14,15 +15,20 @@ from whyqd.models import (
     CrosswalkReportModel,
     DataSourceModel,
     ExtensionModel,
+    FieldModel,
     FindingModel,
+    MappingModel,
     ProposalModel,
     SchemaModel,
+    SchemaScriptModel,
     TermListModel,
 )
 from whyqd.core import SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
 from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.crud import CRUDAction
+from whyqd.crosswalk.actions.collate import Action as Collate
+from whyqd.crosswalk.base import BaseCategoryAction
 from whyqd.core.base import BaseDefinition
 
 
@@ -228,6 +234,64 @@ class CrosswalkDefinition(BaseDefinition):
         _, coerced = self.source_tables(data_source=data_source)
         return self.crud.unlisted(df=coerced)
 
+    def derive_actions(
+        self,
+        *,
+        correspondence: CorrespondenceDefinition | CorrespondenceModel | dict | Path | str,
+        source: str | None = None,
+    ) -> list[FindingModel]:
+        """Derive a `RENAME` for each column that a column correspondence maps to a destination field.
+
+        This is the reverse of `CorrespondenceDefinition.derive_model`: use it for a new source whose column names you
+        have proposed from a correspondence, and reviewed. The actions are added last, in the order of the source
+        schema's columns. Each has the reason of its mapping, which references the correspondence.
+
+        A mapping from a column this source does not have, or to `sssom:NoTermFound`, derives nothing. Neither does one
+        that you have not reviewed, one of several for a column or a field, one to a field with categories, which needs
+        `CATEGORISE`, or one whose column or field an action already uses. Each of those is reported.
+
+        Parameters:
+          correspondence: The column correspondence, for this crosswalk's destination schema.
+          source: Where the correspondence is saved, if it is private, for each action's reference to it.
+
+        Returns:
+          A finding for each kind of mapping that no action is derived from. The list is empty if every mapping derives
+          one.
+
+        Raises:
+          ValueError: If the correspondence is not for this crosswalk's destination schema, or maps to a field it does
+            not have, or has no IRI and you do not specify `source`.
+
+        Examples:
+          Derive the column correspondence of the crosswalk at the top of this page, then the actions it maps, for
+          another crosswalk with the same schemas:
+
+          ```python
+          columns = qd.CorrespondenceDefinition()
+          columns.derive_model(crosswalk=crosswalk, release="2026-04")
+          another = qd.CrosswalkDefinition(
+              schema_source=crosswalk.schema_source.get, schema_destination=crosswalk.schema_destination.get
+          )
+          findings = another.derive_actions(correspondence=columns, source="world_bank.correspondence")
+          print([action.script for action in another.get.actions], findings)
+          ```
+
+          ```text
+          ["RENAME > 'country_code' < ['Country Code']"] []
+          ```
+        """
+        model = (
+            correspondence.get
+            if isinstance(correspondence, CorrespondenceDefinition)
+            else CorrespondenceDefinition(source=correspondence).get
+        )
+        parser = self.crud.correspondence_parser
+        reference = parser.reference(model=model, source=source)
+        actions, findings = parser.actions(crosswalk=self, model=model, reference=reference)
+        for action in actions:
+            self.actions.add(term=action)
+        return findings
+
     def source_tables(self, *, data_source: DataSourceModel | dict | Path | str) -> tuple:
         """Open a data source's file, and return its values as text, and as a run coerces them for the actions."""
         from whyqd.reading.conformance import ConformanceParser
@@ -364,15 +428,21 @@ class CrosswalkDefinition(BaseDefinition):
         fields' defaults, it affects. A term that it removes, or whose term label it changes, is an error. A term that
         it retires is a warning.
 
+        Specify a term correspondence in `correspondences` to find the source fields whose names are its terms, such
+        as a column `SSB` for the term `SBR`. Each that no action reads is a fact, which names the destination fields
+        that can have the term. You choose the field; with only one, `propose` proposes the `CATEGORISE`.
+
         Parameters:
           crosswalk: A saved crosswalk's path, a dictionary, or the model. By default, this crosswalk.
           schema_source: The source schema, if the saved crosswalk does not contain it.
           schema_destination: The destination schema, if the saved crosswalk does not contain it.
           data_source: The data source you will transform, as a saved definition's path, a dictionary, or the model.
           propose: Also propose a correction, where there is one: to leave out an invalid action, to assign the term that
-            replaces a retired one, or to use a term's IRI instead of its label.
+            replaces a retired one, to use a term's IRI instead of its term label, or to assign the term a source field is
+            named for.
           term_lists: Term lists that a saved crosswalk's schemas reference.
-          correspondences: Correspondences that a saved crosswalk's actions reference.
+          correspondences: Correspondences that the actions reference, and term correspondences whose terms may name
+            source fields.
           fetch: Download a term list or correspondence that a saved crosswalk references, if you do not specify it and
             have not stored it.
           moving_to: The other version of each term list, by the `source` in the fields' reference to it.
@@ -433,7 +503,7 @@ class CrosswalkDefinition(BaseDefinition):
             # Its own schemas, as they have already found the term lists they reference
             schema_source = schema_source or self.schema_source
             schema_destination = schema_destination or self.schema_destination
-            correspondences = [*self.crud.given, *self.crud.correspondences.values()]
+            correspondences = [*correspondences, *self.crud.given, *self.crud.correspondences.values()]
         checked = CrosswalkDefinition()
         checked.set(
             crosswalk=model.model_copy(update={"actions": []}),
@@ -466,6 +536,12 @@ class CrosswalkDefinition(BaseDefinition):
             report.findings += checked.crud.unmapped_findings(df=table, places=places)
             report.findings += checked.crud.unlisted_findings(df=coerced)
         findings, proposals = checked.terms_named(places=places, moving_to=moving_to or {})
+        report.findings += findings
+        if propose:
+            report.proposals += proposals
+        report.findings += checked.assigned_terms(places=places, data_source=data_source)
+        report.findings += checked.list_items(places=places)
+        findings, proposals = checked.term_columns()
         report.findings += findings
         if propose:
             report.proposals += proposals
@@ -522,6 +598,264 @@ class CrosswalkDefinition(BaseDefinition):
                     )
         return findings, proposals
 
+    def term_columns(self) -> tuple[list[FindingModel], list[ProposalModel]]:
+        """Return a fact for each source field that no action reads whose name a term correspondence maps to a term.
+
+        A term correspondence counts if it is among those specified for the crosswalk, and its term list is one that
+        a destination field references. Each such field is a candidate. With exactly one, the proposal is the
+        `CATEGORISE` that assigns the term to every row where the source field has a value.
+
+        Returns:
+          The findings, and a proposal for each source field with one candidate.
+        """
+        given = [*self.crud.given, *self.crud.correspondences.values()]
+        schema = self.crud.correspondence_parser.schema(crosswalk=self)
+        named = {}
+        for model in given:
+            if model.object.checksum == schema.checksum:
+                for mapping in model.mappings:
+                    if mapping.target != MappingModel.NO_TERM:
+                        named.setdefault(mapping.subjectLabel, (model, mapping.target))
+        read = self.crud.reads()
+        destination = self.schema_destination.fields.get_all()
+        q, parser = self.crud.parser.QUOTE, self.crud.parser
+        findings, proposals = [], []
+        for field in self.schema_source.fields.get_all():
+            if field.name in read:
+                continue
+            for model in given:
+                candidates = [
+                    f.name for f in destination if f.termList and f.termList.checksum == model.object.checksum
+                ]
+                mapping = next(
+                    (m for m in model.mappings if m.subjectLabel == field.name and m.target != MappingModel.NO_TERM),
+                    None,
+                )
+                if not candidates or mapping is None:
+                    continue
+                listed = FindingModel.listed([f"`{name}`" for name in candidates], limit=None)
+                which = f"destination field {listed}" if len(candidates) == 1 else f"destination fields {listed}"
+                message = (
+                    f"Source field `{field.name}` is named for `{mapping.target}`, a term of {which}, in correspondence "
+                    f"`{model.name}` ({model.release}). No action reads it."
+                )
+                if len(candidates) > 1:
+                    message += " Choose one."
+                if field.name in named:
+                    columns, target = named[field.name]
+                    message += f" Correspondence `{columns.name}` also maps it to field `{target}`."
+                if not BaseCategoryAction().typed(field):
+                    message += " Its type is text; specify a number, a date, or a boolean first."
+                terms = field.constraints.category if field.constraints else None
+                if not terms or not all(isinstance(term.name, bool) for term in terms):
+                    message += " Set its categories to `True` and `False` before you assign it."
+                findings.append(
+                    FindingModel(code="column-term", kind=FindingKind.FACT, message=message, field=field.name)
+                )
+                if len(candidates) == 1:
+                    script = (
+                        f"CATEGORISE {parser.DESTINATION} {q}{candidates[0]}{q}{parser.PARAMETER}{q}{mapping.target}{q} "
+                        f"{parser.SOURCE} {q}{field.name}{q}{parser.PARAMETER}{parser.OPEN}True{parser.CLOSE}"
+                    )
+                    proposals.append(
+                        ProposalModel(setting="action", field=candidates[0], value=script, evidence=message)
+                    )
+        return findings, proposals
+
+    def assigned_terms(
+        self, *, places: list[int], data_source: DataSourceModel | dict | Path | str | None = None
+    ) -> list[FindingModel]:
+        """Return a finding for each way the `CATEGORISE` actions together may assign other than intended.
+
+        - A warning for a text field that an action reads by whether it has a value, as `0`, `N`, and `-` each count as
+          one. With a data source, it shows the field's most frequent values.
+        - A fact for a source term, or a field read by whether it has a value, assigned several terms in a list field,
+          so that each such row has them all.
+        - A warning for several terms assigned to a field of one value, from several source fields or from one source
+          term, so that the last replaces the others. With a data source, it counts the rows, and is left out if there are
+          none.
+
+        Parameters:
+          places: Each action's position in the crosswalk.
+          data_source: The data source you will transform, as a saved definition's path, a dictionary, or the model.
+        """
+        assigned = [
+            (places[place], parsed)
+            for place, _, script in self.crud.placed()
+            if isinstance(parsed := self.crud.parse(script=script), CategoryScriptModel) and parsed.category is not None
+        ]
+        if not assigned:
+            return []
+        import polars as pl
+
+        category = BaseCategoryAction()
+        opened = []
+        findings = []
+
+        def table(coerced: bool) -> pl.DataFrame:
+            if not opened:
+                opened.extend(self.source_tables(data_source=data_source))
+            return opened[coerced]
+
+        def actions(at: list[int]) -> str:
+            at = list(dict.fromkeys(at))
+            return f"Action{'s' if len(at) > 1 else ''} {FindingModel.listed([str(p) for p in at], limit=None)}"
+
+        def matched(parsed: CategoryScriptModel) -> pl.Series:
+            values = table(coerced=True)[parsed.source.name]
+            if parsed.presence is None:
+                return category.text(values, parsed.source).is_in([str(term.name) for term in parsed.assigned or []])
+            present = category.present(values, parsed.source)
+            return present if parsed.presence else ~present
+
+        by_text = {}
+        for place, parsed in assigned:
+            if parsed.presence is not None and not category.typed(parsed.source):
+                by_text.setdefault(parsed.source.name, []).append((place, parsed))
+        for name, read in by_text.items():
+            terms = FindingModel.listed(list(dict.fromkeys(f"`{p.category.name}`" for _, p in read)), limit=None)
+            fields = FindingModel.listed(list(dict.fromkeys(f"`{p.destination.name}`" for _, p in read)), limit=None)
+            message = (
+                f"{actions([place for place, _ in read])} assign{'' if len(read) > 1 else 's'} {terms} to {fields} by "
+                f"whether `{name}` has a value, but the field is text, so `0`, `N`, and `-` each count as one. Specify "
+                "its type as a number, a date, or a boolean."
+            )
+            if data_source is not None:
+                values = table(coerced=False)[name].cast(pl.String)
+                held = values.filter(category.present(values, read[0][1].source))
+                counts = held.value_counts(sort=True)
+                shown = [f"`{value}` ({n})" for value, n in counts.iter_rows()]
+                listed = FindingModel.listed(shown, limit=settings.REPORT_EXAMPLES)
+                numbered = held.str.strip_chars().cast(pl.Float64, strict=False)
+                zero = int((numbered.is_null() | (numbered == 0)).sum())
+                message += (
+                    f" {len(held)} cells have a value, most often {listed}; as a number, {zero} would be zero or empty."
+                )
+            findings.append(FindingModel(code="presence-text", kind=FindingKind.WARNING, message=message, field=name))
+        by_field = {}
+        for place, parsed in assigned:
+            by_field.setdefault(parsed.destination.name, []).append((place, parsed))
+        for name, writing in by_field.items():
+            by_term = {}
+            for place, parsed in writing:
+                keys = (
+                    [parsed.presence] if parsed.presence is not None else [str(t.name) for t in parsed.assigned or []]
+                )
+                for key in keys:
+                    by_term.setdefault((parsed.source.name, key), []).append((place, parsed))
+            repeated = {key: at for key, at in by_term.items() if len({str(p.category.name) for _, p in at}) > 1}
+            if writing[0][1].destination.dtype == FieldType.LIST.value:
+                grouped = {}
+                for (source, key), at in repeated.items():
+                    grouped.setdefault((source, tuple(place for place, _ in at)), []).append((key, at))
+                for (source, at), keyed in grouped.items():
+                    terms = list(dict.fromkeys(f"`{p.category.name}`" for _, p in keyed[0][1]))
+                    key = keyed[0][0]
+                    if isinstance(key, bool):
+                        whence = f"wherever `{source}` has {'a' if key else 'no'} value"
+                    else:
+                        whence = f"from {FindingModel.listed([f'`{k}`' for k, _ in keyed])} in `{source}`"
+                    every = "both" if len(terms) == 2 else "them all"
+                    message = (
+                        f"{actions(list(at))} assign {FindingModel.listed(terms, limit=None)} to `{name}` {whence}, so "
+                        f"every such row has {every}."
+                    )
+                    findings.append(
+                        FindingModel(code="term-repeated", kind=FindingKind.FACT, message=message, field=name)
+                    )
+                continue
+            sources = {parsed.source.name for _, parsed in writing}
+            if len(sources) < 2 and not repeated:
+                continue
+            at = [place for place, _ in writing] if len(sources) > 1 else [p for a in repeated.values() for p, _ in a]
+            at = list(dict.fromkeys(at))
+            if len(at) == 2:
+                each, where, others = "both", "both apply", "other"
+            else:
+                each, where, others = "each", "several apply", "others"
+            message = (
+                f"{actions(at)} {each} assign a term to `{name}`, which contains one value, so where {where}, action "
+                f"{max(at)}'s replaces the {others}. Specify the field as a list, or pivot the columns into rows."
+            )
+            if data_source is not None:
+                applying = [matched(parsed).cast(pl.Int32) for place, parsed in writing if place in at]
+                rows = int((sum(applying) > 1).sum())
+                if not rows:
+                    continue
+                message += f" It applies in {rows} row{'s' if rows != 1 else ''}."
+            findings.append(
+                FindingModel(code="category-overwritten", kind=FindingKind.WARNING, message=message, field=name)
+            )
+        return findings
+
+    def list_items(self, *, places: list[int]) -> list[FindingModel]:
+        """Return a fact for each list field, describing what fills each of its items.
+
+        Lists filled item by item, such as terms and their amounts, can then be read side by side. Each `CATEGORISE` adds one item, a `CATEGORISE` with a correspondence one for each term it maps, and a
+        `COLLATE` one for each source term. A field that another action writes, or that a `COLLATE` fills from a list,
+        has items the schemas cannot count, so it is left out.
+
+        Parameters:
+          places: Each action's position in the crosswalk.
+        """
+        listed = {f.name for f in self.schema_destination.fields.get_all() if f.dtype == FieldType.LIST.value}
+        items, uncounted = {}, set()
+        for index, written, script in self.crud.placed():
+            parsed, place = self.crud.parse(script=script), places[index]
+            names = [f.name for f in self.crud.flatten(parsed.destination) if isinstance(f, FieldModel)]
+            for name in listed.intersection(names):
+                # Each item: what fills it, its action, the term a correspondence assigns, and whether a field fills it
+                if isinstance(parsed, CategoryScriptModel) and parsed.category is not None:
+                    if written.correspondence is not None:
+                        cited = self.crud.correspondence(reference=written.correspondence)
+                        label = f"from correspondence `{cited.name}` ({cited.release}) at action {place}"
+                        items.setdefault(name, []).append((label, place, f"`{parsed.category.name}`", False))
+                    else:
+                        items.setdefault(name, []).append((f"from `{parsed.source.name}`", place, None, True))
+                elif parsed.action.name == Collate().name:
+                    for term in parsed.source:
+                        if isinstance(term, FieldModel) and term.dtype == FieldType.LIST.value:
+                            uncounted.add(name)
+                        label = f"`{term.name}`" if isinstance(term, FieldModel) else "empty"
+                        label = f"a nested `{term.action.name}`" if isinstance(term, SchemaScriptModel) else label
+                        items.setdefault(name, []).append((label, place, None, False))
+                else:
+                    uncounted.add(name)
+
+        def span(numbers: list[int]) -> str:
+            first, last = numbers[0], numbers[-1]
+            if first == last:
+                return str(first)
+            return f"{first} and {last}" if last == first + 1 else f"{first} to {last}"
+
+        findings = []
+        for name, filled in items.items():
+            if name in uncounted:
+                continue
+            groups = []
+            for number, (label, place, term, by_field) in enumerate(filled, start=1):
+                if groups and groups[-1][0] == label:
+                    _, numbers, at, terms, _ = groups[-1]
+                    numbers.append(number)
+                    at.append(place)
+                    terms.append(term)
+                else:
+                    groups.append((label, [number], [place], [term], by_field))
+            one = len({place for _, place, _, _ in filled}) == 1
+            collated = all(term is None and not by_field for _, _, term, by_field in filled)
+            parts = []
+            for label, numbers, at, terms, by_field in groups:
+                at = list(dict.fromkeys(at))
+                actions = span(at) if parts else f"action{'s' if len(at) > 1 else ''} {span(at)}"
+                if terms[0] is not None:
+                    parts.append(f"{span(numbers)} {label}: {FindingModel.listed(terms, limit=None)}")
+                else:
+                    parts.append(f"{span(numbers)} {label}" + ("" if one and not by_field else f" ({actions})"))
+            whence = f", from action {filled[0][1]}" if one and collated else ""
+            message = f"Field `{name}` has {len(filled)} items{whence}: {FindingModel.listed(parts, limit=None)}."
+            findings.append(FindingModel(code="list-items", kind=FindingKind.FACT, message=message, field=name))
+        return findings
+
     def listed_terms(self, *, places: list[int]) -> list[tuple]:
         """Return each term in use from a field that references a term list.
 
@@ -540,15 +874,21 @@ class CrosswalkDefinition(BaseDefinition):
             parsed = self.crud.parse(script=script)
             if not isinstance(parsed, CategoryScriptModel) or parsed.category is None:
                 continue
-            written = script.script if isinstance(script, ActionScriptModel) else script
-            action = self.crud.get_action(script=written)
-            terms = action.parse(script=written)
-            if parsed.destination.termList is not None:
+            if script is parsed:
+                # Expanded from a correspondence, which names its term by IRI or code, and its source terms by name
+                named = parsed.category.iri or parsed.category.code
+                literals = [c.name for c in parsed.assigned or []]
+            else:
+                written = script.script if isinstance(script, ActionScriptModel) else script
+                action = self.crud.get_action(script=written)
+                terms = action.parse(script=written)
                 named = self.crud.parser.get_literal(text=terms.category)
+                if parsed.assigned and parsed.source.termList is not None:
+                    parser = self.crud.get_action_parser(script=written, action=action)
+                    literals = parser.get_assigned_uniques(text=terms.source_category, action=action.name)
+            if parsed.destination.termList is not None:
                 found.append((self.schema_destination, parsed.destination, parsed.category, named, place))
             if parsed.assigned and parsed.source.termList is not None:
-                parser = self.crud.get_action_parser(script=written, action=action)
-                literals = parser.get_assigned_uniques(text=terms.source_category, action=action.name)
                 found += [
                     (self.schema_source, parsed.source, c, n, place)
                     for c, n in zip(parsed.assigned, literals, strict=True)

@@ -61,7 +61,7 @@ def diagnosed(**kwargs) -> list[tuple[int | None, str]]:
     report = qd.CrosswalkDefinition().diagnose(
         crosswalk=STORED, schema_source=FIXTURE["source"], schema_destination=FIXTURE["destination"], **kwargs
     )
-    return [(finding.action, finding.code) for finding in report.findings]
+    return [(finding.action, finding.code) for finding in report.findings if finding.kind != "fact"]
 
 
 class TestDiagnosed:
@@ -84,7 +84,8 @@ class TestDiagnosed:
             if action["when"] != "written":
                 loaded.actions.add(term=action["script"])
         report = loaded.diagnose()
-        assert [finding.code for finding in report.findings] == ["field-pivoted", "crosswalk-required"]
+        faults = [finding.code for finding in report.findings if finding.kind != "fact"]
+        assert faults == ["field-pivoted", "crosswalk-required"]
 
     def test_validate_refuses_naming_how_many_and_the_first(self):
         loaded = crosswalk()

@@ -75,3 +75,14 @@ class CategoryScriptModel(BaseModel):
     rows: Optional[list[int]] = Field(
         None, description="The row indexes of the headings that a `PIVOT_CATEGORIES` action reads."
     )
+
+    @property
+    def presence(self) -> bool | None:
+        """Whether it assigns its term by whether the source field has a value.
+
+        `True` if it assigns the term wherever the field has a value, as `[True]` does; `False` wherever it has none, as
+        `[False]` does; and `None` if it assigns by source terms.
+        """
+        if self.assigned and len(self.assigned) == 1 and isinstance(self.assigned[0].name, bool):
+            return self.assigned[0].name
+        return None
