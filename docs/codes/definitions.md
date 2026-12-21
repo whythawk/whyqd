@@ -1,147 +1,195 @@
+---
+title: Defining and saving
+summary: The codes whyqd reports as a definition is created, read, saved, or changed, and as it specifies an extension.
+authors:
+  - Gavin Chait
+tags: codes, errors, warnings, definitions, schema, fields, citation, format, extensions
+---
 # Defining and saving
 
-Found as a definition is built, read, saved, or changed: a schema's fields, citations, the file, its format, and extensions.
+A definition is a saved schema, data source, crosswalk, transform, term list, or correspondence. These codes are
+reported as one is created from what you wrote, as it is read from its file or saved, as its fields or actions are
+changed, and as it specifies an extension. Each is checked as it is created, so a definition with an error is never
+saved.
 
-## `output-exists`
+## A definition's file
 
-A command's output is already there; name another, or add `--replace`.
+### `definition-source`
 
-## `citation-month`
+What was given is not a definition **whyqd** can read: not a saved definition's path, a dictionary, or a model. Or,
+for `whyqd cite`, the file is no kind of definition. Specify a saved definition.
 
-The month is not one of BibTeX's three-letter months; write it as one.
+### `definition-not-json`
 
-## `citation-year`
+The file is not JSON, so it is not a definition; the message reports where it fails. This is most often a source file,
+or an output, given where its definition was meant: `reliefs.csv` where `reliefs.data` was. Specify the saved
+definition.
 
-The year is not four digits; write it in full.
+### `definition-other-kind`
 
-## `constraint-bounds`
+The file is a definition of another kind, such as a data source where a schema was wanted. The message names both.
+Each command saves one kind: `whyqd source derive` a data source, `whyqd schema derive` a source schema from that
+data source, `whyqd crosswalk new` a crosswalk between two schemas, and `whyqd transform run` a transform.
 
-A maximum, or a maximum length, is below its minimum; change one.
+### `definition-kind`
 
-## `category-repeated`
+A kind of definition was named that does not exist, such as for a JSON Schema. The message lists the six.
 
-Categories named more than once, each named; remove the repeats.
+### `definition-empty`
 
-## `field-repeated`
+The definition has nothing in it yet, so there is nothing to read, save, or validate. Set or derive it first.
 
-The schema names fields more than once, each named; rename or remove the repeats.
+### `output-exists`
 
-## `type-undeclared`
+A command would save a file where one already exists. Specify another `--output`, or add `--replace` to overwrite it.
 
-Fields typed by an extension the schema does not declare, each named; declare each in `extensions`.
+## The definition's format
 
-## `type-unknown`
+### `format-version`
 
-A field's type is neither whyqd's nor an extension's (`ext_…`); use one of whyqd's. For `array`, which whyqd keeps for a JSON array not yet read, declare a `list` with its `itemType`.
+The definition's format is one this version of **whyqd** does not know: it was saved by a newer one. Install the newer
+version.
 
-## `item-type-not-list`
+### `context-foreign`
 
-A field that is not a `list` declares `itemType`; remove it, or make the field a `list`.
+The definition names a JSON-LD context other than **whyqd**'s for its format. Another reader would then take its keys
+to mean something other than **whyqd** does. Remove `@context`, or name **whyqd**'s.
 
-## `item-type`
+### `format-1x-unsupported`
 
-A list's `itemType` is not one Table Schema allows a list's items; use one of the seven.
+A definition is to be saved in format 1.x, but it contains something 1.x cannot contain: something new in 2.0, such as a
+time of day, a list of typed items, a category's title, or a field's currency; or a whole kind 1.x never had, a term
+list or a correspondence. Save it in format 2.0. 1.x reads only what it had.
 
-## `columns-unknown`
+## Fields and schemas
 
-`preserve` or `key` names columns the data source does not have; correct it.
+### `field-repeated`
 
-## `extension-specifier`
+The schema has fields of the same name more than once. Rename or remove the duplicates.
 
-An extension's `version` is not a version specifier; correct it.
+### `category-repeated`
 
-## `extension-prefix`
+The field's categories contain a term more than once. Remove the duplicates. `Retail` and `retail` are two terms, so
+this is a repetition exactly as written.
 
-An extension's name does not begin `ext_`, in any case; name it so, in its package too.
+### `type-unknown`
 
-## `usdate-deprecated`
+The field's type is one **whyqd** does not have. `array`, which 1.x named, is now `list`, with an `itemType` for its
+items. Specify one of the types `whyqd schema field --help` lists, or an extension's.
 
-A warning, a `FutureWarning`: a current definition declares `usdate`, kept for 1.x; declare `date` with a month-first `policy`.
+### `type-undeclared`
 
-## `currency-unknown`
+The schema has fields of an extension's type, which the schema does not specify. Specify each in its `extensions`,
+by `whyqd schema set --extension`. [Extending whyqd](../strategies/extend.md#use-it).
 
-A field states a currency that is not an ISO 4217 code in whyqd's list (`whyqd/config/currencies.json`); write one such as `GBP`.
+### `item-type-not-list`
 
-## `currency-type`
+The field has an `itemType`, but is not a `list`, so it has no items to describe. Remove it, or make the field a
+`list`.
 
-A field that is neither a `number`, an `integer`, nor a `list` of either states a currency; remove it, or change the field's type.
+### `item-type`
 
-## `iri-not-absolute`
+A list's `itemType` is a type a list cannot contain, such as another list. The message lists those it can.
 
-A mapping's `subjectId` or `objectId` is not an absolute IRI (a scheme then `//`, or a URN), so a reader of linked data would take it for a path, the `…Code` key to use named; or a schema's `iri` is not one, or holds a `#`, which a field's IRI adds; write a private code as the code key, or the schema's IRI as one such as `https://example.org/schemas/rates`.
+### `usdate-deprecated`
 
-## `language-tag`
+A warning. The field is `usdate`, which is only for definitions from 1.x. Specify `date`, with a month-first policy,
+such as `MM/dd/yyyy`: [Reading a cell as a type](types.md).
 
-A text in several languages has a key that is not a well-formed language tag by RFC 5646, or has no entry; write a tag such as `en` or `de-CH`.
+### `currency-unknown`
 
-## `definition-source`
+The field's currency is not an ISO 4217 code. Write one such as `GBP` or `EUR`.
 
-A definition cannot be built from what was given, or a file is no kind of definition; give a saved definition's path, a dictionary, or the model.
+### `currency-type`
 
-## `definition-not-json`
+The field has a currency, but is not a type with amounts. Remove it, or make the field a `number`, an `integer`, or a
+`list` of either.
 
-The file is not JSON, with where it fails, or is not text at all, as a source or an output given in a definition's place; open the saved definition.
+### `constraint-bounds`
 
-## `definition-other-kind`
+A field's minimum is above its maximum, or its shortest length above its longest. Change one.
 
-A saved file is a definition of another kind, such as a data source where a schema is wanted, with both kinds named; specify a saved one of the kind wanted. The command line adds which command saves each kind.
+### `columns-unknown`
 
-## `definition-kind`
+A data source names columns, in a setting, that are not among its columns. Correct the setting.
 
-Not a kind of definition; name one of the five.
+## Identifiers and citations
 
-## `format-version`
+### `iri-not-absolute`
 
-A format version this whyqd does not know; a newer one needs a newer whyqd.
+An identifier is not an absolute IRI, such as `https://…`, so it would be interpreted as a path. A code of your own, such as
+`SO:0000147`, is written in the key the message names, not as an IRI.
 
-## `context-foreign`
+### `language-tag`
 
-A definition names a JSON-LD context other than whyqd's for its format (a 1.x definition names none), which could change what a key means to another reader; remove `@context`, or name whyqd's.
+A text given in several languages names none. Specify at least one, such as `en`.
 
-## `format-1x-unsupported`
+### `citation-month`
 
-A part 1.x cannot hold: something new in 2.0, no `table-1x` checksum, a time of day, a list of typed items, a length bound it cannot express, a text in several languages, a category's `title`, or a field's `currency`; or a whole kind 1.x never had, a term list or a correspondence, to save or to have a JSON Schema for; save in, or name, format 2.0.
+The citation's month is not one of BibTeX's three-letter months. Write it as one, `jan` to `dec`.
 
-## `extension-not-provided`
+### `citation-year`
 
-No installed package, or not the one declared, provides the action or type; install it, or correct `distribution`.
+The citation's year is not four digits. Write it in full, such as `2024`.
 
-## `extension-ambiguous`
+### `citation-none`
 
-Several installed packages provide it; name one as `distribution`.
+The definition has no citation yet, so there is none to show. Set it first, by `whyqd cite`, or `set_citation`.
+[Cite the source, and your work](../workflow/share.md#cite-the-source-and-your-work).
 
-## `extension-repeated`
+## Changing a definition
 
-An extension declared more than once; declare it once.
+### `term-repeated`
 
-## `extension-missing`
+A field of that name already exists in the schema. Update it, or name the new one differently.
 
-The declared package is not installed; install it.
+### `term-missing`
 
-## `extension-version`
+There is no such field, or no such action, to update or read. Add it first, or correct the name.
 
-The installed version is outside the declared range; install one inside it.
+## Extensions
 
-## `extension-interface`
+An extension provides an action or a type that **whyqd** does not, from a package installed beside it, and a
+definition specifies each that it uses: [Extending whyqd](../strategies/extend.md).
 
-An extension action subclasses none of whyqd's three action bases, or an extension type does not subclass `BaseExtensionType`; its package must.
+### `extension-missing`
 
-## `extension-name`
+The package that provides an extension the definition specifies is not installed. Install it. The command line exits with 3, as for an
+extra not installed.
 
-An extension action names itself otherwise than its entry point; its package must give it that name.
+### `extension-not-provided`
 
-## `definition-empty`
+No installed package provides the action or type, or not the one specified. Install the package that does, or correct
+the extension's `distribution`. The command line exits with 3.
 
-The definition is empty; set or derive it first.
+### `extension-version`
 
-## `citation-none`
+The installed version of the package is outside the range the definition specifies. Install a version inside it.
 
-No citation yet; give it one first.
+### `extension-ambiguous`
 
-## `term-repeated`
+Several installed packages provide the same action or type. The message lists them. Specify the one to use, as
+`distribution`.
 
-A field of that name is already there; update it, or name this one differently.
+### `extension-repeated`
 
-## `term-missing`
+The definition specifies an extension more than once. Specify it once.
 
-No such field or step to update or read; add it, or correct the name.
+### `extension-specifier`
+
+An extension's `version` is not a version specifier. Write one such as `>=1.2.3,<2`.
+
+### `extension-prefix`
+
+An extension's name does not begin with `ext_`, which sets an extension apart from **whyqd**'s own actions and types.
+Name it so, in its package too.
+
+### `extension-interface`
+
+For the extension's author: the extension's class does not subclass the base **whyqd** requires, one of its three
+action bases, or `BaseExtensionType` for a type. Its package must.
+
+### `extension-name`
+
+For the extension's author: the action names itself otherwise than its entry point does. Its package must name it
+as its entry point does.

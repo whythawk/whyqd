@@ -144,7 +144,8 @@ Save as Parquet or Feather, which do.
 
 ### A definition stops working
 
-This one is an error, `reference-missing`, and it is here because it surprises everyone once.
+This one is an error, [`reference-missing`](../codes/terms.md#reference-missing), and it is here because it surprises
+everyone once.
 
 A schema that references a term list does not contain it, and neither does a crosswalk that references a correspondence.
 Each needs the list **every time you import it**. Yesterday you had specified the list, or you were on another computer.

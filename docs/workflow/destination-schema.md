@@ -259,7 +259,7 @@ To derive a term list from a published ontology or concept scheme, use `TermList
 
 A schema references a term list by its version and its checksum, and does not contain it. So **whoever uses the schema
 needs the list too**. Without it, a schema that you imported yesterday is an error today, with the code
-`reference-missing`.
+[`reference-missing`](../codes/terms.md#reference-missing).
 
 Store a copy, so that **whyqd** always finds it. First, choose a folder, and set the environment variable `WHYQD_STORE`
 to its path, as [Installation](../installation.md) describes. Then store the list, and reference it:

@@ -1,187 +1,285 @@
+---
+title: Reading a cell as a type
+summary: The codes whyqd reports as a field's policy is specified or proposed, as a cell cannot be coerced to its field's type, and as a transform warns of how it coerced one.
+authors:
+  - Gavin Chait
+tags: codes, errors, warnings, types, policy, dates, numbers
+---
 # Reading a cell as a type
 
-Found as a cell is read as its field's type: a policy as it is declared or proposed, a cell refused, and what a transform warns of a reading.
+Every value is imported as the text in the file. A field is text until you specify its type in the source schema, and
+its **policy** then specifies how its text is coerced to that type: a date's pattern, a number's marks, and anything
+else a cell may contain. These codes are reported as a policy is specified or proposed, and as `diagnose` and a
+transform coerce each cell. Why **whyqd** asks rather than guesses: [Specifying data types](../strategies/reading.md).
 
-## `policy-ambiguous`
+A policy's settings are keys of `policy` in Python, and options of `whyqd schema field` at the command line:
+`format` is `--format`, `rules.negative` is `--negative`, and so on. Missing values, such as `N/A`, are specified for
+the whole schema, as `missingValues`, or by `whyqd schema set --missing-value`.
 
-Each of several declarations, named, reads every cell, but differently.
+## A policy as it is specified
 
-## `policy-mixed`
+A policy is checked against its field's type as it is specified, before any cell is read.
 
-No one declaration reads every cell.
+### `policy-conflict`
 
-## `policy-language`
+The policy contains settings the field's type cannot use, such as a date's pattern on a `number` field. The message
+names them. Remove them, or change the field's type. A policy is often left from a type the field had before.
 
-A month-name pattern reads every cell by the names of several languages, named, and no cell says which the publisher wrote.
+### `policy-pattern`
 
-## `policy-conflict`
+A date's pattern contains a part its type cannot use, or lacks one it needs: a `date` needs a year, a month, and a
+day, and a `month` a year and a month. The message names what is needed. Correct the pattern, or specify the field as
+`string` if its values are not dates.
 
-The field's type cannot use this part of its policy, `rules.cellFormats` on anything but a date cell of a date, time, or period field among them; change the type or remove the part.
+### `policy-year-start`
 
-## `policy-year-start`
+A pattern with a two-digit year, `yy`, needs `rules.yearStart` (`--year-start`), as `yy` alone does not specify the
+century: with `1950`, `49` is 2049 and `50` is 1950. `rules.yearStart` without a `yy` pattern is an error too. Specify
+both, or neither.
 
-`yy` and `rules.yearStart` go together; declare both, or neither.
+### `policy-names`
 
-## `policy-names`
+A pattern with month or weekday names, such as `dd MMMM yyyy`, needs the names' language, `rules.language`
+(`--language de`); or the language specified is one **whyqd** has no names for; or `rules.monthNames` or
+`rules.dayPeriods` has the wrong number of entries, or a name in two of them. Specify a language by its tag, or list
+the names, one entry for each month or period, in order.
 
-Names in a pattern need `rules.language`; the language is unknown, or added names do not fit their slots.
+### `policy-two-readings`
 
-## `policy-pattern`
+Two of the field's patterns, `format` and one of `rules.alternateFormats`, could each match one cell with different
+meanings, as `dd/MM/yyyy` and `MM/dd/yyyy` both match `01/02/2024`. Specify only the one the file uses. Patterns that
+never match the same cell, such as `yyyy-MM-dd` beside `dd/MM/yyyy`, may be specified together.
 
-The pattern holds a field whyqd cannot read for this type, or lacks one it needs; correct it.
+### `policy-zone`
 
-## `policy-two-readings`
+`rules.zone` is not an IANA time zone. Specify one such as `Europe/London`.
 
-One cell could fit two declared patterns and read differently; keep the one the file uses.
+### `policy-negative-form`
 
-## `policy-zone`
+A negative form in `rules.negative` does not have a single `x` for its number. Write it as `(x)`, `x-`, or `x CR`.
 
-The zone is no IANA name; use one such as `Europe/London`.
+### `policy-on-action`
 
-## `policy-negative-form`
+A crosswalk's action has a `policy` it cannot use: either the action produces no text, so its policy belongs on the
+source field it reads; or it writes one output where the policy is given for each destination field, or the reverse.
+Move the policy to the field, or specify it as the action needs.
 
-A negative form has no single `x` for its number.
+### `constraint-zero-as-true`
 
-## `policy-on-action`
+`zeroAsTrue` is set on a field whose type has no zero, such as a date. It applies only to numbers. Remove it, or
+change the field's type.
 
-The action builds no text, or takes one policy where it was given many, or the reverse.
+## A policy proposed
 
-## `constraint-zero-as-true`
+`diagnose` with `--propose`, at the command line, or `propose_model` in Python, proposes a policy for a column from its
+cells. Each of these is a fact: no single policy can be proposed, and the decision is yours.
 
-`zeroAsTrue` on a field whose type holds no zero; remove it, or change the type.
+### `policy-mixed`
 
-## `no-number`
+No single policy is valid for every cell of the column. It may contain values written in two ways, such as dates in two
+patterns, or values that are not of the type at all. Look at its values (`whyqd source values`), then specify a
+policy with an alternate format, or a missing value for what is not a value.
 
-Holds no number; declare it missing.
+### `policy-ambiguous`
 
-## `two-numbers`
+Several policies are each valid for every cell, but coerce them to different values. The message names them. This is
+most often dates whose day is never above 12, which are valid as day-first and month-first alike, or numbers whose only
+mark could be a decimal or a group. Ask the publisher, or look at another of their files, and specify the one meant.
 
-Holds two numbers; split it with a crosswalk action.
+### `policy-language`
 
-## `number-form-character`
+A pattern with month names is valid for every cell in more than one language, and no cell shows which, as `mars` is
+French and Swedish alike. The message names the languages. Specify the file's language, `rules.language`.
 
-Holds a character such as `¹` or `½`; correct the file, or delete the row.
+## A cell that cannot be read
 
-## `mixed-digits`
+Each of these is an error, which stops a transform that reads the field. A cell is never coerced to a value it might
+not mean. `diagnose` groups the cells by their **shape**, each digit shown as 9, and reports how many cells each
+group has and the first row: `Field population: 3 cells of shape 99.9.99, first at row 14, each of which …`. Look at
+those rows, then correct the policy, or, if the error is in the file, raise it with its publisher. [If nothing
+fits](../strategies/reading.md#if-nothing-fits).
 
-Mixes digits of different scripts; correct the file, or delete the row.
+### `no-number`
 
-## `undeclared-character`
+The cells contain no number, such as `..`, `-`, or `n/a`. If each means there is no value, specify it as a missing
+value: `missingValues`, or `whyqd schema set --missing-value ..`.
 
-Holds something undeclared, naming it; declare it in the field's `policy`.
+### `two-numbers`
 
-## `undeclared-sign`
+Each cell contains two numbers, such as `12-15` or `3 (2019)`. They are two values, so separate them into two columns
+with a crosswalk action, [`SEPARATE`](../actions/separate.md), and type each.
 
-An undeclared negative form; declare it in `rules.negative`.
+### `number-form-character`
 
-## `undeclared-exponent`
+The cells contain a character that is a number's form but not its digits, such as `¹` or `½`. No policy reads it.
+Correct the file, with its publisher, or delete the rows.
 
-An undeclared exponent; set `rules.exponent`, if it is a number.
+### `mixed-digits`
 
-## `undeclared-non-finite`
+A cell's digits are from different scripts, such as Arabic-Indic and Latin digits in one number. Correct the file,
+or delete the rows.
 
-`NaN` or `INF`; set `rules.nonFinite`, or declare it missing.
+### `undeclared-character`
 
-## `grouping-mismatch`
+The cells contain something the policy does not specify, such as `#` or a unit. If it has no meaning, specify it as a
+mark, `rules.marks` (`--mark "#"`); if it is a currency, as a currency mark (`--currency-mark`); if it is a date's
+separator or word, in its pattern.
 
-Does not fit the declared marks; correct `format`'s `decimalChar` and `groupChar`.
+### `undeclared-sign`
 
-## `too-many-digits`
+A negative form the policy does not specify, such as `(5)` or `5-`, where the policy specifies others. Add it to
+`rules.negative` (`--negative "(x)"`).
 
-More digits than the type holds, 38 for an exact decimal or 18 for an integer; use a `string` field. Under `Float64`'s digits, a cell reads as an exact decimal and warns.
+### `undeclared-exponent`
 
-## `not-in-format`
+A number with an exponent, such as `1E3`, where the policy does not accept one. If it is a number, set
+`rules.exponent` (`--exponent`). If it is a reference, such as `12E4`, the field should be `string`.
 
-Does not fit the format; correct `format`, or add to `rules.alternateFormats`. Where the cells are digits alone, set `rules.serial` if they are Excel date serials.
+### `undeclared-non-finite`
 
-## `two-readings`
+`NaN` or `INF`, where the policy does not accept them. Set `rules.nonFinite` (`--non-finite`) if they are numbers, or
+specify them as missing values if they mean there is none.
 
-Could be read two ways; declare `format`. The page holds the cases: two declared patterns, keeping the one the file uses; or, undeclared, two orders (`01/02/2024`) or a name meaning two months, `rules.language` settling the name.
+### `grouping-mismatch`
 
-## `no-zone`
+The cells do not match the marks specified: `1.234,5` where the decimal mark is `.`. Correct the marks,
+`decimalChar` and `groupChar` (`--decimal-char`, `--group-char`).
 
-States no offset, beside cells that do; declare `rules.zone`.
+### `too-many-digits`
 
-## `impossible-date`
+The cells have more digits than the field's type can store, as a 25-digit reference in an `integer` field. A value of
+that length is an identifier, not a quantity: specify the field as `string`.
 
-Names no such date or time; correct `format`, or delete the row.
+### `not-in-format`
 
-## `error-cell`
+The cells do not match the date's pattern. Correct `format`, or add the second pattern the file uses to
+`rules.alternateFormats` (`--alternate-format`). Where every such cell is a bare number, such as `45295`, they are
+most likely Excel's date serials, and the message advises setting `rules.serial` (`--serial excel-1900`).
 
-A workbook's error cell; declare it missing, or delete the row.
+### `two-readings`
 
-## `stored-as-other-type`
+The cells could be read by the policy in two ways with different meanings. Specify `format`, the one pattern the file
+uses.
 
-Warning: a workbook stores these cells, which the crosswalk uses as text, as another type, which Excel may have converted when the file was opened; check them with the publisher.
+### `no-zone`
 
-## `dates-swapped`
+Times with no offset, in a field where others have one. Specify the zone the file's times are in, `rules.zone`
+(`--zone Europe/London`).
 
-Warning, in a load's report and a transform's: each of a column's text dates has a day above 12 and none of its stored dates has, with both counts and the first stored row; check one with the publisher, and if it is swapped, specify `rules.cellFormats`. Silent once that is declared.
+### `impossible-date`
 
-## `several-currencies`
+A date or time that does not exist, such as `31/02/2024` or `25:00`. The pattern may be wrong, with day and month
+exchanged; correct `format`. If the date itself is wrong, it is one for the publisher, or delete the row.
 
-Warning: the amounts are in several currencies, with each mark's count; split them before summing.
+### `error-cell`
 
-## `year-below-1000`
+A workbook's error cell, such as `#N/A` or `#DIV/0!`, in a field of another type. If it means there is no value,
+specify it as a missing value; otherwise delete the row.
 
-Warning: these read as a year before 1000; declare `yy` if the year is shortened.
+## A reading to confirm
 
-## `time-dropped`
+Each of these is a warning from a transform, which coerced cells in a way the policy did not specify. The values are
+coerced, and the transform continues, but whether they mean what was read is for you to confirm. Specifying the setting
+named confirms it, and the warning stops. [What you are warned
+about](../strategies/reading.md#what-you-are-warned-about).
 
-Warning: a date does not keep a time; use `datetime` if it matters.
+### `currency-read`
 
-## `repeated-hour`
+Numbers with a currency mark, such as `£1,200`, were coerced to numbers. Specify the mark, `rules.currency`
+(`--currency-mark £`), and every other mark becomes an error.
 
-Warning: the clocks went back, so these read as the earlier time.
+### `sign-read`
 
-## `unread-invalid`
+A negative form other than `-`, such as `(5)` or `5-`, was coerced to a negative number. Specify it, `rules.negative`
+(`--negative "(x)"`), to confirm it. An accountant's brackets are negative; in other files they may not be.
 
-Warning: no action reads this field, so its refusals stop nothing; correct its declaration or remove it.
+### `percent-read`
 
-## `currency-read`
+Percentages were coerced to fractions, `5%` to 0.05. Specify the mark, `rules.percent` (`--percent %`), to confirm it.
 
-Warning: a currency mark was read past; declare it in `rules.currency` to confirm.
+### `marks-read`
 
-## `sign-read`
+The cells themselves decided which mark is the decimal, as every value had only one. Specify the marks, `format`'s
+`decimalChar` and `groupChar`, to confirm them: `1,234` is a thousand and more in one file and one and a fraction in
+another.
 
-Warning: a negative form such as `(x)` was read as negative; declare it in `rules.negative` to confirm.
+### `exponent-read`
 
-## `percent-read`
+Numbers with an exponent were read, `1e3` as 1000. Set `rules.exponent` (`--exponent`) to confirm it. If the column
+contains references, such as `12E4`, specify the field as `string`, or each is coerced to a number.
 
-Warning: a percent read as a fraction, `5%` as 0.05; declare `rules.percent` to confirm.
+### `exact-decimal`
 
-## `marks-read`
+The values have more digits than a floating-point number can store, so they were coerced to exact decimals. Specify
+`base` as `decimal` (`--base decimal`) to confirm it.
 
-Warning: which mark is the decimal was settled by the cell itself; declare `format` to confirm.
+### `integer-rounded`
 
-## `exponent-read`
+Numbers with a fraction were rounded to integers, `5.5` to 6, as the field is an `integer`. Specify it as a `number`
+to preserve the fraction.
 
-Warning: an exponent was read, `1e3` as 1000; set `rules.exponent`, or a `string` field if it is a reference.
+### `serial-read`
 
-## `exact-decimal`
+Bare numbers were coerced to dates, as serial numbers in Excel's 1900 system, which is how a workbook stores a date it
+shows formatted. Specify `rules.serial` (`--serial excel-1900`, or `excel-1904` for a workbook from an older Mac) to
+confirm it.
 
-Warning: more digits than a `Float64` holds, so read as an exact decimal; declare `base` as `decimal` to confirm.
+### `month-name-read`
 
-## `integer-rounded`
+Month names were read with no language specified. Specify `rules.language` (`--language en`) to confirm it.
 
-Warning: a fraction rounded half away from zero, `5.5` to 6; use a `number` field to keep it.
+### `date-order-read`
 
-## `serial-read`
+The cells themselves decided the order of day and month, as some had a day above 12, as `13/04/2024`. Specify
+`format` to confirm it.
 
-Warning: a bare number read as a date serial, text by the 1900 system; declare `rules.serial` to confirm.
+### `year-below-1000`
 
-## `month-name-read`
+Values were coerced to years before 1000, most often a year written with two digits matched by a four-digit pattern. If the
+year is shortened, specify `yy` in the pattern, and `rules.yearStart`.
 
-Warning: a month name read with no language declared; declare `rules.language` to confirm.
+### `time-dropped`
 
-## `date-order-read`
+The times were removed from dates, as the field is a `date`. Specify it as a `datetime` to preserve them.
 
-Warning: a date's order was settled by the cell itself, as `13/04/2024`; declare `format` to confirm.
+### `repeated-hour`
 
-## `boolean-as-number`
+These times fall in the hour the clocks went back, so each occurred twice, and was coerced to the earlier. Check them if
+the hour matters.
 
-Warning: a boolean read as a number, `true` as 1 and `false` as 0; check the destination wants a number.
+### `boolean-as-number`
 
-## `number-as-boolean`
+Booleans were coerced to numbers for a destination field that is a number, `true` to 1 and `false` to 0. Check that
+the destination field should be a number.
 
-Warning: a number read as a boolean, 1 as `true` and 0 as `false`; check the destination wants a boolean.
+### `number-as-boolean`
+
+Numbers were coerced to booleans for a destination field that is a boolean, 1 to `true` and 0 to `false`. Check that
+the destination field should be a boolean.
+
+## Other warnings on reading
+
+### `dates-swapped`
+
+Each of a column's dates entered as text has a day above 12, and none of the dates the workbook stores has. Excel
+divides a column so when it opens day-first dates as month-first: each date it could store, it stored with its day
+and month exchanged, and those it could not, it left as text. Check one stored date with the publisher; if it is
+swapped, specify `rules.cellFormats` (`--cell-format yyyy-dd-MM`), and the stored dates are read correctly.
+[Dates that Excel has swapped](../strategies/reading.md#dates-that-excel-has-swapped).
+
+### `stored-as-other-type`
+
+A workbook stores cells, which the crosswalk uses as text, as another type: a reference stored as a number, or a code
+stored as a date. Excel may have converted them as the file was opened, and the original text is then lost: a
+reference loses its leading zeros. Check them with the publisher. [What a spreadsheet shows, and what it
+stores](../strategies/files.md#what-a-spreadsheet-shows-and-what-it-stores).
+
+### `several-currencies`
+
+A number field's amounts are in more than one currency, which the numbers alone do not show. Separate them with a
+crosswalk action before you calculate a total.
+
+### `unread-invalid`
+
+A field's cells could not be read, but no action reads the field, so the transform continues. Correct its type or
+policy, so that the schema describes the file, or remove the field.
