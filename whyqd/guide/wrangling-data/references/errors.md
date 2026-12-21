@@ -46,6 +46,21 @@ The output is saved, and conforms to the destination schema. `transform run` pri
 | `value-unlisted` | The destination field contains values that are none of its categories, because an action copied them from the source. If the action names the wrong column or field, correct it. Otherwise, ask the wrangler which category each value belongs to |
 | `term-unlisted` | A source field that `CATEGORISE` reads contains terms that its schema does not list, usually because the crosswalk was written for an earlier source. Its rows have no term. Tell the wrangler how many cells there are, and ask what the new terms mean. `crosswalk diagnose --data` lists them, and they are cells of the data. Then derive the field's categories again with `schema field --categories-from`, update the crosswalk by `crosswalk set --source`, and add an action for each term |
 
+## What `crosswalk diagnose` and `crosswalk derive` report
+
+Neither is an error, and the crosswalk is still valid. Tell the wrangler each one, and change nothing until they decide.
+
+| Code | Means | Do |
+|---|---|---|
+| `presence-text` | An action assigns a term wherever a text field has a value, so `0` and `N` count as values | Ask how the values are written, and specify the field's type, as `whyqd guide types` describes |
+| `term-repeated` | One source term, or one column, is assigned several terms in a list field, so each such row has them all | Ask whether every row should |
+| `category-overwritten` | Several actions assign a term to a field of one value, so where several apply, the last replaces the others | Ask which term wins, or whether the field should be a list |
+| `list-items` | What fills each item of a list field, item by item | Check that each list you will read side by side, such as terms and their amounts, has its items in the same order |
+| `column-term` | A column's name is a term that a correspondence maps | Ask the wrangler which field is meant, as `whyqd guide termlists` describes |
+| `mapping-unreviewed` | A proposed mapping is not yet accepted, so no action is derived from it | Show it to the wrangler. Accept it by `correspondence review` if they confirm it |
+| `mapping-categorised` | A column maps to a field with categories | Assign its terms with `CATEGORISE` |
+| `mapping-several`, `mapping-in-use` | A column or field has several mappings, or an action already uses it | Tell the wrangler |
+
 ## Dates that Excel may have swapped: `dates-swapped`
 
 When Excel opens dates written day first, such as `01/04/2024`, with settings for month first, it stores 1 April as 4 January. It cannot read `13/04/2024`, so it leaves that as text. The warning is for a column that an action reads, divided in this way: none of its stored dates has a day above 12, and every date left as text has. Its count is the number of stored dates, in all the columns it names.

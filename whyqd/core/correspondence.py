@@ -178,6 +178,56 @@ class CorrespondenceDefinition(BaseDefinition):
         written = self._defined().model_dump() | {"mappings": [*self.model.mappings, *added]}
         self.model = CorrespondenceModel(**(written | ({"release": release} if release else {})))
 
+    def review(self, *, release: str, source_terms: Iterable[str] | None = None) -> None:
+        """Record that you have reviewed proposed mappings, and accept them.
+
+        A proposal, from `propose_model`, justifies each mapping as `semapv:LexicalMatching`, so that no action is derived
+        from it until a person has decided. This changes each to `semapv:MappingReview`. Correct or remove a wrong one
+        first, by `add` or by editing the correspondence.
+
+        Parameters:
+          release: The correspondence's new version, as its checksum changes.
+          source_terms: The subjects, source terms or column names, whose proposed mappings you accept. By default, every
+            proposed mapping.
+
+        Raises:
+          ValueError: If a source term has no proposed mapping.
+
+        Examples:
+          Review a proposal for a new source's terms, from the correspondence at the top of this page:
+
+          ```python
+          proposal = qd.CorrespondenceDefinition()
+          proposal.propose_model(
+              correspondence=council, source_terms=["Empty"], release="2026-05", match="case", source="council.correspondence"
+          )
+          proposal.review(release="2026-05", source_terms=["Empty"])
+          print([(mapping.subject, mapping.reason.justification) for mapping in proposal.get.mappings])
+          ```
+
+          ```text
+          [('Empty', 'semapv:MappingReview')]
+          ```
+        """
+        model = self._defined()
+        proposed = {m.subject for m in model.mappings if m.reason.justification == MappingModel.LEXICAL}
+        named = proposed if source_terms is None else set(source_terms)
+        if missing := [term for term in dict.fromkeys(source_terms or []) if term not in proposed]:
+            listed = FindingModel.listed([f"`{term}`" for term in missing])
+            raise ValueError(
+                (
+                    f"Correspondence `{model.name}` has no proposed mapping of {listed} to review. `correspondence show` "
+                    "lists its mappings. [whyqd:mapping-not-proposed]"
+                )
+            )
+        reviewed = [
+            m.model_copy(update={"reason": m.reason.model_copy(update={"justification": MappingModel.REVIEWED})})
+            if m.subject in named and m.reason.justification == MappingModel.LEXICAL
+            else m
+            for m in model.mappings
+        ]
+        self.model = CorrespondenceModel(**(model.model_dump() | {"mappings": reviewed, "release": release}))
+
     def derive_model(
         self, *, crosswalk: CrosswalkDefinition, release: str, field: str | None = None
     ) -> list[FindingModel]:

@@ -18,12 +18,13 @@ shows the commands in use, in its **Command line** tabs.
 | [`source diagnose`](source.md#source-diagnose) | Report every error and warning found in opening FILE, and save nothing. |
 | [`source validate`](source.md#source-validate) | Validate that the file DATA references is the one it was derived from, by its checksum. |
 | [`schema derive`](schema.md#schema-derive) | Derive a source schema from DATA, a saved data source, with a text field for each column. |
-| [`schema set`](schema.md#schema-set) | Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description. |
+| [`schema set`](schema.md#schema-set) | Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description, or specify an extension type its fields will use. |
 | [`schema show`](schema.md#schema-show) | List the fields of FILE, a saved schema: the type of each, whether it is required, its categories, and its policy; then the schema's missing values, if it has any. |
 | [`schema field`](schema.md#schema-field) | Show the field NAME of FILE, a saved schema, or change it by the options specified. |
 | [`crosswalk new`](crosswalk.md#crosswalk-new) | Create a crosswalk, with no actions, from a source schema to a destination schema. |
-| [`crosswalk set`](crosswalk.md#crosswalk-set) | Update a schema in the crosswalk FILE, after the schema's own file has changed, and preserve its actions. |
+| [`crosswalk set`](crosswalk.md#crosswalk-set) | Update a schema in the crosswalk FILE, after the schema's own file has changed, or specify an extension action it will use, and preserve its actions. |
 | [`crosswalk add`](crosswalk.md#crosswalk-add) | Add an action to the crosswalk FILE: SCRIPT, or every action in a text file by `--file`. |
+| [`crosswalk derive`](crosswalk.md#crosswalk-derive) | Derive a `RENAME` for each column that a column correspondence maps to a destination field, and add it to the crosswalk FILE. |
 | [`crosswalk show`](crosswalk.md#crosswalk-show) | List the actions of the crosswalk FILE, in the order they are performed, each with its place, counted from 0. |
 | [`crosswalk remove`](crosswalk.md#crosswalk-remove) | Remove an action from the crosswalk FILE. |
 | [`crosswalk validate`](crosswalk.md#crosswalk-validate) | Validate the crosswalk FILE: that every action is valid, and that every required field has an action. |
@@ -42,6 +43,7 @@ shows the commands in use, in its **Command line** tabs.
 | [`correspondence derive`](correspondence.md#correspondence-derive) | Derive a correspondence from the actions of CROSSWALK, for use with the next source. |
 | [`correspondence propose`](correspondence.md#correspondence-propose) | Propose mappings for the terms of a new source from FILE, a correspondence created for another, and save them. |
 | [`correspondence add`](correspondence.md#correspondence-add) | Add a mapping to FILE, a saved correspondence, or several by `--mappings`, and save it as its next version. |
+| [`correspondence review`](correspondence.md#correspondence-review) | Accept proposed mappings in FILE, a saved correspondence that `correspondence propose` created, once you have reviewed them, and save it as its next version. |
 | [`correspondence show`](correspondence.md#correspondence-show) | Show the mappings of FILE, a saved correspondence: each source term or column, what it maps to, and how the two relate. |
 | [`correspondence diagnose`](correspondence.md#correspondence-diagnose) | Report the terms of COLUMN, in the saved data source DATA, that FILE, a saved correspondence, does not map to one destination term. |
 | [`correspondence store`](correspondence.md#correspondence-store) | Store a copy of FILE, a saved correspondence, by its checksum, so that an action referencing it finds it. |

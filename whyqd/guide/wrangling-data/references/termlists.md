@@ -99,3 +99,27 @@ whyqd transform run mapped.crosswalk trees.data --output mapped.parquet --refere
 A source term it does not map is an error, which lists the term. Ask the wrangler what it means, and do not map it yourself. Once a crosswalk references a correspondence, add to it with a new `--release`, and replace the action.
 
 If a crosswalk already assigns the terms, `whyqd correspondence derive` creates the correspondence from it. Like a term list, it can be stored once, by `whyqd correspondence store`, instead of specified by `--reference` each time.
+
+## The next source's column names
+
+A column correspondence saves which column fills which field, so the next source's `RENAME` actions need not be written again. Derive it from the crosswalk that renames them, and propose a mapping for each column of the next source's schema, here trees.schema again:
+
+```
+whyqd correspondence derive trees.crosswalk --release 1 --output columns.correspondence
+whyqd correspondence propose columns.correspondence --schema trees.schema --release 1 --output next.correspondence
+whyqd correspondence show next.correspondence
+```
+
+A proposed mapping is only a match of text. **Show each one to the wrangler, and accept only those they confirm**, by name. `derive` then adds a `RENAME` for each accepted mapping:
+
+```
+whyqd correspondence review next.correspondence --source-term "Tree No" --source-term "Common name" --release 2
+whyqd crosswalk new --source trees.schema --destination inventory.json --output next.crosswalk
+whyqd crosswalk derive next.crosswalk --correspondence next.correspondence
+```
+
+It reports the mappings it left out: those not accepted, which you show the wrangler again, and those to a field with categories, whose terms you assign with `CATEGORISE`, as before.
+
+## A column named for a term
+
+Some sources have a column for each term, such as `SSB`, with an amount wherever small business relief applies. With a term correspondence by `--reference`, `whyqd crosswalk diagnose FILE --propose --reference reliefs.correspondence` reports each such column, with the destination fields that can have its term. **Ask the wrangler which field is meant**, even where only one can have it. Where there is one, `diagnose` prints the command that adds the action: run it once the wrangler confirms. If it reports that the column is text, specify its type first, as `whyqd guide types` describes, since `0` counts as a value in text.

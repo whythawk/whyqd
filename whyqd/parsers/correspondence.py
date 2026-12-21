@@ -105,11 +105,12 @@ class CorrespondenceParser(ReferenceParser):
         `sssom:NoTermFound`, is left out without one.
 
         Raises:
-          ValueError: If the correspondence's object is not the crosswalk's destination schema, or a mapping's object is
-            not one of its fields.
+          ValueError: If the correspondence's object does not name the crosswalk's destination schema, by its IRI or its
+            name, or a mapping's object is not one of its fields.
         """
         destination = crosswalk.schema_destination
-        if model.object.checksum != self.schema(crosswalk=crosswalk).checksum:
+        # By name, not checksum, since each load of a schema saved without its UUIDs creates new ones
+        if model.object.source != (destination.get.iri or destination.get.name):
             raise ValueError(
                 (
                     f"Correspondence `{model.name}` maps to `{model.object.source}`, not to this crosswalk's destination "

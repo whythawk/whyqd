@@ -35,6 +35,8 @@ class MappingModel(BaseModel):
     EXACT: ClassVar[str] = "skos:exactMatch"
     # The justification of a mapping a proposal makes, by matching text
     LEXICAL: ClassVar[str] = "semapv:LexicalMatching"
+    # The justification of a proposed mapping once a wrangler has reviewed it
+    REVIEWED: ClassVar[str] = "semapv:MappingReview"
     # The keys naming each side, an IRI, a code, and a label, of which a mapping holds exactly one, so no reader can
     # take another for it
     SIDES: ClassVar[tuple[tuple[str, ...], ...]] = (

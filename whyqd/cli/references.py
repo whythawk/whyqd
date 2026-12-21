@@ -453,6 +453,36 @@ def correspondence_add(
     terminal.run(call, as_json=as_json, render=made_text)
 
 
+@correspondence.command("review")
+@click.argument("file", type=SAVED)
+@click.option(
+    "--source-term",
+    "source_terms",
+    multiple=True,
+    help="A source term, or column name, whose proposed mapping you accept." + LIST_HELP,
+)
+@click.option("--all", "every", is_flag=True, help="Accept every proposed mapping.")
+@RELEASE
+@AS_JSON
+def correspondence_review(file: Path, source_terms: tuple[str, ...], every: bool, release: str, as_json: bool) -> None:
+    """Accept proposed mappings in FILE, a saved correspondence that `correspondence propose` created, once you have reviewed
+    them, and save it as its next version.
+
+    No action is derived from a proposed mapping until it is accepted. Correct a wrong one first, by `correspondence add`,
+    and accept only those the wrangler has confirmed.
+    """
+    if bool(source_terms) == every:
+        raise click.UsageError("Specify each `--source-term` to accept, or `--all`.")
+
+    def call() -> Made:
+        definition = CorrespondenceDefinition(source=file)
+        definition.review(release=release, source_terms=None if every else source_terms)
+        definition.save(path=file)
+        return Made(written=str(file), release=release, count=len(definition.get.mappings))
+
+    terminal.run(call, as_json=as_json, render=made_text)
+
+
 @correspondence.command("show")
 @click.argument("file", type=SAVED)
 @MATCHING

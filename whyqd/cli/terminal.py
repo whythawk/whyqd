@@ -103,6 +103,8 @@ class Terminal:
     INVALID: ClassVar[frozenset[str]] = frozenset(
         {"source-changed", "checksum-none", "output-changed", "output-unreproduced", "references-unrecorded"}
     )
+    # The errors reporting an extension not installed, which exit as an extra not installed does
+    UNINSTALLED: ClassVar[frozenset[str]] = frozenset({"extension-missing", "extension-not-provided"})
     # A run's warning that it found something to check, which a command says in its result or does not ask about
     CHECKS: ClassVar[str] = r".*\[whyqd:transform-warned\]$"
     # What to type, by an error's code, where the library's message cannot say it
@@ -158,7 +160,7 @@ class Terminal:
         coded = PythonPatterns.MESSAGE.match(message)
         text, code = coded.groups() if coded else (message, None)
         ends = Exit.FAILED
-        if isinstance(error, ImportError):
+        if isinstance(error, ImportError) or code in self.UNINSTALLED:
             ends = Exit.MISSING
         elif code in self.INVALID:
             ends = Exit.INVALID

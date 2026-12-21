@@ -21,7 +21,8 @@ whyqd schema derive [OPTIONS] DATA
 
 ## `schema set`
 
-Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description.
+Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description, or specify an
+extension type its fields will use.
 
 ```text
 whyqd schema set [OPTIONS] FILE
@@ -32,6 +33,7 @@ whyqd schema set [OPTIONS] FILE
 | `--title TEXT` | A human-readable title. |
 | `--description TEXT` | What the schema describes. |
 | `--missing-value TEXT` | Text that means there is no value, such as `..`. Replaces any specified before. Repeat the option for each. |
+| `--extension NAME` | An extension type a field names, such as `ext_postcode`, to specify from the installed package that provides it, accepting its installed version up to the next major one. Specify it before you use it. Repeat the option for each. |
 | `--output FILE` | Save the changed schema to this file, and leave FILE unchanged. |
 | `--replace` | Overwrite an existing file. |
 | `--reference FILE` | A saved term list or correspondence that a definition references, if it is not in the folder `WHYQD_STORE` specifies. Repeat the option for each. |

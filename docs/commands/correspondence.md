@@ -93,6 +93,24 @@ whyqd correspondence add [OPTIONS] FILE
 | `--mappings FILENAME` | A JSON file of mappings to add, in the form `describe --definition correspondence` describes. |
 | `--release TEXT` | Its version, which a reference specifies, such as `2026-12`. [required] |
 
+## `correspondence review`
+
+Accept proposed mappings in FILE, a saved correspondence that `correspondence propose` created, once you have reviewed
+them, and save it as its next version.
+
+No action is derived from a proposed mapping until it is accepted. Correct a wrong one first, by `correspondence add`,
+and accept only those the wrangler has confirmed.
+
+```text
+whyqd correspondence review [OPTIONS] FILE
+```
+
+| Option | |
+|---|---|
+| `--source-term TEXT` | A source term, or column name, whose proposed mapping you accept. Repeat the option for each. |
+| `--all` | Accept every proposed mapping. |
+| `--release TEXT` | Its version, which a reference specifies, such as `2026-12`. [required] |
+
 ## `correspondence show`
 
 Show the mappings of FILE, a saved correspondence: each source term or column, what it maps to, and how the two

@@ -121,6 +121,9 @@ class TestExamples:
             # The same terms by a correspondence, which maps the third to none
             birch, maple = "https://example.org/trees/t1", "https://example.org/trees/t9"
             assert pl.read_parquet("mapped.parquet")["species"].to_list() == [birch, maple, None, birch]
+            # The next source's columns, renamed by the two mappings the wrangler accepted
+            derived = [action["script"] for action in json.loads(Path("next.crosswalk").read_text("utf-8"))["actions"]]
+            assert derived == ["RENAME > 'tree_id' < ['Tree No']", "RENAME > 'species' < ['Common name']"]
 
     def test_every_action_has_its_use(self):
         table = (REFERENCES / "actions.md").read_text(encoding="utf-8").partition("## A file of actions")[0]

@@ -22,6 +22,7 @@ from whyqd.cli.sources import DIALECT
 from whyqd.cli.terminal import NOTHING, summary
 from whyqd.config.settings import settings
 from whyqd.models import DialectModel, RulesModel
+from tests.test_extensions import install
 
 DATA = Path(__file__).resolve().parent / "data"
 WORLD_BANK = DATA / "working_test_world_bank_data.xlsx"
@@ -463,6 +464,106 @@ def people(folder):
 
 def scripts(path: Path) -> list[str]:
     return [action["script"] for action in told("crosswalk", "show", path)["actions"]]
+
+
+class TestCrosswalkDerive:
+    @pytest.fixture
+    def columns(self, people):
+        """A column correspondence derived from another crosswalk of the same schemas, which renames `Name`."""
+        new = ["--source", "source.schema", "--destination", "people.json", "--output", "b.crosswalk"]
+        run("crosswalk", "new", *new)
+        run("crosswalk", "add", "b.crosswalk", "RENAME > 'name' < ['Name']")
+        run("correspondence", "derive", "b.crosswalk", "--release", "1", "--output", "columns.correspondence")
+        return Path("columns.correspondence")
+
+    def test_its_renames_are_added_to_another_crosswalk(self, people, columns):
+        made = told("crosswalk", "derive", people, "--correspondence", columns)
+        assert [action["script"] for action in made["actions"]] == ["RENAME > 'name' < ['Name']"]
+        assert made["findings"] == [] and scripts(people) == ["RENAME > 'name' < ['Name']"]
+        saved = json.loads(people.read_text("utf-8"))["actions"][0]["reason"]["reference"]
+        assert saved["source"] == str(columns)
+
+    def test_a_proposal_for_a_new_source_is_reviewed_then_derived(self, people, columns):
+        propose = ["--schema", "source.schema", "--release", "1", "--output", "proposed.correspondence"]
+        run("correspondence", "propose", columns, *propose)
+        printed = run("crosswalk", "derive", people, "--correspondence", "proposed.correspondence").stdout
+        assert "[whyqd:mapping-unreviewed]" in printed and scripts(people) == []
+        review = ["correspondence", "review", "proposed.correspondence"]
+        assert told(*review, "--source-term", "Amount", "--release", "2", code=1)["error"]["code"] == (
+            "mapping-not-proposed"
+        )
+        run(*review, "--source-term", "Name", "--release", "2")
+        run("crosswalk", "derive", people, "--correspondence", "proposed.correspondence")
+        assert scripts(people) == ["RENAME > 'name' < ['Name']"]
+        run(*review, "--release", "3", code=2)
+
+    def test_a_column_already_read_is_reported_and_left(self, people, columns):
+        run("crosswalk", "add", people, "RENAME > 'kind' < ['Name']")
+        printed = run("crosswalk", "derive", people, "--correspondence", columns).stdout
+        assert "Fact: Action 0 already reads `Name`, so no action is derived for it. [whyqd:mapping-in-use]" in printed
+        assert "No actions derived." in printed and scripts(people) == ["RENAME > 'kind' < ['Name']"]
+
+
+class TestTermColumns:
+    def test_a_column_named_for_a_term_is_proposed_as_the_command_that_adds_it(self, folder, monkeypatch):
+        monkeypatch.setattr(settings, "WHYQD_STORE", "")
+        terms = [{"code": "EPR", "label": "Empty property"}, {"code": "SBR", "label": "Small business"}]
+        written(json.dumps({"name": "reliefs", "release": "1", "terms": terms}), "reliefs.termlist")
+        new = ["--term-list", "reliefs.termlist", "--release", "1", "--output", "r.correspondence"]
+        run("correspondence", "new", *new)
+        run("correspondence", "add", "r.correspondence", "--source-term", "SSB", "--to", "SBR", "--release", "1")
+        written("Ref,SSB\n1,0\n2,120\n")
+        written(json.dumps({"name": "d", "fields": [{"name": "relief", "type": "string"}]}), "d.json")
+        cited = ["--reference", "reliefs.termlist"]
+        run("schema", "field", "d.json", "relief", "--term-list", "reliefs.termlist", "--term-value", "code")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("schema", "field", "source.schema", "SSB", "--type", "number", "--categories-as-boolean")
+        new = ["--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk"]
+        run("crosswalk", "new", *new, *cited)
+        found = run("crosswalk", "diagnose", "a.crosswalk", "--propose", "--reference", "r.correspondence", *cited)
+        assert (
+            "Fact: Source field `SSB` is named for `SBR`, a term of destination field `relief`, in correspondence "
+            "`r` (1). No action reads it. [whyqd:column-term]"
+        ) in found.stdout
+        (proposed,) = [line for line in found.stdout.splitlines() if line.startswith("Proposed: ")]
+        typed = shlex.split(proposed.removeprefix("Proposed: "))
+        assert typed[:3] == ["whyqd", "crosswalk", "add"]
+        run(*typed[1:], *cited)
+        assert scripts(Path("a.crosswalk")) == ["CATEGORISE > 'relief'::'SBR' < 'SSB'::[True]"]
+
+
+class TestExtensions:
+    def test_one_specified_once_from_its_package_and_then_used(self, people, folder, monkeypatch):
+        entry_points = {
+            "whyqd.actions": {"EXT_NORMALISE_ADDRESS": "Action"},
+            "whyqd.types": {"ext_postcode": "Extension"},
+        }
+        install(folder, "whyqd-postal", "1.4.0", entry_points)
+        monkeypatch.syspath_prepend(str(folder))
+        for _ in range(2):
+            run("crosswalk", "set", people, "--extension", "EXT_NORMALISE_ADDRESS")
+        saved = json.loads(people.read_text("utf-8"))["extensions"]
+        assert saved == [
+            {"name": "EXT_NORMALISE_ADDRESS", "kind": "action", "distribution": "whyqd-postal", "version": ">=1.4.0,<2"}
+        ]
+        run("crosswalk", "add", people, "EXT_NORMALISE_ADDRESS > 'kind' < ['Name']")
+        run("schema", "set", "people.json", "--extension", "ext_postcode")
+        assert [e["name"] for e in json.loads(Path("people.json").read_text("utf-8"))["extensions"]] == ["ext_postcode"]
+
+    def test_an_extension_that_is_not_installed_is_refused_as_missing(self, people):
+        refused = told("crosswalk", "set", people, "--extension", "EXT_NOT_INSTALLED", code=3)["error"]
+        assert refused["code"] == "extension-not-provided"
+        refused = told("schema", "set", "people.json", "--extension", "ext_not_installed", code=3)["error"]
+        assert refused["code"] == "extension-not-provided"
+
+    def test_a_name_without_the_prefix_is_refused(self, people):
+        assert told("crosswalk", "set", people, "--extension", "NOT_PREFIXED", code=1)["error"]["code"] == (
+            "extension-prefix"
+        )
+
+    def test_set_with_nothing_to_change_is_a_usage_error(self, people):
+        run("crosswalk", "set", people, code=2)
 
 
 class TestCrosswalkActions:

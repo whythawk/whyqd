@@ -19,13 +19,15 @@ whyqd crosswalk new [OPTIONS]
 | `--destination FILE` | The destination schema, a saved file. [required] |
 | `--name TEXT` | The crosswalk's name. Its file's name by default. |
 | `--output FILE` | The file to write, exactly as named. [required] |
+| `--extension NAME` | An extension action a script names, such as `EXT_PAD_REFERENCE`, to specify from the installed package that provides it, accepting its installed version up to the next major one. Specify it before you use it. Repeat the option for each. |
 | `--replace` | Overwrite an existing file. |
 | `--reference FILE` | A saved term list or correspondence that a definition references, if it is not in the folder `WHYQD_STORE` specifies. Repeat the option for each. |
 | `--fetch` | Fetch a referenced term list or correspondence that is neither specified nor stored. |
 
 ## `crosswalk set`
 
-Update a schema in the crosswalk FILE, after the schema's own file has changed, and preserve its actions.
+Update a schema in the crosswalk FILE, after the schema's own file has changed, or specify an extension action
+it will use, and preserve its actions.
 
 The crosswalk contains a copy of each schema. Its actions are validated against the new one. If an action no longer
 conforms, the command fails, and FILE is unchanged.
@@ -38,6 +40,7 @@ whyqd crosswalk set [OPTIONS] FILE
 |---|---|
 | `--source FILE` | The source schema, a saved file. |
 | `--destination FILE` | The destination schema, a saved file. |
+| `--extension NAME` | An extension action a script names, such as `EXT_PAD_REFERENCE`, to specify from the installed package that provides it, accepting its installed version up to the next major one. Specify it before you use it. Repeat the option for each. |
 | `--reference FILE` | A saved term list or correspondence that a definition references, if it is not in the folder `WHYQD_STORE` specifies. Repeat the option for each. |
 | `--fetch` | Fetch a referenced term list or correspondence that is neither specified nor stored. |
 
@@ -75,6 +78,29 @@ whyqd crosswalk add [OPTIONS] FILE [SCRIPT]
 | `--reason TEXT` | The reason for the action, saved with it. |
 | `--policy FILENAME` | A JSON file containing the policy by which to coerce the text that `UNITE`, `NEW`, or `SEPARATE` produces. |
 | `--correspondence FILE` | For `CATEGORISE > 'destination' < 'source'`, the saved correspondence that maps its terms, to reference. |
+| `--correspondence-source PATH` | The correspondence's location, for its reference. Its IRI by default, or the file of a private one. |
+| `--reference FILE` | A saved term list or correspondence that a definition references, if it is not in the folder `WHYQD_STORE` specifies. Repeat the option for each. |
+| `--fetch` | Fetch a referenced term list or correspondence that is neither specified nor stored. |
+
+## `crosswalk derive`
+
+Derive a `RENAME` for each column that a column correspondence maps to a destination field, and add it to the
+crosswalk FILE.
+
+Use it for a new source, once you have proposed its column names from a correspondence by `correspondence propose`,
+and reviewed each mapping. The actions are added last, in the order of the source schema's columns, each with its
+mapping's reason, which references the correspondence.
+
+A mapping is left out, and reported, if you have not reviewed it, if its column or field has several mappings, if
+its field has categories, which `CATEGORISE` assigns, or if an action already reads its column or writes its field.
+
+```text
+whyqd crosswalk derive [OPTIONS] FILE
+```
+
+| Option | |
+|---|---|
+| `--correspondence FILE` | A saved column correspondence for the crosswalk's destination schema, whose mappings you have reviewed. [required] |
 | `--correspondence-source PATH` | The correspondence's location, for its reference. Its IRI by default, or the file of a private one. |
 | `--reference FILE` | A saved term list or correspondence that a definition references, if it is not in the folder `WHYQD_STORE` specifies. Repeat the option for each. |
 | `--fetch` | Fetch a referenced term list or correspondence that is neither specified nor stored. |
@@ -129,7 +155,12 @@ the source terms that a correspondence does not map, and those that the source s
 be cells of the data.
 
 Before a field references the next version of a term list, `--moving-to` validates each action against that version.
-A term it removes, or whose label it changes, is an error. A term it retires is a warning.
+A term it removes, or whose term label it changes, is an error. A term it retires is a warning.
+
+With a term correspondence by `--reference`, it reports each source field that no action reads and whose name is a
+term the correspondence maps, such as a column `SSB` for the term `SBR`, with the destination fields that can have
+it. You choose the field. With only one, `--propose` proposes the action that assigns the term, as the command to add
+it.
 
 ```text
 whyqd crosswalk diagnose [OPTIONS] FILE

@@ -432,6 +432,34 @@ class TestDerivedActions:
         built.derive_actions(correspondence=columns, source="c")
         assert [a.script for a in built.get.actions] == ["RENAME > 'ba_ref' < ['Prop Ref']"]
 
+    def test_a_proposal_reviewed_derives_its_actions(self):
+        built = rates()
+        lexical = {"justification": MappingModel.LEXICAL}
+        columns = columns_for(
+            built,
+            {"subjectLabel": "Prop Ref", "field": "ba_ref", "reason": lexical},
+            {"subjectLabel": "RV", "field": "rateable_value", "reason": lexical},
+        )
+        columns.review(release="2", source_terms=["Prop Ref"])
+        assert columns.get.release == "2"
+        (finding,) = built.derive_actions(correspondence=columns, source="c")
+        assert finding.code == "mapping-unreviewed" and "`RV`" in finding.message
+        assert [a.script for a in built.get.actions] == ["RENAME > 'ba_ref' < ['Prop Ref']"]
+        columns.review(release="3")
+        assert {m.reason.justification for m in columns.get.mappings} == {MappingModel.REVIEWED}
+
+    def test_reviewing_a_term_with_no_proposed_mapping_is_an_error(self):
+        columns = columns_for(rates(), {"subjectLabel": "Prop Ref", "field": "ba_ref"})
+        with pytest.raises(ValueError, match=r"no proposed mapping of `Prop Ref`.*whyqd:mapping-not-proposed"):
+            columns.review(release="2", source_terms=["Prop Ref"])
+
+    def test_another_crosswalk_with_the_same_schemas_uses_its_correspondence(self):
+        columns = columns_for(rates(), {"subjectLabel": "Prop Ref", "field": "ba_ref"})
+        another = rates()
+        assert another.schema_destination.get.uuid != rates().schema_destination.get.uuid
+        another.derive_actions(correspondence=columns, source="c")
+        assert [a.script for a in another.get.actions] == ["RENAME > 'ba_ref' < ['Prop Ref']"]
+
     def test_another_schemas_correspondence_is_an_error(self):
         columns = columns_for(rates(), {"subjectLabel": "Prop Ref", "field": "ba_ref"})
         other = qd.CrosswalkDefinition(

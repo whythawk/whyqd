@@ -15,9 +15,11 @@ from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.termlist import TermListDefinition
-from whyqd.models import ReferenceModel
+from whyqd.dtypes import ExtensionKind
+from whyqd.models import ExtensionModel, ReferenceModel
 from whyqd.parsers.reference import ReferenceParser
 from whyqd.parsers.correspondence import CorrespondenceParser
+from whyqd.parsers.extension import ExtensionParser
 from whyqd.parsers.termlist import TermListParser
 
 AS_JSON = click.option("--json", "as_json", is_flag=True, help="Print the result as JSON.")
@@ -129,6 +131,36 @@ def referencing(command: Callable) -> Callable:
         )
         + LIST_HELP,
     )(called)
+
+
+def extending(kind: ExtensionKind) -> Callable:
+    """The option that specifies the extensions of `kind` a definition uses, as `extensions`."""
+    what, name = {
+        ExtensionKind.ACTION: ("action a script names", "EXT_PAD_REFERENCE"),
+        ExtensionKind.TYPE: ("type a field names", "ext_postcode"),
+    }[kind]
+    return click.option(
+        "--extension",
+        "extensions",
+        multiple=True,
+        metavar="NAME",
+        help=(
+            f"An extension {what}, such as `{name}`, to specify from the installed package that provides it, accepting "
+            "its installed version up to the next major one. Specify it before you use it."
+        )
+        + LIST_HELP,
+    )
+
+
+def specified(names: tuple[str, ...], *, kind: ExtensionKind, held: list[ExtensionModel]) -> list[ExtensionModel]:
+    """A definition's extensions, with each of `names` it does not specify yet specified from its installed package.
+
+    Raises:
+      ValueError: If a name lacks the `ext_` prefix, or no installed package provides it.
+    """
+    have = {(e.kind, e.name.lower()) for e in held}
+    adding = [name for name in dict.fromkeys(names) if (kind.value, name.lower()) not in have]
+    return [*held, *(ExtensionParser().declare(name=name, kind=kind) for name in adding)]
 
 
 def kebab(name: str) -> str:
