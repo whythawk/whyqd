@@ -82,14 +82,14 @@ It takes a [Cthulhu dataset](tutorials/tutorial3.md) like this:
 
 To this, shown here for one country:
 
-| country_name | indicator_name | year | values | reference |
-|:---|:---|:---|---:|:---|
-| Sierra Leone | HDI rank | | 177 | e, e |
-| Sierra Leone | Human poverty index (HPI-1) - Rank | 2008 | 102 | e, e |
-| Sierra Leone | Human poverty index (HPI-1) - Value (%) | 2008 | 51.7 | e, e |
-| Sierra Leone | Probability at birth of not surviving to age 40 (% of cohort) | 2000-05 | 45.6 | e, e |
-| Sierra Leone | Adult illiteracy rate (% aged 15 and older) | 1995-2005 | 65.2 | e, e |
-| Sierra Leone | Population not using an improved water source (%) | 2004 | 43 | e, e |
+| country_name | hdi_category | indicator_name | year | publication_year | values | reference |
+|:---|:---|:---|:---|:---|---:|:---|
+| Sierra Leone | LOW HUMAN DEVELOPMENT | HDI rank | | 2007 | 177 | e, e |
+| Sierra Leone | LOW HUMAN DEVELOPMENT | Human poverty index (HPI-1) - Rank | | 2007 | 102 | e, e |
+| Sierra Leone | LOW HUMAN DEVELOPMENT | Human poverty index (HPI-1) - Value (%) | | 2007 | 51.7 | e, e |
+| Sierra Leone | LOW HUMAN DEVELOPMENT | Probability at birth of not surviving to age 40 (% of cohort) | 2000-05 | 2007 | 45.6 | e, e |
+| Sierra Leone | LOW HUMAN DEVELOPMENT | Adult illiteracy rate (% aged 15 and older) | 1995-2005 | 2007 | 65.2 | e, e |
+| Sierra Leone | LOW HUMAN DEVELOPMENT | Population not using an improved water source (%) | 2004 | 2007 | 43 | e, e |
 
 By a script for each action, which anyone can read. These are three of them:
 

@@ -28,9 +28,9 @@ class TestTutorialCthulhu:
         NEW_COLUMNS = [
             "HDI rank",
             "Country",
-            "Human poverty index (HPI-1) - Rank;;2008",
+            "Human poverty index (HPI-1) - Rank",
             "Reference 1",
-            "Human poverty index (HPI-1) - Value (%);;2008",
+            "Human poverty index (HPI-1) - Value (%)",
             "Probability at birth of not surviving to age 40 (% of cohort);;2000-05",
             "Reference 2",
             "Adult illiteracy rate (% aged 15 and older);;1995-2005",
@@ -45,7 +45,7 @@ class TestTutorialCthulhu:
             "Reference 7",
             "Population below income poverty line (%) - National poverty line;;1990-2004",
             "Reference 8",
-            "HPI-1 rank minus income poverty rank;;2008",
+            "HPI-1 rank minus income poverty rank",
             "HDI Category",
         ]
         schema: qd.models.SchemaModel = {
@@ -103,36 +103,43 @@ class TestTutorialCthulhu:
         }
         fields: list[qd.models.FieldModel] = [
             {
-                "name": "year",
-                "title": "Year",
+                "name": "country_name",
                 "type": "string",
-                "description": "Year of release.",
+                "description": "The country's name, as the report spells it.",
+                "constraints": {"required": True},
             },
             {
-                "name": "country_name",
-                "title": "Country Name",
+                "name": "hdi_category",
                 "type": "string",
-                "description": "Official country names.",
-                # "constraints": {"required": True},
+                "description": "The report's category for the country, by its human development index.",
+                "constraints": {"required": True},
             },
             {
                 "name": "indicator_name",
-                "title": "Indicator Name",
                 "type": "string",
-                "description": "Indicator described in the data series.",
+                "description": "What was measured, and its unit.",
+                "constraints": {"required": True},
+            },
+            {
+                "name": "year",
+                "type": "string",
+                "description": "The year or period of the data, if the report states one.",
+            },
+            {
+                "name": "publication_year",
+                "type": "year",
+                "description": "The year the report was published, and not the year of the data.",
+                "constraints": {"required": True},
             },
             {
                 "name": "values",
-                "title": "Values",
                 "type": "number",
-                "description": "Value for the Year and Indicator Name.",
-                # "constraints": {"required": True},
+                "description": "The indicator's value. Empty if there are no data, or if the report has only <2.",
             },
             {
                 "name": "reference",
-                "title": "Reference",
                 "type": "string",
-                "description": "Reference to data source.",
+                "description": "The report's footnotes for the country, across all of its indicators.",
             },
         ]
         schema_destination = qd.SchemaDefinition()
@@ -140,16 +147,8 @@ class TestTutorialCthulhu:
         schema_destination.fields.add_multi(terms=fields)
         schema_destination.save(path=DIRECTORY / "report.json")
         # What the source holds beside its numbers, which mean nothing as a value here
-        schema_destination.get.missingValues = [
-            "..",
-            "<2",
-            "HIGH HUMAN DEVELOPMENT",
-            "MEDIUM HUMAN DEVELOPMENT",
-            "LOW HUMAN DEVELOPMENT",
-        ]
+        schema_destination.get.missingValues = ["..", "<2"]
         # 7. Define a Crosswalk
-        # Ensure that the data indices line up
-        schema_interim.get.index = transform.get.dataDestination.index
         crosswalk = qd.CrosswalkDefinition()
         crosswalk.set(schema_source=schema_interim, schema_destination=schema_destination)
         # Create the crosswalk
@@ -157,7 +156,9 @@ class TestTutorialCthulhu:
         schema_scripts = [
             f"UNITE > 'reference' < {reference_columns}",
             "RENAME > 'country_name' < ['Country']",
-            "PIVOT_LONGER > ['indicator_name', 'values'] < ['HDI rank', 'HDI Category', 'Human poverty index (HPI-1) - Rank;;2008', 'Human poverty index (HPI-1) - Value (%);;2008', 'Probability at birth of not surviving to age 40 (% of cohort);;2000-05', 'Adult illiteracy rate (% aged 15 and older);;1995-2005', 'Population not using an improved water source (%);;2004', 'Children under weight for age (% under age 5);;1996-2005', 'Population below income poverty line (%) - $1 a day;;1990-2005', 'Population below income poverty line (%) - $2 a day;;1990-2005', 'Population below income poverty line (%) - National poverty line;;1990-2004', 'HPI-1 rank minus income poverty rank;;2008']",
+            "RENAME > 'hdi_category' < ['HDI Category']",
+            "NEW > 'publication_year' < ['2007']",
+            "PIVOT_LONGER > ['indicator_name', 'values'] < ['HDI rank', 'Human poverty index (HPI-1) - Rank', 'Human poverty index (HPI-1) - Value (%)', 'Probability at birth of not surviving to age 40 (% of cohort);;2000-05', 'Adult illiteracy rate (% aged 15 and older);;1995-2005', 'Population not using an improved water source (%);;2004', 'Children under weight for age (% under age 5);;1996-2005', 'Population below income poverty line (%) - $1 a day;;1990-2005', 'Population below income poverty line (%) - $2 a day;;1990-2005', 'Population below income poverty line (%) - National poverty line;;1990-2004', 'HPI-1 rank minus income poverty rank']",
             "SEPARATE > ['indicator_name', 'year'] < ';;'::['indicator_name']",
             "DEBLANK",
             "DEDUPE",
@@ -180,10 +181,16 @@ class TestTutorialCthulhu:
     def test_tutorial_cthulhu(self, flow):
         # The sheet's rows, without the 52 deleted and the three headings made categories
         assert len(pl.read_parquet(flow["interim"])) == 181 - 52 - 3
-        sierra_leone = pl.read_parquet(flow["report"]).filter(
-            country_name="Sierra Leone", indicator_name="Human poverty index (HPI-1) - Rank"
-        )
-        assert sierra_leone.select("year", "values").rows() == [("2008", 102)]
+        report = pl.read_parquet(flow["report"])
+        assert len(report) == 126 * 11
+        rank = report.filter(indicator_name="Human poverty index (HPI-1) - Rank")
+        # As the sheet's own notes count them
+        assert rank["values"].count() == 108
+        # The sheet states no year for a rank, and a period for the probability
+        sierra_leone = report.filter(country_name="Sierra Leone")
+        assert sierra_leone["hdi_category"].unique().to_list() == ["LOW HUMAN DEVELOPMENT"]
+        assert sierra_leone.select("year", "values").rows()[1:4:2] == [(None, 102), ("2000-05", 45.6)]
+        assert sierra_leone["publication_year"].dt.year().unique().to_list() == [2007]
 
     def test_at_a_shell(self, flow, shell):
         shell.put(SOURCE_DATA, "hdr.xlsx")
@@ -206,7 +213,7 @@ whyqd transform validate interim.transform
         shell("""
 whyqd source derive interim.parquet
 whyqd schema derive interim.data
-whyqd schema set report.json --missing-value ".." --missing-value "<2" --missing-value "HIGH HUMAN DEVELOPMENT" --missing-value "MEDIUM HUMAN DEVELOPMENT" --missing-value "LOW HUMAN DEVELOPMENT"
+whyqd schema set report.json --missing-value ".." --missing-value "<2"
 whyqd crosswalk new --source interim.schema --destination report.json --output report.crosswalk
 whyqd crosswalk add report.crosswalk --file actions.txt
 whyqd transform run report.crosswalk interim.data --output report.parquet
