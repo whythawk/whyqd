@@ -39,6 +39,9 @@ PAGES = {
         "countries.rdf": DATA / "term-lists" / "countries-20261209.rdf",
         "world_bank.json": DATA / "term-lists" / "world-bank-countries.json",
     },
+    "case-studies/stockport.md": {
+        "stockport.xlsx": DATA / "sample" / "stockport" / "2026-09-04-stockport-original.XLSX",
+    },
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",

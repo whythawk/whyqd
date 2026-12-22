@@ -48,6 +48,9 @@ nav = [
     { "Malformed source data structure" = "tutorials/tutorial6.md" },
     { "Updating linked data term lists" = "tutorials/tutorial7.md" },
     { "Standardising country names" = "tutorials/tutorial8.md" },
+    { "Case studies" = [
+      { "Stockport: a chain of custody" = "case-studies/stockport.md" },
+    ] },
   ] },
   { "Reference" = [
     { "Commands" = [
