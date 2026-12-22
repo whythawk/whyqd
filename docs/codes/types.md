@@ -262,9 +262,10 @@ the destination field should be a boolean.
 ### `dates-swapped`
 
 Each of a column's dates entered as text has a day above 12, and none of the dates the workbook stores has. Excel
-divides a column so when it opens day-first dates as month-first: each date it could store, it stored with its day
-and month exchanged, and those it could not, it left as text. Check one stored date with the publisher; if it is
-swapped, specify `rules.cellFormats` (`--cell-format yyyy-dd-MM`), and the stored dates are read correctly.
+divides a column so when it opens day-first dates as month-first, or month-first dates as day-first: each date it could
+store, it stored with its day and month exchanged, and those it could not, it left as text. Check one stored date with
+the publisher; if it is swapped, specify `rules.cellFormats` (`--cell-format yyyy-dd-MM`), and the stored dates are read
+correctly.
 [Dates that Excel has swapped](../strategies/reading.md#dates-that-excel-has-swapped).
 
 ### `stored-as-other-type`

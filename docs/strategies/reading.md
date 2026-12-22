@@ -139,7 +139,8 @@ The exception is a number alone, such as `45295`, which is still treated as Exce
 
 Some dates are wrong before you ever see them. If somebody opens a file of day-first dates on a computer set to month
 first, Excel turns `04/01/1997` into 1 April. It cannot do the same to `13/04/2024`, as there is no month 13, so it
-leaves that one as text. Then they save the file, and publish it.
+leaves that one as text. Then they save the file, and publish it. American dates, opened on a computer set to day first,
+are swapped in the same way.
 
 One cell cannot show you that it was swapped, but a column can. If none of its stored dates has a day above 12, and every
 date left as text has, something has divided them.
@@ -232,7 +233,7 @@ The first row's date, which the workbook stores as 4 January 1990, is now 1 Apri
 !!! warning "What whyqd cannot find"
     - **A column where every date was swapped**, because none had a day above 12. There is no text beside them to show
       it, and the column may be right.
-    - **Month-first dates**, opened on a computer set to day first.
+    - **A column whose text dates are written in both orders**, some day first and others month first.
     - **A correction that somebody has already made.** If another application corrects these dates after you do, it swaps
       them back.
 

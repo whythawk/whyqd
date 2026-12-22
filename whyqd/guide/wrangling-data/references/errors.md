@@ -63,7 +63,7 @@ Neither is an error, and the crosswalk is still valid. Tell the wrangler each on
 
 ## Dates that Excel may have swapped: `dates-swapped`
 
-When Excel opens dates written day first, such as `01/04/2024`, with settings for month first, it stores 1 April as 4 January. It cannot read `13/04/2024`, so it leaves that as text. The warning is for a column that an action reads, divided in this way: none of its stored dates has a day above 12, and every date left as text has. Its count is the number of stored dates, in all the columns it names.
+When Excel opens dates written day first, such as `01/04/2024`, with settings for month first, it stores 1 April as 4 January. It cannot read `13/04/2024`, so it leaves that as text. It does the same to dates written month first, such as `04/13/2024`, with settings for day first. The warning is for a column that an action reads, divided in this way: none of its stored dates has a day above 12, and every date left as text has. Its count is the number of stored dates, in all the columns it names.
 
 If Excel did this to a column, it did it to every date the column stores, and the dates left as text are right. So a wrangler who says that "some" of a column's dates are swapped means the stored ones, and the correction changes all of those, and none of the text.
 

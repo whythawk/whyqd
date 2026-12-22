@@ -228,8 +228,8 @@ class ConformanceFinding(str, Enum):
             ),
             DATES_SWAPPED: (
                 "Each of a column's text dates has a day above 12, and none of its stored dates has. Excel divides a "
-                "column so when it opens day-first dates as month-first, exchanging the day and month of each date it "
-                "stores."
+                "column so when it opens day-first dates as month-first, or month-first dates as day-first, exchanging "
+                "the day and month of each date it stores."
             ),
             VALUE_UNLISTED: (
                 "A destination field contains values that are none of its categories, copied there from the source."
