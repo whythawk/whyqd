@@ -25,6 +25,10 @@ PAGES = {
     "tutorials/tutorial2.md": {"world_bank.xlsx": WORLD_BANK},
     "tutorials/tutorial3.md": {"hdr.xlsx": DATA / "HDR-2007-2008-Table-03.xlsx"},
     "tutorials/tutorial4.md": {"basildon.xlsx": DATA / "raw-e07000066-tutorial-4.xlsx"},
+    "tutorials/tutorial5.md": {
+        "diatoms.xlsx": DATA / "tutorial-5-metadata-49-diatom-protein-coding-gene-annotations.xlsx",
+        "fairtracks.json": DATA / "tutorial-5-fairtracks-convenience-schema.SCHEMA",
+    },
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",
@@ -58,8 +62,19 @@ TAB = re.compile(r'^=== "(?P<name>[^"]+)"$')
 FENCE = re.compile(r'^ {4}```(?P<language>\w+)(?: title="(?P<title>[^"]+)")?$')
 ELLIPSIS = "..."
 # What differs between two definitions that say the same: who made them and when, the checksums that cover both, a
-# reference's among them, and the context whyqd adds on saving, which a schema written by hand does without
-IDENTITY = {"uuid", "version", "started", "ended", "checksum", "checksums", "references", "@context"}
+# reference's among them, the transform a CSV's metadata name, and the context whyqd adds on saving, which a schema
+# written by hand does without
+IDENTITY = {
+    "uuid",
+    "version",
+    "started",
+    "ended",
+    "checksum",
+    "checksums",
+    "references",
+    "prov:wasGeneratedBy",
+    "@context",
+}
 # The keys only a definition has, not a field or a column: its name is generated unless specified, so is left out too
 DEFINITION = {"fields", "actions", "crosswalk", "mappings"}
 
@@ -119,6 +134,8 @@ def equal(one: Path, other: Path) -> None:
     """Two outputs value for value, or two definitions by what they say."""
     if one.suffix == ".parquet":
         assert_frame_equal(pl.read_parquet(one), pl.read_parquet(other))
+    elif one.suffix == ".csv":
+        assert one.read_text("utf-8") == other.read_text("utf-8"), one.name
     else:
         assert meaning(json.loads(one.read_text("utf-8"))) == meaning(json.loads(other.read_text("utf-8"))), one.name
 
