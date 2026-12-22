@@ -30,6 +30,11 @@ PAGES = {
         "fairtracks.json": DATA / "tutorial-5-fairtracks-convenience-schema.SCHEMA",
     },
     "tutorials/tutorial6.md": {"reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv"},
+    "tutorials/tutorial7.md": {
+        "tracks.csv": DATA / "term-lists" / "source.csv",
+        "edam-1.24.owl": DATA / "term-lists" / "edam-1.24.owl",
+        "edam-1.25.owl": DATA / "term-lists" / "edam-1.25.owl",
+    },
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",
