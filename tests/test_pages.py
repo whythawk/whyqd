@@ -35,6 +35,10 @@ PAGES = {
         "edam-1.24.owl": DATA / "term-lists" / "edam-1.24.owl",
         "edam-1.25.owl": DATA / "term-lists" / "edam-1.25.owl",
     },
+    "tutorials/tutorial8.md": {
+        "countries.rdf": DATA / "term-lists" / "countries-20261209.rdf",
+        "world_bank.json": DATA / "term-lists" / "world-bank-countries.json",
+    },
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",
@@ -61,8 +65,13 @@ PAGES = {
         "south_hams.xlsx": DATA / "sample" / "south-hams" / "south-hams-source.XLSX",
     },
 }
-# The pages of the workflow, in order, and those that follow it: each continues from those before it
-WORKFLOW = [page for page in PAGES if page.startswith("workflow/")] + ["strategies/reuse.md"]
+# Pages run in order, in one folder, as each continues from those before it: the workflow and the strategy that follows
+# it, and the tutorial that joins two others' outputs
+CHAINS = [
+    [*(page for page in PAGES if page.startswith("workflow/")), "strategies/reuse.md"],
+    ["tutorials/tutorial2.md", "tutorials/tutorial3.md", "tutorials/tutorial8.md"],
+]
+CHAINED = {page for chain in CHAINS for page in chain}
 PYTHON, COMMANDS = "Python", "Command line"
 TAB = re.compile(r'^=== "(?P<name>[^"]+)"$')
 FENCE = re.compile(r'^ {4}```(?P<language>\w+)(?: title="(?P<title>[^"]+)")?$')
@@ -184,7 +193,7 @@ def run_commands(page: str, shell) -> None:
         assert shown is None or same(shown, output), f"{block.text}\nprinted:\n{output}"
 
 
-@pytest.mark.parametrize("pages", [[page] for page in PAGES if page not in WORKFLOW] + [WORKFLOW], ids=lambda p: p[-1])
+@pytest.mark.parametrize("pages", [[page] for page in PAGES if page not in CHAINED] + CHAINS, ids=lambda p: p[-1])
 def test_the_tabs_run_and_agree(pages, tmp_path, monkeypatch, shell):
     files = {file: source.read_bytes() for page in pages for file, source in PAGES[page].items()}
     files |= {b.title: b.text.encode() for page in pages for b in blocks(page).get(None, []) if b.title}

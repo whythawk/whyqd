@@ -47,6 +47,7 @@ nav = [
     { "Hierarchical schemas" = "tutorials/tutorial5.md" },
     { "Malformed source data structure" = "tutorials/tutorial6.md" },
     { "Updating linked data term lists" = "tutorials/tutorial7.md" },
+    { "Standardising country names" = "tutorials/tutorial8.md" },
   ] },
   { "Reference" = [
     { "Commands" = [

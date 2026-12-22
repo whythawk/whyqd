@@ -59,6 +59,7 @@ Work in Python, at the command line, or through an AI agent.
 | A hierarchical metadata standard to conform to | [Hierarchical schemas](tutorials/tutorial5.md) |
 | A file that opens wrongly | [Malformed source data structure](tutorials/tutorial6.md) |
 | A published term list, or ontology, with a new version | [Updating linked data term lists](tutorials/tutorial7.md) |
+| Countries spelt differently in each source | [Standardising country names](tutorials/tutorial8.md) |
 
 **Something to look up**
 
