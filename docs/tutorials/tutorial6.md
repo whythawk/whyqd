@@ -20,7 +20,7 @@ The dangerous files are not the ones that fail to open. They're the ones that op
 
     The source data are a file that we made, with six properties published by
     [West Berkshire Council](https://www.westberks.gov.uk/), to show a problem that another council's file has. Save
-    [this copy](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/synthetic-layouts/two-line-records.csv)
+    [this copy](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/synthetic-layouts/two-line-records.csv)
     in a folder of its own, as `reliefs.csv`.
 
 ## Background
@@ -476,9 +476,9 @@ And when next month's file arrives, with any number of records, the same setting
 Here are the same six records from West Berkshire, malformed in other ways. Save each, find what's wrong with it, and
 open it properly, before you look at [the settings](../workflow/import.md#find-the-setting-for-what-you-see):
 
-- [`title-above.csv`](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/synthetic-layouts/title-above.csv)
+- [`title-above.csv`](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/synthetic-layouts/title-above.csv)
   opens, and none of its columns has a name.
-- [`semicolon.csv`](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/synthetic-layouts/semicolon.csv)
+- [`semicolon.csv`](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/synthetic-layouts/semicolon.csv)
   opens, with six rows and six columns. Those are the right numbers, and it's still wrong.
-- [`stray-quote.csv`](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/synthetic-layouts/stray-quote.csv)
+- [`stray-quote.csv`](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/synthetic-layouts/stray-quote.csv)
   doesn't open at all, which is the kindest of the three.

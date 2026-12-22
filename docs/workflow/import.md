@@ -36,9 +36,9 @@ reports.
 !!! abstract "To follow the examples"
     Save these two files in one folder, as `world_bank.xlsx` and `reliefs.csv`:
 
-    - [Urban population](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/working_test_world_bank_data.xlsx),
+    - [Urban population](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/working_test_world_bank_data.xlsx),
       a World Bank workbook
-    - [Business rates reliefs](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/synthetic-layouts/two-line-records.csv),
+    - [Business rates reliefs](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/synthetic-layouts/two-line-records.csv),
       six properties published by West Berkshire Council, with dates and contacts that we made up, rearranged to show a
       problem that published files have
 

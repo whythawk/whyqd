@@ -17,7 +17,7 @@ schema definitions and lists.
     - Explode lists into single-value, long-form data
 
     The source data are from [Basildon Council](https://www.basildon.gov.uk/article/5193/Business-Rates-Published-Data).
-    Save [this copy](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/raw-e07000066-tutorial-4.xlsx)
+    Save [this copy](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/raw-e07000066-tutorial-4.xlsx)
     in a folder of its own, as `basildon.xlsx`.
 
 ## Background

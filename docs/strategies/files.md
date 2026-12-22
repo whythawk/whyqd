@@ -20,11 +20,11 @@ longer there. So the strategy is the same for all of them:
 !!! abstract "To follow the examples"
     Save these files in a new folder, as `stockport.xlsx`, `accents.csv`, and `maldon.pdf`:
 
-    - [Business rates in Stockport](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/sample/stockport/2026-09-04-stockport-original.XLSX),
-      published by Stockport Metropolitan Borough Council
-    - [A file of difficult text](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/synthetic-excel/fixture-excel-mac.csv),
+    - [Business rates in Stockport](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/sample/stockport/2026-09-04-stockport-original.XLSX),
+      from Stockport Metropolitan Borough Council
+    - [A file of difficult text](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/synthetic-excel/fixture-excel-mac.csv),
       which we made as a test, in the encoding that older Macs used
-    - [Empty business properties in Maldon](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/sample/pdf/NDR_Empty_Property_List___March_2026.pdf),
+    - [Empty business properties in Maldon](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/sample/pdf/NDR_Empty_Property_List___March_2026.pdf),
       published by Maldon District Council
 
 ## What a spreadsheet shows, and what it stores

@@ -35,9 +35,9 @@ you could now put them side by side.
 
     Then save these with them:
 
-    - [The list of countries](https://github.com/whythawk/whyqd/blob/e5183ce84563ae441b8c58ea52d10e48db5f35f3/tests/data/term-lists/countries-20261209.rdf),
+    - [The list of countries](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/term-lists/countries-20261209.rdf),
       as `countries.rdf`
-    - [The World Bank's names, mapped to it](https://github.com/whythawk/whyqd/blob/e5183ce84563ae441b8c58ea52d10e48db5f35f3/tests/data/term-lists/world-bank-countries.json),
+    - [The World Bank's names, mapped to it](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/term-lists/world-bank-countries.json),
       as `world_bank.json`. You don't need it for the **Python** tab, which creates the same mappings.
 
 ## Background

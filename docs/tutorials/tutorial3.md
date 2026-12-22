@@ -18,7 +18,7 @@ strategy.
     The source data are from the
     [Human Development Report 2007 - 2008](https://github.com/whythawk/data-wrangling-and-validation/tree/master/data/lesson-spreadsheet).
     These data are long lost from the internet, and I maintain a repository for educational use. Save
-    [this copy](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/HDR-2007-2008-Table-03.xlsx)
+    [this copy](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/HDR-2007-2008-Table-03.xlsx)
     in a folder of its own, as `hdr.xlsx`.
 
 ## Background

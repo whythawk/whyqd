@@ -44,9 +44,9 @@ in any organic way?
     - Develop interoperable executable mappings from a bioinformatics project to the convenience schema
 
     The source data are the metadata of a research project that annotated 49 diatom genomes. Save
-    [this copy](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/tutorial-5-metadata-49-diatom-protein-coding-gene-annotations.xlsx)
+    [this copy](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/tutorial-5-metadata-49-diatom-protein-coding-gene-annotations.xlsx)
     in a folder of its own, as `diatoms.xlsx`, and
-    [the convenience schema](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/tutorial-5-fairtracks-convenience-schema.SCHEMA)
+    [the convenience schema](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/tutorial-5-fairtracks-convenience-schema.SCHEMA)
     beside it, as `fairtracks.json`.
 
 ## Background

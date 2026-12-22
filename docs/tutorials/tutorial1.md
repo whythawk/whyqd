@@ -18,7 +18,7 @@ tags: wrangling, crosswalks, curation, tutorial
 
     The source data are from
     [Portsmouth City Council](https://www.portsmouth.gov.uk/ext/business/running-a-business/business-rates-foi-requests).
-    Save [this copy](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/raw_multi_E06000044_014.xlsx)
+    Save [this copy](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/raw_multi_E06000044_014.xlsx)
     in a folder of its own, as `rates.xlsx`.
 
 ## Background

@@ -139,19 +139,19 @@ The exception is a number alone, such as `45295`, which is still treated as Exce
 
 Some dates are wrong before you ever see them. If somebody opens a file of day-first dates on a computer set to month
 first, Excel turns `04/01/1997` into 1 April. It cannot do the same to `13/04/2024`, as there is no month 13, so it
-leaves that one as text. Then they save the file, and publish it. American dates, opened on a computer set to day first,
-are swapped in the same way.
+leaves that one as text. Then they save the file. It may be the publisher who does it, or anyone who handles the file
+before you, or you. American dates, opened on a computer set to day first, are swapped in the same way.
 
 One cell cannot show you that it was swapped, but a column can. If none of its stored dates has a day above 12, and every
 date left as text has, something has divided them.
 
-Stockport Council's list of business rates has such a column:
+Our copy of Stockport Council's list of business rates has such a column, and we don't know whose computer did it:
 
 !!! abstract "To follow the examples"
     Save this file in a new folder, as `stockport.xlsx`:
 
-    - [Business rates in Stockport](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/sample/stockport/2026-09-04-stockport-original.XLSX),
-      published by Stockport Metropolitan Borough Council
+    - [Business rates in Stockport](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/sample/stockport/2026-09-04-stockport-original.XLSX),
+      from Stockport Metropolitan Borough Council
 
 === "Python"
 

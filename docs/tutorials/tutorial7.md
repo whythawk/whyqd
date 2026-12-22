@@ -21,11 +21,11 @@ And then its publisher releases a new version.
     The source data are a small table of genomic tracks, which we made up. The ontology is real. Save these files in a
     folder of its own:
 
-    - [The tracks](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/term-lists/source.csv),
+    - [The tracks](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/term-lists/source.csv),
       as `tracks.csv`
-    - [Ten terms from EDAM 1.24](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/term-lists/edam-1.24.owl),
+    - [Ten terms from EDAM 1.24](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/term-lists/edam-1.24.owl),
       released in January 2020, as `edam-1.24.owl`
-    - [The same ten from EDAM 1.25](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/term-lists/edam-1.25.owl),
+    - [The same ten from EDAM 1.25](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/term-lists/edam-1.25.owl),
       released in June 2020, as `edam-1.25.owl`
 
 ## Background
@@ -529,7 +529,7 @@ receives them won't be able to.
 ## Extending the tutorial
 
 A new label is the kindest thing that can happen to a term. Save
-[the same terms from June 2026](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/term-lists/edam-live.owl)
+[the same terms from June 2026](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/term-lists/edam-live.owl)
 as `edam-2026.owl`, derive a term list from it, and compare it with 1.25. Three terms are
 [retired](../codes/terms.md#term-deprecated):
 

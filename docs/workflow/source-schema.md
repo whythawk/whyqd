@@ -19,7 +19,7 @@ data. A crosswalk written for a schema works on any source data that conform to 
     Save this file in the folder you used to [import source data](import.md), as `portsmouth.xlsx`. You also need
     `reliefs.data`, which you saved there.
 
-    - [Business rates in Portsmouth](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/raw_E06000044_014_0.XLSX),
+    - [Business rates in Portsmouth](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/raw_E06000044_014_0.XLSX),
       published by Portsmouth City Council
 
 ## Derive the fields

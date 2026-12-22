@@ -17,7 +17,7 @@ from the way people need to see or use it.
 
     The source data are the World Bank's
     [urban population time-series](https://databank.worldbank.org/reports.aspx?source=2&type=metadata&series=SP.URB.TOTL).
-    Save [this copy](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/working_test_world_bank_data.xlsx)
+    Save [this copy](https://github.com/whythawk/whyqd/blob/b4b6ee5e18eca11658aec84156f029f3d953288a/tests/data/working_test_world_bank_data.xlsx)
     in a folder of its own, as `world_bank.xlsx`.
 
 ## Strategy
