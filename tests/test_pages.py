@@ -24,6 +24,7 @@ PAGES = {
     "tutorials/tutorial1.md": {"rates.xlsx": DATA / "raw_multi_E06000044_014.xlsx"},
     "tutorials/tutorial2.md": {"world_bank.xlsx": WORLD_BANK},
     "tutorials/tutorial3.md": {"hdr.xlsx": DATA / "HDR-2007-2008-Table-03.xlsx"},
+    "tutorials/tutorial4.md": {"basildon.xlsx": DATA / "raw-e07000066-tutorial-4.xlsx"},
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",
