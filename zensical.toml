@@ -45,6 +45,7 @@ nav = [
     { "Cthulhu data" = "tutorials/tutorial3.md" },
     { "Arrays and US dates" = "tutorials/tutorial4.md" },
     { "Hierarchical schemas" = "tutorials/tutorial5.md" },
+    { "Malformed source data structure" = "tutorials/tutorial6.md" },
   ] },
   { "Reference" = [
     { "Commands" = [

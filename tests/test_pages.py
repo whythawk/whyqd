@@ -29,6 +29,7 @@ PAGES = {
         "diatoms.xlsx": DATA / "tutorial-5-metadata-49-diatom-protein-coding-gene-annotations.xlsx",
         "fairtracks.json": DATA / "tutorial-5-fairtracks-convenience-schema.SCHEMA",
     },
+    "tutorials/tutorial6.md": {"reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv"},
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",

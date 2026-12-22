@@ -57,6 +57,7 @@ Work in Python, at the command line, or through an AI agent.
 | A spreadsheet laid out for people to read | [Cthulhu data](tutorials/tutorial3.md) |
 | American dates, currencies as text, or lists in a cell | [Arrays and US dates](tutorials/tutorial4.md) |
 | A hierarchical metadata standard to conform to | [Hierarchical schemas](tutorials/tutorial5.md) |
+| A file that opens wrongly | [Malformed source data structure](tutorials/tutorial6.md) |
 
 **Something to look up**
 

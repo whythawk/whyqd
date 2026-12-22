@@ -39,7 +39,8 @@ reports.
     - [Urban population](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/working_test_world_bank_data.xlsx),
       a World Bank workbook
     - [Business rates reliefs](https://github.com/whythawk/whyqd/blob/da561b243ad1c112ad88b1cf6f137d7154fcabe6/tests/data/synthetic-layouts/two-line-records.csv),
-      six records published by West Berkshire Council, rearranged to show a problem that published files have
+      six properties published by West Berkshire Council, with dates and contacts that we made up, rearranged to show a
+      problem that published files have
 
 ## Open the file
 
