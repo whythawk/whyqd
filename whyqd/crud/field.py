@@ -218,17 +218,15 @@ class CRUDField(CRUDBase[FieldModel]):
           ValueError: If there is no such field, or the field has no categories.
         """
         if self.multi:
-            field_categories = self.get_constraints(name=name)
-            if not field_categories and isinstance(category, bool):
-                # A boolean's categories are always `True` and `False`, but its default must be specified
-                self.get(name=name).constraints = ConstraintsModel(
-                    category=[CategoryModel(name=term) for term in (True, False)]
-                )
-            constraints = self.get_constraints(name=name)
+            field = self.found(name=name)
+            constraints = field.constraints
+            is_boolean = field.dtype == FieldType.BOOLEAN.value
             field_categories = constraints.category if constraints else None
             if not field_categories:
-                field = self.found(name=name)
-                if field.dtype == FieldType.BOOLEAN.value:
+                if isinstance(category, bool) and (is_boolean or not constraints):
+                    # A boolean's categories are always `True` and `False`, so its schema need not specify them
+                    return CategoryModel(name=category)
+                if is_boolean:
                     raise ValueError(
                         f"Field `{field.name}` is a boolean, whose terms are `True` and `False`, written without "
                         f"quotes. Write `'{field.name}'::True` or `'{field.name}'::False`. [whyqd:term-boolean]"

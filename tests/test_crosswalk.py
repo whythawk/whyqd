@@ -33,6 +33,10 @@ CROSSWALK = FormatParser().upgrade(DefinitionParser().load(source=CROSSWALK_PATH
 CROSSWALK.pop("version", None)
 CROSSWALK["schemaSource"].pop("version", None)
 CROSSWALK["schemaDestination"].pop("version", None)
+# 1.x wrote a boolean's categories to its schema when an action assigned one
+for field in CROSSWALK["schemaDestination"]["fields"]:
+    if field["type"] == "boolean":
+        del field["constraints"]
 DESTINATION_SCHEMA_PATH = SOURCE_DIRECTORY / "test_schema.schema"
 SCHEMA_SOURCE = qd.SchemaDefinition(source=SOURCE_SCHEMA_PATH)
 SCHEMA_DESTINATION = qd.SchemaDefinition(source=DESTINATION_SCHEMA_PATH)
@@ -176,6 +180,17 @@ class TestCategoryParser:
         with pytest.raises(ValueError, match=r"`'empty'::False`.*\[whyqd:term-boolean\]"):
             crosswalk.actions.add(term="CATEGORISE > 'empty'::'false' < 'kind'::['t1']")
         crosswalk.actions.add(term="CATEGORISE > 'empty'::False < 'kind'::['t1']")
+
+    @pytest.mark.parametrize("constraints", [{}, {"constraints": {"required": True}}], ids=["none", "required"])
+    def test_assigning_a_boolean_leaves_its_schema_as_declared(self, constraints):
+        source, destination = categories()
+        destination.fields.add(term={"name": "empty", "type": "boolean", **constraints})
+        declared = destination.get_json()
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
+        crosswalk.actions.add(term="CATEGORISE > 'empty'::False < 'kind'::['t1']")
+        assert destination.get_json() == declared
+        assert crosswalk.schema_destination.get_json() == declared
 
     @pytest.mark.parametrize(
         "constraints, otherwise",
