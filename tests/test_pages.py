@@ -21,6 +21,7 @@ DATA = ROOT / "tests" / "data"
 WORLD_BANK = DATA / "working_test_world_bank_data.xlsx"
 PAGES = {
     "quickstart.md": {},
+    "tutorials/tutorial1.md": {"rates.xlsx": DATA / "raw_multi_E06000044_014.xlsx"},
     "tutorials/tutorial2.md": {"world_bank.xlsx": WORLD_BANK},
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
