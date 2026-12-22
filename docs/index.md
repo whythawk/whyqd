@@ -61,6 +61,7 @@ Work in Python, at the command line, or through an AI agent.
 | A published term list, or ontology, with a new version | [Updating linked data term lists](tutorials/tutorial7.md) |
 | Countries spelt differently in each source | [Standardising country names](tutorials/tutorial8.md) |
 | Data that pass between people and systems before they reach you | [Stockport: a chain of custody](case-studies/stockport.md) |
+| Several values in one cell, or a `£` that has become `¬£` | [Amber Valley: corrections that last](case-studies/amber-valley.md) |
 
 **Something to look up**
 

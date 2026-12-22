@@ -42,6 +42,10 @@ PAGES = {
     "case-studies/stockport.md": {
         "stockport.xlsx": DATA / "sample" / "stockport" / "2026-09-04-stockport-original.XLSX",
     },
+    "case-studies/amber-valley.md": {
+        "may.csv": DATA / "sample" / "amber-valley-reliefs" / "2026-05-17-amber-valley-reliefs.csv",
+        "september.xlsx": DATA / "sample" / "amber-valley-reliefs" / "2026-09-07-amber-valley-reliefs.xlsx",
+    },
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",

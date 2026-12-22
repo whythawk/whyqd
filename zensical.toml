@@ -50,6 +50,7 @@ nav = [
     { "Standardising country names" = "tutorials/tutorial8.md" },
     { "Case studies" = [
       { "Stockport: a chain of custody" = "case-studies/stockport.md" },
+      { "Amber Valley: corrections that last" = "case-studies/amber-valley.md" },
     ] },
   ] },
   { "Reference" = [
