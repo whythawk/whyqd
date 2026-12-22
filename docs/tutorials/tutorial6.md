@@ -112,6 +112,9 @@ You can often force the wrong one to work. We're going to do exactly that, to se
     to show you what **whyqd** printed. It should look like the output in the **Command line** tab, here and at every
     step.
 
+    Before a step that shows it cells of your data, it should tell you that they are sent to its model's provider, and
+    [ask you first](../installation.md#through-an-agent).
+
     **Check** that it has not started to remove rows.
 
 It opens without an error or a warning, and every second row is nearly empty.

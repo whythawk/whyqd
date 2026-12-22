@@ -109,6 +109,9 @@ folder to store the list in. [Installation](../installation.md) describes both.
     line, so ask it to show you what **whyqd** printed. It should look like the output in the **Command line** tab, here
     and at every step.
 
+    Before a step that shows it cells of your data, it should tell you that they are sent to its model's provider, and
+    [ask you first](../installation.md#through-an-agent).
+
 There are 27 ways to write a code for a country, just in this file. We want the one that the World Bank uses:
 
 === "Python"
@@ -378,6 +381,8 @@ reads this next may never have heard of Swaziland.
 === "Agent"
 
     **Tell it** what each of the 21 is, or give it `names.json`.
+
+    **It should report** 126 mappings.
 
     **Check** the two Congos. They are different countries.
 

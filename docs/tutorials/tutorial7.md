@@ -128,6 +128,9 @@ whether it is still in use, at one version.
     **It should report** ten terms, and that this is version 1.24. The agent works at the command line, so ask it to
     show you what **whyqd** printed. It should look like the output in the **Command line** tab, here and at every step.
 
+    Before a step that shows it cells of your data, it should tell you that they are sent to its model's provider, and
+    [ask you first](../installation.md#through-an-agent).
+
     **Check** that it took the terms from your file, and not from memory. An agent has read about EDAM, and will not
     know which version it remembers.
 
@@ -199,7 +202,11 @@ Then add the reference:
 
 === "Agent"
 
-    **It should report** that the technique has to be one of EDAM's terms, and which version of EDAM.
+    **Tell it** what the terms are for:
+
+    > destination.json describes what I want to publish. The technique has to be one of those terms.
+
+    **It should report** that it now has to be, and which version of EDAM they are from.
 
 The schema now says exactly which EDAM it means: where it is from, its version, and a checksum of its terms.
 
@@ -294,6 +301,8 @@ easier to read:
     ```
 
 === "Agent"
+
+    **Tell it** to go ahead, once you agree with the matches.
 
     **It should report** nine rows, each with a technique.
 

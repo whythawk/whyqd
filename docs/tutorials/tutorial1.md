@@ -118,6 +118,9 @@ However, once you import them you'll discover a slight hiccough:
     **It should report** the three sheets, with the columns of each. The agent works at the command line, so ask it to
     show you what **whyqd** printed. It should look like the output in the **Command line** tab, here and at every step.
 
+    Before a step that shows it cells of your data, it should tell you that they are sent to its model's provider, and
+    [ask you first](../installation.md#through-an-agent).
+
     **Check** that it found all three, and that each has a reference.
 
 It's an Excel file with three tabs, and each has a different set of columns:
@@ -213,7 +216,7 @@ will assign those terms, so [derive them](../workflow/source-schema.md) from the
 === "Agent"
 
     **Ask it** to list the types of relief, and the exemption codes, since you will have to decide what each one means.
-    These are cells of the data, so it may ask you first.
+    These are cells of the data.
 
     **It should report** nine types of relief, and sixteen codes.
 
@@ -695,6 +698,8 @@ end.
 
     **Ask it** to validate all three, and to save what you decided about each term, and what you still need to ask the
     council.
+
+    **It should report** that the source, the actions, and the output of each are those recorded.
 
 This performs each crosswalk again, and compares the result with the output you saved.
 

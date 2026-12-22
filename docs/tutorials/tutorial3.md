@@ -147,7 +147,10 @@ No single row of this sheet is a header, so don't choose one. Import it with no 
     **It should report** 181 rows and 22 columns, with no header. The agent works at the command line, so ask it to
     show you what **whyqd** printed. It should look like the output in the **Command line** tab, here and at every step.
 
-    **Check** that it hasn't used one of the rows as a header. If it needs to see the cells, it may ask you first.
+    Before a step that shows it cells of your data, it should tell you that they are sent to its model's provider, and
+    [ask you first](../installation.md#through-an-agent).
+
+    **Check** that it hasn't used one of the rows as a header.
 
 Instead of names, you get a column-indexed set of terms: `column_0`, `column_1`, and so on. Look at your data, and count
 across.
@@ -710,6 +713,8 @@ There are two transforms, so validate both:
 
     **Ask it** to validate both transforms, and to save what you decided, and why: the year of publication, and what
     happened to `<2`.
+
+    **It should report** that the source, the actions, and the output of each are those recorded.
 
 The second confirms that your output came from the interim data, and the first that the interim data came from the
 spreadsheet. [Share both](../workflow/share.md#share-it), or nobody can get back to the source.

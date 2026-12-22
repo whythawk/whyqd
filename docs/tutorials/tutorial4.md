@@ -122,6 +122,9 @@ We want our destination data to conform to the following structure:
     the command line, so ask it to show you what **whyqd** printed. It should look like the output in the **Command
     line** tab, here and at every step.
 
+    Before a step that shows it cells of your data, it should tell you that they are sent to its model's provider, and
+    [ask you first](../installation.md#through-an-agent).
+
     **Check** that it has not told you what the dates mean. It cannot know that yet, and neither can you.
 
 These data are well-structured, but incredibly poor quality. `LiabStart`, which is when each ratepayer became liable, is
@@ -320,11 +323,11 @@ Ask **whyqd** what each list contains, and confirm that they line up:
 
 === "Agent"
 
-    **Tell it** what each group of codes means to you, and which column has its amount:
+    **Tell it** what you need, what each group of codes means to you, and which column has its amount:
 
-    > The mandatory codes are all exemptions, the discretionary ones are discretionary, and the additional one is
-    > retail. Each of those has its own column of money. Small business relief doesn't have one. Keep each relief lined
-    > up with its amount, and show me that they line up before you go on.
+    > occupation.json describes what I need. The mandatory codes are all exemptions, the discretionary ones are
+    > discretionary, and the additional one is retail. Each of those has its own column of money. Small business relief
+    > doesn't have one. Keep each relief lined up with its amount, and show me that they line up before you go on.
 
     **It should report** two lists of four items, and what is at each position.
 
@@ -653,6 +656,8 @@ here, by removing every row with a blank in it. A missing amount is not a missin
 === "Agent"
 
     **Ask it** to validate the transform, and to save what you decided about the dates, with the evidence.
+
+    **It should report** that the source, the actions, and the output are those recorded.
 
 This confirms that your output came from your source, by your actions. It would have confirmed the swapped dates just as
 happily, had we not looked. [What validation does not mean](../workflow/share.md#validate-the-transform) is that you
