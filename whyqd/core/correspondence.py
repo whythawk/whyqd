@@ -150,6 +150,8 @@ class CorrespondenceDefinition(BaseDefinition):
         - If a source term has no equivalent in the term list, map it to `sssom:NoTermFound`, and put your reason in
           `reason.comment`. That distinguishes a term you decided has none from one you have not looked at.
         - If the nearest term is only an approximate match, specify a broader `predicate`, such as `skos:broadMatch`.
+        - If a source term's mapping was proposed by `propose_model`, and you have not reviewed it, yours replaces it.
+          Otherwise, yours is added to any the source term has.
 
         You cannot map every remaining term at once, as a new source term would then be mapped without your noticing.
 
@@ -175,7 +177,13 @@ class CorrespondenceDefinition(BaseDefinition):
           ```
         """
         added = [m if isinstance(m, MappingModel) else MappingModel(**m) for m in mappings]
-        written = self._defined().model_dump() | {"mappings": [*self.model.mappings, *added]}
+        decided = {m.subject for m in added}
+        kept = [
+            m
+            for m in self._defined().mappings
+            if m.subject not in decided or m.reason.justification != MappingModel.LEXICAL
+        ]
+        written = self.model.model_dump() | {"mappings": [*kept, *added]}
         self.model = CorrespondenceModel(**(written | ({"release": release} if release else {})))
 
     def review(self, *, release: str, source_terms: Iterable[str] | None = None) -> None:

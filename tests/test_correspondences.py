@@ -1017,6 +1017,19 @@ class TestResolved:
         with pytest.raises(ValueError, match="whyqd:correspondence-several"):
             citing(lists, two, tmp_path, monkeypatch)
 
+    def test_add_replaces_a_proposed_mapping_until_it_is_reviewed(self, lists):  # noqa: F811
+        proposed = qd.CorrespondenceDefinition()
+        proposed.propose_model(correspondence=features(lists), source_terms=["gene", "CDS"], release="1", source="f")
+        count = len(proposed.get.mappings)
+        corrected = {"subjectLabel": "gene", "objectId": MappingModel.NO_TERM}
+        proposed.add(mappings=[corrected], release="2")
+        assert [m.target for m in proposed.get.mappings if m.subject == "gene"] == [MappingModel.NO_TERM]
+        assert len(proposed.get.mappings) == count
+        # Once reviewed, a mapping is a decision, and another is added beside it
+        proposed.review(release="3")
+        proposed.add(mappings=[{"subjectLabel": "CDS", "objectId": MappingModel.NO_TERM}], release="4")
+        assert len([m for m in proposed.get.mappings if m.subject == "CDS"]) == 2
+
 
 class TestSaved:
     def test_round_trips(self, tmp_path):

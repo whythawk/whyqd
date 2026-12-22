@@ -428,6 +428,9 @@ def correspondence_add(
 
     If a transform fails on an unmapped term, map it to a destination term, or specify that it has none. An action that
     references FILE still references the version before, so replace it.
+
+    A mapping you add replaces one that `correspondence propose` proposed for the same source term, if you have not
+    reviewed it.
     """
     if bool(mappings) == bool(source_term) or (source_term and bool(target) == no_term):
         raise click.UsageError("Give `--source-term` with `--to` or `--no-term`, or a file of `--mappings`.")

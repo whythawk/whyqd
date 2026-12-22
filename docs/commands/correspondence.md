@@ -79,6 +79,9 @@ Add a mapping to FILE, a saved correspondence, or several by `--mappings`, and s
 If a transform fails on an unmapped term, map it to a destination term, or specify that it has none. An action that
 references FILE still references the version before, so replace it.
 
+A mapping you add replaces one that `correspondence propose` proposed for the same source term, if you have not
+reviewed it.
+
 ```text
 whyqd correspondence add [OPTIONS] FILE
 ```

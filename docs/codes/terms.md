@@ -270,7 +270,7 @@ correspondence for the destination schema.
 ### `mapping-unreviewed`
 
 A mapping was proposed by matching text, and you have not reviewed it. Check it, and accept it, by `review` or
-`whyqd correspondence review`, if it is right.
+`whyqd correspondence review`, if it is right. If it is wrong, replace it, by `add` or `whyqd correspondence add`.
 
 ### `mapping-several`
 
