@@ -4,10 +4,14 @@
     python tests/data/builders/extract.py <source.xlsx> <target.xlsx> <column> ...
 
 Each cell has the value and the number format that it has in the source, so that a date stored as text, or with its day
-and month swapped, is the same in both. `tests/data/sample/thurrock` is two such extracts, of the lists of business
-rates reliefs that Thurrock Council dated 12 January and 23 May 2024, without the names and addresses of who is
-liable. Both were saved with the columns `Property reference number`, `Relief type`, and `Relief start date`. A column is
-named here with a space for any line break in its header, which the extract preserves.
+and month swapped, is the same in both. A column is named here with a space for any line break in its header, which the
+extract preserves, or by its number, counted from 1, if its header is blank.
+
+`tests/data/sample/thurrock` is four such extracts, of Thurrock Council's lists of business rates reliefs, without the
+names and addresses of who is liable. Two are of the lists that the council dated 12 January and 23 May 2024, saved with
+the columns `Property reference number`, `Relief type`, and `Relief start date`. Two are of lists without a date, named
+for the day that each workbook was created, 21 October 2024 and 23 November 2025: columns 1, 2, and 3, which are the
+parts of the reference, the relief's name (9 in the first, 8 in the second), and `Relief Start Date`.
 """
 
 import sys
@@ -22,7 +26,7 @@ def extract(source: Path, target: Path, columns: list[str]) -> None:
         raise SystemExit(f"{target} exists. Remove it first.")
     sheet = load_workbook(source).worksheets[0]
     header = [" ".join(str(cell.value).split()) for cell in sheet[1]]
-    places = [header.index(column) for column in columns]
+    places = [int(column) - 1 if column.isdigit() else header.index(column) for column in columns]
     workbook = Workbook()
     workbook.active.title = sheet.title
     for row in sheet.iter_rows():
