@@ -50,6 +50,9 @@ PAGES = {
         "autumn_2024.xlsx": DATA / "sample" / "thurrock" / "business-rates-20241021-reliefs.xlsx",
         "autumn_2025.xlsx": DATA / "sample" / "thurrock" / "business-rates-20251123-reliefs.xlsx",
     },
+    "case-studies/maldon.md": {
+        "maldon.pdf": DATA / "sample" / "pdf" / "NDR_Empty_Property_List___March_2026.pdf",
+    },
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",

@@ -52,6 +52,7 @@ nav = [
       { "Stockport: a chain of custody" = "case-studies/stockport.md" },
       { "Amber Valley: corrections that last" = "case-studies/amber-valley.md" },
       { "Thurrock: an identifier is not a number" = "case-studies/thurrock.md" },
+      { "Maldon: ask for the spreadsheet" = "case-studies/maldon.md" },
     ] },
   ] },
   { "Reference" = [
