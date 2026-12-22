@@ -70,7 +70,8 @@ The schema has fields of the same name more than once. Rename or remove the dupl
 ### `category-repeated`
 
 The field's categories contain a term more than once. Remove the duplicates. `Retail` and `retail` are two terms, so
-this is a repetition exactly as written.
+this is a repetition exactly as written. If they are from a term list, two of the terms it still uses have the same
+label. A retired term does not cause this, as **whyqd** names it by its IRI, or its code, if another term has its label.
 
 ### `type-unknown`
 

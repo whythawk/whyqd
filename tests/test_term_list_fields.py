@@ -102,6 +102,26 @@ class TestResolved:
         retired = schema.fields.get_category(name="track_feature", category=f"{OBO}SO_1000033")
         assert retired.name == f"{OBO}SO_1000033"
 
+    def test_retired_with_another_terms_label_named_by_its_iri(self):
+        """The EU's countries: `Belarus` is one term in use and one retired, and `Zaire` is two retired."""
+        scheme = "http://publications.europa.eu/resource/authority/country"
+        countries = imported("countries-20261209.rdf", iri=scheme, notation="ISO_3166_1_ALPHA_3")
+        field = {"name": "country", "type": "string", "termList": countries.reference().model_dump(exclude_none=True)}
+        schema = qd.SchemaDefinition(source={"name": "report", "fields": [field]}, term_lists=[countries])
+        found = {c.iri.rpartition("/")[2]: c.name for c in schema.get.fields[0].constraints.category}
+        assert (found["BLR"], found["BYS"]) == ("Belarus", f"{scheme}/BYS")
+        assert (found["ZAR"], found["ZR0"]) == (f"{scheme}/ZAR", f"{scheme}/ZR0")
+        # A retired term whose label no other has still has its label
+        assert found["SUN"] == "Soviet Union"
+
+    def test_two_terms_in_use_with_one_label_refused(self):
+        terms = [{"code": "A", "label": "Relief"}, {"code": "B", "label": "Relief"}]
+        reliefs = qd.TermListDefinition(source={"name": "reliefs", "release": "1", "terms": terms})
+        reference = reliefs.reference(source="reliefs.termlist").model_dump(exclude_none=True)
+        field = {"name": "relief", "type": "string", "termList": reference}
+        with pytest.raises(ValueError, match="whyqd:category-repeated"):
+            qd.SchemaDefinition(source={"name": "report", "fields": [field]}, term_lists=[reliefs])
+
     def test_found_by_label_code_or_iri(self, lists):
         schema = qd.SchemaDefinition(source=destination(lists), term_lists=lists.values())
         found = [schema.fields.get_category(name="track_feature", category=c) for c in ("gene", "SO:0000704")]
