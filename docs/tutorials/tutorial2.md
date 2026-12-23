@@ -378,8 +378,8 @@ The 549 rows with no value are the years a country did not report.
 
     **Save what you decided**, and do not rely on the agent to remember it. What an agent recalls of an earlier
     conversation depends on the agent, and you cannot check it. The definitions are a record that you, or any other
-    agent, can start from next year. [Pick up where you left off](../installation.md#pick-up-where-you-left-off)
-    describes what else to save.
+    agent, can start from next year. [Save what matters](../agents/working.md#save-what-matters) describes what else to
+    save.
 
 Your data are ready for archival. Share `urban.parquet` and `urban.transform` with the source, and anyone can confirm
 that one came from the other.

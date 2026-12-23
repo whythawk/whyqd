@@ -159,3 +159,13 @@ class TestCommand:
 
     def test_its_folder_is_where_it_says(self):
         assert (Path(run("guide", "--path").strip()) / "SKILL.md").is_file()
+
+
+def test_the_documentation_includes_the_guide_and_each_topic():
+    docs = Path(__file__).resolve().parent.parent / "docs" / "agents"
+    include = (docs / "guide.md").read_text(encoding="utf-8").rstrip().splitlines()[-1]
+    first = int(re.fullmatch(r'--8<-- "whyqd/guide/wrangling-data/SKILL\.md:(\d+):"', include)[1])
+    before = MAIN.read_text(encoding="utf-8").splitlines()[: first - 1]
+    assert [line for line in before if line.startswith("#")] == ["# Wrangling data with whyqd"] == before[-2:-1]
+    topics = {path.name for path in REFERENCES.glob("*.md")}
+    assert {path.name for path in (docs / "references").glob("*.md")} == topics

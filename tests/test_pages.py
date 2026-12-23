@@ -236,3 +236,63 @@ def test_the_tabs_run_and_agree(pages, tmp_path, monkeypatch, shell):
     assert saved <= {p.name for p in commands.iterdir()} <= saved | written
     for name in saved - set(files):
         equal(python / name, commands / name)
+
+
+def test_an_agent_is_told_what_the_agents_page_shows(shell):
+    """The page continues from the quick start's council: its crosswalk with a reason, the same one with a term assigned
+    wrongly, which is valid, and the error where no policy says how its dates and numbers are written."""
+    for block in blocks("quickstart.md")[None]:
+        if block.title:
+            Path(block.title).write_text(block.text, encoding="utf-8")
+    run_commands("quickstart.md", shell)
+    page = (ROOT / "docs" / "agents" / "index.md").read_text(encoding="utf-8")
+    actions, error = re.findall(r"^```text\n(.*?)^```$", page, re.MULTILINE | re.DOTALL)
+    scripts = [line.split("  ", 1)[1].partition("  # ") for line in actions.splitlines()]
+
+    def crosswalk(name: str, schema: str, assigned: str = "retail") -> None:
+        shell(f"whyqd crosswalk new --source {schema} --destination reliefs.json --output {name}")
+        for script, _, reason in scripts:
+            script = script.replace("'relief'::'retail'", f"'relief'::'{assigned}'")
+            shell(f'whyqd crosswalk add {name} "{script}"' + (f' --reason "{reason}"' if reason else ""))
+
+    crosswalk("read.crosswalk", "council.schema")
+    assert same(actions, shell("whyqd crosswalk show read.crosswalk"))
+
+    crosswalk("wrong.crosswalk", "council.schema", assigned="small_business")
+    right = shell("whyqd transform run read.crosswalk council.data --output read.parquet")
+    wrong = shell("whyqd transform run wrong.crosswalk council.data --output wrong.parquet")
+    assert wrong.replace("wrong.", "read.") == right
+    shell("whyqd transform validate wrong.transform")
+    assert not pl.read_parquet("wrong.parquet").equals(pl.read_parquet("read.parquet"))
+
+    shell("whyqd schema derive council.data --output untold.schema")
+    shell('whyqd schema field untold.schema "Relief Type" --categories-from council.data')
+    crosswalk("untold.crosswalk", "untold.schema")
+    told = shell("whyqd transform run untold.crosswalk council.data --output untold.parquet", code=1)
+    assert same(f"{error}...", told)
+    assert not Path("untold.parquet").exists()
+
+
+def test_the_migration_guide_runs_on_a_transform_1x_saved(tmp_path, monkeypatch, shell):
+    """The page saves the crosswalk out of the transform first, in Python alone, and then its tabs run."""
+    page, sample = "migration.md", DATA / "sample" / "amber-valley"
+    text = (ROOT / "docs" / page).read_text(encoding="utf-8")
+    extract, _ = re.findall(r"^```python\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+    assert "formatVersion" not in json.loads((sample / "amber-valley.TRANSFORM").read_text(encoding="utf-8"))
+    for tab in ("python", "commands"):
+        folder = tmp_path / tab
+        folder.mkdir()
+        monkeypatch.chdir(folder)
+        (folder / "stored.transform").write_bytes((sample / "amber-valley.TRANSFORM").read_bytes())
+        (folder / "amber_valley.xlsx").write_bytes((sample / "amber-valley-extract.xlsx").read_bytes())
+        exec(compile(extract, page, "exec"), {})
+        if tab == "python":
+            run_python(page)
+        else:
+            run_commands(page, shell)
+    outputs = [tmp_path / tab / "amber.parquet" for tab in ("python", "commands")]
+    equal(*outputs)
+    source = pl.read_excel(sample / "amber-valley-extract.xlsx", engine="calamine")
+    unlisted = source["Relief type"].is_in(["Pub & Live Music Venues Relief", "Supporting Small Businesses 26"])
+    reliefs = pl.read_parquet(outputs[0]).filter(unlisted)["occupierReliefType"]
+    assert (reliefs.len(), (reliefs.list.drop_nulls().list.len() == 0).sum()) == (577, 554)

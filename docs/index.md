@@ -27,10 +27,11 @@ Work in Python, at the command line, or through an AI agent.
 | You have... | Start with |
 |---|---|
 | **whyqd** to install | [Installation](installation.md) |
+| Definitions, or code, from **whyqd** 1.x | [Migrating from 1.x](migration.md) |
 | A question about how to approach source data, before any code | The concepts, from [Interoperability and FAIR](concepts/interoperability.md) |
 | A term these pages use, and you don't know | [Terminology](concepts/terminology.md) |
 | No experience of **whyqd**, and want to see the whole workflow | [Quick start](quickstart.md) |
-| An AI agent to work with | [Through an agent](installation.md#through-an-agent) |
+| An AI agent to work with | [Why work with an agent](agents/index.md) |
 
 **Data to transform**
 

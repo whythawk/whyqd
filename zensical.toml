@@ -39,6 +39,18 @@ nav = [
     { "Extending whyqd" = "strategies/extend.md" },
     { "Common gotchas" = "strategies/gotchas.md" },
   ] },
+  { "Agents" = [
+    { "Why work with an agent" = "agents/index.md" },
+    { "How to work with an agent" = "agents/working.md" },
+    { "The agent guide" = [
+      { "The guide" = "agents/guide.md" },
+      { "Writing actions" = "agents/references/actions.md" },
+      { "Specifying how a column is written" = "agents/references/types.md" },
+      { "Term lists" = "agents/references/termlists.md" },
+      { "Errors and warnings" = "agents/references/errors.md" },
+      { "Installing the guide" = "agents/references/installing.md" },
+    ] },
+  ] },
   { "Tutorials" = [
     { "Multiple sources" = "tutorials/tutorial1.md" },
     { "Pivoting to long" = "tutorials/tutorial2.md" },
@@ -116,6 +128,7 @@ nav = [
     { "Vocabulary" = "ns/index.md" },
   ] },
   { "About" = [
+    { "Migrating from 1.x" = "migration.md" },
     { "Contributing" = "contributing.md" },
     { "Changelog" = "changelog.md" },
   ] },
