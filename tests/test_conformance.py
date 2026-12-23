@@ -602,7 +602,7 @@ class TestUnlisted:
     @pytest.mark.parametrize("terms", [RELIEFS, (True, False)], ids=["text", "boolean"])
     def test_an_assigned_term_is_listed(self, tmp_path, dtype, terms):
         source = {"b": {"constraints": {"enum": [{"name": "x"}, {"name": "y"}]}}}
-        scripts = [f"CATEGORISE > 'a'::{term!r} < 'b'::['{cell}']" for term, cell in zip(terms, "xy")]
+        scripts = [f"CATEGORISE > 'a'::{term!r} < 'b'::['{cell}']" for term, cell in zip(terms, "xy", strict=True)]
         run = self.run(tmp_path, [["b"], ["x"], ["y"]], terms=terms, scripts=scripts, source=source, type=dtype)
         assert self.unlisted(run) == [] and run.data["a"].null_count() == 0
 
