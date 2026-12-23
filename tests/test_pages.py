@@ -53,6 +53,7 @@ PAGES = {
     "case-studies/maldon.md": {
         "maldon.pdf": DATA / "sample" / "pdf" / "NDR_Empty_Property_List___March_2026.pdf",
     },
+    "case-studies/dry-tortugas.md": {"survey.csv": DATA / "sample" / "cremp" / "dry-tortugas-1999.csv"},
     "workflow/import.md": {
         "world_bank.xlsx": WORLD_BANK,
         "reliefs.csv": DATA / "synthetic-layouts" / "two-line-records.csv",

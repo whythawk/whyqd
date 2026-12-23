@@ -65,6 +65,7 @@ nav = [
       { "Amber Valley: corrections that last" = "case-studies/amber-valley.md" },
       { "Thurrock: an identifier is not a number" = "case-studies/thurrock.md" },
       { "Maldon: ask for the spreadsheet" = "case-studies/maldon.md" },
+      { "The Dry Tortugas: a blank is not a zero" = "case-studies/dry-tortugas.md" },
     ] },
   ] },
   { "Reference" = [

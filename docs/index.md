@@ -74,6 +74,7 @@ Work in Python, at the command line, or through an AI agent.
 | Several values in one cell, or a `£` that has become `¬£` | [Amber Valley: corrections that last](case-studies/amber-valley.md) |
 | References that have lost their zeros, or are split over columns | [Thurrock: an identifier is not a number](case-studies/thurrock.md) |
 | A table that you have only as a PDF | [Maldon: ask for the spreadsheet](case-studies/maldon.md) |
+| Zeros and blanks, and you don't know whether they mean the same | [The Dry Tortugas: a blank is not a zero](case-studies/dry-tortugas.md) |
 
 **Something to look up**
 
