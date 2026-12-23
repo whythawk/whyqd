@@ -216,6 +216,7 @@ These source data produce a different output in 2.0. Look for the ones that you 
 | `DEBLANK` before `PIVOT_LONGER` | Blank columns removed | Blank columns pivoted, giving rows with empty values | Expect more rows |
 | `PIVOT_LONGER` | Ordered by source column | Ordered by source row | Sort the output if you rely on its order |
 | `UNITE` of empty cells | `''` | Empty | Test for a null, not for `''` |
+| `NEW` with a comma in its value, or a value that is also a column's name | Changed: `Smith, John` became `Smith,John`, and a column's name became an identifier | The value as written | Update anything that matches the old text |
 | `month`, `quarter`, or `year` fields | A pandas period | The date on which the period ends | Read the year or month from the date |
 | Lists, in a CSV or XLSX | As Python prints them: `['a', None]` | Items separated by <code>&#124;</code> | Split each cell at <code>&#124;</code> |
 

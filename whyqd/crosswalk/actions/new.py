@@ -13,7 +13,8 @@ if TYPE_CHECKING:
 class Action(BaseSchemaAction):
     """This is useful if your source data are a series of files, to record in each row which file it is from.
 
-    The value is coerced to the destination field's type.
+    The value is text, coerced to the destination field's type. The quotes are optional: `[2007]` is the same as
+    `['2007']`.
 
     Examples:
       From these source data:

@@ -53,15 +53,8 @@ class ActionParser(SchemaPairParser):
             source = self.parser.SOURCE.join(root[1:])
         # Process initial response
         if action.takes_value:
-            value = self.parser.get_literal(text=source) if source else []
-            if len(value) != 1:
-                raise ValueError(
-                    (
-                        f"`{action.name}` has {len(value)} values, but writes only one. Write a single value, as `['value']`. "
-                        "[whyqd:action-structure]"
-                    )
-                )
-            return SchemaScriptModel(action=action.settings, destination=destination, value=value[0])
+            value = self.value(script=script, action=action)
+            return SchemaScriptModel(action=action.settings, destination=destination, value=value)
         if not source:
             if action.settings.structure:
                 raise ValueError(self.sourceless(action=action.name))
@@ -78,6 +71,37 @@ class ActionParser(SchemaPairParser):
             raise ValueError(self.sourceless(action=action.name))
         action.validate(destination=destination, source=source)
         return SchemaScriptModel(action=action.settings, destination=destination, source=source)
+
+    def value(self, *, script: str, action: BaseSchemaAction) -> str | bool | None:
+        """The one value a script has instead of source fields: `True`, `False`, `None`, or text.
+
+        A value without quotes, such as `2007`, is the text as written, for its field's type to coerce. It is read
+        from the script as written, since a value may contain a comma, or be the same as a field's name.
+
+        Raises:
+          ValueError: If there is no value, or more than one, or there is text beside its brackets.
+        """
+        masked, names = self.parser.masked(script=script, names=self.names)
+        _, _, source = masked.partition(self.parser.SOURCE)
+        text = self.parser.unmasked(text=source, names=names).strip()
+        if text.startswith(self.parser.OPEN) and text.endswith(self.parser.CLOSE):
+            text = text[1:-1].strip()
+        text = text.removesuffix(self.parser.TERMS).strip()
+        literal = self.parser.get_literal(text=text)
+        if isinstance(literal, (str, bool, type(None))) and literal != text:
+            return literal
+        # Only text without quotes is left
+        if self.parser.OPEN in text or self.parser.CLOSE in text:
+            raise ValueError(self.outside(action=action.name))
+        count = len(self.parts(text=text))
+        if count != 1:
+            raise ValueError(
+                (
+                    f"`{action.name}` has {count} values, but writes only one. Write a single value, as `['value']`. "
+                    "[whyqd:action-structure]"
+                )
+            )
+        return text
 
     def terms(
         self, *, text: str, action: BaseSchemaAction

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 
+import datetime
 import json
 import re
 
@@ -582,6 +583,65 @@ class TestUnusedTerms:
         crosswalk = self.crosswalk()
         crosswalk.actions.add(term="RENAME > ['x'] < ['a']")
         assert [field.name for field in crosswalk.actions.validate()] == ["y"]
+
+
+class TestNewValue:
+    """The value of `NEW` is the text as written, which its field's type coerces."""
+
+    def written(self, tmp_path, *, value: str, kind: str = "string") -> list:
+        """The column a value produces, in a crosswalk whose source has a field named `Council`."""
+        (tmp_path / "s.csv").write_text("Name,Council\na,x\nb,y\n", encoding="utf-8")
+        source = qd.DataSourceDefinition()
+        source.derive_model(source=tmp_path / "s.csv", mimetype="csv")
+        schema = qd.SchemaDefinition()
+        schema.derive_model(data=source.get)
+        fields = [{"name": "n", "type": kind}, {"name": "who", "type": "string"}]
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(
+            crosswalk={"name": "new"}, schema_source=schema, schema_destination={"name": "d", "fields": fields}
+        )
+        crosswalk.actions.add_multi(terms=[f"NEW > 'n' < {value}", "RENAME > 'who' < ['Name']"])
+        transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=source.get)
+        transform.process()
+        return transform.data["n"].to_list()
+
+    @pytest.mark.parametrize(
+        "value, expected",
+        [
+            ("['Smith, John']", "Smith, John"),
+            ("['Council']", "Council"),
+            ("['a < b']", "a < b"),
+            ("['O'Brien']", "O'Brien"),
+            ("['']", ""),
+            ("[Leeds]", "Leeds"),
+            ("'Leeds'", "Leeds"),
+            ("Leeds", "Leeds"),
+            ("[0044]", "0044"),
+            ("[2007.50]", "2007.50"),
+            ("[None]", None),
+        ],
+    )
+    def test_text_is_unchanged(self, tmp_path, value, expected):
+        assert self.written(tmp_path, value=value) == [expected, expected]
+
+    @pytest.mark.parametrize(
+        "kind, value, expected",
+        [
+            ("year", "[2007]", datetime.date(2007, 12, 31)),
+            ("year", "2007", datetime.date(2007, 12, 31)),
+            ("integer", "[5]", 5),
+            ("number", "[-2.50]", -2.5),
+            ("date", "[2024-01-04]", datetime.date(2024, 1, 4)),
+            ("boolean", "[True]", True),
+        ],
+    )
+    def test_it_is_coerced_to_its_fields_type(self, tmp_path, kind, value, expected):
+        assert self.written(tmp_path, value=value, kind=kind) == [expected, expected]
+
+    @pytest.mark.parametrize("value", ["[p, q]", "[1,234]", "['a'] junk", "junk ['a']", "[['a']]"])
+    def test_anything_but_one_value_is_an_error(self, tmp_path, value):
+        with pytest.raises(ValueError, match=r"\[whyqd:action-structure\]"):
+            self.written(tmp_path, value=value)
 
 
 class TestPivotLonger:
