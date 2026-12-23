@@ -25,6 +25,12 @@ SURVEY = [
     ["T-0003", "Common lime", "unknown", "2.310", "P", "High Street", "East", "Y", "80,00", "Y", "35,50"],
     ["T-0004", "Silver birch", "21.01.2015", "unknown", "D", "High Street", "East", None, None, None, "0"],
 ]
+# The next survey, whose last condition is a new term
+NEXT = [
+    *SURVEY[:3],
+    ["T-0001", "Silver birch", "14.03.1998", "1.231", "G", "Mill Lane", "North"] + [None] * 4,
+    ["T-0005", "Rowan tree", "02.12.2026", "94,5", "New", "Mill Lane", "North"] + [None] * 4,
+]
 GIRTHS = [
     ["Tree No", "2021", "2022", "2023"],
     ["T-0001", "1190", "1198", "1204.5"],
@@ -72,6 +78,11 @@ def trees(shell):
         for row in rows:
             sheet.append(row)
     book.save("trees.xlsx")
+    later = openpyxl.Workbook()
+    later.active.title = "Survey"
+    for row in NEXT:
+        later.active.append(row)
+    later.save("trees-2027.xlsx")
     for name, fields in SCHEMAS.items():
         shell.write(f"{name}.json", [json.dumps({"name": name, "fields": [field(*f) for f in fields.items()]})])
     for release, retired in (("2025", ""), ("2026", RETIRED)):
@@ -101,8 +112,42 @@ class TestExamples:
         assert df["health"].to_list() == ["good", "good", "poor", None]
         assert df["standing"].to_list() == [None, None, None, False]
         assert set(df["location"]) == {"Mill Lane, North", "High Street, East"} and set(df["city"]) == {"Leeds"}
+        # The next survey, by the same crosswalk, which does not know its new condition
+        later = pl.read_parquet("inventory-2027.parquet")
+        assert later["girth"].to_list() == [1231, 94.5] and later["health"].to_list() == ["good", None]
+        assert "`term-unlisted` in 1 field, 1 cell: `Condition`" in told
         # Following the guide shows nothing of the data
-        assert not [cell for row in SURVEY[3:] for cell in row if cell and len(cell) > 3 and cell in told]
+        cells = [cell for row in SURVEY[3:] + NEXT[3:] for cell in row]
+        assert not [cell for cell in cells if cell and len(cell) > 3 and cell in told]
+
+    def test_a_field_or_a_reason_is_added_as_it_says(self, trees):
+        text = MAIN.read_text(encoding="utf-8")
+        follow(trees, text)
+        trees(re.search(r"`(whyqd schema field \S+ notes --add [^`]*)`", text)[1])
+        assert "notes" in trees("whyqd schema show inventory-notes.json --all")
+        action = "\"CATEGORISE > 'standing'::True < 'Condition'::['P']\""
+        trees(f'whyqd crosswalk add trees.crosswalk {action} --reason "Poor trees still stand"')
+        assert "# Poor trees still stand" in trees("whyqd crosswalk show trees.crosswalk")
+
+    def test_a_renamed_column_is_corrected_in_the_order_it_says(self, trees):
+        follow(trees, MAIN.read_text(encoding="utf-8"))
+        book = openpyxl.load_workbook("trees-2027.xlsx")
+        book["Survey"]["D3"] = "Girth (mm)"
+        book.save("renamed.xlsx")
+        trees("whyqd source derive renamed.xlsx --sheet Survey --skip-rows 2")
+        run_it = "whyqd transform run trees.crosswalk renamed.data --output renamed.parquet"
+        assert "[whyqd:column-missing]" in trees(run_it, code=1)
+        trees("whyqd schema derive renamed.data")
+        trees("whyqd schema set renamed.schema --missing-value unknown")
+        trees("whyqd schema field renamed.schema Planted --type date --format dd.MM.yyyy")
+        trees('whyqd schema field renamed.schema "Girth (mm)" --type number --decimal-char , --group-char .')
+        trees("whyqd schema field renamed.schema Condition --categories-from trees.data")
+        trees("whyqd crosswalk set trees.crosswalk --source renamed.schema", code=1)
+        trees("whyqd crosswalk remove trees.crosswalk 4")
+        trees("whyqd crosswalk set trees.crosswalk --source renamed.schema")
+        trees("whyqd crosswalk add trees.crosswalk \"RENAME > 'girth' < ['Girth (mm)']\" --before 4")
+        trees(run_it)
+        assert pl.read_parquet("renamed.parquet")["girth"].to_list() == [1231, 94.5]
 
     @pytest.mark.parametrize("topic", ["actions", "types", "termlists", "errors"])
     def test_a_topic_goes_on_from_it(self, trees, topic):

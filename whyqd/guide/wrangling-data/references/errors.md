@@ -29,6 +29,17 @@ The message reports each field with an error, how many of its cells are invalid,
 
 If what the wrangler told you does not resolve the error, **do not look at the data, and do not guess**. Tell them the field, how many cells are invalid, and the first row, which they can find in the file, and ask how the values are written.
 
+## A column that is missing: `column-missing`
+
+An action reads a column that the file does not have, usually because the publisher has renamed or removed it. The message names the column and the action.
+
+1. **Derive a source schema from the new file**, and list its columns by `schema show --all`.
+2. **Ask the wrangler which column to use**, even if one looks the same. If the names look nothing like those in the file, the header is on another row: correct the settings of `source derive` instead.
+3. **Specify the new schema's fields as the last one's were**: types, formats, missing values, and categories.
+4. **Remove each action that reads the old name**, by `crosswalk remove`. Start with the last, as removing an action changes the places of those after it.
+5. **Update the crosswalk by `crosswalk set --source`**. It fails while an action still reads the old name.
+6. **Add each action again**, with the new name, by `crosswalk add --before` its old place. Start with the first.
+
 ## An output with warnings
 
 The output is saved, and conforms to the destination schema. `transform run` prints each warning's code, how many fields and cells have it, and the first few fields. Include them in your report to the wrangler.
@@ -44,7 +55,7 @@ The output is saved, and conforms to the destination schema. `transform run` pri
 | `term-deprecated` | An action assigns a term that its term list has retired. See `whyqd guide termlists` |
 | `dates-swapped` | Excel may have exchanged the day and month of every date that the column stores. See [Dates that Excel may have swapped](#dates-that-excel-may-have-swapped-dates-swapped) |
 | `value-unlisted` | The destination field contains values that are none of its categories, because an action copied them from the source. If the action names the wrong column or field, correct it. Otherwise, ask the wrangler which category each value belongs to |
-| `term-unlisted` | A source field that `CATEGORISE` reads contains terms that its schema does not list, usually because the crosswalk was written for an earlier source. Its rows have no term. Tell the wrangler how many cells there are, and ask what the new terms mean. `crosswalk diagnose --data` lists them, and they are cells of the data. Then derive the field's categories again with `schema field --categories-from`, update the crosswalk by `crosswalk set --source`, and add an action for each term |
+| `term-unlisted` | A source field that `CATEGORISE` reads contains terms that its schema does not list, usually because the crosswalk was written for an earlier source. Those cells have no term in the output. Tell the wrangler how many there are, and ask what the new terms are and mean. `crosswalk diagnose --data` lists them, for the wrangler to run, as they are cells of the data. Then derive the field's categories again with `schema field --categories-from`, update the crosswalk by `crosswalk set --source`, and add an action for each term |
 
 ## What `crosswalk diagnose` and `crosswalk derive` report
 
@@ -65,12 +76,12 @@ Neither is an error, and the crosswalk is still valid. Tell the wrangler each on
 
 When Excel opens dates written day first, such as `01/04/2024`, with settings for month first, it stores 1 April as 4 January. It cannot read `13/04/2024`, so it leaves that as text. It does the same to dates written month first, such as `04/13/2024`, with settings for day first. The warning is for a column that an action reads, divided in this way: none of its stored dates has a day above 12, and every date left as text has. Its count is the number of stored dates, in all the columns it names.
 
-If Excel did this to a column, it did it to every date the column stores, and the dates left as text are right. So a wrangler who says that "some" of a column's dates are swapped means the stored ones, and the correction changes all of those, and none of the text.
+If Excel did this to a column, it did it to every date the column stores, and the dates left as text are right. A wrangler who says that "some" of a column's dates are swapped means the stored ones. The correction changes all of those, and none of the text.
 
-**This is evidence, not proof, so do not correct the dates unless the wrangler tells you to.** Tell them:
+**This is evidence, not proof. Do not correct the dates unless the wrangler tells you to.** Tell them:
 
 - the columns, and how many stored dates they have in all
-- that the output has those dates as Excel stored them, and so may have the wrong day and month
+- that the output has those dates as Excel stored them, and may have the wrong day and month
 - that they can check one of them with the publisher, or against the original data
 - that whyqd can correct them all, if they are swapped
 
@@ -82,4 +93,4 @@ whyqd crosswalk set trees.crosswalk --source trees.schema
 whyqd transform run trees.crosswalk trees.data --output inventory.parquet --replace
 ```
 
-`--format` is how the dates left as text are written. `--cell-format` is always `yyyy-dd-MM`, whatever the text's pattern. Once the dates are corrected, the warning stops, so if `transform run` still prints it, they are not. Tell the wrangler that the dates were corrected, as any application that corrects them again would reverse it.
+`--format` is how the dates left as text are written. `--cell-format` is always `yyyy-dd-MM`, whatever the text's pattern. If `transform run` still prints the warning, the dates are not corrected. Once they are, tell the wrangler that the dates were corrected, as any application that corrects them again would reverse it.

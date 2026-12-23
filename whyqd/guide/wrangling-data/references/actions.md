@@ -58,7 +58,7 @@ whyqd transform run girths.crosswalk girths.data --output girths.parquet
 ## Categories
 
 - **Derive a source field's categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk exists already.
-- **To assign a term wherever a column has any value, do not list its values.** Specify `--categories-as-boolean` for the source field instead of `--categories-from`, and write the source term as `[True]`, without quotes. `[False]` is every row where the column is blank. Specify the column's `--type` too: `number` for an amount or a `1` and `0`, `date` for a date, or `boolean` with its `--format`, such as `Y|N`. In a text field, anything but a blank is a value, so `0`, `N`, and `-` are all `[True]`, with no warning.
+- **To assign a term wherever a column has any value, do not list its values.** Specify `--categories-as-boolean` for the source field instead of `--categories-from`, and write the source term as `[True]`, without quotes. `[False]` is every row where the column is blank. Specify the column's `--type` too: `number` for an amount or a `1` and `0`, `date` for a date, or `boolean` with its `--format`, such as `Y|N`. In a text field, anything but a blank is a value: `0`, `N`, and `-` are all `[True]`, with no warning.
 - **Write source terms exactly as the wrangler wrote them**, including capitals. A term that is not in the column is an error, which lists the nearest that are.
 - **Write a destination term as `schema show --categories --all` lists it**, in quotes. For a boolean field, write `True` or `False`, without quotes: `CATEGORISE > 'standing'::False < 'Condition'::['D']`.
 - **A source term that no action assigns leaves the destination field empty**, as does an empty cell.
@@ -81,7 +81,7 @@ CATEGORISE > 'works'::'staked' < 'Staking cost'::[True]
 COLLATE > 'works_cost' < ['Pruning cost', 'Staking cost']
 ```
 
-- **Each `CATEGORISE` action adds one item to the list**, in the order of the actions. The item is empty in a row whose source term the action does not assign, so every row's list has the same number of items.
+- **Each `CATEGORISE` action adds one item to the list**, in the order of the actions. The item is empty in a row whose source term the action does not assign. Every row's list has the same number of items.
 - **`COLLATE` adds one item for each column**, in the order you write them. An empty cell is an empty item. `~` adds an empty item with no column, as `['Pruning cost', ~]`, so that the items of two lists correspond.
 
 Define the source fields before you create the crosswalk, as for any other:
