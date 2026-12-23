@@ -16,6 +16,10 @@ class Action(BaseMorphAction):
     Write as many destination fields as the most parts in any row. A row with fewer parts has no value in the last of
     them, so if a row does not contain the separator, its whole value is in the first.
 
+    The separator must match exactly, spaces included. If the spaces vary, or you strip them with `trim` as you import the
+    file, separate at the mark alone: `' ('` separates `12 (estimated)`, but not `12(estimated)` or `(estimated)`, and
+    `'('` separates all three.
+
     Examples:
       From these source data:
 

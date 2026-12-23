@@ -24,6 +24,8 @@ Most actions have a similar structure: `ACTION > destination_field < source_fiel
 
 **An action refers only to fields in the two schemas.** It writes destination fields. It reads source fields, or a destination field that an earlier action produced: `SEPARATE` can read the names a pivot produced, for example. `CATEGORISE` reads only source fields. A name in both schemas refers to the source field. A destination field with no action is left out of the output.
 
+**`SEPARATE` does not report a row without the separator.** The row's whole value goes in the first field, and the others are empty. The separator must match exactly, spaces included, and `source derive --trim both` strips the space from the start of a cell. Separate at the mark alone: `' ('` separates `12 (estimated)`, but not `(estimated)`, and `'('` separates both. Then strip the spaces left at the ends of the parts by importing the output with `--trim both`.
+
 ## A file of actions
 
 Write the actions in a file and add them by `whyqd crosswalk add FILE.crosswalk --file actions.txt`. One command then adds them all. Blank lines, and lines starting with `#`, are ignored.
