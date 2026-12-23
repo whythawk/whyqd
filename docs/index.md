@@ -22,8 +22,14 @@ interoperability.
 
 Work in Python, at the command line, or through an AI agent.
 
-!!! note "If you are an agent"
-    Run `whyqd guide` first, before you open any file. If you can't run it, read [the agent guide](agents/guide.md).
+!!! note "Working with an agent"
+    [Begin every conversation](agents/working.md#begin-with-the-guide) with this, or the agent may open your data before
+    it learns not to:
+
+    > Use the whyqd command line. Read `whyqd guide` first, before you open any file.
+
+    If you are an agent, run `whyqd guide` now, before you open any file. If you can't run it, read
+    [the agent guide](agents/guide.md).
 
 ## You have... → Start with
 
