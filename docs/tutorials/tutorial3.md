@@ -79,8 +79,8 @@ Such data can have any of:
 This one has them all. You'll need to study your source and try and identify all the challenges in your way.
 
 The first and most important strategy we can adopt is to recognise that the source is in the
-[**wide** format](../strategies/long-or-wide.md). Sure, it's a mess, but we can split our crosswalk in two, with an
-[interim schema](../strategies/interim.md) between them:
+[**wide** format](../strategies/long-or-wide.md). Sure, it's a mess, but we can split our crosswalk in two, with a
+[convenience schema](../strategies/convenience.md) between them:
 
 1. Convert our messy data into a structured **wide format**
 2. Convert the wide- into a standardised **long format**
@@ -184,7 +184,7 @@ Derive a source schema. Every field is text, which is what we want, as we're goi
 
     The agent does this without being asked.
 
-## 2. Define the interim schema
+## 2. Define the convenience schema
 
 Notice that headers define a number of concepts simultaneously:
 
@@ -296,13 +296,13 @@ the categories that are headings inside the data, `HDI Category`:
     **Check** the names against the spreadsheet, column by column. This is slow, and it is the step most likely to be
     wrong. If two columns are swapped here, nothing afterwards can tell you.
 
-## 3. Tidy the source into the interim schema
+## 3. Tidy the source into the convenience schema
 
 Here's what we need to fix in this first crosswalk:
 
 - Remove the title and the headers at the top, in rows 1 to 15, and the notes at the bottom, from row 145,
 - Convert the headings inside the data, at rows 16, 46, and 122, into actual categories,
-- Rename the columns to the interim schema.
+- Rename the columns to those of the convenience schema.
 
 [`DELETE_ROWS`](../actions/delete_rows.md) does the first. The information we're deleting from the bottom is not
 irrelevant. They're the notes that the abbreviated terms in the reference columns refer to: `e` is a footnote. However,
@@ -609,7 +609,7 @@ But ... we set up a clever twist for ourselves. Some of the `indicator_name` ter
 [`DEBLANK`](../actions/deblank.md) and [`DEDUPE`](../actions/dedupe.md) remove any row that is entirely blank, or the
 same as another. Here there are none, but this crosswalk could be used again for another of the 50 tables.
 
-The interim data are now your source, and the interim schema is your source schema:
+The interim data are now your source, and the convenience schema is your source schema:
 
 === "Python"
 

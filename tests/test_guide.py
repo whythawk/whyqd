@@ -37,7 +37,9 @@ GIRTHS = [
     ["T-0002", "820", "831", "845"],
     ["Measured at 1.5 m", None, None, None],
 ]
+WARDS = [["Ward", "Young oaks", "Old oaks", "Elms"], ["North", "3", "2", None], ["East", "0", "7", "5"]]
 SCHEMAS = {
+    "kinds": {"ward": "string", "kind": ["oak", "elm"], "trees": "integer"},
     "inventory": {"city": "string", "tree_id": "string", "species": "string", "planted": "date", "girth": "number"}
     | {"health": ["good", "poor"], "standing": "boolean", "location": "string"},
     "works": {"tree_id": "string", "works": ["pruned", "staked"], "works_cost": "number", "species": "string"},
@@ -74,7 +76,8 @@ def trees(shell):
     """The files the guide's examples are written for."""
     book = openpyxl.Workbook()
     book.active.title = "Survey"
-    for sheet, rows in ((book.active, SURVEY), (book.create_sheet("Girths"), GIRTHS)):
+    girths, wards = book.create_sheet("Girths"), book.create_sheet("Wards")
+    for sheet, rows in ((book.active, SURVEY), (girths, GIRTHS), (wards, WARDS)):
         for row in rows:
             sheet.append(row)
     book.save("trees.xlsx")
@@ -155,6 +158,15 @@ class TestExamples:
         follow(trees, (REFERENCES / f"{topic}.md").read_text(encoding="utf-8"))
         if topic == "actions":
             assert pl.read_parquet("girths.parquet")["girth"].to_list() == [1190, 1198, 1204.5, 820, 831, 845]
+            # The names of columns, mapped by a second crosswalk; a blank cell stays empty, and a zero stays zero
+            kinds = pl.read_parquet("kinds.parquet").select("ward", "kind", "trees").rows()
+            north = [("North", "oak", 3), ("North", "oak", 2), ("North", "elm", None)]
+            assert len(kinds) == 6 and set(kinds) == {
+                *north,
+                ("East", "oak", 0),
+                ("East", "oak", 7),
+                ("East", "elm", 5),
+            }
             works = pl.read_parquet("works.parquet")
             # The last tree's staking cost is zero, so it was not staked
             assert works["works"].to_list() == [["pruned", None], [None, "staked"], ["pruned", "staked"], [None, None]]

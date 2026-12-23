@@ -110,7 +110,7 @@ far your source is from it. If it is wide, and full of headings and notes as wel
 Transform it into a tidy form of the structure it has already, and from there into the structure you want.
 
 [Arranging data as long or wide](long-or-wide.md) describes the choice, and
-[Sequences of interim transformations](interim.md) describes how to divide the work.
+[Using a convenience schema](convenience.md) describes how to divide the work.
 
 ## Tidy without losing anything
 

@@ -50,7 +50,8 @@ A **definition** is anything you save from **whyqd**. There are six kinds, and e
 | format | How a date, number, or boolean is written, as part of a policy |
 | coerce | To convert a value to its field's type, by its policy. A value that cannot be coerced is an error, and is never quietly left empty |
 | minimum transformable schema | The least a source schema needs: a field for every column, each of them text, with the categories a crosswalk will use |
-| interim schema | A destination schema on the way to the final one, for source data too messy for one crosswalk |
+| convenience schema | A schema you design to make a transform easier, between the source and the destination. It requires little, and may serve one source or many |
+| interim data | The output of a transform to a convenience schema, and the source of the next |
 
 ## Crosswalks and their actions
 

@@ -81,7 +81,7 @@ output. Two things to expect:
 - **Every empty cell becomes a row**, whose value is empty. A country with no figure for 1960 has a row that says so.
 - **The other columns are repeated** in each row, so the output has many more rows than the source.
 
-If the source needs other work before it can be pivoted, do that first, in an [interim schema](interim.md).
+If the source needs other work before it can be pivoted, do that first, with a [convenience schema](convenience.md).
 
 !!! warning "If each column is a type of something"
     You may not need to pivot. To assign a term wherever a column has a value, use

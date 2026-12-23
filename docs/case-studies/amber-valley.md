@@ -221,10 +221,10 @@ Two of the corrections describe how the source is written, so they are in its sc
 `¬£` is wrong, but it is always wrong in the same way, so it can be specified as this publisher's mark for a pound. If
 you don't, **whyqd** accepts it, and [warns you](../strategies/reading.md#what-you-are-warned-about).
 
-The reliefs are a matter of structure, so they are in the crosswalk. Each is separated in stages, and that needs an
-[interim schema](../strategies/interim.md) with somewhere to put the parts:
+The reliefs are a matter of structure, so they are in the crosswalk. Each is separated in stages, and that needs a
+[convenience schema](../strategies/convenience.md) with somewhere to put the parts:
 
-!!! abstract "The interim schema, and the actions"
+!!! abstract "The convenience schema, and the actions"
     Save these in the same folder:
 
     ```json title="interim.json"

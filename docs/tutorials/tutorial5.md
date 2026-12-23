@@ -188,7 +188,7 @@ working off ad-hoc spreadsheets and documents.
 These constraints imply two different paths towards implementing an interoperable mapping (Figure 2):
 
 - **Direct**, using some general scripting language or a more specialised tool like Omnipy,
-- **Convenience**, where simpler scripts or manual operations are performed to convert source to a simplified interim
+- **Convenience**, where simpler scripts or manual operations are performed to convert source to a simplified
   schema with an already-coded set of executable scripts to convert to the final model.
 
 ![Research workflows for varying project complexity](../images/tutorial-5-workflow.png)
@@ -197,7 +197,8 @@ _Figure 2: Research workflows for varying project complexity_
 
 This tutorial is a guide to the approach a **small** team may take using semi-structured data to produce
 FAIRtracks-conformant metadata. Instead of developing software to go direct from source to a formal hierarchical schema,
-a more calibrated approach is to work towards a `convenience schema` which has much the same metadata definitions as the
+a more calibrated approach is to work towards a
+[convenience schema](../concepts/schemas.md#the-convenience-schema) which has much the same metadata definitions as the
 full destination schema, but without the same validation enforcement, and with a simplified structure.
 
 This incremental approach permits data to be transformed and validated via more manageable steps.

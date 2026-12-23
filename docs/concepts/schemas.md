@@ -1,9 +1,9 @@
 ---
 title: Schemas
-summary: How a schema describes data separately from the data, what the minimum transformable schema is, and what metadata are for.
+summary: How a schema describes data separately from the data, what the minimum transformable and convenience schemas are, and what metadata are for.
 authors:
   - Gavin Chait
-tags: concepts, schema, metadata, minimum transformable schema, types
+tags: concepts, schema, metadata, minimum transformable schema, convenience schema, types
 ---
 # Schemas
 
@@ -50,6 +50,24 @@ fewest assumptions possible:
 
 It is enough. You do not have to tidy a source before you can describe it. Transformation gets you to where you need to
 be, to perform more complex restructuring and analysis.
+
+## The convenience schema
+
+Most sources need only one crosswalk. If you can't get from your source to your destination in one, design a schema to
+connect them, and transform your data in two steps.
+
+A **convenience schema** is one you design to make a transform easier. It requires as little as possible, as the
+destination schema is your objective. There are two reasons to use them:
+
+- **For one source**, to separate tidying it from restructuring it. The schema has the structure of the source, without
+  the mess. You may never need it again. [Using a convenience schema](../strategies/convenience.md) describes how.
+- **For many sources**, where the destination is a complicated standard. The schema is a simplified version of that
+  standard, and every source is transformed to it first. [Tutorial 5](../tutorials/tutorial5.md) demonstrates this.
+
+| | Minimum transformable schema | Convenience schema | Destination schema |
+|---|---|---|---|
+| Comes from | The source: you derive it | You: you design it for the task | You, or whoever sets the standard |
+| Requires | Nothing | As little as possible | Everything your data must conform to |
 
 ## Metadata
 

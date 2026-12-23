@@ -35,9 +35,9 @@ so with an eye to **structure** and not **analysis**:
 - Has contextual information been included as redundant rows above or below your data?
 - Are your data [wide or long](../strategies/long-or-wide.md)?
 
-When data are particularly messy, don't try and go straight to your final schema. First transform your source into an
-[**interim**](../strategies/interim.md) form which supports its actual structure. **whyqd** will be doing the repetitive
-work.
+When data are particularly messy, don't try and go straight to your final schema. First transform your source to a
+[**convenience schema**](../strategies/convenience.md) which supports its actual structure. **whyqd** will be doing the
+repetitive work.
 
 ## Read a script
 

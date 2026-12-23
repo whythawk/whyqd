@@ -83,6 +83,8 @@ The examples follow one request:
    whyqd crosswalk new --source trees.schema --destination inventory.json --output trees.crosswalk
    ```
 
+   One crosswalk is enough for most sources. Only if you cannot get from the source to the destination in one, consider two, as `whyqd guide actions` describes.
+
 5. **Write the actions in a file**, one a line, with your tool for writing files, not with the shell. If you have no such tool, add each action by its own command, as `whyqd crosswalk add --help` shows.
 
    Most actions in a crosswalk have a similar structure: `ACTION > destination_field < source_field`. The destination is on the left, and the source on the right.

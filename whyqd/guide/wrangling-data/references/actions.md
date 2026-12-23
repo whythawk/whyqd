@@ -57,6 +57,53 @@ whyqd transform run girths.crosswalk girths.data --output girths.parquet
 - **`PIVOT_LONGER`** has two destination fields: the first for the columns' names, and the second for their values. No later action can read a column it pivots.
 - **`PIVOT_CATEGORIES > 'district' < 'Tree No' --rows 2,18,33`** assigns each heading to the rows beneath it, up to the next heading, and removes the heading rows.
 
+## Two crosswalks
+
+**Try one crosswalk first.** It is enough for most sources, column names included: `PIVOT_LONGER` writes them as they are, `source derive --name` corrects them as you import the file, and `CATEGORISE` assigns a term wherever a column has a value.
+
+If you cannot get from the source to the destination in one, because an action must read what an earlier one produced and cannot, use two. Between them is a **convenience schema**, which you design to make the transform easier. The output of the first crosswalk is the source of the second.
+
+For example, the sheet Wards has a row for each ward, and the number of trees in the columns Young oaks, Old oaks, and Elms. The destination has a row for each number, and its `kind` is `oak` or `elm`. Two columns are the same kind, so their names must be mapped after the pivot, and `CATEGORISE` reads only source fields.
+
+Write the convenience schema as a JSON file, with every field a `string` and no constraints. This is `tidy.json`:
+
+```
+{
+  "name": "tidy",
+  "fields": [
+    {"name": "ward", "type": "string"},
+    {"name": "column", "type": "string"},
+    {"name": "trees", "type": "string"}
+  ]
+}
+```
+
+The first crosswalk pivots the sheet:
+
+```
+whyqd source derive trees.xlsx --sheet Wards --output wards.data
+whyqd schema derive wards.data
+whyqd crosswalk new --source wards.schema --destination tidy.json --output tidy.crosswalk
+whyqd crosswalk add tidy.crosswalk "PIVOT_LONGER > ['column', 'trees']" --columns B:D --data wards.data
+whyqd crosswalk add tidy.crosswalk "RENAME > 'ward' < ['Ward']"
+whyqd transform run tidy.crosswalk wards.data --output tidy.parquet
+```
+
+`tidy.parquet` is now a source, and `tidy.json` is its source schema. The second crosswalk maps the names:
+
+```
+whyqd source derive tidy.parquet
+whyqd schema field tidy.json column --categories-from tidy.data
+whyqd crosswalk new --source tidy.json --destination kinds.json --output kinds.crosswalk
+whyqd crosswalk add kinds.crosswalk "RENAME > 'ward' < ['ward']"
+whyqd crosswalk add kinds.crosswalk "RENAME > 'trees' < ['trees']"
+whyqd crosswalk add kinds.crosswalk "CATEGORISE > 'kind'::'oak' < 'column'::['Young oaks', 'Old oaks']"
+whyqd crosswalk add kinds.crosswalk "CATEGORISE > 'kind'::'elm' < 'column'::['Elms']"
+whyqd transform run kinds.crosswalk tidy.data --output kinds.parquet
+```
+
+Validate both transforms, and tell the wrangler to keep the files of both. The second validates the output from `tidy.parquet`, and only the first validates `tidy.parquet` from the source.
+
 ## Categories
 
 - **Derive a source field's categories first**: `whyqd schema field trees.schema Condition --categories-from trees.data`, then `crosswalk set --source` if the crosswalk exists already.

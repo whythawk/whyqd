@@ -7,7 +7,7 @@ tags: strategies, rows, filter, crosswalk, validation
 ---
 # Tidying and preserving data
 
-Whether you take [one step or several](interim.md), a source often has more rows than you want. Some are not data at
+Whether you take [one step or several](convenience.md), a source often has more rows than you want. Some are not data at
 all, such as a title, a note, or a total. Others are perfectly good data that you have no use for. They need different
 treatment:
 

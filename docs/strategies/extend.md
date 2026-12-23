@@ -21,7 +21,7 @@ Usually not. An extension is software, and somebody has to maintain it. Consider
 | You need to | Try |
 |---|---|
 | Use text that has an unusual number or date in it | A [policy](reading.md). It may accept more than you think |
-| Change the structure of a table in an unusual way | Two crosswalks, with an [interim schema](interim.md) between them |
+| Change the structure of a table in an unusual way | Two crosswalks, with a [convenience schema](convenience.md) between them |
 | Correct one value in one file | Nothing. [Ask the publisher](files.md), or leave it as it is |
 | Calculate, summarise, or filter | Whatever uses your output. That is [analysis](curation.md), and not curation |
 | Something that everyone would need | [Open an issue](https://github.com/whythawk/whyqd/issues), and it may become part of **whyqd** |
