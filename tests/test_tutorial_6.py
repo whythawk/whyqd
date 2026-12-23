@@ -42,7 +42,8 @@ class TestTutorialDifficultFile:
         # 2. What would correct it, which nothing applies until it is declared
         (report,) = datasource.diagnose(source=SOURCE_DATA, mimetype="csv", propose=True)
         (proposal,) = report.proposals
-        datasource.derive_model(source=SOURCE_DATA, mimetype="csv", dialect={proposal.setting: proposal.value})
+        dialect = {proposal.setting: proposal.value, "trim": True}
+        datasource.derive_model(source=SOURCE_DATA, mimetype="csv", dialect=dialect)
         # 3. What the cells hold, which only a person can say
         schema_source = qd.SchemaDefinition()
         schema_source.derive_model(data=datasource.get)
@@ -72,8 +73,23 @@ class TestTutorialDifficultFile:
             "start": date(2024, 2, 5),
             "contact": "Parish Clerk",
         }
-        # `N/A` means missing, as the source schema says
-        assert df["contact"][0] is None
+        # `N/A` means missing, as the source schema says, and `trim` leaves nothing of a space
+        assert df["contact"].to_list() == [None, None, "Parish Clerk", None, None, "Landlord"]
+
+    def test_deleting_the_second_lines_loses_the_contacts(self):
+        """The tempting correction succeeds, with the right number of rows, and nothing reports what it lost."""
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=SOURCE_DATA, mimetype="csv")
+        schema_source = qd.SchemaDefinition()
+        schema_source.derive_model(data=datasource.get)
+        schema_source.fields.update(term={"name": "Start Date", "type": "date", "policy": {"format": "dd/MM/yyyy"}})
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(schema_source=schema_source, schema_destination=qd.SchemaDefinition(source=SCHEMA))
+        crosswalk.actions.add_multi(terms=["DELETE_ROWS < [0, 2, 4, 6, 8, 10, 12]", *ACTIONS[:-1]])
+        transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
+        transform.process()
+        assert transform.data.shape == (6, 4) and "contact" not in transform.data.columns
+        assert transform.diagnose().findings == []
 
     def test_at_a_shell(self, output, shell):
         shell.put(SOURCE_DATA, "reliefs.csv")
@@ -81,7 +97,7 @@ class TestTutorialDifficultFile:
         looked = shell("whyqd source diagnose reliefs.csv --propose --preview")
         assert "line 2: Contact" in looked and "Proposed: `--rows-per-record 5,1`" in looked
         shell("""
-whyqd source derive reliefs.csv --rows-per-record 5,1 --output source.data
+whyqd source derive reliefs.csv --rows-per-record 5,1 --trim both --output source.data
 whyqd schema derive source.data
 whyqd schema set source.schema --missing-value "N/A"
 whyqd crosswalk new --source source.schema --destination reliefs.json --output reliefs.crosswalk

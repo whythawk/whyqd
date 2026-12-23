@@ -4,8 +4,9 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from whyqd.config.patterns import PythonPatterns
-from whyqd.dtypes import FindingKind, SourceTermFinding, TermMatch, TermUnproposed
+from whyqd.dtypes import FindingKind, MappingUnderived, SourceTermFinding, TermMatch, TermUnproposed
 from whyqd.models import (
+    ActionScriptModel,
     CategoryScriptModel,
     ChecksumModel,
     CorrespondenceModel,
@@ -49,9 +50,10 @@ class CorrespondenceParser(ReferenceParser):
         self, *, crosswalk: CrosswalkDefinition, release: str, field: str | None = None
     ) -> tuple[CorrespondenceModel, list[FindingModel]]:
         """A correspondence from a crosswalk's actions, with each action it leaves out as a fact: given a destination
-        `field` referencing a term list, each source term its `CATEGORISE` actions assign to one of the list's terms;
-        without one, each source column an action maps to one destination field, as a `RENAME` does, or a `CATEGORISE`
-        from its source column. Each mapping keeps its action's reason, a wrangler's curation where it has none.
+        `field` referencing a term list, each source term its `CATEGORISE` actions assign to one of the list's terms, and
+        each column whose name is one; without one, each source column an action maps to one destination field, as a
+        `RENAME` does, or a `CATEGORISE` by its source terms. Each mapping has its action's reason, a wrangler's
+        curation where it has none.
 
         Raises:
           ValueError: If `field` is not a destination field referencing a term list.
@@ -73,7 +75,7 @@ class CorrespondenceParser(ReferenceParser):
         for place, written, script in crosswalk.crud.placed():
             parsed = crosswalk.crud.parse(script=script)
             reason = written.reason or ReasonModel()
-            found, why = self.mapped(crosswalk=crosswalk, parsed=parsed, field=field)
+            found, why, advice = self.mapped(crosswalk=crosswalk, parsed=parsed, field=field)
             for subject, target in found:
                 key = (subject, target)
                 mapping = self.mapping(subject=subject, target=target, field=field, schema=destination, reason=reason)
@@ -83,13 +85,143 @@ class CorrespondenceParser(ReferenceParser):
                     FindingModel(
                         code="correspondence-left-out",
                         kind=FindingKind.FACT,
-                        message=f"Action {place} of crosswalk `{crosswalk.get.name}` {why}, so the correspondence leaves it out.",
+                        message=(
+                            f"Action {place} of crosswalk `{crosswalk.get.name}` {why}, so the correspondence leaves it "
+                            f"out.{advice}"
+                        ),
                         action=place,
                     )
                 )
         name = f"{crosswalk.get.name} {field or 'columns'}"
         model = CorrespondenceModel(name=name, release=release, object=referenced, mappings=list(mappings.values()))
         return model, left
+
+    def actions(
+        self, *, crosswalk: CrosswalkDefinition, model: CorrespondenceModel, reference: ReferenceModel
+    ) -> tuple[list[ActionScriptModel], list[FindingModel]]:
+        """A `RENAME` for each reviewed mapping of a column correspondence from a column of the crosswalk's source to a
+        destination field, in the source schema's column order, each with its mapping's reason and the `reference`;
+        and a finding for each kind of mapping left out. A mapping from a column the source lacks, or to
+        `sssom:NoTermFound`, is left out without one.
+
+        Raises:
+          ValueError: If the correspondence's object does not name the crosswalk's destination schema, by its IRI or its
+            name, or a mapping's object is not one of its fields.
+        """
+        destination = crosswalk.schema_destination
+        # By name, not checksum, since each load of a schema saved without its UUIDs creates new ones
+        if model.object.source != (destination.get.iri or destination.get.name):
+            raise ValueError(
+                (
+                    f"Correspondence `{model.name}` maps to `{model.object.source}`, not to this crosswalk's destination "
+                    f"schema `{destination.get.name}`. Specify a column correspondence for `{destination.get.name}`. "
+                    "[whyqd:correspondence-schema]"
+                )
+            )
+        fields = {}
+        for field in destination.fields.get_all():
+            fields[field.name] = field
+            if iri := destination.field_iri(name=field.name):
+                fields[iri] = field
+        source_fields = {field.name: field for field in crosswalk.schema_source.fields.get_all()}
+        columns = list(source_fields)
+        crud = crosswalk.crud
+        read, written = crud.reads(), {}
+        for place, script in enumerate(crud.get_all()):
+            for term in crud.flatten(crud.parse(script=script).destination):
+                if isinstance(term, FieldModel):
+                    written.setdefault(term.name, place)
+        unreviewed, reviewed = [], []
+        for mapping in model.mappings:
+            if mapping.subjectLabel not in source_fields or mapping.target == MappingModel.NO_TERM:
+                continue
+            if mapping.reason.justification == MappingModel.LEXICAL:
+                unreviewed.append(mapping.subjectLabel)
+                continue
+            field = fields.get(mapping.target)
+            if field is None:
+                raise ValueError(
+                    (
+                        f"Correspondence `{model.name}` maps `{mapping.subjectLabel}` to `{mapping.target}`, which is not "
+                        f"in the destination schema. Map it to one of its fields. [whyqd:field-unknown]"
+                    )
+                )
+            reviewed.append((mapping, field.name))
+        fields_of, columns_of = {}, {}
+        for mapping, name in reviewed:
+            fields_of.setdefault(mapping.subjectLabel, []).append(name)
+            columns_of.setdefault(name, []).append(mapping.subjectLabel)
+        findings = []
+
+        def found(why: MappingUnderived, kind: FindingKind, message: str, field: str | None = None) -> None:
+            findings.append(FindingModel(code=why.value, kind=kind, message=message, field=field))
+
+        if unreviewed:
+            names = FindingModel.listed([f"`{name}`" for name in dict.fromkeys(unreviewed)])
+            found(
+                MappingUnderived.UNREVIEWED,
+                FindingKind.WARNING,
+                (
+                    f"Correspondence `{model.name}` has {len(unreviewed)} mapping{'s' if len(unreviewed) != 1 else ''} "
+                    f"still justified by `{MappingModel.LEXICAL}`: {names}. No action is derived from them until you "
+                    "review each and change its justification."
+                ),
+            )
+        for column, names in fields_of.items():
+            if len(set(names)) > 1:
+                listed = FindingModel.listed([f"`{name}`" for name in dict.fromkeys(names)])
+                found(
+                    MappingUnderived.SEVERAL,
+                    FindingKind.WARNING,
+                    (
+                        f"Correspondence `{model.name}` maps `{column}` to {listed}, so no action is derived for it. "
+                        "Remove all but one mapping."
+                    ),
+                )
+        for name, mapped in columns_of.items():
+            if len(set(mapped)) > 1:
+                listed = FindingModel.listed([f"`{column}`" for column in dict.fromkeys(mapped)])
+                found(
+                    MappingUnderived.SEVERAL,
+                    FindingKind.WARNING,
+                    (
+                        f"Correspondence `{model.name}` maps {listed} {'both' if len(set(mapped)) == 2 else 'all'} to "
+                        f"`{name}`, so no action is derived for them. Remove all but one mapping."
+                    ),
+                    field=name,
+                )
+        q, parser = crud.parser.QUOTE, crud.parser
+        actions = []
+        for mapping, name in sorted(reviewed, key=lambda pair: columns.index(pair[0].subjectLabel)):
+            column = mapping.subjectLabel
+            if len(set(fields_of[column])) > 1 or len(set(columns_of[name])) > 1:
+                continue
+            target = destination.fields.get(name=name)
+            if target.termList is not None or (target.constraints and target.constraints.category):
+                found(
+                    MappingUnderived.CATEGORISED,
+                    FindingKind.FACT,
+                    (
+                        f"Correspondence `{model.name}` maps `{column}` to `{name}`, which has categories, so no `RENAME` "
+                        "is derived. Assign its terms with `CATEGORISE`."
+                    ),
+                    field=name,
+                )
+                continue
+            if column in read or name in written:
+                held = (
+                    f"{read[column]} already reads `{column}`, so no action is derived for it"
+                    if column in read
+                    else f"{written[name]} already writes `{name}`, so no action is derived for `{column}`"
+                )
+                found(MappingUnderived.IN_USE, FindingKind.FACT, f"Action {held}.", field=name)
+                continue
+            script = (
+                f"RENAME {parser.DESTINATION} {q}{name}{q} {parser.SOURCE} {parser.OPEN}{q}{column}{q}{parser.CLOSE}"
+            )
+            reason = mapping.reason.model_copy(update={"reference": reference})
+            actions.append(ActionScriptModel(script=script, reason=reason))
+        return actions, findings
 
     def diagnose(
         self, *, model: CorrespondenceModel, source_terms: Iterable[bool | str]
@@ -176,30 +308,39 @@ class CorrespondenceParser(ReferenceParser):
         crosswalk: CrosswalkDefinition,
         parsed: SchemaScriptModel | MorphScriptModel | CategoryScriptModel,
         field: str | None,
-    ) -> tuple[list[tuple[str, str]], str | None]:
-        """An action's mappings as subject and object pairs, and, where it maps nothing derive can read, why: for a
-        `field`, its source terms to the term it assigns; without one, its source column to its destination field."""
+    ) -> tuple[list[tuple[str, str]], str | None, str]:
+        """An action's mappings as subject and object pairs; where it maps nothing derive can read, why; and what to do
+        instead, if anything. For a `field`, its source terms to the term it assigns, or, where it assigns by presence,
+        its source column's name to the term; without one, its source column to its destination field. An action that
+        assigns by absence maps nothing, as a correspondence records what a name means, not what an empty cell implies.
+        """
         if isinstance(parsed, CategoryScriptModel):
             if parsed.category is None or (field is not None and parsed.destination.name != field):
-                return [], None
+                return [], None, ""
+            column, label = parsed.source.name, parsed.category.name
+            if parsed.presence is not None:
+                if not parsed.presence:
+                    why = f"assigns `{label}` where `{column}` has no value, which a correspondence cannot record"
+                    return [], why, ""
+                if field is None:
+                    advice = f" Derive with field `{parsed.destination.name}` to map the column to its term."
+                    return [], f"assigns `{label}` where `{column}` has a value", advice
+                return [(column, parsed.category.iri or parsed.category.code)], None, ""
             if field is None:
-                return [(parsed.source.name, parsed.destination.name)], None
-            assigned = parsed.assigned or []
-            if len(assigned) == 1 and isinstance(assigned[0].name, bool):
-                return [], "assigns by whether a value is present, not by a source term"
+                return [(column, parsed.destination.name)], None, ""
             term = parsed.category.iri or parsed.category.code
-            return [(str(source_term.name), term) for source_term in assigned], None
+            return [(str(source_term.name), term) for source_term in parsed.assigned or []], None, ""
         if field is not None:
-            return [], None
+            return [], None, ""
         action = crosswalk.crud.parser.get_action_class(actn=parsed.action)
         sources = [term for term in crosswalk.crud.flatten(parsed.source) if isinstance(term, FieldModel)]
         destinations = parsed.destination if isinstance(parsed.destination, list) else [parsed.destination]
         if not sources or not any(destinations):
-            return [], None
+            return [], None, ""
         if action.maps_directly and len(sources) == 1 and len(destinations) == 1:
-            return [(sources[0].name, destinations[0].name)], None
+            return [(sources[0].name, destinations[0].name)], None, ""
         names = FindingModel.listed([f"`{s.name}`" for s in sources])
-        return [], f"`{parsed.action.name}` reads {names} together, instead of one column for one field"
+        return [], f"`{parsed.action.name}` reads {names} together, instead of one column for one field", ""
 
     def mapping(
         self, *, subject: str, target: str, field: str | None, schema: SchemaDefinition, reason: ReasonModel

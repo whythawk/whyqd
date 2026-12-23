@@ -7,7 +7,7 @@ import ast
 
 if TYPE_CHECKING:
     from whyqd.models import CategoryActionModel, CategoryModel, FieldModel, MorphActionModel, SchemaActionModel
-    from whyqd.crosswalk.base import BaseSchemaAction, BaseMorphAction, BaseCategoryAction
+    from whyqd.crosswalk.base import BaseAction, BaseSchemaAction, BaseMorphAction, BaseCategoryAction
     from whyqd.core import SchemaDefinition
 
 
@@ -239,12 +239,49 @@ class SchemaPairParser:
         self.schema_source = None
         self.schema_destination = None
 
+    def sourceless(self, *, action: str) -> str:
+        """Return the error message for a script without a source field."""
+        return f"`{action}` has no source field. Write one after `<`. [whyqd:action-structure]"
+
+    def counted(self, *, action: BaseAction, destination: list | None) -> None:
+        """Raise an error unless a script has as many destination fields as its action needs.
+
+        Raises:
+          ValueError: If it has more or fewer. The message includes the action's template.
+        """
+        count = len(destination or [])
+        if action.destinations is not None and count != action.destinations:
+            template = f" Write it as `{action.templates[0]}`." if action.templates else ""
+            raise ValueError(
+                f"`{action.name}` has {count} destination field{'s' if count != 1 else ''}, but needs "
+                f"{action.destinations}.{template} [whyqd:action-structure]"
+            )
+
     def flat_only(self, *, action: str) -> str:
         """The error for a list nested inside the one flat list an action reads."""
         return (
             f"`{action}` accepts one flat list, but contains a list inside another. Write its terms as a single "
             "list. [whyqd:nesting-invalid]"
         )
+
+    def outside(self, *, action: str) -> str:
+        """The error for text beside the brackets of a list."""
+        return f"`{action}` has text outside its brackets. Write every term inside them. [whyqd:action-structure]"
+
+    def flat_list(self, *, text: str, action: str) -> list[str] | None:
+        """The terms of a flat bracketed list, or `None` where `text` has no brackets.
+
+        Raises:
+          ValueError: If the list contains another, or there is text beside its brackets.
+        """
+        lists = list(self.parser.generate_contents(text=text))
+        if not lists:
+            return None
+        if len(lists) != 1:
+            raise ValueError(self.flat_only(action=action))
+        if text.strip() != f"{self.parser.OPEN}{lists[0][1]}{self.parser.CLOSE}":
+            raise ValueError(self.outside(action=action))
+        return self.parser.get_split_terms(script=lists[0][1], by=self.parser.TERMS, maxsplit=-1)
 
     @property
     def schemas(self) -> list[SchemaDefinition]:

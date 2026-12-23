@@ -11,8 +11,11 @@ from whyqd.reading.pattern import PatternParser
 
 
 class NumberFormatModel(BaseModel):
-    """How a number is written: the number format of a CSV on the Web derived datatype
-    ([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes))."""
+    """How a number is written: its decimal mark, its grouping mark, and its pattern.
+
+    It is the number format of a CSV on the Web derived datatype
+    ([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)).
+    """
 
     decimalChar: Optional[str] = Field(None, description="The decimal mark, such as `.` or `,`.")
     groupChar: Optional[str] = Field(None, description="The grouping mark, such as `,` in `1,000`.")
@@ -27,8 +30,10 @@ class NumberFormatModel(BaseModel):
 
 
 class RulesModel(BaseModel):
-    """What a reading needs that a CSV on the Web derived datatype cannot say. Each is for the wrangler to declare, so
-    nothing here is assumed of a file, and a rule whyqd does not know is an error rather than ignored."""
+    """The rules of a policy that CSV on the Web has no way to specify.
+
+    Specify only what you know of the source data. A rule with a name whyqd does not recognise is an error.
+    """
 
     NUMBER: ClassVar[frozenset[str]] = frozenset(
         {"currency", "marks", "negative", "percent", "perMille", "exponent", "nonFinite"}
@@ -128,26 +133,32 @@ class RulesModel(BaseModel):
 
     @staticmethod
     def spellings(entry: str | list[str]) -> list[str]:
-        """A name's entry in `monthNames` or `dayPeriods` as its list of spellings."""
+        """Return an entry of `monthNames` or `dayPeriods` as a list of spellings."""
         return [entry] if isinstance(entry, str) else entry
 
     @classmethod
     def normalised(cls, text: str) -> str:
-        """A declaration as a cell's fixed steps leave it, so a declared U+202F or `￥` finds its cell: bidirectional
-        marks removed, then Unicode's NFKC."""
+        """Return text without bidirectional marks, and in Unicode's NFKC form.
+
+        A cell's text is changed in the same way before it is coerced, so a mark such as U+202F or `￥` matches its
+        cell.
+        """
         return unicodedata.normalize(
             cls.NORMAL, text.translate({ord(mark): None for mark in PolarsPatterns.BIDI_MARKS})
         )
 
     @classmethod
     def name_key(cls, name: str) -> str:
-        """A declared name as a cell's may be compared with it, and with the field's other names: normalised, without
-        case or one closing `.`, so `Jan.` and `jan` are one name and `Jan..` another."""
+        """Return a name as it is compared with a cell's: normalised, in lower case, and without one closing `.`.
+
+        `Jan.` and `jan` are one name, and `Jan..` is another.
+        """
         return cls.normalised(name).lower().removesuffix(".")
 
     @field_validator("negative")
     @classmethod
     def holds_the_number(cls, v: list[str]) -> list[str]:
+        """Raise an error for a negative form without exactly one `x`."""
         for form in v:
             if form.count(cls.NUMBER_PLACE) != 1:
                 raise ValueError(
@@ -161,6 +172,7 @@ class RulesModel(BaseModel):
     @field_validator("language")
     @classmethod
     def known_language(cls, v: Optional[str]) -> Optional[str]:
+        """Raise an error for a language whose names whyqd does not have."""
         if v is not None and NameTables.language(v) is None:
             raise ValueError(
                 (
@@ -173,6 +185,7 @@ class RulesModel(BaseModel):
     @field_validator("monthNames", "dayPeriods")
     @classmethod
     def one_for_each(cls, v: list, info) -> list:
+        """Raise an error for too few or too many entries, or a name in two of them."""
         wanted = cls.MONTHS if info.field_name == "monthNames" else cls.DAY_PERIODS
         spelled = [cls.name_key(name) for entry in v for name in cls.spellings(entry)]
         if v and (len(v) != wanted or len(spelled) != len(set(spelled))):
@@ -185,6 +198,7 @@ class RulesModel(BaseModel):
     @field_validator("zone")
     @classmethod
     def known_zone(cls, v: Optional[str]) -> Optional[str]:
+        """Raise an error for a zone that is not in the IANA time zone database."""
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
         try:
@@ -198,15 +212,17 @@ class RulesModel(BaseModel):
 
 
 class PolicyModel(BaseModel):
-    """How to read a field's text as its type: a CSV on the Web derived datatype
+    """The rules by which a field's text is coerced to its type.
+
+    `base` and `format` are those of a CSV on the Web derived datatype
     ([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)),
-    `base` and `format`, with whyqd's own `rules` beside it.
+    and `rules` are whyqd's own.
 
-    A date pattern may be written as Excel, Python's `strptime`, or [UAX 35](
-    https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) writes it. It is saved as UAX 35's,
-    which is what CSV on the Web reads, so `dd/mm/yyyy` is saved as `dd/MM/yyyy`.
+    Write a date pattern as Excel, Python's `strptime`, or [UAX 35](
+    https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) does. It is saved in UAX 35's form,
+    which CSV on the Web uses, so `dd/mm/yyyy` is saved as `dd/MM/yyyy`.
 
-    A field without a policy is read as text.
+    A source field without a policy stays text.
 
     Examples:
       ```python
@@ -236,25 +252,28 @@ class PolicyModel(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
     def declared_rules(self) -> RulesModel:
-        """The rules declared, or with none an empty set of them."""
+        """Return the policy's `rules`, or an empty set if it has none."""
         return self.rules or RulesModel()
 
     def declared_patterns(self) -> list[str]:
-        """A date's patterns or a boolean's pairs: `format`, then `rules.alternateFormats`."""
+        """Return a date's patterns or a boolean's pairs: `format`, then `rules.alternateFormats`."""
         return [self.format] * isinstance(self.format, str) + self.declared_rules().alternateFormats
 
     def is_temporal(self, dtype: str) -> bool:
-        """Whether a field of type `dtype` reads by a date or time pattern."""
+        """Return whether a field of type `dtype` is coerced by a date or time pattern."""
         return not (
             dtype in FieldFamilies.NUMBERS or dtype == FieldType.BOOLEAN.value or dtype in FieldFamilies.NO_POLICY
         )
 
     def check(self, *, name: str, dtype: str) -> None:
-        """Raise an error for a policy that cannot read a field `name` of type `dtype`, when it is declared rather than
-        at a read. Its date patterns are checked as `standardise` writes them, so that runs first. It changes nothing.
+        """Validate the policy against a field's type. Run `standardise` first, as date patterns are checked in its form.
+
+        Parameters:
+          name: The field's name, for the error.
+          dtype: The field's type.
 
         Raises:
-          ValueError: Naming what does not fit, with its code.
+          ValueError: If any part of the policy does not fit the type.
         """
         rules = self.declared_rules()
         declared = rules.model_fields_set
@@ -294,8 +313,7 @@ class PolicyModel(BaseModel):
             self.check_patterns(name=name, dtype=dtype, patterns=patterns, rules=rules)
 
     def standardise(self, *, dtype: str) -> None:
-        """Write each date pattern as UAX 35 does, however it was typed, for a field of type `dtype` that reads by
-        one."""
+        """Change each date pattern to UAX 35's form, if a field of type `dtype` is coerced by one."""
         if not self.is_temporal(dtype):
             return
         pattern, rules = self.PATTERN, self.declared_rules()
@@ -307,8 +325,12 @@ class PolicyModel(BaseModel):
             rules.cellFormats = {tag: pattern.standard_pattern(p, dtype) for tag, p in rules.cellFormats.items()}
 
     def check_patterns(self, *, name: str, dtype: str, patterns: list[str], rules: RulesModel) -> None:
-        """Raise an error for a pattern whyqd cannot read, one that needs a rule not declared, and two patterns giving
-        one cell different readings."""
+        """Validate a field's date patterns, each alone and against the others.
+
+        Raises:
+          ValueError: If a pattern contains a part its type cannot use, or lacks one it needs; if it needs a rule that
+            is not specified; or if one cell could match two patterns with different meanings.
+        """
         grammar = self.PATTERN
         fields = [{text for is_field, text in grammar.parts(pattern) if is_field} for pattern in patterns]
         for pattern, held in zip(patterns, fields, strict=True):

@@ -13,11 +13,10 @@ if TYPE_CHECKING:
 
 
 class BaseDatedAction(BaseSchemaAction):
-    """An action choosing, row by row, among pairs of a value and its date, linked by `LINKS`. The pairs are read in
-    order: a later pair's value replaces the one chosen so far unless that value is empty, or the date chosen so far
-    `beats` its own; an empty date never wins. A value that is its own date is chosen as the date.
+    """The base of an action that selects one value in each row by its date, from pairs of a value and a date.
 
-    Each action sets `beats`, the comparison, and its own words.
+    Each action defines `beats`, which compares two dates, and its `name`, `title`, and `description`. A later pair
+    replaces the one selected so far, unless its value or its date is empty, or the earlier date `beats` its own.
 
     Examples:
       ```python
@@ -38,10 +37,11 @@ class BaseDatedAction(BaseSchemaAction):
 
     @property
     def modifiers(self) -> list[ModifierModel]:
+        """The modifier `+`, which joins a value to its date."""
         return [ModifierModel(**{"name": self.LINKS, "title": "Links"})]
 
     def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
-        """The value of the pair whose date wins in each row, its sources left as read."""
+        """Add a column with the value selected in each row."""
         chosen = latest = None
         for value, _, date in self.chunks(lst=script.source, n=len(self.structure)):
             dates = self.date(df[date.name], date)
@@ -55,8 +55,7 @@ class BaseDatedAction(BaseSchemaAction):
         return df.with_columns(chosen.alias(script.destination.name))
 
     def date(self, values: pl.Series, field: FieldModel) -> pl.Series:
-        """A source's dates: as it is where it holds them, else its text read by the field's declaration, a cell that
-        cannot be read left empty, since the transform has already recorded it as invalid."""
+        """Return a source field's values as dates, coerced by its policy if they are text."""
         import polars as pl
 
         if isinstance(values.dtype, (pl.Date, pl.Datetime)):
@@ -64,7 +63,7 @@ class BaseDatedAction(BaseSchemaAction):
         return self.read(values, field)
 
     def choose(self, kept: pl.Series, held: pl.Series, offered: pl.Series) -> pl.Series:
-        """`held` where `kept`, else `offered`, each falling back on the other where it is empty."""
+        """Return `held` in each row that is `kept`, and `offered` in the rest, or the other if that is empty."""
         import polars as pl
 
         return pl.select(

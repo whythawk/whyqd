@@ -11,7 +11,7 @@ SettingValue = Union[bool, int, str, list[int], None]
 
 
 class SettingModel(BaseModel):
-    """One reading setting, as a read used it."""
+    """One setting with which a file was opened, and where its value came from."""
 
     name: str = Field(..., description="The setting's name in the dialect.")
     value: SettingValue = Field(None, description="The value used to open the file.")
@@ -20,12 +20,14 @@ class SettingModel(BaseModel):
 
 
 class FindingModel(BaseModel):
-    """Something found in a file, shaped as a compiler's diagnostic is: a stable code with a page of its own, what was
-    found, where, and, for an error, what addresses it. A code is shared with the error or warning raised for the same
-    thing.
+    """One error, warning, or fact in a report: what was found, where, and, for an error, what corrects it.
+
+    Its `code` is the same as that of the error or warning whyqd raises for the same problem.
     """
 
-    code: str = Field(..., description="Short, stable, and kebab-case, naming the finding's documentation page.")
+    code: str = Field(
+        ..., description="The finding's code, such as `sheet-several`, by which to find its documentation."
+    )
     kind: FindingKind = Field(..., description="An error or a warning, or a plain fact about the file.")
     message: str = Field(..., description="What was found and where, without its code.")
     rows: list[int] = Field(
@@ -44,18 +46,26 @@ class FindingModel(BaseModel):
     field: Optional[str] = Field(None, description="The schema field concerned, for a typing or constraint finding.")
     shape: Optional[str] = Field(None, description="The shape the cells share, such as `#-9999.99`.")
     count: Optional[int] = Field(None, ge=0, description="How many cells have this shape; `rows` contains the first.")
+    unspecified: Optional[str] = Field(
+        None, description="What the cells contain that the field's policy does not specify, such as `,` or `kg`."
+    )
     action: Optional[int] = Field(
         None, ge=0, description="The crosswalk action concerned, by its place among the crosswalk's actions, from 0."
     )
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)
 
     def __str__(self) -> str:
+        """Return the message, followed by its code."""
         return f"{self.message} [whyqd:{self.code}]"
 
     @staticmethod
     def listed(items: list, limit: int | None = settings.REPORT_PLACES) -> str:
-        """Items in words for a message, up to `limit`, by default the number of places a report names: `2 and 3`;
-        `1, 2, and 3`; `1, 2, and 98 more`. With no limit, every item."""
+        """Return items as a list in words: `2 and 3`, `1, 2, and 3`, or `1, 2, and 98 more`.
+
+        Parameters:
+          items: The items to list.
+          limit: How many to list before `more`, or `None` for every item. The default is how many places a report lists.
+        """
         shown = [str(i) for i in items[:limit]]
         if limit is not None and len(items) > limit:
             return f"{', '.join(shown)}, and {len(items) - limit} more"
@@ -65,14 +75,13 @@ class FindingModel(BaseModel):
 
 
 class ProposalModel(BaseModel):
-    """A setting, or a field's whole policy, with what supports it. Never applied: it takes effect only when the
-    wrangler declares it."""
+    """A setting, policy, or correction that whyqd proposes, with its evidence. It changes nothing until you specify it."""
 
     setting: str = Field(
         ...,
         description=(
             "The setting's name in the dialect, `policy` for a field's whole policy, `drop` for a crosswalk "
-            "action to leave out, or `term` for the term an action should use."
+            "action to leave out, `term` for the term an action should use, or `action` for a script to add."
         ),
     )
     field: Optional[str] = Field(None, description="The schema field the setting is for, if it is not the dialect's.")
@@ -84,7 +93,8 @@ class ProposalModel(BaseModel):
     value: SettingValue | PolicyModel = Field(
         None,
         description=(
-            "The value proposed: a setting's value, a term for an action, or the policy by which the field was coerced."
+            "The value proposed: a setting's value, a term or a script for an action, or the policy by which the field "
+            "was coerced."
         ),
     )
     type: Optional[str] = Field(
@@ -96,15 +106,17 @@ class ProposalModel(BaseModel):
 
     @field_serializer("value")
     def as_declared(self, value: SettingValue | PolicyModel):
-        """A policy written as a definition saves one, its defaults left out, so it can be declared as it stands."""
+        """Return a policy without its defaults, as a definition saves one, so that you can specify it unchanged."""
         if isinstance(value, PolicyModel):
             return value.model_dump(mode="json", by_alias=True, exclude_defaults=True)
         return value
 
 
 class CrosswalkReportModel(BaseModel):
-    """The invalid actions of a saved crosswalk, and, where asked, the actions to leave out
-    so it loads. Computed when asked, never stored on a definition."""
+    """The invalid actions of a saved crosswalk, and any proposals for correcting them, as `diagnose` returns them.
+
+    It is not saved in a definition.
+    """
 
     name: str = Field(..., description="The crosswalk's name.")
     findings: list[FindingModel] = Field([], description="Each action with an error, by its place in `action`.")
@@ -115,8 +127,10 @@ class CrosswalkReportModel(BaseModel):
 
 
 class ReportModel(BaseModel):
-    """How one file, or one sheet of a workbook, was read, and what was found there. Computed when asked, never stored
-    on a definition."""
+    """How one file, or one sheet of a workbook, was opened, and the errors, warnings, and facts found in it.
+
+    It is not saved in a definition.
+    """
 
     path: str = Field(..., description="The file read.")
     mime: MimeType = Field(..., description="The file's format.")

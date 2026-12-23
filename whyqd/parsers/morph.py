@@ -35,6 +35,11 @@ class MorphParser(SchemaPairParser):
         # Parse source terms
         root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) == 2:
+            if not action.structure:
+                raise ValueError(
+                    f"`{action.name}` accepts nothing after `<`, as it works on the whole table. Remove it. "
+                    "[whyqd:action-structure]"
+                )
             # Parsing "> 'param'::[terms]" - this is an attribute some morphs can request
             optional = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
             if len(optional) == 2:
@@ -44,7 +49,14 @@ class MorphParser(SchemaPairParser):
             if MorphTerm.ROWS in action.structure:
                 # Parsing "< [rows]"
                 # Must all be of type `int`
-                rows = [int(i) for i in self.get_morph_struts(term=root[1], action=action)]
+                listed = self.get_morph_struts(term=root[1], action=action)
+                try:
+                    rows = [int(i) for i in listed if i]
+                except ValueError as e:
+                    raise ValueError(
+                        f"`{action.name}` has row indexes that are not whole numbers. Write them as `[0, 1]`. "
+                        "[whyqd:action-structure]"
+                    ) from e
             if MorphTerm.FIELDS in action.structure:
                 # Parsing "< [fields]"
                 # Can be either of `schema_source` or `schema_destination`
@@ -73,6 +85,9 @@ class MorphParser(SchemaPairParser):
                     "[whyqd:action-structure]"
                 )
             )
+        self.counted(action=action, destination=destination)
+        if action.destinations and not source:
+            raise ValueError(self.sourceless(action=action.name))
         # The rows are checked against the data source's row count where the crosswalk meets it, in the transform
         if not rows and MorphTerm.ROWS in action.structure:
             raise ValueError(
@@ -93,12 +108,7 @@ class MorphParser(SchemaPairParser):
         """A bracketed list's terms, or a lone term as a list of one.
 
         Raises:
-          ValueError: If the list is nested.
+          ValueError: If the list is nested, or there is text beside its brackets.
         """
-        terms = list(self.parser.generate_contents(text=term))
-        if not terms:
-            # It wasn't a list
-            return [term]
-        if len(terms) != 1:
-            raise ValueError(self.flat_only(action=action.name))
-        return self.parser.get_split_terms(script=terms[0][1], by=self.parser.TERMS, maxsplit=-1)
+        terms = self.flat_list(text=term, action=action.name)
+        return [term] if terms is None else terms

@@ -379,7 +379,7 @@ class DiagnosisParser:
                     self.fact(
                         code="shown-differs",
                         message=f"Column {self.tables.address.letters(column=index)}: under `{code}`, {len(texts)} "
-                        f"cells, first `{texts[0]}`. {says}",
+                        f"cell{'s' if len(texts) != 1 else ''}, first `{texts[0]}`. {says}",
                         columns=[index],
                     )
                 )

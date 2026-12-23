@@ -11,23 +11,37 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """`'by'` can be any text but `::`, which the script itself uses. A cell that splits into more parts than there are
-    destinations is an error. `SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']` will
-    transform:
+    """Write the separator as `'by'`. It can be any text except `::`, which is part of the script.
 
-    | ID | separate_column         |
-    |:---|:------------------------|
-    | 2  | Dogs;;Cats;;Fish        |
-    | 3  | Cats;;Bats;;Hats;;Mats  |
-    | 4  | Sharks;;Crabs           |
+    Write as many destination fields as the most parts in any row. A row with fewer parts has no value in the last of
+    them, so if a row does not contain the separator, its whole value is in the first.
 
-    Into:
+    The separator must match exactly, spaces included. If the spaces vary, or you strip them with `trim` as you import the
+    file, separate at the mark alone: `' ('` separates `12 (estimated)`, but not `12(estimated)` or `(estimated)`, and
+    `'('` separates all three.
 
-    | ID | separate_column         | new_1 | new_2 | new_3 | new_4 |
-    |:---|:------------------------|:------|:------|:------|:------|
-    | 2  | Dogs;;Cats;;Fish        |Dogs   | Cats  | Fish  |       |
-    | 3  | Cats;;Bats;;Hats;;Mats  |Cats   | Bats  | Hats  | Mats  |
-    | 4  | Sharks;;Crabs           |Sharks | Crabs |       |       |
+    Examples:
+      From these source data:
+
+      | Animals |
+      |---|
+      | Dogs;;Cats;;Fish |
+      | Cats;;Bats;;Hats;;Mats |
+      | Sharks;;Crabs |
+
+      This action:
+
+      ```text
+      SEPARATE > ['one', 'two', 'three', 'four'] < ';;'::['Animals']
+      ```
+
+      Produces these destination data:
+
+      | one | two | three | four |
+      |---|---|---|---|
+      | Dogs | Cats | Fish | |
+      | Cats | Bats | Hats | Mats |
+      | Sharks | Crabs | | |
     """
 
     templates = ("SEPARATE > ['destination_field_1', 'destination_field_2', etc.] < 'by'::['source_field']",)
@@ -43,10 +57,10 @@ class Action(BaseMorphAction):
         self.structure = [MorphTerm.FIELDS]
 
     def validate(self, *, script: MorphScriptModel) -> bool:
-        """Whether the script gives a separator and a single source to split.
+        """Confirm that a script has a separator, one source field, and a destination field.
 
         Raises:
-          ValueError: If it gives no separator, or more than one source.
+          ValueError: If it has no separator or destination field, or several source fields.
         """
         from whyqd.models import FindingModel
 
@@ -65,32 +79,32 @@ class Action(BaseMorphAction):
                     "[whyqd:action-structure]"
                 )
             )
+        if not script.destination:
+            raise ValueError(
+                "`SEPARATE` has no destination field. Write one for each part, after `>`. [whyqd:action-structure]"
+            )
         return True
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
-        """The source split by `by`, as written, each part into its destination in order, a null where the part is
-        empty or the cell has no such part; a null passes through as a null in every destination. A source with one
-        part at most is left unsplit, its destinations unwritten. The action's separator and single source are checked
-        as it is written, by `validate`.
+        """Add a column for each part, which is empty if a row has no such part.
 
         Raises:
-          ValueError: If its destinations do not number the most parts a cell splits into.
+          ValueError: If there are more or fewer destination fields than the most parts in any row, unless no row
+            contains the separator.
         """
         import polars as pl
 
-        destination, source, by = script.destination or [], script.source, script.source_param
+        destination, source, by = script.destination, script.source, script.source_param
         parts = df[source[0].name].str.split(by)
         most = parts.list.len().max() or 1
-        if most == 1:
-            return df
-        if len(destination) != most:
+        if most > 1 and len(destination) != most:
             raise ValueError(
                 (
                     f"`SEPARATE` separates `{source[0].name}` into up to {most} parts by `{by}`, but has "
                     f"{len(destination)} destination fields. Write one for each part. [whyqd:separate-parts]"
                 )
             )
-        texts = [parts.list.get(i, null_on_oob=True) for i in range(most)]
+        texts = [parts.list.get(i, null_on_oob=True) for i in range(len(destination))]
         return df.with_columns(
             pl.when(text != "").then(text).alias(field.name) for text, field in zip(texts, destination, strict=True)
         )

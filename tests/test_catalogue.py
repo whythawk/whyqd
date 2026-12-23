@@ -110,6 +110,35 @@ class TestCatalogue:
         assert CatalogueModel.model_validate_json(catalogue.model_dump_json()) == catalogue
         assert "actions" in CatalogueModel.model_json_schema()["properties"]
 
+    def test_the_summary_is_the_catalogue_rendered(self):
+        parser = CatalogueParser()
+        page = PAGES / f"{parser.INDEX}{parser.SUFFIX}"
+        assert page.read_text(encoding="utf-8") == parser.summary(parser.build()), (
+            "The summary differs from the catalogue. Write the pages again: "
+            "`CatalogueParser().write(directory='docs/actions')`."
+        )
+
+    def test_the_summary_says_what_each_script_contains(self):
+        catalogue, parser = CatalogueParser().build(), CatalogueParser()
+        field, term, text, source, terms, rows = parser.PARTS
+        assert {entry.name: parser.contents(entry) for entry in catalogue.actions} == {
+            "CALCULATE": {field: "X", source: "[m X,]"},
+            "CATEGORISE": {field: "X", term: "X", source: "X", terms: "[X,]"},
+            "COLLATE": {field: "X", source: "[X, m,]"},
+            "DEBLANK": {},
+            "DEDUPE": {},
+            "DELETE_ROWS": {rows: "[X,]"},
+            "NEW": {field: "X", text: "[X]"},
+            "PIVOT_CATEGORIES": {field: "X", source: "X", rows: "[X,]"},
+            "PIVOT_LONGER": {field: "[X, X]", source: "[X,]"},
+            "RENAME": {field: "X", source: "[X]"},
+            "SELECT": {field: "X", source: "[X,]"},
+            "SELECT_NEWEST": {field: "X", source: "[X m X,]"},
+            "SELECT_OLDEST": {field: "X", source: "[X m X,]"},
+            "SEPARATE": {field: "[X,]", text: "X", source: "[X]"},
+            "UNITE": {field: "X", text: "X", source: "[X,]"},
+        }
+
     @pytest.mark.parametrize("name", sorted(actions))
     def test_each_page_is_its_entry_rendered(self, name):
         parser = CatalogueParser()

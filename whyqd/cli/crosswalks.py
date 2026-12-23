@@ -10,7 +10,18 @@ from typing import Any
 import click
 from pydantic import BaseModel, Field
 
-from whyqd.cli.options import AS_JSON, DATA, LIST_HELP, REPLACE, SAVED, References, referencing
+from whyqd.cli.options import (
+    AS_JSON,
+    DATA,
+    LIST_HELP,
+    REPLACE,
+    SAVED,
+    References,
+    specified,
+    extending,
+    quoted,
+    referencing,
+)
 from whyqd.cli.terminal import Group, terminal
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
@@ -19,7 +30,8 @@ from whyqd.core.correspondence import CorrespondenceDefinition
 from whyqd.core.crosswalk import CrosswalkDefinition
 from whyqd.core.termlist import TermListDefinition
 from whyqd.crud import CRUDAction
-from whyqd.models import ActionEntryModel, ActionScriptModel, CrosswalkModel, CrosswalkReportModel
+from whyqd.dtypes import ExtensionKind
+from whyqd.models import ActionEntryModel, ActionScriptModel, CrosswalkModel, CrosswalkReportModel, FindingModel
 from whyqd.parsers.correspondence import CorrespondenceParser
 from whyqd.parsers.script import ScriptParser
 
@@ -89,6 +101,12 @@ class Actions(BaseModel):
     actions: list[PlacedAction] = Field(..., description="The actions a command lists or added.")
 
 
+class DerivedActions(Actions):
+    """The actions a correspondence derived, and what it left out."""
+
+    findings: list[FindingModel] = Field([], description="Each kind of mapping no action was derived from, and why.")
+
+
 class Valid(BaseModel):
     """A crosswalk with no error."""
 
@@ -116,6 +134,14 @@ def actions_text(found: Actions) -> str:
     return "\n".join(f"{s.action}  {s.script}{f'  # {s.reason}' if s.reason else ''}" for s in found.actions)
 
 
+EXTENSION_ACTION = extending(ExtensionKind.ACTION)
+CORRESPONDENCE_SOURCE = click.option(
+    "--correspondence-source",
+    metavar="PATH",
+    help="The correspondence's location, for its reference. Its IRI by default, or the file of a private one.",
+)
+
+
 @click.group(cls=Group)
 def crosswalk() -> None:
     """Define the actions that map a source schema to a destination schema."""
@@ -131,6 +157,7 @@ def crosswalk() -> None:
     required=True,
     help="The file to write, exactly as named.",
 )
+@EXTENSION_ACTION
 @REPLACE
 @AS_JSON
 @referencing
@@ -139,6 +166,7 @@ def crosswalk_new(
     destination: Path,
     name: str | None,
     output: Path,
+    extensions: tuple[str, ...],
     replace: bool,
     references: References,
     as_json: bool,
@@ -150,8 +178,9 @@ def crosswalk_new(
 
     def call() -> Actions:
         path = terminal.output(output, replace=replace)
+        using = specified(extensions, kind=ExtensionKind.ACTION, held=[])
         definition = CrosswalkDefinition(
-            crosswalk={"name": name or path.stem},
+            crosswalk={"name": name or path.stem, "extensions": using},
             schema_source=origin,
             schema_destination=destination,
             **references.every(),
@@ -166,22 +195,30 @@ def crosswalk_new(
 @click.argument("file", type=SAVED)
 @click.option("--source", "origin", type=SAVED, help="The source schema, a saved file.")
 @click.option("--destination", type=SAVED, help="The destination schema, a saved file.")
+@EXTENSION_ACTION
 @AS_JSON
 @referencing
 def crosswalk_set(
-    file: Path, origin: Path | None, destination: Path | None, references: References, as_json: bool
+    file: Path,
+    origin: Path | None,
+    destination: Path | None,
+    extensions: tuple[str, ...],
+    references: References,
+    as_json: bool,
 ) -> None:
-    """Update a schema in the crosswalk FILE, after the schema's own file has changed, and preserve its actions.
+    """Update a schema in the crosswalk FILE, after the schema's own file has changed, or specify an extension action
+    it will use, and preserve its actions.
 
     The crosswalk contains a copy of each schema. Its actions are validated against the new one. If an action no longer
     conforms, the command fails, and FILE is unchanged.
     """
-    if not (origin or destination):
-        raise click.UsageError("Give `--source`, `--destination`, or both.")
+    if not (origin or destination or extensions):
+        raise click.UsageError("Specify `--source`, `--destination`, `--extension`, or several.")
 
     def call() -> Actions:
         # A schema given is laid over the stored copy, which would keep what the new one leaves out
         held = saved_crosswalk(file)
+        held.extensions = specified(extensions, kind=ExtensionKind.ACTION, held=held.extensions)
         if origin:
             held.schemaSource = None
         if destination:
@@ -222,11 +259,7 @@ def crosswalk_set(
     type=SAVED,
     help="For `CATEGORISE > 'destination' < 'source'`, the saved correspondence that maps its terms, to reference.",
 )
-@click.option(
-    "--correspondence-source",
-    metavar="PATH",
-    help="The correspondence's location, for its reference. Its IRI by default, or the file of a private one.",
-)
+@CORRESPONDENCE_SOURCE
 @AS_JSON
 @referencing
 def crosswalk_add(
@@ -306,6 +339,49 @@ def crosswalk_add(
     terminal.run(
         call, as_json=as_json, render=lambda made: f"Added:\n{actions_text(made)}" if made.actions else "No actions."
     )
+
+
+@crosswalk.command("derive")
+@click.argument("file", type=SAVED)
+@click.option(
+    "--correspondence",
+    type=SAVED,
+    required=True,
+    help="A saved column correspondence for the crosswalk's destination schema, whose mappings you have reviewed.",
+)
+@CORRESPONDENCE_SOURCE
+@AS_JSON
+@referencing
+def crosswalk_derive(
+    file: Path, correspondence: Path, correspondence_source: str | None, references: References, as_json: bool
+) -> None:
+    """Derive a `RENAME` for each column that a column correspondence maps to a destination field, and add it to the
+    crosswalk FILE.
+
+    Use it for a new source, once you have proposed its column names from a correspondence by `correspondence propose`,
+    and reviewed each mapping. The actions are added last, in the order of the source schema's columns, each with its
+    mapping's reason, which references the correspondence.
+
+    A mapping is left out, and reported, if you have not reviewed it, if its column or field has several mappings, if
+    its field has categories, which `CATEGORISE` assigns, or if an action already reads its column or writes its field.
+    """
+
+    def call() -> DerivedActions:
+        definition = CrosswalkDefinition(crosswalk=file, **references.every())
+        held = CorrespondenceDefinition(source=correspondence)
+        before = len(definition.get.actions or [])
+        findings = definition.derive_actions(
+            correspondence=held, source=correspondence_source or held.get.iri or str(correspondence)
+        )
+        definition.save(path=file)
+        added = listed_actions(definition.get, only=definition.get.actions[before:])
+        return DerivedActions(crosswalk=added.crosswalk, actions=added.actions, findings=findings)
+
+    def render(made: DerivedActions) -> str:
+        lines = terminal.findings(made.findings)
+        return "\n".join([*lines, f"Added:\n{actions_text(made)}" if made.actions else "No actions derived."])
+
+    terminal.run(call, as_json=as_json, render=render)
 
 
 def script_error(error: ValueError, *, line: int | None) -> str:
@@ -405,11 +481,17 @@ def crosswalk_diagnose(
 ) -> None:
     """Report every error in the crosswalk FILE, each with its action, and change nothing.
 
-    An error in a category lists the field's other categories, or the nearest of many. With `--data`, an error lists the
-    source terms that a correspondence does not map. Either may be cells of the data.
+    An error in a category lists the field's other categories, or the nearest of many. With `--data`, the report lists
+    the source terms that a correspondence does not map, and those that the source schema does not list. Any of these may
+    be cells of the data.
 
     Before a field references the next version of a term list, `--moving-to` validates each action against that version.
-    A term it removes, or whose label it changes, is an error. A term it retires is a warning.
+    A term it removes, or whose term label it changes, is an error. A term it retires is a warning.
+
+    With a term correspondence by `--reference`, it reports each source field that no action reads and whose name is a
+    term the correspondence maps, such as a column `SSB` for the term `SBR`, with the destination fields that can have
+    it. You choose the field. With only one, `--propose` proposes the action that assigns the term, as the command to add
+    it.
     """
 
     def moving() -> dict[str, TermListDefinition]:
@@ -424,9 +506,12 @@ def crosswalk_diagnose(
         lines = [
             f"{f.kind.capitalize()}{'' if f.action is None else f', action {f.action}'}: {f}" for f in report.findings
         ]
-        # An action to leave out is proposed by its place alone, and a term by the one to name in its action
+        # An action to leave out is proposed by its place alone, a term by the one to name in its action, and an action
+        # to add by the command that adds it
         lines += [
-            f"Proposed, action {p.value}: remove it."
+            f"Proposed: whyqd crosswalk add {quoted(str(file))} {quoted(p.value)}"
+            if p.setting == "action"
+            else f"Proposed, action {p.value}: remove it."
             if p.action is None
             else f"Proposed, action {p.action}: name `{p.value}`."
             for p in report.proposals

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from collections import Counter
 from collections.abc import Iterable
 from typing import ClassVar
 
@@ -72,13 +73,14 @@ class TermListParser(ReferenceParser):
 
     def categories(self, *, model: TermListModel, source: str) -> list[CategoryModel]:
         """A list's terms as a field's categories, each identified by a UUID from its IRI, so it is the same category at
-        every load; a private term, with no IRI, by its list's source and its code. A retired term with no label is
-        named by its IRI or code, so data or a script naming that still finds it."""
+        every load; a private term, with no IRI, by its list's source and its code. A retired term with no label, or
+        with one that another term has, is named by its IRI or code, so data or a script naming that still finds it."""
         identifier = IdentifierParser()
+        labels = Counter(term.label for term in model.terms)
         return [
             CategoryModel(
                 uuid=identifier.named(name=term.iri or f"{source}#{term.code}"),
-                name=term.label or term.identifier,
+                name=term.identifier if term.deprecated and labels[term.label] > 1 else term.label or term.identifier,
                 code=term.code,
                 iri=term.iri,
                 description=term.description,

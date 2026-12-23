@@ -12,9 +12,11 @@ if TYPE_CHECKING:
 
 
 class BaseCategoryAction(BaseAction):
-    """A category action sets a destination field's category from a source field's values. Each sets `name`, `title`,
-    `description`, and `structure`: `boolean`, a term that is `True` or `False`, set by whether a cell holds a value;
-    `unique`, terms set by the source's own.
+    """The base of an action that assigns a destination term by the terms in a source field.
+
+    Each action defines its `name`, `title`, `description`, and `structure`, and its `templates` and `examples`. The
+    `structure` is the kinds of source term it accepts: `unique`, for the field's own terms, and `boolean`, for whether
+    a cell has a value.
 
     Examples:
       ```python
@@ -33,7 +35,7 @@ class BaseCategoryAction(BaseAction):
 
     @property
     def settings(self) -> CategoryActionModel:
-        """The action as a definition saves it: its name, title, description, and structure."""
+        """The action's name, title, description, and structure, as a model."""
         from whyqd.models import CategoryActionModel
 
         action_settings = {
@@ -45,14 +47,13 @@ class BaseCategoryAction(BaseAction):
         return CategoryActionModel(**action_settings)
 
     def parse(self, *, script: str) -> CategoryTermsModel:
-        """A script of the form `"ACTION > 'destination'::term < 'source'::[term, ...]"` split into its terms as
-        written, each found in its schema later.
+        """Split a script into its terms, which are not yet validated against the schemas.
 
         Parameters:
-          script: An action script.
+          script: The action's script.
 
         Raises:
-          ValueError: If the source, its terms, the destination, or the destination's term is missing.
+          ValueError: If it has no source field, source terms, destination field, or destination term.
         """
         from whyqd.models import CategoryTermsModel
 
@@ -94,21 +95,22 @@ class BaseCategoryAction(BaseAction):
         )
 
     def typed(self, field: FieldModel) -> bool:
-        """Whether a field declares a type other than text, so its cells are read as that type."""
+        """Return whether a field has a type other than text, so that its values are coerced."""
         return bool(field.dtype) and field.dtype != FieldType.STRING.value
 
     def transform(self, *, df: pl.DataFrame, script: CategoryScriptModel) -> pl.DataFrame:
-        """The table with the destination's term set wherever the source holds an assigned term, or, where the one
-        assigned term is a boolean, wherever the source holds a value or not; elsewhere the destination's default, or
-        what the column already held. A destination of type `list` gains the term, or nothing, in each row's list. A
-        term from a list is written as its field's `termValue` names: its IRI, code, or label.
+        """Assign the destination term to each row that contains one of the source terms.
+
+        Any other row has the value an earlier action assigned, or the destination field's default. If the destination
+        field is a list, the term, or an empty item, is added to each row's list. A term from a term list is written as
+        the field's `termValue` specifies: by its IRI, code, or label.
 
         Parameters:
-          df: The table.
-          script: The action's script as parsed.
+          df: The data so far.
+          script: The parsed script, which has already been validated.
 
         Returns:
-          The table, the destination written.
+          The data, with the destination column added.
         """
         import polars as pl
 
@@ -124,9 +126,9 @@ class BaseCategoryAction(BaseAction):
             else None
         )
         otherwise = pl.col(destination.name) if held and not listed else pl.lit(default)
-        if len(assigned) == 1 and isinstance(assigned[0].name, bool):
+        if script.presence is not None:
             matched = self.present(df[source.name], source)
-            matched = matched if assigned[0].name else ~matched
+            matched = matched if script.presence else ~matched
         else:
             matched = self.text(df[source.name], source).is_in([term.name for term in assigned])
         term = pl.when(matched).then(pl.lit(written(field=destination, category=category))).otherwise(otherwise)
@@ -135,8 +137,10 @@ class BaseCategoryAction(BaseAction):
         return df.with_columns(term.alias(destination.name))
 
     def present(self, values: pl.Series, field: FieldModel) -> pl.Series:
-        """Whether each cell holds a value: a blank never does, nor, in a typed field, a zero or `False`, unless the
-        field's `zeroAsTrue` counts them."""
+        """Return whether each cell has a value.
+
+        In a field that is not text, zero and `False` do not count as values, unless the field has `zeroAsTrue`.
+        """
         import polars as pl
 
         from whyqd.reading.reading import ReadingParser
@@ -155,7 +159,7 @@ class BaseCategoryAction(BaseAction):
         return held
 
     def text(self, values: pl.Series, field: FieldModel) -> pl.Series:
-        """A source's cells as its terms are written: a typed field's each rendered as a destination list holds it."""
+        """Return a source field's values as text, to compare with the terms in a script."""
         import polars as pl
 
         from whyqd.reading.conformance import ConformanceParser

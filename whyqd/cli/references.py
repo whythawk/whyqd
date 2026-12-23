@@ -132,6 +132,10 @@ def termlist() -> None:
 @click.option("--release", help="The term list's version, if FILE does not state one.")
 @click.option("--name", help="The term list's name. Its title by default.")
 @click.option("--language", default=OntologyParser.LANGUAGE, show_default=True, help="The language of its labels.")
+@click.option(
+    "--notation",
+    help="The system of its codes, if each term has a code in several, such as `ISO_3166_1_ALPHA_3`.",
+)
 @click.option("--media-type", help="FILE's media type, such as `text/turtle`, if its name does not indicate it.")
 @OUTPUT
 @REPLACE
@@ -143,6 +147,7 @@ def termlist_derive(
     release: str | None,
     name: str | None,
     language: str,
+    notation: str | None,
     media_type: str | None,
     output: Path | None,
     replace: bool,
@@ -165,6 +170,7 @@ def termlist_derive(
             iri=iri,
             name=name,
             language=language,
+            notation=notation,
         )
         definition.save(path=path)
         return Made(written=str(path), release=definition.get.release, count=len(definition.get.terms))
@@ -251,6 +257,36 @@ def save_correspondence(
     return Made(
         written=str(path), release=definition.get.release, count=len(definition.get.mappings), findings=findings
     )
+
+
+@correspondence.command("new")
+@click.option(
+    "--term-list", "listed", type=SAVED, required=True, help="The term list to map source terms to, a saved file."
+)
+@RELEASE
+@NAME_OUTPUT
+@REQUIRED_OUTPUT
+@REPLACE
+@AS_JSON
+def correspondence_new(
+    listed: Path, release: str, name: str | None, output: Path, replace: bool, as_json: bool
+) -> None:
+    """Create a correspondence, with no mappings, from source terms to a term list.
+
+    Add each mapping by `correspondence add`. To create one from a crosswalk that already assigns the terms, use
+    `correspondence derive`.
+    """
+
+    def call() -> Made:
+        path = terminal.output(output, replace=replace)
+        term_list = TermListDefinition(source=listed)
+        onto = term_list.reference(source=term_list.get.iri or str(listed))
+        definition = CorrespondenceDefinition(
+            source={"name": name or path.stem, "release": release, "object": onto, "mappings": []}
+        )
+        return save_correspondence(definition, path=path, name=name, findings=[])
+
+    terminal.run(call, as_json=as_json, render=lambda made: f"Wrote {made.written}, with no mappings.")
 
 
 @correspondence.command("derive")
@@ -392,6 +428,9 @@ def correspondence_add(
 
     If a transform fails on an unmapped term, map it to a destination term, or specify that it has none. An action that
     references FILE still references the version before, so replace it.
+
+    A mapping you add replaces one that `correspondence propose` proposed for the same source term, if you have not
+    reviewed it.
     """
     if bool(mappings) == bool(source_term) or (source_term and bool(target) == no_term):
         raise click.UsageError("Give `--source-term` with `--to` or `--no-term`, or a file of `--mappings`.")
@@ -411,6 +450,36 @@ def correspondence_add(
                 }
             ]
         definition.add(mappings=added, release=release)
+        definition.save(path=file)
+        return Made(written=str(file), release=release, count=len(definition.get.mappings))
+
+    terminal.run(call, as_json=as_json, render=made_text)
+
+
+@correspondence.command("review")
+@click.argument("file", type=SAVED)
+@click.option(
+    "--source-term",
+    "source_terms",
+    multiple=True,
+    help="A source term, or column name, whose proposed mapping you accept." + LIST_HELP,
+)
+@click.option("--all", "every", is_flag=True, help="Accept every proposed mapping.")
+@RELEASE
+@AS_JSON
+def correspondence_review(file: Path, source_terms: tuple[str, ...], every: bool, release: str, as_json: bool) -> None:
+    """Accept proposed mappings in FILE, a saved correspondence that `correspondence propose` created, once you have reviewed
+    them, and save it as its next version.
+
+    No action is derived from a proposed mapping until it is accepted. Correct a wrong one first, by `correspondence add`,
+    and accept only those the wrangler has confirmed.
+    """
+    if bool(source_terms) == every:
+        raise click.UsageError("Specify each `--source-term` to accept, or `--all`.")
+
+    def call() -> Made:
+        definition = CorrespondenceDefinition(source=file)
+        definition.review(release=release, source_terms=None if every else source_terms)
         definition.save(path=file)
         return Made(written=str(file), release=release, count=len(definition.get.mappings))
 

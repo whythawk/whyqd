@@ -244,6 +244,16 @@ class TestSeparateRefuses:
         with pytest.raises(ValueError, match=r"no separator.*\[whyqd:action-structure\]"):
             crosswalk.actions.add(term="SEPARATE > ['p0', 'p1'] < ['s']")
 
+    def test_no_destination(self):
+        with pytest.raises(ValueError, match=r"no destination field.*\[whyqd:action-structure\]"):
+            Separate().validate(script=self.script(sources=["s"], destinations=0, by=";"))
+
+    @pytest.mark.parametrize("cells", [["a", "b"], ["a", None], [None, None]])
+    def test_a_value_without_the_separator_is_never_lost(self, cells):
+        df = pl.DataFrame({"s": cells}, schema={"s": pl.String})
+        found = Separate().transform(df=df, script=self.script(sources=["s"], destinations=2, by=";"))
+        assert (found["p0"].to_list(), found["p1"].to_list()) == (cells, [None, None])
+
     def test_destinations_short_of_the_parts(self):
         with pytest.raises(ValueError, match=r"up to 3 parts.*has 2 destination fields.*\[whyqd:separate-parts\]"):
             self.separate(sources=["s"], destinations=2, by=";")

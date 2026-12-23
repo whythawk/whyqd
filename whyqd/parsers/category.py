@@ -230,16 +230,11 @@ class CategoryParser(SchemaPairParser):
         """The terms of a flat bracketed list, each as its literal.
 
         Raises:
-          ValueError: If the terms are not in brackets, or the list is nested.
+          ValueError: If the terms are not in brackets, the list is nested, or there is text beside its brackets.
         """
-        terms = list(self.parser.generate_contents(text=text))
-        if not terms:
+        terms = self.flat_list(text=text, action=action)
+        if terms is None:
             raise ValueError(
                 f"`{action}` has no source terms. Write them in brackets, as `'field'::['term']`. [whyqd:script-form]"
             )
-        if len(terms) != 1:
-            raise ValueError(self.flat_only(action=action))
-        return [
-            self.parser.get_literal(text=t)
-            for t in self.parser.get_split_terms(script=terms[0][1], by=self.parser.TERMS, maxsplit=-1)
-        ]
+        return [self.parser.get_literal(text=term) for term in terms]

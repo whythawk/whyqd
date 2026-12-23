@@ -217,6 +217,29 @@ class TestReader:
         assert shapes["N/A"] == ("undeclared-character", 1, [4])
         assert all(f.message.endswith(".") and ". " in f.message for f in findings)
         assert "1 cell of shape `#-9.99`" in findings[0].message and "(`#`)" in findings[0].message
+        assert {f.shape: f.unspecified for f in findings} == {"#-9.99": "#", "#-99.99": "#", "N/A": "N/A"}
+
+    @pytest.mark.parametrize("policy", [None, {"format": {"decimalChar": ".", "groupChar": ","}}])
+    @pytest.mark.parametrize("cell", ["..", ".. ", ".", ",", ". .", "-"])
+    def test_marks_alone_are_no_number(self, cell, policy):
+        policy = policy and PolicyModel(**policy)
+        assert readings(cells=[cell], dtype="number", policy=policy)[0]["reason"] == "no-number"
+
+    @pytest.mark.parametrize("dtype", ["number", "integer", "date", "year", "boolean"])
+    @pytest.mark.parametrize("cell", [".. ", " ..", "n/a ", "\u00a0n/a"])
+    def test_a_missing_value_with_spaces_says_so(self, dtype, cell):
+        reader = ReadingParser()
+        cells = pl.Series("a", [cell, "x"], dtype=pl.String)
+        read = reader.column(cells=cells, dtype=dtype)
+        found = {f.shape: f for f in reader.findings(field="a", cells=cells, readings=read, missing=["..", "n/a"])}
+        assert (found[cell].code, found[cell].setting) == ("missing-spaces", "missingValues")
+        assert found["x"].code != "missing-spaces"
+
+    def test_a_missing_value_without_spaces_keeps_its_reason(self):
+        reader = ReadingParser()
+        cells = pl.Series("a", [".."], dtype=pl.String)
+        read = reader.column(cells=cells, dtype="number")
+        assert [f.code for f in reader.findings(field="a", cells=cells, readings=read, missing=[".."])] == ["no-number"]
 
 
 def same(dtype: str, got, want) -> bool:

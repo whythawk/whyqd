@@ -140,6 +140,8 @@ class ConformanceParser:
         self.cell = CellParser()
         self.row_key = RowKeyParser()
         self.invalid: list[InvalidCells] = []
+        # The source schema's missing values, which a field typed only at the destination is still checked against
+        self.source_missing: list[str] = []
         self.conflicted: set[str] = set()
         self.errors: list[FindingModel] = []
         self.warnings: list[FindingModel] = []
@@ -199,6 +201,7 @@ class ConformanceParser:
         the fields used as text, the only ones where a cell stored as another type matters, and `read_fields` those an
         action reads, the only ones checked for swapped dates; every field, if not given."""
         rows = table[self.row_key.ROW]
+        self.source_missing = missing
         columns = []
         for field in fields:
             if field.name not in table.columns:
@@ -312,6 +315,7 @@ class ConformanceParser:
                 cells=invalid.cells.filter(kept),
                 readings=readings,
                 rows=invalid.rows.filter(kept).cast(pl.Int64),
+                missing=self.source_missing,
             )
             if invalid.field in read_fields:
                 self.errors += found
@@ -353,7 +357,9 @@ class ConformanceParser:
             read = self.reading.column(cells=cells, dtype=field.dtype, policy=policy, types=tags)
             self.warn_cells(field=field.name, readings=read, rows=rows)
             self.warn_currencies(field=field.name, readings=read, dtype=field.dtype, policy=policy)
-            self.errors += self.reading.findings(field=field.name, cells=cells, readings=read, rows=rows)
+            self.errors += self.reading.findings(
+                field=field.name, cells=cells, readings=read, rows=rows, missing=[*self.source_missing, *missing]
+            )
             # A text field keeps a whitespace-only cell as written, though it counts as blank when a value is required
             value = cells if field.dtype == self.TEXT else read[self.reading.VALUE]
             df = df.with_columns(value.alias(field.name))

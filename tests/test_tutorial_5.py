@@ -20,7 +20,6 @@ CROSSWALK_SCRIPTS = {
         "COLLATE > 'experiment_annotation_method_name' < ['Annotation method']",
         "COLLATE > 'study_publication' < ['Data Zenodo DOI','Publication with Methods Descripton']",
         "SELECT > 'track_file_url' < ['Data File on Zenodo']",
-        "SELECT > 'track_file_name' < ['Data File on Zenodo']",
         "NEW > 'study_study_name' < ['Annotation of protein-coding genes in 49 diatom genomes from the Bacillariophyta clade']",
         "NEW > 'study_contact_name' < ['Katharina Hoff']",
         "NEW > 'study_contact_email' < ['katharina.hoff@uni-greifswald.de']",

@@ -11,8 +11,9 @@ from typing import Any, ClassVar
 import click
 from pydantic import TypeAdapter
 
+from whyqd.cli.citations import Cited
 from whyqd.cli.references import Stored, Made, ShownCorrespondence, ShownList
-from whyqd.cli.crosswalks import Actions, Valid
+from whyqd.cli.crosswalks import Actions, DerivedActions, Valid
 from whyqd.cli.guidance import Guide, Topic
 from whyqd.cli.schemas import Shown, Written
 from whyqd.cli.sources import Derived, ValidatedSource, Values
@@ -36,6 +37,7 @@ OUTPUTS: dict[tuple[str, ...], Any] = {
     ("crosswalk", "new"): Actions,
     ("crosswalk", "set"): Actions,
     ("crosswalk", "add"): Actions,
+    ("crosswalk", "derive"): DerivedActions,
     ("crosswalk", "show"): Actions,
     ("crosswalk", "remove"): Actions,
     ("crosswalk", "validate"): Valid,
@@ -49,12 +51,15 @@ OUTPUTS: dict[tuple[str, ...], Any] = {
     ("termlist", "show"): ShownList,
     ("termlist", "changes"): list[FindingModel],
     ("termlist", "store"): Stored,
+    ("correspondence", "new"): Made,
     ("correspondence", "derive"): Made,
     ("correspondence", "propose"): Made,
     ("correspondence", "add"): Made,
+    ("correspondence", "review"): Made,
     ("correspondence", "show"): ShownCorrespondence,
     ("correspondence", "diagnose"): list[FindingModel],
     ("correspondence", "store"): Stored,
+    ("cite",): Cited,
 }
 
 

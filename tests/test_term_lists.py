@@ -78,6 +78,22 @@ class TestCite:
         assert private.reference(source="lists/reliefs.termlist").source == "lists/reliefs.termlist"
 
 
+@pytest.mark.parametrize(
+    "use",
+    [
+        lambda empty: empty.checksum,
+        lambda empty: empty.reference(source="empty.termlist"),
+        lambda empty: empty.store(directory="store"),
+        lambda empty: empty.changes(to=qd.TermListDefinition(source=FORMATS)),
+        lambda empty: qd.TermListDefinition(source=FORMATS).changes(to=empty),
+    ],
+    ids=["checksum", "reference", "store", "changes from", "changes to"],
+)
+def test_an_empty_term_list_is_an_error_with_a_code(use):
+    with pytest.raises(ValueError, match=r"\[whyqd:definition-empty\]"):
+        use(qd.TermListDefinition())
+
+
 class TestHeld:
     def test_held_under_its_checksum_and_found(self, tmp_path):
         formats = qd.TermListDefinition(source=FORMATS)

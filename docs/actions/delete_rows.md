@@ -3,23 +3,24 @@
 
 Delete rows by their row indexes, in any order.
 
-| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
-|---|---|---|---|---|
-| morph | `rows` | None | The field's type | No |
-
-## Templates
-
 ```text
 DELETE_ROWS < [int, int, int, etc.]
 ```
 
-## Examples
+::: whyqd.crosswalk.actions.delete_rows.Action
+    options:
+      members: false
+      show_root_toc_entry: false
+
+## More scripts
 
 ```text
 DELETE_ROWS < [0, 1, 2, 3]
 DELETE_ROWS < [7, 2]
 ```
 
-::: whyqd.crosswalk.actions.delete_rows
-    options:
-      show_source: false
+## Properties
+
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
+|---|---|---|---|---|
+| The whole table | `rows` | None | The field's type | No |

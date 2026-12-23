@@ -10,7 +10,35 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """A row is judged on its values alone, never the row key, which makes every row unique."""
+    """A row is a duplicate if it has the same value as another in every column.
+
+    Every source column is compared, whether or not your destination schema needs it, so two rows that differ in any of
+    them are both preserved.
+
+    Examples:
+      From these source data:
+
+      | Country | Population |
+      |---|---|
+      | Aruba | 27526 |
+      | Aruba | 27526 |
+      | Aruba | 28141 |
+
+      These actions:
+
+      ```text
+      DEDUPE
+      RENAME > 'country' < ['Country']
+      RENAME > 'population' < ['Population']
+      ```
+
+      Produce these destination data:
+
+      | country | population |
+      |---|---|
+      | Aruba | 27526 |
+      | Aruba | 28141 |
+    """
 
     templates = ("DEDUPE",)
     examples = templates
@@ -22,6 +50,7 @@ class Action(BaseMorphAction):
         self.structure = []
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
+        """Remove each row whose values, other than its row index, are those of an earlier row."""
         from whyqd.sources.row_key import RowKeyParser
 
         row_key = RowKeyParser()

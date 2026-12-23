@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from whyqd.config.settings import settings
 from whyqd.parsers.extension import ExtensionParser
 from whyqd.parsers.format import FormatParser
+from whyqd.parsers.keys import KeyParser
 
 Model = TypeVar("Model", bound=BaseModel)
 
@@ -34,6 +35,7 @@ class DefinitionParser:
     def __init__(self) -> None:
         self.formats = FormatParser()
         self.extensions = ExtensionParser()
+        self.keys = KeyParser()
 
     def build(
         self,
@@ -62,9 +64,9 @@ class DefinitionParser:
                 raise ValueError(
                     f"`{source}` is a {found}, not a {wanted}. Specify a saved {wanted}. [whyqd:definition-other-kind]"
                 )
-            built = kind(**self.formats.read(source=loaded))
+            built = self.checked(kind=kind, source=loaded)
         elif isinstance(source, dict):
-            built = kind(**self.formats.read(source=source))
+            built = self.checked(kind=kind, source=source)
         elif isinstance(source, kind):
             built = source
         else:
@@ -81,6 +83,12 @@ class DefinitionParser:
             built = kind(**merged)
         self.extensions.check(model=built)
         return built
+
+    def checked(self, *, kind: type[Model], source: dict) -> Model:
+        """A model of `kind` from a dictionary in any format, with a warning for each key that whyqd ignores."""
+        read = self.formats.read(source=source)
+        self.keys.check(kind=kind, source=read)
+        return kind(**read)
 
     def load(self, *, source: Path | str) -> dict:
         """A saved definition's JSON.

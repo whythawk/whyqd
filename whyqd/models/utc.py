@@ -6,9 +6,7 @@ from pydantic import AfterValidator
 
 
 class UtcParser:
-    """Times whyqd records about itself: aware, in UTC, written with `Z` (`Settings.UTC_DESIGNATOR`).
-
-    A naive time is read as UTC, since 1.x wrote its times naive in UTC; a time in another zone is converted.
+    """Create and convert the times a definition records, which are in UTC.
 
     Examples:
       ```python
@@ -16,12 +14,15 @@ class UtcParser:
 
       UtcParser().now()  # datetime(2026, 10, 26, 12, 0, tzinfo=timezone.utc)
       ```
+
     """
 
     def now(self) -> datetime:
+        """Return the time now, in UTC."""
         return datetime.now(timezone.utc)
 
     def read(self, value: datetime) -> datetime:
+        """Return a time in UTC. One without a time zone is already in UTC, as 1.x saved its times."""
         if value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc)

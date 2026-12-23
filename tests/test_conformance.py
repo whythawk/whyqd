@@ -82,6 +82,14 @@ class TestFailing:
         assert run.data is None
         assert errors(run) == [("a", "undeclared-character", 1)]
 
+    @pytest.mark.parametrize("source", [None, {"a": {"type": "number"}}])
+    def test_a_missing_value_with_spaces_is_named_wherever_the_type_is(self, tmp_path, source):
+        rows = [["a"], [".."], [".. "], ["7"]]
+        run = build(tmp_path, rows, source=source, destination={"a": {"type": "number"}}, missing=[".."])
+        with pytest.raises(ConformanceError):
+            run.process()
+        assert errors(run) == [("a", "missing-spaces", 1)]
+
     def test_a_halt_is_a_conformance_error(self, tmp_path):
         assert issubclass(ConformanceError, ValueError)
         run = build(tmp_path, [["a"], ["<5"]], destination={"a": {"type": "number"}})
@@ -602,7 +610,7 @@ class TestUnlisted:
     @pytest.mark.parametrize("terms", [RELIEFS, (True, False)], ids=["text", "boolean"])
     def test_an_assigned_term_is_listed(self, tmp_path, dtype, terms):
         source = {"b": {"constraints": {"enum": [{"name": "x"}, {"name": "y"}]}}}
-        scripts = [f"CATEGORISE > 'a'::{term!r} < 'b'::['{cell}']" for term, cell in zip(terms, "xy")]
+        scripts = [f"CATEGORISE > 'a'::{term!r} < 'b'::['{cell}']" for term, cell in zip(terms, "xy", strict=True)]
         run = self.run(tmp_path, [["b"], ["x"], ["y"]], terms=terms, scripts=scripts, source=source, type=dtype)
         assert self.unlisted(run) == [] and run.data["a"].null_count() == 0
 
@@ -638,6 +646,60 @@ class TestUnlisted:
         run = build(tmp_path, [["a"], ["nursery"]], destination={"a": {"type": "string", "constraints": constraints}})
         with pytest.raises(ConformanceError):
             run.process(strict=True)
+
+
+class TestUnlistedTerms:
+    """A source term that is none of its field's categories, which `CATEGORISE` would leave out without a word."""
+
+    SCRIPTS = ("CATEGORISE > 'a'::'retail' < 'b'::['x']",)
+
+    def build(self, tmp_path, cells, terms=("x", "y"), scripts=SCRIPTS, missing=None, **parts):
+        source = {"b": {"constraints": {"enum": [{"name": term} for term in terms]}} | parts}
+        destination = {"a": {"type": "string", "constraints": {"enum": [{"name": "retail"}]}}}
+        rows = [["key", "b"], *[[str(i), cell] for i, cell in enumerate(cells)]]
+        return build(tmp_path, rows, source=source, destination=destination, scripts=list(scripts), missing=missing)
+
+    def unlisted(self, findings) -> list[tuple]:
+        return [(f.kind, f.field, f.count) for f in findings if f.code == "term-unlisted"]
+
+    def test_a_run_warns_and_the_crosswalk_returns_them(self, tmp_path):
+        run = self.build(tmp_path, ["x", "new", "y", "new"])
+        with pytest.warns(UserWarning, match=r"\[whyqd:transform-warned\]"):
+            run.process()
+        assert run.data["a"].to_list() == ["retail", None, None, None]
+        assert self.unlisted(run.report.findings) == [("warning", "b", 2)]
+        crosswalk, source = run.crosswalk, run.model.dataSource
+        assert self.unlisted(crosswalk.diagnose(data_source=source).findings) == [("warning", "b", 2)]
+        assert crosswalk.unlisted(data_source=source) == {"b": {"new": 2}}
+        assert crosswalk.validate(data_source=source)
+
+    def test_a_listed_term_no_action_assigns_is_deliberate(self, tmp_path):
+        run = self.build(tmp_path, ["x", "y"])
+        run.process()
+        assert run.report.findings == []
+
+    def test_strict_makes_it_an_error(self, tmp_path):
+        with pytest.raises(ConformanceError):
+            self.build(tmp_path, ["x", "new"]).process(strict=True)
+
+    @pytest.mark.parametrize("blank", ["", "  ", "N/A"])
+    def test_a_blank_or_missing_value_is_not_a_term(self, tmp_path, blank):
+        run = self.build(tmp_path, ["x", blank], missing=["N/A"])
+        assert run.crosswalk.unlisted(data_source=run.model.dataSource) == {}
+
+    def test_a_typed_fields_terms_are_matched_as_the_action_matches_them(self, tmp_path):
+        scripts = ["CATEGORISE > 'a'::'retail' < 'b'::['1']"]
+        run = self.build(tmp_path, ["1", "01", "3"], terms=("1", "2"), scripts=scripts, type="integer")
+        assert run.crosswalk.unlisted(data_source=run.model.dataSource) == {"b": {"3": 1}}
+
+    def test_any_value_lists_no_terms(self, tmp_path):
+        scripts = ["CATEGORISE > 'a'::'retail' < 'b'::[True]"]
+        run = self.build(tmp_path, ["x", "new"], terms=(True, False), scripts=scripts)
+        assert run.crosswalk.unlisted(data_source=run.model.dataSource) == {}
+
+    def test_a_field_no_action_categorises_is_not_checked(self, tmp_path):
+        run = self.build(tmp_path, ["x", "new"], scripts=["RENAME > 'a' < ['key']"])
+        assert run.crosswalk.unlisted(data_source=run.model.dataSource) == {}
 
 
 class TestWarnings:

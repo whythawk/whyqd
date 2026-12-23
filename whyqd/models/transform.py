@@ -15,32 +15,35 @@ from whyqd.models.version import VersionModel
 
 
 class TransformModel(BaseModel):
-    """A crosswalk applied to a data source: the source, the crosswalk, the destination it built, and when, and with
-    which whyqd, references, and extensions, it ran."""
+    """A crosswalk performed on source data, with a record of both and of the destination data it produced.
 
-    uuid: Identifier = Field(description="Automatically generated unique identity for the method.")
+    It also records when it ran, with which version of whyqd, and the term lists and extensions it used, so that anyone
+    can run it again and validate the result.
+    """
+
+    uuid: Identifier = Field(description="Automatically generated unique identity for the transform.")
     name: DefinitionName = Field(
         ...,
         description="Machine-readable term to address this transform: trimmed, lower case, its spaces underscores.",
     )
-    title: Optional[Text] = Field(None, description="A human-readable version of the method name.")
+    title: Optional[Text] = Field(None, description="A human-readable version of the transform name.")
     description: Optional[Text] = Field(
         None,
-        description="A complete description of the method. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
+        description="A complete description of the transform. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
     )
     dataSource: Optional[DataSourceModel] = Field(
         None,
-        description="Tabular source data defined by the crosswalk source schema to produce destination data conforming to a destination schema.",
+        description="The source data, which the crosswalk's source schema describes.",
     )
     dataDestination: Optional[DataSourceModel] = Field(
         None,
-        description="Tabular source data defined by the crosswalk destination schema and resulting from execution of the crosswalk.",
+        description="The destination data, which conform to the crosswalk's destination schema.",
     )
     crosswalk: Optional[CrosswalkModel] = Field(
         None,
-        description="A method defining the source schema to destination schema crosswalk to be applied to tabular source data.",
+        description="The crosswalk the transform performs.",
     )
-    citation: Optional[CitationModel] = Field(None, description="Optional full citation for the transform.")
+    citation: Optional[CitationModel] = Field(None, description="The transform's citation.")
     started: Optional[UtcTime] = Field(None, description="When the transform last ran, in UTC.")
     ended: Optional[UtcTime] = Field(None, description="When that run ended, in UTC.")
     whyqd: Optional[str] = Field(None, description="The version of whyqd that ran it.")
@@ -55,5 +58,5 @@ class TransformModel(BaseModel):
             "with apart from its code."
         ),
     )
-    version: list[VersionModel] = Field(default=[], description="Version and update history for the method.")
+    version: list[VersionModel] = Field(default=[], description="Version and update history for the transform.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

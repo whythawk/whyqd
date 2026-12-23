@@ -11,36 +11,39 @@ if TYPE_CHECKING:
 
 
 class Action(BaseCategoryAction):
-    """Each `int` is the row index of a row whose value in `source_field` is a category. Makes several assumptions:
+    """Each `int` is the row index of a heading, counted from 0 after the header. Write them in order.
 
-    - Rows may contain more than one category
-    - All terms in indexed rows in the same field are related
-    - Categories are assigned downwards to all rows between indices
-    - The last indexed category is assigned to all rows to the end of the table
+    A heading is assigned to every row beneath it, until the next heading, or the end of the table. The rows that
+    contain the headings are then removed.
 
-    `PIVOT_CATEGORIES > 'NewField' < 'Field'::[1, 5]` will transform:
+    If the headings are of several kinds, such as regions and then years, write one action for each kind.
 
-    | ID | Field |
-    |:---|:------|
-    | 1  | Cat1  |
-    | 2  | Term2 |
-    | 3  | Term3 |
-    | 4  | Term4 |
-    | 5  | Cat2  |
-    | 6  | Term6 |
-    | 7  | Term7 |
-    | 8  | Term8 |
+    Examples:
+      From these source data:
 
-    To:
+      | Place | Population |
+      |---|---|
+      | Africa | |
+      | Angola | 569222 |
+      | Benin | 225601 |
+      | Americas | |
+      | Aruba | 27526 |
 
-    | ID | Field | NewField |
-    |:---|:------|:---------|
-    | 2  | Term2 | Cat1     |
-    | 3  | Term3 | Cat1     |
-    | 4  | Term4 | Cat1     |
-    | 6  | Term6 | Cat2     |
-    | 7  | Term7 | Cat2     |
-    | 8  | Term8 | Cat2     |
+      These actions:
+
+      ```text
+      PIVOT_CATEGORIES > 'region' < 'Place'::[0, 3]
+      RENAME > 'country' < ['Place']
+      RENAME > 'population' < ['Population']
+      ```
+
+      Produce these destination data:
+
+      | region | country | population |
+      |---|---|---|
+      | Africa | Angola | 569222 |
+      | Africa | Benin | 225601 |
+      | Americas | Aruba | 27526 |
     """
 
     templates = ("PIVOT_CATEGORIES > 'destination_field' < 'source_field'::[int, int, int, etc.]",)
@@ -56,7 +59,7 @@ class Action(BaseCategoryAction):
         )
 
     def parse(self, *, script: str) -> CategoryTermsModel:
-        """The script's terms as written, its source term the header rows.
+        """Split a script into its terms, with the row indexes of the headings as its source terms.
 
         Raises:
           ValueError: If a part is missing, or a row is not a whole number.
@@ -84,12 +87,10 @@ class Action(BaseCategoryAction):
         return CategoryTermsModel(action=root[0], destination=root[1], source=source_terms[0], source_category=rows)
 
     def transform(self, *, df: pl.DataFrame, script: CategoryScriptModel) -> pl.DataFrame:
-        """Each header row's source value written into the destination of every row after it, up to the next header
-        row named, or to the end; the header rows removed. Rows are named by their row index, so after `PIVOT_LONGER`
-        a header row names every row it became.
+        """Add a column with the heading above each row, and remove the rows that contain the headings.
 
         Raises:
-          ValueError: If a header row named is gone, or its source cell is empty.
+          ValueError: If an earlier action has removed a heading's row, or the heading is empty.
         """
         import polars as pl
 

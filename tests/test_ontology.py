@@ -153,6 +153,99 @@ class TestScheme:
         assert len(term_list.get.terms) == 2
 
 
+class TestNotation:
+    """Codes of several systems, each typed by its own, as the EU's country list has them."""
+
+    @pytest.fixture
+    def countries(self, tmp_path):
+        def written(france: str = '"FRA"^^code:ISO_3166_1_ALPHA_3 , "60"^^code:EP') -> Path:
+            path = tmp_path / "countries.ttl"
+            path.write_text(
+                "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
+                "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+                "@prefix code: <https://example.org/codes#> .\n"
+                "@prefix ex: <https://example.org/country/> .\n"
+                'ex:scheme a skos:ConceptScheme ; owl:versionInfo "2026" .\n'
+                'ex:TUR a skos:Concept ; skos:inScheme ex:scheme ; skos:prefLabel "Türkiye"@en ;\n'
+                '  skos:notation "TUR"^^code:ISO_3166_1_ALPHA_3 , "179"^^code:EP , "TR" .\n'
+                'ex:FRA a skos:Concept ; skos:inScheme ex:scheme ; skos:prefLabel "France"@en ;\n'
+                f"  skos:notation {france} .\n"
+                'ex:ANT a skos:Concept ; skos:inScheme ex:scheme ; skos:prefLabel "Netherlands Antilles"@en ;\n'
+                '  skos:notation "264"^^code:EP .\n',
+                encoding="utf-8",
+            )
+            return path
+
+        return written
+
+    @staticmethod
+    def codes(path: Path, **kwargs) -> dict:
+        term_list = qd.TermListDefinition()
+        term_list.derive_model(source=path, **kwargs)
+        return {t.label: t.code for t in term_list.get.terms}
+
+    def test_several_systems_need_one_named(self, countries):
+        with pytest.raises(ValueError, match=r"3 systems.*`EP`, `ISO_3166_1_ALPHA_3`.*\[whyqd:term-list-codes\]"):
+            self.codes(countries())
+
+    def test_several_systems_need_one_named_though_no_term_has_two(self, tmp_path):
+        path = scheme(tmp_path)
+        path.write_text(path.read_text(encoding="utf-8").replace('"EPR" ;', '"EPR"^^ex:code ;'), encoding="utf-8")
+        with pytest.raises(ValueError, match=r"2 systems.*\[whyqd:term-list-codes\]"):
+            self.codes(path)
+
+    @pytest.mark.parametrize("notation", ["ISO_3166_1_ALPHA_3", "https://example.org/codes#ISO_3166_1_ALPHA_3"])
+    def test_the_system_named(self, countries, notation):
+        assert self.codes(countries(), notation=notation) == {
+            "Türkiye": "TUR",
+            "France": "FRA",
+            "Netherlands Antilles": None,
+        }
+
+    def test_a_code_of_no_system_is_text(self, countries):
+        assert self.codes(countries(), notation="string")["Türkiye"] == "TR"
+
+    def test_a_system_it_does_not_have(self, countries):
+        with pytest.raises(ValueError, match=r"`ISO`.*`EP`.*\[whyqd:term-list-codes\]"):
+            self.codes(countries(), notation="ISO")
+
+    def test_two_codes_of_one_system_for_one_term(self, countries):
+        with pytest.raises(ValueError, match=r"`EP`.*/FRA`.*\[whyqd:term-list-codes\]"):
+            self.codes(countries('"60"^^code:EP , "61"^^code:EP'), notation="EP")
+
+    def test_one_system_needs_no_naming(self, tmp_path):
+        assert set(self.codes(scheme(tmp_path)).values()) == {"EPR", "SBR"}
+
+    @pytest.mark.parametrize(
+        "notation, system",
+        [
+            ("ISO_3166_1_ALPHA_3", "https://example.org/codes#ISO_3166_1_ALPHA_3"),
+            ("string", "http://www.w3.org/2001/XMLSchema#string"),
+        ],
+    )
+    def test_the_system_is_saved(self, countries, notation, system):
+        term_list = qd.TermListDefinition()
+        term_list.derive_model(source=countries(), notation=notation)
+        assert json.loads(term_list.get_json())["notation"] == system
+
+    def test_one_typed_system_is_saved_unasked(self, tmp_path):
+        path = scheme(tmp_path)
+        typed = (
+            path.read_text(encoding="utf-8")
+            .replace('"EPR" ;', '"EPR"^^ex:code ;')
+            .replace('"SBR" ;', '"SBR"^^ex:code ;')
+        )
+        path.write_text(typed, encoding="utf-8")
+        term_list = qd.TermListDefinition()
+        term_list.derive_model(source=path)
+        assert term_list.get.notation == "https://example.org/reliefs/code"
+
+    def test_codes_of_no_system_save_none(self, tmp_path):
+        term_list = qd.TermListDefinition()
+        term_list.derive_model(source=scheme(tmp_path))
+        assert "notation" not in json.loads(term_list.get_json())
+
+
 class TestRefused:
     def test_unknown_format(self, tmp_path):
         path = tmp_path / "reliefs.csv"

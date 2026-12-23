@@ -22,6 +22,7 @@ from whyqd.cli.sources import DIALECT
 from whyqd.cli.terminal import NOTHING, summary
 from whyqd.config.settings import settings
 from whyqd.models import DialectModel, RulesModel
+from tests.test_extensions import install
 
 DATA = Path(__file__).resolve().parent / "data"
 WORLD_BANK = DATA / "working_test_world_bank_data.xlsx"
@@ -152,6 +153,11 @@ class TestSourceDerive:
         result = run("source", "derive", WORLD_BANK, code=1)
         assert "`Metadata - Countries`" in result.stderr and "[whyqd:sheet-several]" in result.stderr
         assert len(result.stdout.splitlines()) == 4
+        assert not list(folder.iterdir())
+
+    def test_a_setting_without_its_sheet_lists_the_sheets(self, folder):
+        result = run("source", "derive", WORLD_BANK, "--skip-rows", 3, code=1)
+        assert "`Metadata - Countries`" in result.stderr and "Specify one as `sheet`" in result.stderr
         assert not list(folder.iterdir())
 
     def test_every_sheet(self, folder):
@@ -394,6 +400,28 @@ class TestSchema:
         run("schema", "field", basildon, "MandRlf", "--clear-policy", "--type", "string")
         assert qd.SchemaDefinition(source=basildon).fields.get(name="MandRlf").policy is None
 
+    def test_a_field_added_is_as_the_library_adds_it(self, basildon):
+        before = basildon.read_bytes()
+        options = ["--type", "number", "--group-char", ",", "--title", "Relief", "--currency", "GBP", "--required"]
+        run("schema", "field", basildon, "relief", "--add", *options, "--output", "b.schema")
+        run("schema", "field", "b.schema", "note", "--add")
+        library = qd.SchemaDefinition(source=basildon)
+        relief = {"name": "relief", "type": "number", "title": "Relief", "currency": "GBP"}
+        relief |= {"policy": {"format": {"groupChar": ","}}, "constraints": {"required": True}}
+        library.fields.add_multi(terms=[relief, {"name": "note", "type": "string"}])
+        saved = qd.SchemaDefinition(source="b.schema")
+        made, expected = (s.exclude_uuid(model=s.get) for s in (saved, library))
+        assert made["fields"] == expected["fields"]
+        assert basildon.read_bytes() == before
+
+    def test_a_field_is_added_only_where_asked_and_only_once(self, basildon):
+        before = basildon.read_bytes()
+        assert told("schema", "field", basildon, "note", "--type", "date", code=1)["error"]["code"] == "term-missing"
+        assert told("schema", "field", basildon, "MandRlf", "--add", code=1)["error"]["code"] == "term-repeated"
+        refused = told("schema", "field", basildon, "note", "--add", "--type", "date", "--format", "qq", code=1)
+        assert refused["error"]["code"] == "policy-pattern"
+        assert basildon.read_bytes() == before
+
     def test_a_policy_from_a_file(self, basildon):
         policy = {"format": "d MMMM yyyy", "rules": {"cellFormats": {"d": "yyyy-dd-MM"}}}
         written(json.dumps(policy), "policy.json")
@@ -458,6 +486,106 @@ def people(folder):
 
 def scripts(path: Path) -> list[str]:
     return [action["script"] for action in told("crosswalk", "show", path)["actions"]]
+
+
+class TestCrosswalkDerive:
+    @pytest.fixture
+    def columns(self, people):
+        """A column correspondence derived from another crosswalk of the same schemas, which renames `Name`."""
+        new = ["--source", "source.schema", "--destination", "people.json", "--output", "b.crosswalk"]
+        run("crosswalk", "new", *new)
+        run("crosswalk", "add", "b.crosswalk", "RENAME > 'name' < ['Name']")
+        run("correspondence", "derive", "b.crosswalk", "--release", "1", "--output", "columns.correspondence")
+        return Path("columns.correspondence")
+
+    def test_its_renames_are_added_to_another_crosswalk(self, people, columns):
+        made = told("crosswalk", "derive", people, "--correspondence", columns)
+        assert [action["script"] for action in made["actions"]] == ["RENAME > 'name' < ['Name']"]
+        assert made["findings"] == [] and scripts(people) == ["RENAME > 'name' < ['Name']"]
+        saved = json.loads(people.read_text("utf-8"))["actions"][0]["reason"]["reference"]
+        assert saved["source"] == str(columns)
+
+    def test_a_proposal_for_a_new_source_is_reviewed_then_derived(self, people, columns):
+        propose = ["--schema", "source.schema", "--release", "1", "--output", "proposed.correspondence"]
+        run("correspondence", "propose", columns, *propose)
+        printed = run("crosswalk", "derive", people, "--correspondence", "proposed.correspondence").stdout
+        assert "[whyqd:mapping-unreviewed]" in printed and scripts(people) == []
+        review = ["correspondence", "review", "proposed.correspondence"]
+        assert told(*review, "--source-term", "Amount", "--release", "2", code=1)["error"]["code"] == (
+            "mapping-not-proposed"
+        )
+        run(*review, "--source-term", "Name", "--release", "2")
+        run("crosswalk", "derive", people, "--correspondence", "proposed.correspondence")
+        assert scripts(people) == ["RENAME > 'name' < ['Name']"]
+        run(*review, "--release", "3", code=2)
+
+    def test_a_column_already_read_is_reported_and_left(self, people, columns):
+        run("crosswalk", "add", people, "RENAME > 'kind' < ['Name']")
+        printed = run("crosswalk", "derive", people, "--correspondence", columns).stdout
+        assert "Fact: Action 0 already reads `Name`, so no action is derived for it. [whyqd:mapping-in-use]" in printed
+        assert "No actions derived." in printed and scripts(people) == ["RENAME > 'kind' < ['Name']"]
+
+
+class TestTermColumns:
+    def test_a_column_named_for_a_term_is_proposed_as_the_command_that_adds_it(self, folder, monkeypatch):
+        monkeypatch.setattr(settings, "WHYQD_STORE", "")
+        terms = [{"code": "EPR", "label": "Empty property"}, {"code": "SBR", "label": "Small business"}]
+        written(json.dumps({"name": "reliefs", "release": "1", "terms": terms}), "reliefs.termlist")
+        new = ["--term-list", "reliefs.termlist", "--release", "1", "--output", "r.correspondence"]
+        run("correspondence", "new", *new)
+        run("correspondence", "add", "r.correspondence", "--source-term", "SSB", "--to", "SBR", "--release", "1")
+        written("Ref,SSB\n1,0\n2,120\n")
+        written(json.dumps({"name": "d", "fields": [{"name": "relief", "type": "string"}]}), "d.json")
+        cited = ["--reference", "reliefs.termlist"]
+        run("schema", "field", "d.json", "relief", "--term-list", "reliefs.termlist", "--term-value", "code")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("schema", "field", "source.schema", "SSB", "--type", "number", "--categories-as-boolean")
+        new = ["--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk"]
+        run("crosswalk", "new", *new, *cited)
+        found = run("crosswalk", "diagnose", "a.crosswalk", "--propose", "--reference", "r.correspondence", *cited)
+        assert (
+            "Fact: Source field `SSB` is named for `SBR`, a term of destination field `relief`, in correspondence "
+            "`r` (1). No action reads it. [whyqd:column-term]"
+        ) in found.stdout
+        (proposed,) = [line for line in found.stdout.splitlines() if line.startswith("Proposed: ")]
+        typed = shlex.split(proposed.removeprefix("Proposed: "))
+        assert typed[:3] == ["whyqd", "crosswalk", "add"]
+        run(*typed[1:], *cited)
+        assert scripts(Path("a.crosswalk")) == ["CATEGORISE > 'relief'::'SBR' < 'SSB'::[True]"]
+
+
+class TestExtensions:
+    def test_one_specified_once_from_its_package_and_then_used(self, people, folder, monkeypatch):
+        entry_points = {
+            "whyqd.actions": {"EXT_NORMALISE_ADDRESS": "Action"},
+            "whyqd.types": {"ext_postcode": "Extension"},
+        }
+        install(folder, "whyqd-postal", "1.4.0", entry_points)
+        monkeypatch.syspath_prepend(str(folder))
+        for _ in range(2):
+            run("crosswalk", "set", people, "--extension", "EXT_NORMALISE_ADDRESS")
+        saved = json.loads(people.read_text("utf-8"))["extensions"]
+        assert saved == [
+            {"name": "EXT_NORMALISE_ADDRESS", "kind": "action", "distribution": "whyqd-postal", "version": ">=1.4.0,<2"}
+        ]
+        run("crosswalk", "add", people, "EXT_NORMALISE_ADDRESS > 'kind' < ['Name']")
+        run("schema", "set", "people.json", "--extension", "ext_postcode")
+        assert [e["name"] for e in json.loads(Path("people.json").read_text("utf-8"))["extensions"]] == ["ext_postcode"]
+
+    def test_an_extension_that_is_not_installed_is_refused_as_missing(self, people):
+        refused = told("crosswalk", "set", people, "--extension", "EXT_NOT_INSTALLED", code=3)["error"]
+        assert refused["code"] == "extension-not-provided"
+        refused = told("schema", "set", "people.json", "--extension", "ext_not_installed", code=3)["error"]
+        assert refused["code"] == "extension-not-provided"
+
+    def test_a_name_without_the_prefix_is_refused(self, people):
+        assert told("crosswalk", "set", people, "--extension", "NOT_PREFIXED", code=1)["error"]["code"] == (
+            "extension-prefix"
+        )
+
+    def test_set_with_nothing_to_change_is_a_usage_error(self, people):
+        run("crosswalk", "set", people, code=2)
 
 
 class TestCrosswalkActions:
@@ -712,6 +840,18 @@ class TestTransform:
         assert (error["rows"], error["fileRows"]) == ([2], [6])
         assert "at line 6" in error["message"] and "x secret" in error["message"]
 
+    def test_a_halt_names_a_mark_and_never_text(self, folder):
+        written('Amount\n"1,234"\n5 secret\n<2\n')
+        written(json.dumps({"name": "d", "fields": [{"name": "amount", "type": "number"}]}), "d.json")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run("crosswalk", "add", "a.crosswalk", "RENAME > 'amount' < ['Amount']")
+        refused = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv", code=1)
+        assert "(undeclared-character: `,` and `<`)" in refused.stderr and "secret" not in refused.output
+        as_json = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv", "--json", code=1)
+        assert json.loads(as_json.stdout)["error"]["fields"][0]["marks"] == [",", "<"]
+
     @pytest.mark.parametrize("ending", ["parquet", "feather", "csv", "xlsx"])
     def test_an_output_is_written_as_named_and_proved(self, ready, ending):
         run("crosswalk", "add", ready, "DELETE_ROWS", "--rows", 6, "--data", "source.data", "--before", 0)
@@ -942,6 +1082,40 @@ class TestCorrespondences:
         run("source", "derive", DATA / "correspondences" / "source-b.csv", "--output", "b.data")
         return tracks
 
+    def test_one_started_from_its_term_list_and_used(self, folder, monkeypatch):
+        (folder / "store").mkdir()
+        monkeypatch.setattr("whyqd.parsers.reference.settings.WHYQD_STORE", "store")
+        terms = [{"code": "EPR", "label": "Empty property"}, {"code": "SBR", "label": "Small business"}]
+        written(json.dumps({"name": "reliefs", "release": "1", "terms": terms}), "reliefs.termlist")
+        run("termlist", "store", "reliefs.termlist")
+        new = [
+            "correspondence",
+            "new",
+            "--term-list",
+            "reliefs.termlist",
+            "--release",
+            "1",
+            "--output",
+            "r.correspondence",
+        ]
+        assert told(*new)["count"] == 0
+        assert told(*new, code=1)["error"]["code"] == "output-exists"
+        made = json.loads(Path("r.correspondence").read_text("utf-8"))
+        assert (made["name"], made["object"]["source"], made["object"]["version"]) == ("r", "reliefs.termlist", "1")
+        for source, code in (("empty", "EPR"), ("small", "SBR")):
+            run("correspondence", "add", "r.correspondence", "--source-term", source, "--to", code, "--release", "1")
+        run("correspondence", "store", "r.correspondence")
+        written("Kind\nempty\nsmall\n")
+        written(json.dumps({"name": "d", "fields": [{"name": "kind", "type": "string"}]}), "d.json")
+        run("schema", "field", "d.json", "kind", "--term-list", "reliefs.termlist", "--term-value", "code")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("schema", "field", "source.schema", "Kind", "--categories-from", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run("crosswalk", "add", "a.crosswalk", "CATEGORISE > 'kind' < 'Kind'", "--correspondence", "r.correspondence")
+        run("transform", "run", "a.crosswalk", "source.data", "--output", "a.parquet")
+        assert pl.read_parquet("a.parquet")["kind"].to_list() == ["EPR", "SBR"]
+
     def test_a_new_sources_labels_are_checked_proposed_and_added(self, mapped):
         (gap,) = told("correspondence", "diagnose", "kinds.correspondence", "b.data", "File format")
         assert (gap["code"], gap["count"]) == ("term-unmapped", 2) and "`gff3`" in gap["message"]
@@ -996,6 +1170,48 @@ class TestCorrespondences:
         given = ["--schema", "next.schema", "--match", "case", "--release", "2", "--output", "next.correspondence"]
         assert told("correspondence", "propose", "columns.correspondence", *given)["count"] == 1
         run("correspondence", "propose", "columns.correspondence", *given, "--data", "next.data", code=2)
+
+
+class TestCite:
+    NAMED = ["--author", "A. N. Author", "--title", "People", "--year", "2026"]
+
+    def cited(self, *args: object) -> dict:
+        return json.loads(run("cite", *args, "--json").stdout)
+
+    def test_every_kind_of_definition(self, folder, people):
+        run("crosswalk", "add", people, "RENAME > 'name' < ['Name']")
+        run("transform", "run", people, "source.data", "--output", "a.parquet")
+        terms = [{"code": "a", "label": "A"}]
+        written(json.dumps({"name": "letters", "release": "1", "terms": terms}), "letters.termlist")
+        new = ["--term-list", "letters.termlist", "--release", "1", "--output", "letters.correspondence"]
+        run("correspondence", "new", *new)
+        kinds = {
+            "source.data": "data source",
+            "source.schema": "schema",
+            people: "crosswalk",
+            "a.transform": "transform",
+            "letters.termlist": "term list",
+            "letters.correspondence": "correspondence",
+        }
+        for file, kind in kinds.items():
+            assert self.cited(file, *self.NAMED)["kind"] == kind
+            assert self.cited(file)["citation"] == {"author": "A. N. Author", "title": "People", "year": 2026}
+        told("transform", "validate", "a.transform")
+
+    def test_an_update_changes_only_what_it_specifies(self, people):
+        run("cite", "source.data", *self.NAMED)
+        changed = self.cited("source.data", "--title", "Persons", "--url", "https://example.org/people")["citation"]
+        assert (changed["author"], changed["title"], changed["year"]) == ("A. N. Author", "Persons", 2026)
+        assert "url: https://example.org/people" in run("cite", "source.data").stdout
+
+    def test_errors_change_nothing(self, people):
+        before = Path("source.data").read_text("utf-8")
+        assert "[whyqd:citation-none]" in run("cite", "source.data", code=1).stderr
+        assert "`title`" in run("cite", "source.data", "--author", "A", code=1).stderr
+        assert "[whyqd:citation-month]" in run("cite", "source.data", *self.NAMED, "--month", "June", code=1).stderr
+        assert Path("source.data").read_text("utf-8") == before
+        other = written('{"a": 1}', "other.json")
+        assert "[whyqd:definition-source]" in run("cite", other, *self.NAMED, code=1).stderr
 
 
 class TestWarnings:

@@ -11,8 +11,32 @@ if TYPE_CHECKING:
 
 
 class Action(BaseMorphAction):
-    """`'by'` can be any text but `::`, which the script itself uses; left out, it is `', '`. Each value is joined as
-    its text, one that is empty or only spaces left out, and the result is empty where every one is."""
+    """Write the separator as `'by'`, or leave it out to use a comma and a space.
+
+    It can be any text except `::`, which is part of the script. A value that is empty, or only spaces, is left out,
+    along with its separator.
+
+    Examples:
+      From these source data:
+
+      | Street | Town |
+      |---|---|
+      | 1 High Street | Portsmouth |
+      | | Basildon |
+
+      This action:
+
+      ```text
+      UNITE > 'address' < ['Street', 'Town']
+      ```
+
+      Produces these destination data:
+
+      | address |
+      |---|
+      | 1 High Street, Portsmouth |
+      | Basildon |
+    """
 
     templates = (
         "UNITE > 'destination_field' < 'by'::['source_field', 'source_field', etc.]",
@@ -23,6 +47,7 @@ class Action(BaseMorphAction):
         "UNITE > 'reference' < ['Reference 1', 'Reference 2']",
     )
     outputs = TextOutput.ONE
+    destinations = 1
     BY: ClassVar[str] = ", "
 
     def __init__(self) -> None:
@@ -33,8 +58,7 @@ class Action(BaseMorphAction):
         self.structure = [MorphTerm.FIELDS]
 
     def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
-        """Each row's values that are not blank, joined by `by` and their ends trimmed; a null where every source is
-        blank."""
+        """Add a column with each row's values joined, without spaces at either end, or empty if every value is."""
         import polars as pl
 
         by = self.BY if script.source_param is None else script.source_param
@@ -43,8 +67,7 @@ class Action(BaseMorphAction):
         return df.with_columns(pl.when(united != "").then(united).alias(script.destination[0].name))
 
     def text(self, values: pl.Series) -> pl.Series:
-        """A source as text: as it is where it contains text, else each value as a destination list stores it; a null
-        where it is blank."""
+        """Return a source field's values as text, with a null for each that is blank."""
         import polars as pl
 
         from whyqd.reading.conformance import ConformanceParser

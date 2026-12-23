@@ -28,7 +28,8 @@ SCHEMA_SCRIPTS = {
         "CATEGORISE > 'occupation_state_reliefs'::'small_business' < 'Current Relief Type'::['Small Business Relief England', 'Sbre Extension For 12 Months', 'Supporting Small Business Relief']",
         "CATEGORISE > 'occupation_state_reliefs'::'vacancy' < 'Current Relief Type'::['Empty Property Rate Non-Industrial', 'Empty Property Rate Industrial', 'Empty Property Rate Charitable']",
         "CATEGORISE > 'occupation_state_reliefs'::'retail' < 'Current Relief Type'::['Retail Discount']",
-        "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', 'Mandatory']",
+        "CATEGORISE > 'occupation_state_reliefs'::'charity' < 'Current Relief Type'::['Mandatory']",
+        "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)']",
         "SELECT_NEWEST > 'occupation_state_date' < ['Current Relief Award Start Date' + 'Current Relief Award Start Date', 'Account Start date' + 'Account Start date']",
     ],
     "Report2": [
@@ -49,7 +50,7 @@ SCHEMA_SCRIPTS = {
         "RENAME > 'prop_ba_rates' < ['Current Rateable Value']",
         "RENAME > 'occupant_name' < ['Primary Liable party name']",
         "RENAME > 'postcode' < ['Full Property Address']",
-        "SELECT_NEWEST > 'occupation_state_date' < ['Account Start date' + 'Account Start date']",
+        "RENAME > 'occupation_state_date' < ['Account Start date']",
     ],
 }
 

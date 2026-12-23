@@ -181,8 +181,12 @@ class FormatParser:
         """The names of the kind a definition is and of the kind it should be, where they differ; nothing where it is
         of `kind`, or has no key that tells."""
         wanted = next((name for name, model in self.KINDS.items() if model is kind), None)
-        found = [name for name, marks in self.MARKS.items() if any(mark in source for mark in marks)]
+        found = self.marked(source=source)
         return (self.NAMES[found[0]], self.NAMES[wanted]) if wanted and found and wanted not in found else None
+
+    def marked(self, *, source: dict) -> list[str]:
+        """Return each kind that a saved definition may be, by the keys that only that kind has."""
+        return [name for name, marks in self.MARKS.items() if any(mark in source for mark in marks)]
 
     def read(self, *, source: dict) -> dict:
         """Return a saved definition in the current format, with an error for one newer than this whyqd knows, and one

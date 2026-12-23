@@ -11,12 +11,25 @@ from typing import Any
 import click
 from pydantic import BaseModel, Field
 
-from whyqd.cli.options import AS_JSON, LIST_HELP, OUTPUT, REPLACE, SAVED, References, referencing, holds, kebab, quoted
+from whyqd.cli.options import (
+    AS_JSON,
+    LIST_HELP,
+    OUTPUT,
+    REPLACE,
+    SAVED,
+    References,
+    specified,
+    extending,
+    holds,
+    kebab,
+    quoted,
+    referencing,
+)
 from whyqd.cli.terminal import Group, terminal
 from whyqd.config.settings import settings
 from whyqd.core import DataSourceDefinition, SchemaDefinition
 from whyqd.core.termlist import TermListDefinition
-from whyqd.dtypes import CellType, FieldFamilies, FieldType, SerialDate, TermValue
+from whyqd.dtypes import CellType, ExtensionKind, FieldFamilies, FieldType, SerialDate, TermValue
 from whyqd.models import (
     ConstraintsModel,
     FieldModel,
@@ -105,6 +118,7 @@ def shown_field(field: FieldModel, *, named: bool, matching: str | None = None) 
     multiple=True,
     help="Text that means there is no value, such as `..`. Replaces any specified before." + LIST_HELP,
 )
+@extending(ExtensionKind.TYPE)
 @CHANGED
 @REPLACE
 @AS_JSON
@@ -114,20 +128,24 @@ def schema_set(
     title: str | None,
     description: str | None,
     missing: tuple[str, ...],
+    extensions: tuple[str, ...],
     output: Path | None,
     replace: bool,
     references: References,
     as_json: bool,
 ) -> None:
-    """Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description."""
+    """Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description, or specify an
+    extension type its fields will use."""
     change = {"title": title, "description": description, "missingValues": list(missing) or None}
     change = {key: value for key, value in change.items() if value is not None}
-    if not change:
+    if not (change or extensions):
         raise click.UsageError("Give something to change; `schema show` lists the schema.")
 
     def call() -> Written:
         path = terminal.output(output, replace=replace) if output else file
         definition = SchemaDefinition(source=file, **references.lists())
+        if extensions:
+            change["extensions"] = specified(extensions, kind=ExtensionKind.TYPE, held=definition.get.extensions)
         for key, value in change.items():
             setattr(definition.get, key, value)
         definition.save(path=path)
@@ -276,6 +294,7 @@ def policy_proposed(proposal: ProposalModel) -> str:
 @schema.command("field")
 @click.argument("file", type=SAVED)
 @click.argument("name")
+@click.option("--add", is_flag=True, help="Add the field to the schema, after its other fields.")
 @click.option(
     "--type",
     "dtype",
@@ -343,6 +362,7 @@ def policy_proposed(proposal: ProposalModel) -> str:
 def schema_field(
     file: Path,
     name: str,
+    add: bool,
     dtype: str | None,
     item_type: str | None,
     title: str | None,
@@ -366,7 +386,7 @@ def schema_field(
     as_json: bool,
     **given: Any,
 ) -> None:
-    """Show the field NAME of FILE, a saved schema, or change it by the options specified.
+    """Show the field NAME of FILE, a saved schema, change it by the options specified, or add it by `--add`.
 
     Only what you specify is changed. The whole schema is validated before it is saved, so a change with an error leaves
     FILE unchanged. To preserve FILE, save the changed schema to another file by `--output`.
@@ -386,7 +406,7 @@ def schema_field(
     plain = {"type": dtype, "itemType": item_type, "title": title, "description": description}
     plain |= {"currency": currency, "termValue": term_value}
     plain = {key: value for key, value in plain.items() if value is not None}
-    changed = bool(plain or rules or number or pattern or base or policy or clear_policy or required is not None)
+    changed = bool(add or plain or rules or number or pattern or base or policy or clear_policy or required is not None)
     changed = changed or term_list is not None
 
     if output and not (changed or categories_from or categories_as_boolean):
@@ -397,6 +417,8 @@ def schema_field(
         referenced = [TermListDefinition(source=term_list)] if term_list else []
         lists = references.lists(*referenced)
         definition = SchemaDefinition(source=file, **lists)
+        if add:
+            definition.fields.add(term={"name": name, "type": FieldType.STRING})
         field = definition.fields.found(name=name)
         change: dict[str, Any] = {"name": name, "type": field.dtype, **plain}
         for given_list in referenced:

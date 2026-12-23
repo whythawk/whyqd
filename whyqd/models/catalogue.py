@@ -7,7 +7,7 @@ from whyqd.models.modifier import ModifierModel
 
 
 class ActionEntryModel(BaseModel):
-    """One action as a crosswalk's script writes it: its grammar, what it declares, and scripts it parses."""
+    """One action in the catalogue: what it does, how to write its script, and examples."""
 
     name: str = Field(..., description="The action's name, the first term of its script.")
     title: str = Field(..., description="The action's name in words.")
@@ -29,10 +29,17 @@ class ActionEntryModel(BaseModel):
 
 
 class CatalogueModel(BaseModel):
-    """Every action a crosswalk can run, built from the actions themselves."""
+    """Every action a crosswalk can perform."""
 
     actions: list[ActionEntryModel] = Field(..., description="Each action, by name.")
 
     def get(self, name: str) -> ActionEntryModel | None:
-        """The entry for an action by its name in any case, or `None` where no action has it."""
+        """Return an action's entry.
+
+        Parameters:
+          name: The action's name, in any case.
+
+        Returns:
+          The entry, or `None` if no action has that name.
+        """
         return next((entry for entry in self.actions if entry.name == name.upper()), None)

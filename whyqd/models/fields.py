@@ -20,9 +20,12 @@ CurrencyCode = Annotated[str, WithJsonSchema({"type": "string", "pattern": JsonS
 
 
 class FieldModel(BaseModel):
-    """One field of a schema: its name and type, what its values must meet, and, for a type read from text, how to read
-    it (`policy`). Its type is one of whyqd's, or an extension type its schema declares, named `ext_…`; a `list` may
-    say what its items are (`itemType`), as [Table Schema](https://datapackage.org/standard/table-schema/#list) has it."""
+    """One field of a schema: its name, its type, the constraints on its values, and the policy that coerces them.
+
+    The type is one of whyqd's, or an extension type, whose name begins `ext_` and which the schema's `extensions`
+    specifies. The items of a `list` have a type of their own, `itemType`, as in
+    [Table Schema](https://datapackage.org/standard/table-schema/#list).
+    """
 
     uuid: Identifier = Field(description="Unique identity for the field. Automatically generated.")
     name: str = Field(
@@ -98,6 +101,7 @@ class FieldModel(BaseModel):
 
     @model_validator(mode="after")
     def item_type_fits(self) -> FieldModel:
+        """Raise an error for an `itemType` on a field that is not a `list`, or one that a list cannot contain."""
         if self.itemType is None:
             return self
         if self.dtype != FieldType.LIST.value:
@@ -119,6 +123,7 @@ class FieldModel(BaseModel):
 
     @model_validator(mode="after")
     def policy_fits(self) -> FieldModel:
+        """Standardise the policy's date patterns, and raise an error for a policy that does not fit the field's type."""
         # An extension type reads only the parts of a policy it declares, checked as its schema loads it
         if self.policy and self.dtype in {t.value for t in FieldType}:
             self.policy.standardise(dtype=self.dtype)
@@ -127,6 +132,7 @@ class FieldModel(BaseModel):
 
     @model_validator(mode="after")
     def usdate_deprecated(self) -> FieldModel:
+        """Warn that `usdate` is only for 1.x definitions."""
         # A 1.x definition's `usdate` is a `date` once read, so only a current one declares it
         if self.dtype == FieldType.USDATE.value:
             warnings.warn(
@@ -141,6 +147,7 @@ class FieldModel(BaseModel):
 
     @model_validator(mode="after")
     def term_list_fits(self) -> FieldModel:
+        """Raise an error for a term list without its checksum, or a `termValue` without a term list."""
         if self.termList and self.termList.checksum is None:
             raise ValueError(
                 (
@@ -159,6 +166,7 @@ class FieldModel(BaseModel):
 
     @model_validator(mode="after")
     def currency_fits(self) -> FieldModel:
+        """Raise an error for a currency that is not an ISO 4217 code, or on a field that has no amounts."""
         if self.currency is None:
             return self
         if self.currency not in CurrencyCodes.codes():
@@ -181,6 +189,7 @@ class FieldModel(BaseModel):
 
     @model_validator(mode="after")
     def zero_fits(self) -> FieldModel:
+        """Raise an error for `zeroAsTrue` on a field that is not a number."""
         if self.constraints and self.constraints.zeroAsTrue and self.dtype not in FieldFamilies.NUMBERS:
             raise ValueError(
                 (

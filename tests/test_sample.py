@@ -21,8 +21,10 @@ def without_nulls(value):
 
 
 def source_file(transform: Path) -> Path:
-    """The spreadsheet beside a stored transform, which was saved with the path it had where it was made."""
-    (found,) = [p for p in transform.parent.iterdir() if p.suffix.lower() in {".xlsx", ".xls", ".csv"}]
+    """The spreadsheet beside a stored transform, which was saved with the path it had where it was made. An extract of
+    it has another checksum."""
+    sheets = [p for p in transform.parent.iterdir() if p.suffix.lower() in {".xlsx", ".xls", ".csv"}]
+    (found,) = [p for p in sheets if not p.stem.endswith("-extract")]
     return found
 
 

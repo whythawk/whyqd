@@ -3,7 +3,7 @@ from enum import Enum, StrEnum, nonmember
 
 
 class FindingKind(str, Enum):
-    """What a report's finding is: an error, a warning, or a fact."""
+    """Whether a finding in a report is an error, a warning, or a fact."""
 
     ERROR = "error"
     FACT = "fact"
@@ -12,10 +12,10 @@ class FindingKind(str, Enum):
     DESCRIPTIONS = nonmember(
         {
             ERROR: (
-                "The file could not be read as it is written, or something was lost in reading it. Its publisher may "
+                "The file could not be opened as it is written, or something was lost in opening it. Its publisher may "
                 "correct it, or a setting may resolve it."
             ),
-            WARNING: "A value was read, with something to check. It stops nothing.",
+            WARNING: "Something to check, which stops nothing.",
             FACT: (
                 "Something the file contains, with no claim about what it means. What to do about it, if anything, "
                 "is for the crosswalk."
@@ -30,7 +30,7 @@ class FindingKind(str, Enum):
 
 
 class ReadingKind(str, Enum):
-    """What reading a cell as its field's type gave: a value, a blank, or invalid."""
+    """The result of coercing a cell to its field's type."""
 
     VALUE = "value"
     BLANK = "blank"
@@ -51,7 +51,11 @@ class ReadingKind(str, Enum):
 
 
 class ReadingWarning(str, Enum):
-    """A cell read as its type with one sensible reading the field did not declare, each confirmed by declaring it."""
+    """Why whyqd warns about a cell that it coerced to its field's type.
+
+    The cell is valid, but the field's policy does not specify something about it. For most, specify it to confirm it,
+    and the warning stops.
+    """
 
     CURRENCY = "currency-read"
     SIGN = "sign-read"
@@ -132,7 +136,7 @@ class ReadingWarning(str, Enum):
 
 
 class InvalidReason(str, Enum):
-    """Why a cell does not read as its field's type, which it is then never read as another way."""
+    """Why a cell cannot be coerced to its field's type, and so is invalid."""
 
     NO_NUMBER = "no-number"
     TWO_NUMBERS = "two-numbers"
@@ -149,6 +153,7 @@ class InvalidReason(str, Enum):
     NO_ZONE = "no-zone"
     IMPOSSIBLE_DATE = "impossible-date"
     ERROR_CELL = "error-cell"
+    MISSING_SPACES = "missing-spaces"
 
     DESCRIPTIONS = nonmember(
         {
@@ -176,6 +181,10 @@ class InvalidReason(str, Enum):
             NO_ZONE: "The cell has no offset, although other cells do, and the field specifies no zone.",
             IMPOSSIBLE_DATE: "The cell matches the pattern, but its date or time does not exist, such as 31 April.",
             ERROR_CELL: "A workbook's error cell, such as `#N/A`, which has no value of any type.",
+            MISSING_SPACES: (
+                "The cell differs from one of the schema's missing values only by the spaces around it, and a missing "
+                "value matches a whole cell exactly."
+            ),
         }
     )
 
@@ -186,8 +195,7 @@ class InvalidReason(str, Enum):
 
 
 class ConformanceFinding(str, Enum):
-    """What a transform found about a field as a whole, beside each invalid cell and warning: a conflict of types,
-    a failed constraint, or something worth checking."""
+    """What a transform reports about a field, rather than about how one of its cells was coerced."""
 
     TYPE_CONFLICT = "type-conflict"
     CONSTRAINT_REQUIRED = "constraint-required"
@@ -202,6 +210,7 @@ class ConformanceFinding(str, Enum):
     TERM_DEPRECATED = "term-deprecated"
     DATES_SWAPPED = "dates-swapped"
     VALUE_UNLISTED = "value-unlisted"
+    TERM_UNLISTED = "term-unlisted"
 
     DESCRIPTIONS = nonmember(
         {
@@ -224,11 +233,15 @@ class ConformanceFinding(str, Enum):
             ),
             DATES_SWAPPED: (
                 "Each of a column's text dates has a day above 12, and none of its stored dates has. Excel divides a "
-                "column so when it opens day-first dates as month-first, exchanging the day and month of each date it "
-                "stores."
+                "column so when it opens day-first dates as month-first, or month-first dates as day-first, exchanging "
+                "the day and month of each date it stores."
             ),
             VALUE_UNLISTED: (
                 "A destination field contains values that are none of its categories, copied there from the source."
+            ),
+            TERM_UNLISTED: (
+                "A source field that `CATEGORISE` reads contains terms that its schema does not list, so no action can "
+                "assign them."
             ),
         }
     )
@@ -240,14 +253,19 @@ class ConformanceFinding(str, Enum):
 
 
 class Place(StrEnum):
-    """What a report's rows count, which its messages and preview name. A `StrEnum`, so a message prints `line`."""
+    """What a report's row numbers count.
 
+    - `line`: the lines of a text file.
+    - `row`: the rows of a sheet.
+    """
+
+    # A `StrEnum`, so that a message prints `line`
     LINE = "line"
     ROW = "row"
 
 
 class SettingSource(str, Enum):
-    """Where a read's setting came from: declared, a default, or the file itself."""
+    """Where the value of a setting came from, when a file was opened."""
 
     DECLARED = "declared"
     DEFAULT = "default"
@@ -255,8 +273,8 @@ class SettingSource(str, Enum):
 
     DESCRIPTIONS = nonmember(
         {
-            DECLARED: "Declared by the wrangler.",
-            DEFAULT: "Not specified, so its fixed default.",
+            DECLARED: "You specified it.",
+            DEFAULT: "You did not specify it, so it has its default, which is always the same.",
             FILE: (
                 "Determined by the file's contents, by a rule that never depends on anything else, such as an "
                 "encoding's."

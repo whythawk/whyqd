@@ -1,251 +1,297 @@
 ---
 title: Quick start
-summary: Data curation includes all the processes and techniques needed for ethical and reproducable data creation, management, transformation and presentation for reuse.
+summary: The whole workflow, once, on a file of four rows. From a spreadsheet to validated data in six steps.
 authors:
   - Gavin Chait
-date: 2023-05-03
-tags: wrangling, crosswalks, curation
+tags: quick start, workflow, crosswalk, schema, transform
 ---
 # Quick start
 
-**whyqd** (/wɪkɪd/) reduces crosswalks to a series of action scripts, each defining an individual step which must be 
-performed to restructure source- into a destination data.
+This is the whole of **whyqd** (/wɪkɪd/), once, on a very small file. It takes a few minutes. Each step links to the page
+that explains it.
 
-Your workflow is:
+A council has published this list of the tax relief that businesses receive:
 
-1. Define a single destination schema,
-2. Derive a source schema from a data source,
-3. Review your source data structure,
-4. Develop a crosswalk to define the relationship between source and destination,
-5. Transform and validate your outputs,
-6. Share your output data, transform definitions, and a citation.
+| Property Ref | Relief Type | Start Date | RV |
+|---|---|---|---|
+| 0000130842 | Small Business Relief | 13/04/2024 | 8,600 |
+| 0000130850 | Retail Discount | 01/05/2024 | 12,250 |
+| 0000130867 | Small Business Relief | 25/12/2024 | 9,900 |
+| 0000130875 | | 02/01/2025 | 15,000 |
 
-!!! abstract "Quick links"
-    - [Define a schema model](api/schema.md)
-    - [Derive a schema from a datasource](api/datasource.md)
-    - [Define a crosswalk to link source to destination](api/crosswalk.md)
-    - [Process your transform](api/transform.md)
+You need it to look like this, as does the data from every other council:
 
-## Define a schema model
+| ba_ref | relief | relief_start | rateable_value |
+|---|---|---|---:|
+| 0000130842 | small_business | 2024-04-13 | 8600 |
+| 0000130850 | retail | 2024-05-01 | 12250 |
+| 0000130867 | small_business | 2024-12-25 | 9900 |
+| 0000130875 | | 2025-01-02 | 15000 |
 
-Assume you want you destination schema to conform to this table structure:
+!!! abstract "To follow the example"
+    [Install **whyqd**](installation.md), and save these rows in a new folder, as `council.csv`:
 
-| la_code  | ba_ref       | occupant_name | postcode | occupation_state | occupation_state_date | prop_ba_rates | occupation_state_reliefs |
-|:---------|:-------------|:--------------|:-------- |:-----------------|:----------------------|:--------------|:-------------------------|
-|E06000044 | 177500080710 | A company     | PO5 2SE  | True             | 2019-04-01            | 98530         | [small_business, retail] |
+    ```csv title="council.csv"
+    Property Ref,Relief Type,Start Date,RV
+    0000130842,Small Business Relief,13/04/2024,"8,600"
+    0000130850,Retail Discount,01/05/2024,"12,250"
+    0000130867,Small Business Relief,25/12/2024,"9,900"
+    0000130875,,02/01/2025,"15,000"
+    ```
 
-Define your model as follows:
+## 1. Import the source data
 
-```python
-import whyqd as qd
+[Import the file](workflow/import.md), as it is. Nothing in it is changed, now or later:
 
-schema: qd.models.SchemaModel = {
-    "name": "rates_data",
-    "title": "Commercial rates data",
-    "description": "Standardised schema for archival and analysis of commercial / non-domestic rates data.",
-}
-fields: list[qd.models.FieldModel] = [
-  {
-    "name": "la_code",
-    "title": "Local authority code",
-    "type": "string",
-    "description": "Standard code for local authority."
-  },
-  {
-    "name": "ba_ref",
-    "title": "Billing reference",
-    "type": "string",
-    "description": "Unique code for a specific hereditament. May be multiple rows for history."
-  },
-  {
-    "name": "prop_ba_rates",
-    "title": "Property billing rates",
-    "type": "number",
-    "description": "Actual rates paid by a specific ratepayer."
-  },
-  {
-    "name": "occupant_name",
-    "title": "Occupier name",
-    "type": "string",
-    "description": "Name of the ratepayer."
-  },
-  {
-    "name": "postcode",
-    "title": "Postcode",
-    "type": "string",
-    "description": "Full address or postcode of ratepayer."
-  },
-  {
-    "name": "occupation_state",
-    "title": "Occupation state",
-    "type": "boolean",
-    "description": "Occupation status, void or occupied."
-  },
-  {
-    "name": "occupation_state_date",
-    "title": "Date of occupation state",
-    "type": "date",
-    "description": "Date of the start of status in occupation_state."
-  },
-  {
-    "name": "occupation_state_reliefs",
-    "title": "Occupation state reliefs",
-    "type": "array",
-    "description": "Array of the categories of reliefs / exemptions applied."
-  }
-]
-schema_destination = qd.SchemaDefinition()
-schema_destination.set(schema=schema)
-schema_destination.fields.add_multi(terms=fields)
-schema_destination.save()
-```
-
-!!! abstract "Strategy quick links"
-    - [Schema](strategies/schema.md)
-    - [Fields](api/field.md)
-
-## Derive a source schema from data
-
-Assume we have multiple data sources with a variety of formats. One could be this:
-
-![Semi-ideal primary source data](images/ideal-primary-data.png)
-
-We import it from `DATASOURCE_PATH`, define its `MIMETYPE`, and derive a schema:
-
-```python
-import whyqd as qd
-
-datasource = qd.DataSourceDefinition()
-datasource.derive_model(source=DATASOURCE_PATH, mimetype=MIMETYPE)
-schema_source = qd.SchemaDefinition()
-schema_source.derive_model(data=datasource.get)
-schema_source.fields.set_categories(name=CATEGORY_FIELD, 
-                                    terms=datasource.get_data())
-schema_source.save()
-```
-
-Where the `CATEGORY_FIELD` is a `string` which identifies which data model column you want to get categorical terms from.
-This will identify all the unique terms in that table column and assign them as categorical terms to the field.
-
-!!! info
-    **whyqd** supports any of the following file mime types:
-
-    - `CSV`: "text/csv"
-    - `XLS`: "application/vnd.ms-excel"
-    - `XLSX`: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    - `PARQUET` (or `PRQ`): "application/vnd.apache.parquet"
-    - `FEATHER` (or `FTR`): "application/vnd.apache.feather"
-
-    Declare it like so:
+=== "Python"
 
     ```python
-    MIMETYPE = "xlsx" # upper- or lower-case is fine
+    import whyqd as qd
+
+    datasource = qd.DataSourceDefinition()
+    datasource.derive_model(source="council.csv", mimetype="csv")
+    datasource.save(path="council.data")
     ```
-    
-    Specify the mime type as a text string, uppper- or lower-case. Neither of
-    [Parquet](https://parquet.apache.org/docs/overview/) or [Feather](https://arrow.apache.org/docs/python/feather.html)
-    yet have official mimetypes, so this is what we're using for now.
 
-!!! abstract "Strategy quick links"
-    - [Datasource](strategies/datasource.md)
+=== "Command line"
 
-## Crosswalk scripting language
+    ```bash
+    whyqd source derive council.csv
+    ```
 
-Your source- and destination schemas allow you to work rapidly, without reference to the underlying data.
+    ```text
+    File         Header  Lines  Index  Columns
+    council.csv  line 1  2:5    0:3    A:D (4)
+    Wrote council.data.
+    ```
 
-All scripts are written as a text string conforming to a standardised template:
+=== "Agent"
 
-!!! tip "Script template"
+    **Tell it** everything at once, if you like, or one step at a time:
+
+    > Use the whyqd command line. Read `whyqd guide` first, before you open any file.
+    >
+    > council.csv is a list of tax relief for businesses. I need four fields from it: the reference, the type of relief,
+    > when it started, and the rateable value. Small Business Relief should be small_business, and Retail Discount should
+    > be retail. Dates are day first, and the commas in RV are for thousands. Save it as council.parquet.
+
+## 2. Describe it
+
+[Derive a source schema](workflow/source-schema.md). Every field is text, until you specify something else. Here, a date
+such as `01/05/2024` has two meanings, and so does `8,600`, so say how this council writes them:
+
+=== "Python"
+
     ```python
-    "ACTION > 'destination_field'::'destination_term' < 'source_term'::['source_field', 'source_field']"
+    schema_source = qd.SchemaDefinition()
+    schema_source.derive_model(data=datasource.get)
+    schema_source.set(schema={"name": "council"})
+    schema_source.fields.update(
+        term={"name": "Start Date", "type": "date", "policy": {"format": "dd/MM/yyyy"}}
+    )
+    schema_source.fields.update(
+        term={
+            "name": "RV",
+            "type": "number",
+            "policy": {"format": {"decimalChar": ".", "groupChar": ","}},
+        }
+    )
+    schema_source.fields.set_categories(name="Relief Type", terms=datasource.get_data())
+    schema_source.save(path="council.schema")
     ```
-    
-    *Less formally:* "Perform this **action** to create this **destination field** from these **source fields**."
 
-Actions use similar naming conventions as for R's [Tidyr](https://tidyr.tidyverse.org/articles/tidy-data.html). Each 
-has definitions and examples you can review:
+=== "Command line"
 
-| Action                                             | `>` Field | `>` Term | `<` Term | `<` Field | `<` Rows |
-|:-------------------------------------------------- |:---------:|:--------:|:--------:|:---------:|:--------:|
-| [CALCULATE](actions/calculate.md)               | X         |          |          | [m X,]    |          |
-| [CATEGORISE](actions/categorise.md)             | X         | X        | [X,]     | X         |          |
-| [COLLATE](actions/collate.md)                   | X         |          |          | [X, m,]   |          |
-| [DEBLANK](actions/deblank.md)                   |           |          |          |           |          |
-| [DEDUPE](actions/dedupe.md)                     |           |          |          |           |          |
-| [DELETE_ROWS](actions/delete_rows.md)           |           |          |          |           | [X,]     |
-| [NEW](actions/new.md)                           | X         |          | [X]      |           |          |
-| [PIVOT_CATEGORIES](actions/pivot_categories.md) | X         |          |          | X         | [X,]     |
-| [PIVOT_LONGER](actions/pivot_longer.md)         | [X, X]    |          |          | [X,]      |          |
-| [RENAME](actions/rename.md)                     | X         |          |          | [X]       |          |
-| [SELECT](actions/select.md)                     | X         |          |          | [X,]      |          |
-| [SELECT_NEWEST](actions/select_newest.md)       | X         |          |          | [X m X,]  | X        |
-| [SELECT_OLDEST](actions/select_oldest.md)       | X         |          |          | [X m X,]  |          |
-| [SEPARATE](actions/separate.md)                 | [X,]      |          | X        | [X]       |          |
-| [UNITE](actions/unite.md)                       | X         |          | X        | [X,]      |          |
+    ```bash
+    whyqd schema derive council.data
+    whyqd schema field council.schema "Start Date" --type date --format dd/MM/yyyy
+    whyqd schema field council.schema RV --type number --decimal-char . --group-char ,
+    whyqd schema field council.schema "Relief Type" --categories-from council.data
+    ```
 
-Here:
+=== "Agent"
 
-- `X` requires only a single term,
-- `[X]` only a single term, but inside square brackets,
-- `[X, X]` only two terms accepted,
-- `[X,]` accepts any number of terms,
-- `[m X,]` any number of terms, but each term requires a modifier,
-- `[X m X,]` any number of terms, but indicates a relationship between two terms defined by a modifier,
-- `[X, m,]` any number of terms or modifiers, in any combination.
+    **Check** that it specified what you told it, and nothing that you did not.
 
-For your example, we define the crosswalk as:
+The last line lists the terms in `Relief Type`, so that you can assign them.
 
-```python
-SCRIPTS = [
-  "NEW > 'la_code' < ['E06000044']",
-  "RENAME > 'ba_ref' < ['Property Reference Number']",
-  "RENAME > 'prop_ba_rates' < ['Current Rateable Value']",
-  "RENAME > 'occupant_name' < ['Primary Liable party name']",
-  "RENAME > 'postcode' < ['Full Property Address']",
-  "CATEGORISE > 'occupation_state'::False < 'Current Relief Type'::['Empty Property Rate Non-Industrial', 'Empty Property Rate Industrial', 'Empty Property Rate Charitable']",
-  "CATEGORISE > 'occupation_state_reliefs'::'small_business' < 'Current Relief Type'::['Small Business Relief England', 'Sbre Extension For 12 Months', 'Supporting Small Business Relief']",
-  "CATEGORISE > 'occupation_state_reliefs'::'vacancy' < 'Current Relief Type'::['Empty Property Rate Non-Industrial', 'Empty Property Rate Industrial', 'Empty Property Rate Charitable']",
-  "CATEGORISE > 'occupation_state_reliefs'::'retail' < 'Current Relief Type'::['Retail Discount']",
-  "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', 'Mandatory']",
-  "SELECT_NEWEST > 'occupation_state_date' < ['Current Relief Award Start Date' + 'Current Relief Award Start Date', 'Account Start date' + 'Account Start date']",
-]
-```
+## 3. Define what you need
 
-We define the crosswalk as:
+[Define a destination schema](workflow/destination-schema.md). You do this once, and use it for every council:
 
-```python
-import whyqd as qd
+=== "Python"
 
-crosswalk = qd.CrosswalkDefinition()
-crosswalk.set(schema_source=SCHEMA_SOURCE, schema_destination=SCHEMA_DESTINATION)
-crosswalk.actions.add_multi(terms=SCRIPTS)
-crosswalk.save()
-```
+    ```python
+    schema_destination = qd.SchemaDefinition(
+        source={
+            "name": "reliefs",
+            "fields": [
+                {"name": "ba_ref", "type": "string", "constraints": {"required": True}},
+                {
+                    "name": "relief",
+                    "type": "string",
+                    "constraints": {"enum": [{"name": "small_business"}, {"name": "retail"}]},
+                },
+                {"name": "relief_start", "type": "date"},
+                {"name": "rateable_value", "type": "number"},
+            ],
+        }
+    )
+    schema_destination.save(path="reliefs.json")
+    ```
 
-!!! abstract "Strategy quick links"
-    - [Crosswalk](strategies/crosswalk.md)
+=== "Command line"
 
-## Transforms and validations
+    Write this in a text editor:
 
-Performing the work to produce validated output data is only a few lines of code:
+    ```json title="reliefs.json"
+    {
+      "formatVersion": "2.0",
+      "name": "reliefs",
+      "fields": [
+        {"name": "ba_ref", "type": "string", "constraints": {"required": true}},
+        {
+          "name": "relief",
+          "type": "string",
+          "constraints": {"enum": [{"name": "small_business"}, {"name": "retail"}]}
+        },
+        {"name": "relief_start", "type": "date"},
+        {"name": "rateable_value", "type": "number"}
+      ]
+    }
+    ```
 
-```python
-import whyqd as qd
+=== "Agent"
 
-# Transform a data source
-transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=DATA_SOURCE)
-transform.process()
-transform.save(directory=DIRECTORY)
-# Validate a data source
-valiform = qd.TransformDefinition()
-valiform.validate(
-    transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
-)
-```
+    **Check** the name and type of each field. This is the part that other people will see.
 
-## Next steps
+## 4. Write the crosswalk
 
-The code itself is relatively trivial. Where you need to spend time is in internalising the techniques you need to 
-write concise crosswalk scripts.
+[Write an action](workflow/crosswalk.md) for each thing that must happen. Read each as a sentence: *perform this action, to
+create this destination field, from these source fields*:
 
-You can continue from here with learning [curation strategies](strategies/curation.md) and then reviewing the APIs.
+=== "Python"
+
+    ```python
+    crosswalk = qd.CrosswalkDefinition()
+    crosswalk.set(
+        crosswalk={"name": "council"},
+        schema_source=schema_source,
+        schema_destination=schema_destination,
+    )
+    crosswalk.actions.add_multi(
+        terms=[
+            "RENAME > 'ba_ref' < ['Property Ref']",
+            "CATEGORISE > 'relief'::'small_business' < 'Relief Type'::['Small Business Relief']",
+            "CATEGORISE > 'relief'::'retail' < 'Relief Type'::['Retail Discount']",
+            "RENAME > 'relief_start' < ['Start Date']",
+            "RENAME > 'rateable_value' < ['RV']",
+        ]
+    )
+    crosswalk.save(path="council.crosswalk")
+    ```
+
+=== "Command line"
+
+    ```bash
+    whyqd crosswalk new --source council.schema --destination reliefs.json --output council.crosswalk
+    whyqd crosswalk add council.crosswalk "RENAME > 'ba_ref' < ['Property Ref']"
+    whyqd crosswalk add council.crosswalk "CATEGORISE > 'relief'::'small_business' < 'Relief Type'::['Small Business Relief']"
+    whyqd crosswalk add council.crosswalk "CATEGORISE > 'relief'::'retail' < 'Relief Type'::['Retail Discount']"
+    whyqd crosswalk add council.crosswalk "RENAME > 'relief_start' < ['Start Date']"
+    whyqd crosswalk add council.crosswalk "RENAME > 'rateable_value' < ['RV']"
+    ```
+
+=== "Agent"
+
+    **Ask it** to show you the crosswalk. Read it, as this is everything that will happen to your data.
+
+There are [fifteen actions](actions/index.md), and many crosswalks need only these two.
+
+## 5. Transform the data
+
+[Run it](workflow/transform.md). The output conforms to your schema, or there is no output:
+
+=== "Python"
+
+    ```python
+    transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
+    transform.process()
+    transform.save(path="council.parquet")
+    for row in transform.data.rows():
+        print(*row)
+    ```
+
+    ```text
+    0000130842 small_business 2024-04-13 8600.0
+    0000130850 retail 2024-05-01 12250.0
+    0000130867 small_business 2024-12-25 9900.0
+    0000130875 None 2025-01-02 15000.0
+    ```
+
+=== "Command line"
+
+    ```bash
+    whyqd transform run council.crosswalk council.data --output council.parquet
+    ```
+
+    ```text
+    4 rows, 4 columns.
+    Field           Type    Rows filled
+    ba_ref          string  4
+    relief          string  3
+    relief_start    date    4
+    rateable_value  number  4
+    Wrote council.parquet.
+    Wrote council.transform.
+    ```
+
+=== "Agent"
+
+    **It should report** four rows, with a relief in three of them.
+
+The reference has its zeros, the dates are dates, and the property with no relief still has none.
+
+## 6. Validate it
+
+The other file, `council.transform`, is a record of everything you did. Anyone who has it, the source, and the output can
+[confirm](workflow/share.md) that one came from the other:
+
+=== "Python"
+
+    ```python
+    validated = qd.TransformDefinition()
+    print(
+        validated.validate(
+            transform="council.transform",
+            data_destination="council.parquet",
+            mimetype_destination="parquet",
+        )
+    )
+    ```
+
+    ```text
+    True
+    ```
+
+=== "Command line"
+
+    ```bash
+    whyqd transform validate council.transform
+    ```
+
+    ```text
+    The source, the actions, and the output `council.parquet` are those recorded.
+    ```
+
+=== "Agent"
+
+    **Ask it** to validate the transform, and to show you what **whyqd** printed.
+
+## And the next one
+
+The code is relatively trivial. Where you need to spend time is in looking at your source data, and deciding what they
+mean. [Data curation and management](strategies/curation.md) is about those decisions.
+
+When this council publishes its next list, the crosswalk is already written. When another council does, the destination
+schema is. [Reusing crosswalks and correspondences](strategies/reuse.md) describes how little is left to do.

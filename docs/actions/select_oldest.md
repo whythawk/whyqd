@@ -3,22 +3,23 @@
 
 Select the value with the oldest date for a destination field, from pairs of source fields, each a value and its date.
 
-| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
-|---|---|---|---|---|
-| schema | `field`, `modifier`, and `field` | `+` links | `date` | No |
-
-## Templates
-
 ```text
 SELECT_OLDEST > 'destination_field' < ['source_field' + 'source_field_date', 'source_field' + 'source_field_date', etc.]
 ```
 
-## Examples
+::: whyqd.crosswalk.actions.select_oldest.Action
+    options:
+      members: false
+      show_root_toc_entry: false
+
+## More scripts
 
 ```text
 SELECT_OLDEST > 'occupation_state_date' < ['Current Relief Award Start Date' + 'Current Relief Award Start Date', 'Account Start date' + 'Account Start date']
 ```
 
-::: whyqd.crosswalk.actions.select_oldest
-    options:
-      show_source: false
+## Properties
+
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
+|---|---|---|---|---|
+| Fields | `field`, `modifier`, and `field` | `+` links | `date` | No |

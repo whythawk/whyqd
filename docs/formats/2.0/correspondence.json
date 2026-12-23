@@ -4,7 +4,7 @@
   "description": "A whyqd correspondence as whyqd saves it in format 2.0, generated from its models.",
   "$defs": {
     "ChecksumContent": {
-      "description": "What a checksum hashed. The algorithm is named beside it, as SPDX names it.",
+      "description": "What a checksum hashed.\n\n- `bytes`: the file itself, so any change to the file changes it.\n- `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not\n  change it. A PDF has none.\n- `definition`: a definition's content, as canonical JSON\n  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.\n- `table-1x`: the table as whyqd 1.x read it with pandas.",
       "enum": [
         "table-1x",
         "fp0",
@@ -15,7 +15,7 @@
       "type": "string"
     },
     "ChecksumModel": {
-      "description": "A checksum in SPDX's shape, `algorithm` and `checksumValue`, with what it hashed.",
+      "description": "The hash by which a file or a definition is validated as unchanged.\n\n`algorithm` and `checksumValue` are [SPDX](https://spdx.dev/)'s names. `content` is whyqd's own.",
       "properties": {
         "algorithm": {
           "description": "SPDX's name for the hash algorithm, such as `BLAKE2b-512`.",
@@ -41,7 +41,7 @@
       "type": "object"
     },
     "CitationModel": {
-      "description": "BibTeX model for citations.\n\nhttps://www.bibtex.com/format/\n\nIncludes some non-standard fields.",
+      "description": "The bibliographic citation of a source or a definition.\n\nThe fields are those of [BibTeX](https://www.bibtex.com/format/), with some that are not standard.",
       "properties": {
         "author": {
           "description": "The name(s) of the author(s) (in the case of more than one author, separated by `and`).",
@@ -65,7 +65,7 @@
             }
           ],
           "default": null,
-          "description": "The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field.",
+          "description": "The URL of a web page or FTP download. It is not a standard BibTeX field.",
           "title": "Url"
         },
         "publisher": {
@@ -104,7 +104,7 @@
             }
           ],
           "default": null,
-          "description": "The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link.",
+          "description": "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field.",
           "title": "Doi"
         },
         "month": {
@@ -143,7 +143,7 @@
             }
           ],
           "default": null,
-          "description": "The terms under which the associated resource are licenced for reuse.",
+          "description": "The terms under which the work is licensed for reuse.",
           "title": "Licence"
         },
         "note": {
@@ -168,7 +168,7 @@
       "type": "object"
     },
     "MappingModel": {
-      "description": "One mapping of a correspondence, as an [SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)\nmapping describes it, in whyqd's keys: its subject, a source's label or a term; how the two relate; its object, a\nterm, a destination field by name, or `sssom:NoTermFound` where the subject deliberately maps to nothing; and why.\n\nA source's raw label is SSSOM's literal mapping, its subject a label with no identifier. A term is named by its IRI\nwhere it has one (`subjectId`, `objectId`), and by its code where its list is private (`subjectCode`, `objectCode`),\nsince a code read as an identifier would be taken for a path by whoever reads the correspondence as linked data.\n**Each side is named once**, by one of the three, so a label never sits beside an identifier with a meaning only\nsome readers give it; a term's labels are in the term list the correspondence references.",
+      "description": "One mapping of a correspondence: a subject, the object it is mapped to, how they relate, and the reason.\n\nThe subject is a source term, a column's name, or a term of a term list. The object is a term of a term list, or a\ndestination field. If you have decided that a subject maps to nothing, its `objectId` is `sssom:NoTermFound`.\n\n**Specify the subject once, and the object once**, each by one of its three keys:\n\n- Its IRI, as `subjectId` or `objectId`.\n- Its code, as `subjectCode` or `objectCode`, if its term list is private.\n- Its label, as `subjectLabel` or `objectLabel`, for a source term, a column's name, or a field without an IRI.\n\nA mapping has the structure of one in\n[SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md),\nwith whyqd's names for its keys.",
       "properties": {
         "subjectLabel": {
           "anyOf": [
@@ -180,7 +180,7 @@
             }
           ],
           "default": null,
-          "description": "The subject's label, a source's own where it has no identifier.",
+          "description": "The subject's label: a source term, or a column's name.",
           "title": "Subjectlabel"
         },
         "subjectId": {
@@ -206,7 +206,7 @@
             }
           ],
           "default": null,
-          "description": "The subject's code, where its list is private.",
+          "description": "The subject's code, if its term list is private.",
           "title": "Subjectcode"
         },
         "predicate": {
@@ -225,7 +225,7 @@
             }
           ],
           "default": null,
-          "description": "The object's IRI, a destination field's among them, or `sssom:NoTermFound` if it has none.",
+          "description": "The IRI of the object, a term or a field; or `sssom:NoTermFound` if the subject maps to none.",
           "title": "Objectid"
         },
         "objectCode": {
@@ -238,7 +238,7 @@
             }
           ],
           "default": null,
-          "description": "The object's code, where its list is private.",
+          "description": "The object's code, if its term list is private.",
           "title": "Objectcode"
         },
         "objectLabel": {
@@ -251,7 +251,7 @@
             }
           ],
           "default": null,
-          "description": "The object's label; a destination field's name, as its object, where its schema has no IRI.",
+          "description": "The object's label, or a destination field's name if its schema has no IRI.",
           "title": "Objectlabel"
         },
         "matchString": {
@@ -285,7 +285,7 @@
       "type": "object"
     },
     "ReasonModel": {
-      "description": "Why a crosswalk action holds, in the terms of an SSSOM mapping's justification\n([SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nIt covers every mapping the action makes.\n\nThe justification is a term from the\n[Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/), recording whether a\nperson or a tool made the judgement: `semapv:ManualMappingCuration` for a wrangler's own, `semapv:MappingReview`\nfor a check of someone else's.",
+      "description": "The reason for an action, or for one mapping of a correspondence. An action's covers every mapping in it.\n\nThe `justification` describes who made the judgement, as a term from the\n[Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/). The default,\n`semapv:ManualMappingCuration`, is for your own. Use `semapv:MappingReview` if you reviewed someone else's.\n\nThe keys are based on\n[SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)'s.",
       "properties": {
         "justification": {
           "default": "semapv:ManualMappingCuration",
@@ -370,7 +370,7 @@
       "type": "object"
     },
     "ReferenceModel": {
-      "description": "A versioned source a definition relies on: a term list, a correspondence, or what a reason references.\n\nThe pair is SSSOM's source and source version (`subject_source`, `subject_source_version`, in the\n[SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).\nThe version is required, since a\ndefinition pins what it relies on and never follows a list's current version. A version alone does not pin\ncontent, since a publisher may change a file under one version, so a reference whyqd reads, such as a field's\n`termList`, also names the checksum of the copy relied on.",
+      "description": "The term list, correspondence, or other source that a definition uses, and its version.\n\nThe version is required, as a definition never changes to a newer one by itself. A publisher may change a file\nwithout changing its version, so a field's `termList` and an action's `correspondence` must also have the checksum\nof the copy used.",
       "properties": {
         "source": {
           "description": "The source's IRI, or its path if it is private.",
@@ -378,7 +378,7 @@
           "type": "string"
         },
         "version": {
-          "description": "The version relied on.",
+          "description": "The version used.",
           "title": "Version",
           "type": "string"
         },
@@ -392,7 +392,7 @@
             }
           ],
           "default": null,
-          "description": "The checksum of its copy, its `definition` content; required on a `termList`."
+          "description": "The checksum of the copy used, whose `content` is `definition`. Required for a field's `termList` and an action's `correspondence`."
         }
       },
       "required": [
@@ -415,7 +415,7 @@
             }
           ],
           "default": null,
-          "description": "Name of the person who modified the schema or method.",
+          "description": "The name of the person who changed the definition.",
           "title": "Name"
         },
         "description": {
@@ -428,7 +428,7 @@
             }
           ],
           "default": null,
-          "description": "Description of what was done in this version.",
+          "description": "What they changed in this version.",
           "title": "Description"
         },
         "updated": {
@@ -542,7 +542,7 @@
         }
       ],
       "default": null,
-      "description": "The term list whose terms are mapped; absent where the subjects are a source's own terms."
+      "description": "The term list whose terms are mapped; absent if the subjects are source terms or column names."
     },
     "object": {
       "$ref": "#/$defs/ReferenceModel",
@@ -566,11 +566,11 @@
         }
       ],
       "default": null,
-      "description": "Optional full citation for the correspondence."
+      "description": "The correspondence's citation."
     },
     "version": {
       "default": [],
-      "description": "Version and update history for the definition.",
+      "description": "Version and update history for the correspondence.",
       "items": {
         "$ref": "#/$defs/VersionModel"
       },

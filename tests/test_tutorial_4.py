@@ -42,7 +42,11 @@ class TestTutorialVariations:
         for field in schema_source.fields.get_all():
             if field.name in ["LiabStart"]:
                 field.dtype = "date"
-                field.policy = {"format": "M/d/yy", "rules": {"yearStart": 1950}}
+                field.policy = {
+                    "format": "M/d/yy",
+                    # Excel exchanged the day and month of each date it stored
+                    "rules": {"yearStart": 1950, "cellFormats": {"d": "yyyy-dd-MM"}},
+                }
             if field.name in ["MandRlf", "DiscRlf", "AdditionalRlf"]:
                 field.dtype = "number"
                 field.policy = {"format": {"groupChar": ","}, "rules": {"currency": ["£"]}}
@@ -78,9 +82,11 @@ class TestTutorialVariations:
         df, _ = transformed
         for column in ["occupation_state_reliefs", "prop_ba_rates"]:
             assert all(isinstance(x, list) and len(x) == 4 for x in df[column].to_list()), column
-        df = df.explode(["occupation_state_reliefs", "prop_ba_rates"])
-        df = df.drop_nulls(subset=["occupation_state_reliefs", "prop_ba_rates"]).unique()
-        assert len(df) == 1127
+        # The rating year starts on 1 April, and so do more accounts than on any other day
+        assert df["occupation_state_date"].dt.strftime("%d %m").value_counts(sort=True).row(0) == ("01 04", 1143)
+        df = df.explode(["occupation_state_reliefs", "prop_ba_rates"]).drop_nulls("occupation_state_reliefs")
+        # The source has no amount for a small business relief
+        assert (len(df), df["prop_ba_rates"].count()) == (1127 + 1980, 1127)
 
     def test_at_a_shell(self, transformed, shell):
         shell.put(SOURCE_DATA, "basildon.xlsx")
@@ -101,9 +107,15 @@ whyqd crosswalk add basildon.crosswalk --file actions.txt
         # Nothing yet says how the dates are written, so it halts, naming the field and the first row
         halted = shell("whyqd transform run basildon.crosswalk basildon.data --output basildon.csv", code=1)
         assert "`occupation_state_date`" in halted and "first at row 5" in halted
-        shell("whyqd schema field basildon.schema LiabStart --type date --format M/d/yy --year-start 1950")
+        dates = "whyqd schema field basildon.schema LiabStart --type date --format M/d/yy --year-start 1950"
+        shell(dates)
         for field in ("MandRlf", "DiscRlf", "AdditionalRlf"):
             shell(f"whyqd schema field basildon.schema {field} --type number --group-char , --currency-mark £")
+        # Every date is now valid, and those Excel stored are swapped
+        shell("whyqd crosswalk set basildon.crosswalk --source basildon.schema")
+        proposed = shell("whyqd transform diagnose basildon.crosswalk basildon.data --propose")
+        assert "[whyqd:dates-swapped]" in proposed and "--cell-format yyyy-dd-MM" in proposed
+        shell(f"{dates} --cell-format yyyy-dd-MM")
         shell("""
 whyqd crosswalk set basildon.crosswalk --source basildon.schema
 whyqd crosswalk validate basildon.crosswalk --data basildon.data

@@ -188,7 +188,8 @@ class TestStoredDefinitions:
         transform.process()
         assert errors("transform", json.loads(transform.get_json())) == []
 
-    def test_every_new_part_as_2_0(self, held_reliefs):
+    @pytest.mark.usefixtures("held_reliefs")
+    def test_every_new_part_as_2_0(self):
         source = slots.data_source(dialect=slots.DIALECT, profile=slots.PROFILE)
         assert errors("datasource", json.loads(qd.DataSourceDefinition(source=source).get_json())) == []
         actions = {slots.RENAME: {"reason": slots.REASON}, slots.CATEGORISE: slots.CITING}

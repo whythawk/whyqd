@@ -313,6 +313,12 @@ def test_a_workbook_is_told_where_excel_shows_other_than_whyqd_reads():
     assert all(f.kind == "fact" and len(f.columns) == 1 for f in shown)
 
 
+def test_one_cell_is_not_several():
+    report = diagnose_source(LAYOUTS.parent / "working_test_world_bank_data.xlsx", "XLSX", {"sheet": "Data"})
+    (shown,) = [f for f in report.findings if f.code == "shown-differs"]
+    assert ", 1 cell, first" in shown.message
+
+
 def test_a_text_file_has_no_format_to_tell():
     report = diagnose("semicolon.csv", "CSV", {})
     assert not [f for f in report.findings if f.code == "shown-differs"]

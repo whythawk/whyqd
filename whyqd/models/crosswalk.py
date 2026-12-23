@@ -13,8 +13,7 @@ from whyqd.models.version import VersionModel
 
 
 class CrosswalkModel(BaseModel):
-    """How a source schema maps onto a destination schema: action scripts, run in order, each taking source fields to
-    destination fields."""
+    """The mapping of a source schema's fields to a destination schema's, as a series of actions."""
 
     uuid: Identifier = Field(description="Automatically generated unique identity for the crosswalk.")
     name: DefinitionName = Field(
@@ -28,17 +27,17 @@ class CrosswalkModel(BaseModel):
     )
     schemaSource: Optional[SchemaModel] = Field(
         None,
-        description="The source schema which the crosswalk will transform from.",
+        description="The schema of the source data.",
     )
     schemaDestination: Optional[SchemaModel] = Field(
         None,
-        description="The destination schema which the crosswalk will transform to.",
+        description="The schema to which the destination data must conform.",
     )
     actions: list[ActionScriptModel] = Field(
         default=[],
-        description="List of Actions in script format to be performed on these data, in this order. Will be parsed and validated separately.",
+        description="The actions, in the order in which a transform performs them.",
     )
-    citation: Optional[CitationModel] = Field(None, description="Optional full citation for the source data.")
+    citation: Optional[CitationModel] = Field(None, description="The crosswalk's citation.")
     extensions: list[ExtensionModel] = Field([], description="The extension actions the crosswalk uses.")
     version: list[VersionModel] = Field(default=[], description="Version and update history for the crosswalk.")
     model_config = ConfigDict(use_enum_values=True, validate_assignment=True)

@@ -15,7 +15,9 @@ import whyqd as qd
 from whyqd.cli import whyqd
 from whyqd.models import PolicyModel
 
-STOCKPORT = Path(__file__).resolve().parent / "data" / "sample" / "stockport" / "2026-09-04-stockport-original.XLSX"
+DATA = Path(__file__).resolve().parent / "data"
+STOCKPORT = DATA / "sample" / "stockport" / "2026-09-04-stockport-original.XLSX"
+BASILDON = DATA / "raw-e07000066-tutorial-4.xlsx"
 CODE = "dates-swapped"
 CORRECTED = {"format": "dd/MM/yyyy", "rules": {"cellFormats": {"d": "yyyy-dd-MM"}}}
 # Opened month first, so 1 April is stored as 4 January, and 13 April is left as text
@@ -83,6 +85,13 @@ class TestFile:
     def test_a_real_file(self):
         (found,) = swapped(diagnose(STOCKPORT))
         assert (found.field, found.count) == ("LiabStart", 4232) and "2382 text dates" in found.message
+
+    def test_a_real_file_of_month_first_dates(self):
+        """Its years have two digits, so it is warned of, and no policy is proposed."""
+        report = diagnose(BASILDON, propose=True)
+        (found,) = swapped(report)
+        assert (found.field, found.count) == ("LiabStart", 3690) and "1893 text dates" in found.message
+        assert report.proposals == []
 
     def test_the_policy_is_proposed_on_request(self, workbook):
         assert diagnose(workbook, {"skipRows": 1}).proposals == []
@@ -169,6 +178,46 @@ class TestTransform:
         book.save(tmp_path / "short.xlsx")
         report = diagnose(tmp_path / "short.xlsx", propose=True)
         assert len(swapped(report)) == 1 and report.proposals == []
+
+    @pytest.mark.parametrize("text", [["04/13/2024", "05/31/2024"], ["4/13/2024", "5/31/2024"]], ids=["padded", "not"])
+    def test_month_first_text_opened_day_first(self, tmp_path, text):
+        """The same division of the column, the text's second number being the day."""
+        book = openpyxl.Workbook()
+        for value in ("start", datetime(2024, 1, 4), text[0], datetime(2024, 2, 5), text[1]):
+            book.active.append([value])
+        book.save(tmp_path / "american.xlsx")
+        report = diagnose(tmp_path / "american.xlsx", propose=True)
+        assert swapped(report)[0].count == 2
+        assert report.proposals[0].model_dump(mode="json")["value"] == CORRECTED | {"format": "MM/dd/yyyy"}
+
+    def test_text_dates_in_both_orders_are_not_found(self, tmp_path):
+        book = openpyxl.Workbook()
+        for value in ("start", datetime(2024, 1, 4), "04/13/2024", "13/04/2024"):
+            book.active.append([value])
+        book.save(tmp_path / "both.xlsx")
+        assert swapped(diagnose(tmp_path / "both.xlsx")) == []
+
+    def test_a_short_year_is_proposed_once_its_format_is_specified(self, tmp_path):
+        """The specified format gives the century, so only the stored dates' rule is added."""
+        book = openpyxl.Workbook()
+        for value in ("start", datetime(2015, 1, 4), "1/14/15"):
+            book.active.append([value])
+        book.save(tmp_path / "short.xlsx")
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=tmp_path / "short.xlsx", mimetype="XLSX")
+        origin = qd.SchemaDefinition()
+        origin.derive_model(data=datasource.get)
+        declared = {"format": "M/d/yy", "rules": {"yearStart": 1950}}
+        origin.fields.update(term={"name": "start", "type": "date", "policy": declared})
+        crosswalk = qd.CrosswalkDefinition()
+        destination = qd.SchemaDefinition(source={"name": "d", "fields": [{"name": "when", "type": "date"}]})
+        crosswalk.set(schema_source=origin, schema_destination=destination)
+        crosswalk.actions.add(term="RENAME > 'when' < ['start']")
+        run = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
+        (proposal,) = run.diagnose(propose=True).proposals
+        assert proposal.value == PolicyModel(
+            format="M/d/yy", rules={"yearStart": 1950, "cellFormats": {"d": "yyyy-dd-MM"}}
+        )
 
     def test_an_empty_time_is_no_date(self, tmp_path):
         """Excel shows a zero under a date's format as midnight, and stores it as a time alone."""

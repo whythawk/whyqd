@@ -14,15 +14,20 @@ from whyqd.models.version import VersionModel
 
 
 class MappingModel(BaseModel):
-    """One mapping of a correspondence, as an [SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)
-    mapping describes it, in whyqd's keys: its subject, a source's label or a term; how the two relate; its object, a
-    term, a destination field by name, or `sssom:NoTermFound` where the subject deliberately maps to nothing; and why.
+    """One mapping of a correspondence: a subject, the object it is mapped to, how they relate, and the reason.
 
-    A source's raw label is SSSOM's literal mapping, its subject a label with no identifier. A term is named by its IRI
-    where it has one (`subjectId`, `objectId`), and by its code where its list is private (`subjectCode`, `objectCode`),
-    since a code read as an identifier would be taken for a path by whoever reads the correspondence as linked data.
-    **Each side is named once**, by one of the three, so a label never sits beside an identifier with a meaning only
-    some readers give it; a term's labels are in the term list the correspondence references.
+    The subject is a source term, a column's name, or a term of a term list. The object is a term of a term list, or a
+    destination field. If you have decided that a subject maps to nothing, its `objectId` is `sssom:NoTermFound`.
+
+    **Specify the subject once, and the object once**, each by one of its three keys:
+
+    - Its IRI, as `subjectId` or `objectId`.
+    - Its code, as `subjectCode` or `objectCode`, if its term list is private.
+    - Its label, as `subjectLabel` or `objectLabel`, for a source term, a column's name, or a field without an IRI.
+
+    A mapping has the structure of one in
+    [SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md),
+    with whyqd's names for its keys.
     """
 
     # SSSOM's value for a subject with no term in the object's list
@@ -30,6 +35,8 @@ class MappingModel(BaseModel):
     EXACT: ClassVar[str] = "skos:exactMatch"
     # The justification of a mapping a proposal makes, by matching text
     LEXICAL: ClassVar[str] = "semapv:LexicalMatching"
+    # The justification of a proposed mapping once a wrangler has reviewed it
+    REVIEWED: ClassVar[str] = "semapv:MappingReview"
     # The keys naming each side, an IRI, a code, and a label, of which a mapping holds exactly one, so no reader can
     # take another for it
     SIDES: ClassVar[tuple[tuple[str, ...], ...]] = (
@@ -39,20 +46,19 @@ class MappingModel(BaseModel):
     # Each side's key for an IRI, and its key for a code where the term has none
     CODES: ClassVar[dict[str, str]] = {side[0]: side[1] for side in SIDES}
 
-    subjectLabel: Optional[str] = Field(
-        None, description="The subject's label, a source's own where it has no identifier."
-    )
+    subjectLabel: Optional[str] = Field(None, description="The subject's label: a source term, or a column's name.")
     subjectId: Optional[str] = Field(None, description="The subject's IRI.")
-    subjectCode: Optional[str] = Field(None, description="The subject's code, where its list is private.")
+    subjectCode: Optional[str] = Field(None, description="The subject's code, if its term list is private.")
     predicate: str = Field(
         EXACT, description="How the subject relates to the object, a SKOS mapping property or another."
     )
     objectId: Optional[str] = Field(
-        None, description=f"The object's IRI, a destination field's among them, or `{NO_TERM}` if it has none."
+        None,
+        description="The IRI of the object, a term or a field; or `sssom:NoTermFound` if the subject maps to none.",
     )
-    objectCode: Optional[str] = Field(None, description="The object's code, where its list is private.")
+    objectCode: Optional[str] = Field(None, description="The object's code, if its term list is private.")
     objectLabel: Optional[str] = Field(
-        None, description="The object's label; a destination field's name, as its object, where its schema has no IRI."
+        None, description="The object's label, or a destination field's name if its schema has no IRI."
     )
     matchString: Optional[str] = Field(None, description="The text a lexical match was made on, after preprocessing.")
     preprocessing: list[str] = Field(
@@ -66,6 +72,7 @@ class MappingModel(BaseModel):
     @field_validator("subjectId", "objectId")
     @classmethod
     def absolute(cls, v: Optional[str], info: ValidationInfo) -> Optional[str]:
+        """Raise an error for an IRI that is not absolute."""
         if v is None or (info.field_name == "objectId" and v == cls.NO_TERM):
             return v
         if not PythonPatterns.ABSOLUTE_IRI.fullmatch(v):
@@ -79,23 +86,23 @@ class MappingModel(BaseModel):
 
     @property
     def subject(self) -> str | None:
-        """What names the subject: its one IRI, code, or label."""
+        """The subject's IRI, code, or label, whichever the mapping specifies."""
         return self.subjectId or self.subjectCode or self.subjectLabel
 
     @property
     def target(self) -> str | None:
-        """What names the object: its one IRI, code, or label."""
+        """The object's IRI, code, or label, whichever the mapping specifies."""
         return self.objectId or self.objectCode or self.objectLabel
 
 
 class CorrespondenceModel(BaseModel):
-    """One version of a correspondence: a source's labels, or one list's terms, mapped onto a term list's terms or a
-    destination schema's fields, as an [SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)
-    mapping set describes it, in whyqd's keys.
+    """A mapping of source terms, or of column names, onto a term list or a schema, at one version.
 
-    `subject` is absent where the subject is a source's own labels; `object` names the list, or the schema, mapped onto.
-    `release` is the correspondence's version, which an action's `correspondence` names beside the checksum of the copy
-    it relies on. A licence, which SSSOM requires of a set, is held in `citation`.
+    It has the structure of a mapping set in
+    [SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md),
+    with whyqd's names for its keys. SSSOM requires a licence, which is the `licence` of the `citation`.
+
+    An action's `correspondence` references it by its `release` and its checksum.
     """
 
     # A wrangler's bookkeeping, left out of the checksum a reference pins, so two copies of one correspondence carry one
@@ -113,18 +120,20 @@ class CorrespondenceModel(BaseModel):
         ..., description="The correspondence's version, which a reference specifies, such as `2026-04`."
     )
     subject: Optional[ReferenceModel] = Field(
-        None, description="The term list whose terms are mapped; absent where the subjects are a source's own terms."
+        None,
+        description="The term list whose terms are mapped; absent if the subjects are source terms or column names.",
     )
     object: ReferenceModel = Field(
         ..., description="The term list, or destination schema, to which the subjects are mapped."
     )
     mappings: list[MappingModel] = Field(..., description="The mappings, and no others.")
-    citation: Optional[CitationModel] = Field(None, description="Optional full citation for the correspondence.")
-    version: list[VersionModel] = Field(default=[], description="Version and update history for the definition.")
+    citation: Optional[CitationModel] = Field(None, description="The correspondence's citation.")
+    version: list[VersionModel] = Field(default=[], description="Version and update history for the correspondence.")
     model_config = ConfigDict(validate_assignment=True)
 
     @model_validator(mode="after")
     def mappings_identified(self) -> CorrespondenceModel:
+        """Raise an error for a mapping without exactly one subject and one object."""
         unnamed = [
             place
             for place, m in enumerate(self.mappings)

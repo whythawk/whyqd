@@ -8,14 +8,14 @@ from whyqd.models.reference import ReferenceModel
 
 
 class ReasonModel(BaseModel):
-    """Why a crosswalk action holds, in the terms of an SSSOM mapping's justification
-    ([SSSOM data model](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)).
-    It covers every mapping the action makes.
+    """The reason for an action, or for one mapping of a correspondence. An action's covers every mapping in it.
 
-    The justification is a term from the
-    [Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/), recording whether a
-    person or a tool made the judgement: `semapv:ManualMappingCuration` for a wrangler's own, `semapv:MappingReview`
-    for a check of someone else's.
+    The `justification` describes who made the judgement, as a term from the
+    [Semantic Mapping Vocabulary](https://mapping-commons.github.io/semantic-mapping-vocabulary/). The default,
+    `semapv:ManualMappingCuration`, is for your own. Use `semapv:MappingReview` if you reviewed someone else's.
+
+    The keys are based on
+    [SSSOM](https://github.com/mapping-commons/sssom/blob/9287d104437ad702fa4e74b1ea2b42a879b877ae/src/docs/spec-model.md)'s.
     """
 
     justification: str = Field("semapv:ManualMappingCuration", description="How the mapping was justified.")

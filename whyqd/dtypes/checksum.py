@@ -3,9 +3,17 @@ from enum import Enum
 
 
 class ChecksumContent(str, Enum):
-    """What a checksum hashed. The algorithm is named beside it, as SPDX names it."""
+    """What a checksum hashed.
 
-    TABLE_1X = "table-1x"  # the table as whyqd 1.x printed it through pandas
+    - `bytes`: the file itself, so any change to the file changes it.
+    - `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not
+      change it. A PDF has none.
+    - `definition`: a definition's content, as canonical JSON
+      ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.
+    - `table-1x`: the table as whyqd 1.x read it with pandas.
+    """
+
+    TABLE_1X = "table-1x"
     FP0 = "fp0"
     BYTES = "bytes"
-    DEFINITION = "definition"  # a definition's canonical JSON (RFC 8785), without its edit history
+    DEFINITION = "definition"

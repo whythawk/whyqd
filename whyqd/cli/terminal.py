@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core.transform import ConformanceError
-from whyqd.dtypes import FindingKind
+from whyqd.dtypes import FindingKind, InvalidReason
 from whyqd.models import FindingModel, ReportModel
 
 
@@ -45,10 +45,17 @@ class Exit(IntEnum):
 
 
 class FieldErrors(BaseModel):
-    """Why a transform failed at one field, without what its cells hold."""
+    """Why a transform failed at one field, without the letters or digits its cells hold."""
 
     field: str = Field(..., description="The schema field.")
     codes: list[str] = Field(..., description="Each error's code, which names its documentation page.")
+    marks: list[str] | None = Field(
+        None,
+        description=(
+            "For `undeclared-character`, what the field's policy does not specify, such as `,`, if it has no letters "
+            "or digits."
+        ),
+    )
     cells: int = Field(0, description="How many cells have an error.")
     first: int | None = Field(
         None, description="The number of the first row with an error, as the file numbers it, from 1."
@@ -65,6 +72,10 @@ class FieldErrors(BaseModel):
             cls(
                 field=field,
                 codes=sorted({f.code for f in found}),
+                marks=sorted(
+                    {f.unspecified for f in found if f.unspecified and not any(c.isalnum() for c in f.unspecified)}
+                )
+                or None,
                 cells=sum(f.count or 0 for f in found),
                 first=min((row for f in found for row in f.fileRows), default=None),
             )
@@ -74,7 +85,9 @@ class FieldErrors(BaseModel):
     def line(self, *, place: str) -> str:
         """The field's errors on a line."""
         where = "" if self.first is None else f", first at {place} {self.first}"
-        return f"`{self.field}`: {self.cells} cell{'s' if self.cells != 1 else ''}{where} ({', '.join(self.codes)})"
+        named = f": {FindingModel.listed([f'`{mark}`' for mark in self.marks])}" if self.marks else ""
+        codes = [f"{c}{named if c == InvalidReason.UNDECLARED_CHARACTER.value else ''}" for c in self.codes]
+        return f"`{self.field}`: {self.cells} cell{'s' if self.cells != 1 else ''}{where} ({', '.join(codes)})"
 
 
 class CommandError(BaseModel):
@@ -103,6 +116,8 @@ class Terminal:
     INVALID: ClassVar[frozenset[str]] = frozenset(
         {"source-changed", "checksum-none", "output-changed", "output-unreproduced", "references-unrecorded"}
     )
+    # The errors reporting an extension not installed, which exit as an extra not installed does
+    UNINSTALLED: ClassVar[frozenset[str]] = frozenset({"extension-missing", "extension-not-provided"})
     # A run's warning that it found something to check, which a command says in its result or does not ask about
     CHECKS: ClassVar[str] = r".*\[whyqd:transform-warned\]$"
     # What to type, by an error's code, where the library's message cannot say it
@@ -158,7 +173,7 @@ class Terminal:
         coded = PythonPatterns.MESSAGE.match(message)
         text, code = coded.groups() if coded else (message, None)
         ends = Exit.FAILED
-        if isinstance(error, ImportError):
+        if isinstance(error, ImportError) or code in self.UNINSTALLED:
             ends = Exit.MISSING
         elif code in self.INVALID:
             ends = Exit.INVALID

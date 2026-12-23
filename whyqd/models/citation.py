@@ -6,11 +6,9 @@ import math
 
 
 class CitationModel(BaseModel):
-    """BibTeX model for citations.
+    """The bibliographic citation of a source or a definition.
 
-    https://www.bibtex.com/format/
-
-    Includes some non-standard fields.
+    The fields are those of [BibTeX](https://www.bibtex.com/format/), with some that are not standard.
     """
 
     MONTHS: ClassVar[tuple[str, ...]] = tuple("jan feb mar apr may jun jul aug sep oct nov dec".split())
@@ -21,7 +19,7 @@ class CitationModel(BaseModel):
     title: str = Field(..., description="The title of the work.")
     url: Optional[AnyUrl] = Field(
         None,
-        description="The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field.",
+        description="The URL of a web page or FTP download. It is not a standard BibTeX field.",
     )
     publisher: Optional[str] = Field(None, description="The publisher's name.")
     institution: Optional[str] = Field(
@@ -29,22 +27,21 @@ class CitationModel(BaseModel):
     )
     doi: Optional[str] = Field(
         None,
-        description="The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper, book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link.",
+        description="The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field.",
     )
     month: Optional[Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True)]] = Field(
         None,
         description="The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation.",
     )
     year: Optional[int] = Field(None, description="The year of publication (or, if unpublished, the year of creation).")
-    licence: Optional[str] = Field(
-        None, description="The terms under which the associated resource are licenced for reuse."
-    )
+    licence: Optional[str] = Field(None, description="The terms under which the work is licensed for reuse.")
     note: Optional[str] = Field(None, description="Miscellaneous extra information.")
     model_config = ConfigDict(validate_assignment=True)
 
     @field_validator("month")
     @classmethod
     def month_abbreviation(cls, v: Optional[str]):
+        """Raise an error for a month that is not a three-letter abbreviation."""
         if v is None:
             return v
         if v.lower() not in cls.MONTHS:
@@ -57,6 +54,7 @@ class CitationModel(BaseModel):
     @field_validator("year")
     @classmethod
     def year_is_four(cls, v: Optional[int]):
+        """Raise an error for a year without four digits."""
         if v is None:
             return v
         if v < 1000 or int(math.log10(v)) + 1 != 4:

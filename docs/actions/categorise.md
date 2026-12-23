@@ -3,17 +3,16 @@
 
 Assign terms of a source field to one term of a destination field; for a list field, each action adds one item to the list.
 
-| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
-|---|---|---|---|---|
-| category | `boolean` and `unique` | None | The field's type | No |
-
-## Templates
-
 ```text
-CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term']
+CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term', 'source_term', etc.]
 ```
 
-## Examples
+::: whyqd.crosswalk.actions.categorise.Action
+    options:
+      members: false
+      show_root_toc_entry: false
+
+## More scripts
 
 ```text
 CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', 'Mandatory']
@@ -21,6 +20,8 @@ CATEGORISE > 'occupation_state'::False < 'Current Relief Type'::['Mandatory']
 CATEGORISE > 'occupation_state_reliefs'::'retail' < 'Additional Relief Amount'::[True]
 ```
 
-::: whyqd.crosswalk.actions.categorise
-    options:
-      show_source: false
+## Properties
+
+| Works on | Source terms | Modifiers | Coerces its source fields to | Pivots its source fields into rows |
+|---|---|---|---|---|
+| Categories | `boolean` and `unique` | None | The field's type | No |

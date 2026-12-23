@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from typing import ClassVar, NamedTuple
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,8 @@ class Encoding(NamedTuple):
 
 
 class Settings(BaseSettings):
+    # Every setting read from the environment or a `.env` file is named with it
+    PREFIX: ClassVar[str] = "WHYQD_"
     WHYQD_DIRECTORY: str = ""
     # Where stored copies of referenced definitions, term lists and correspondences, are kept, each under its checksum; none
     # where empty
@@ -49,6 +52,8 @@ class Settings(BaseSettings):
     REPORT_PLACES: ClassVar[int] = 100
     # The most terms an error lists of those a field has: every one of so few, and of more the nearest to the one named
     REPORT_TERMS: ClassVar[int] = 10
+    # The values a finding quotes from a column to show what it contains, the most frequent first, where it has many
+    REPORT_EXAMPLES: ClassVar[int] = 5
     REPORT_PREVIEW_HEAD: ClassVar[int] = 15
     REPORT_PREVIEW_TAIL: ClassVar[int] = 5
     REPORT_CELL_WIDTH: ClassVar[int] = 40
@@ -101,6 +106,13 @@ class Settings(BaseSettings):
     # whyqd's own files: its definitions, their JSON Schemas, its names, its version, and this file's `.env`
     FILE_ENCODING: ClassVar[str] = "utf-8"
     model_config = SettingsConfigDict(case_sensitive=True, env_file=".env", env_file_encoding=FILE_ENCODING)
+
+    @model_validator(mode="before")
+    @classmethod
+    def ignore_other_applications(cls, values: dict) -> dict:
+        """Drop each setting without whyqd's prefix, which a `.env` file shared with another application contains. An
+        unknown setting with the prefix is still an error, since it is misspelt or no longer exists."""
+        return {name: value for name, value in values.items() if name.startswith(cls.PREFIX)}
 
 
 settings = Settings()

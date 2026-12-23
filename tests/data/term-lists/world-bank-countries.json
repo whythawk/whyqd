@@ -1,0 +1,1850 @@
+[
+  {
+    "subjectLabel": "Aruba",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ABW",
+    "reason": {
+      "comment": "Both publishers use the code ABW."
+    }
+  },
+  {
+    "subjectLabel": "Afghanistan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/AFG",
+    "reason": {
+      "comment": "Both publishers use the code AFG."
+    }
+  },
+  {
+    "subjectLabel": "Angola",
+    "objectId": "http://publications.europa.eu/resource/authority/country/AGO",
+    "reason": {
+      "comment": "Both publishers use the code AGO."
+    }
+  },
+  {
+    "subjectLabel": "Albania",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ALB",
+    "reason": {
+      "comment": "Both publishers use the code ALB."
+    }
+  },
+  {
+    "subjectLabel": "Andorra",
+    "objectId": "http://publications.europa.eu/resource/authority/country/AND",
+    "reason": {
+      "comment": "Both publishers use the code AND."
+    }
+  },
+  {
+    "subjectLabel": "Arab World",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "United Arab Emirates",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ARE",
+    "reason": {
+      "comment": "Both publishers use the code ARE."
+    }
+  },
+  {
+    "subjectLabel": "Argentina",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ARG",
+    "reason": {
+      "comment": "Both publishers use the code ARG."
+    }
+  },
+  {
+    "subjectLabel": "Armenia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ARM",
+    "reason": {
+      "comment": "Both publishers use the code ARM."
+    }
+  },
+  {
+    "subjectLabel": "American Samoa",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ASM",
+    "reason": {
+      "comment": "Both publishers use the code ASM."
+    }
+  },
+  {
+    "subjectLabel": "Antigua and Barbuda",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ATG",
+    "reason": {
+      "comment": "Both publishers use the code ATG."
+    }
+  },
+  {
+    "subjectLabel": "Australia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/AUS",
+    "reason": {
+      "comment": "Both publishers use the code AUS."
+    }
+  },
+  {
+    "subjectLabel": "Austria",
+    "objectId": "http://publications.europa.eu/resource/authority/country/AUT",
+    "reason": {
+      "comment": "Both publishers use the code AUT."
+    }
+  },
+  {
+    "subjectLabel": "Azerbaijan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/AZE",
+    "reason": {
+      "comment": "Both publishers use the code AZE."
+    }
+  },
+  {
+    "subjectLabel": "Burundi",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BDI",
+    "reason": {
+      "comment": "Both publishers use the code BDI."
+    }
+  },
+  {
+    "subjectLabel": "Belgium",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BEL",
+    "reason": {
+      "comment": "Both publishers use the code BEL."
+    }
+  },
+  {
+    "subjectLabel": "Benin",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BEN",
+    "reason": {
+      "comment": "Both publishers use the code BEN."
+    }
+  },
+  {
+    "subjectLabel": "Burkina Faso",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BFA",
+    "reason": {
+      "comment": "Both publishers use the code BFA."
+    }
+  },
+  {
+    "subjectLabel": "Bangladesh",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BGD",
+    "reason": {
+      "comment": "Both publishers use the code BGD."
+    }
+  },
+  {
+    "subjectLabel": "Bulgaria",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BGR",
+    "reason": {
+      "comment": "Both publishers use the code BGR."
+    }
+  },
+  {
+    "subjectLabel": "Bahrain",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BHR",
+    "reason": {
+      "comment": "Both publishers use the code BHR."
+    }
+  },
+  {
+    "subjectLabel": "Bahamas, The",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BHS",
+    "reason": {
+      "comment": "Both publishers use the code BHS."
+    }
+  },
+  {
+    "subjectLabel": "Bosnia and Herzegovina",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BIH",
+    "reason": {
+      "comment": "Both publishers use the code BIH."
+    }
+  },
+  {
+    "subjectLabel": "Belarus",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BLR",
+    "reason": {
+      "comment": "Both publishers use the code BLR."
+    }
+  },
+  {
+    "subjectLabel": "Belize",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BLZ",
+    "reason": {
+      "comment": "Both publishers use the code BLZ."
+    }
+  },
+  {
+    "subjectLabel": "Bermuda",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BMU",
+    "reason": {
+      "comment": "Both publishers use the code BMU."
+    }
+  },
+  {
+    "subjectLabel": "Bolivia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BOL",
+    "reason": {
+      "comment": "Both publishers use the code BOL."
+    }
+  },
+  {
+    "subjectLabel": "Brazil",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BRA",
+    "reason": {
+      "comment": "Both publishers use the code BRA."
+    }
+  },
+  {
+    "subjectLabel": "Barbados",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BRB",
+    "reason": {
+      "comment": "Both publishers use the code BRB."
+    }
+  },
+  {
+    "subjectLabel": "Brunei Darussalam",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BRN",
+    "reason": {
+      "comment": "Both publishers use the code BRN."
+    }
+  },
+  {
+    "subjectLabel": "Bhutan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BTN",
+    "reason": {
+      "comment": "Both publishers use the code BTN."
+    }
+  },
+  {
+    "subjectLabel": "Botswana",
+    "objectId": "http://publications.europa.eu/resource/authority/country/BWA",
+    "reason": {
+      "comment": "Both publishers use the code BWA."
+    }
+  },
+  {
+    "subjectLabel": "Central African Republic",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CAF",
+    "reason": {
+      "comment": "Both publishers use the code CAF."
+    }
+  },
+  {
+    "subjectLabel": "Canada",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CAN",
+    "reason": {
+      "comment": "Both publishers use the code CAN."
+    }
+  },
+  {
+    "subjectLabel": "Central Europe and the Baltics",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Switzerland",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CHE",
+    "reason": {
+      "comment": "Both publishers use the code CHE."
+    }
+  },
+  {
+    "subjectLabel": "Channel Islands",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Guernsey and Jersey, which are two terms in the list."
+    }
+  },
+  {
+    "subjectLabel": "Chile",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CHL",
+    "reason": {
+      "comment": "Both publishers use the code CHL."
+    }
+  },
+  {
+    "subjectLabel": "China",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CHN",
+    "reason": {
+      "comment": "Both publishers use the code CHN."
+    }
+  },
+  {
+    "subjectLabel": "Cote d'Ivoire",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CIV",
+    "reason": {
+      "comment": "Both publishers use the code CIV."
+    }
+  },
+  {
+    "subjectLabel": "Cameroon",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CMR",
+    "reason": {
+      "comment": "Both publishers use the code CMR."
+    }
+  },
+  {
+    "subjectLabel": "Congo, Dem. Rep.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/COD",
+    "reason": {
+      "comment": "Both publishers use the code COD."
+    }
+  },
+  {
+    "subjectLabel": "Congo, Rep.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/COG",
+    "reason": {
+      "comment": "Both publishers use the code COG."
+    }
+  },
+  {
+    "subjectLabel": "Colombia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/COL",
+    "reason": {
+      "comment": "Both publishers use the code COL."
+    }
+  },
+  {
+    "subjectLabel": "Comoros",
+    "objectId": "http://publications.europa.eu/resource/authority/country/COM",
+    "reason": {
+      "comment": "Both publishers use the code COM."
+    }
+  },
+  {
+    "subjectLabel": "Cabo Verde",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CPV",
+    "reason": {
+      "comment": "Both publishers use the code CPV."
+    }
+  },
+  {
+    "subjectLabel": "Costa Rica",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CRI",
+    "reason": {
+      "comment": "Both publishers use the code CRI."
+    }
+  },
+  {
+    "subjectLabel": "Caribbean small states",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Cuba",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CUB",
+    "reason": {
+      "comment": "Both publishers use the code CUB."
+    }
+  },
+  {
+    "subjectLabel": "Curacao",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CUW",
+    "reason": {
+      "comment": "Both publishers use the code CUW."
+    }
+  },
+  {
+    "subjectLabel": "Cayman Islands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CYM",
+    "reason": {
+      "comment": "Both publishers use the code CYM."
+    }
+  },
+  {
+    "subjectLabel": "Cyprus",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CYP",
+    "reason": {
+      "comment": "Both publishers use the code CYP."
+    }
+  },
+  {
+    "subjectLabel": "Czech Republic",
+    "objectId": "http://publications.europa.eu/resource/authority/country/CZE",
+    "reason": {
+      "comment": "Both publishers use the code CZE."
+    }
+  },
+  {
+    "subjectLabel": "Germany",
+    "objectId": "http://publications.europa.eu/resource/authority/country/DEU",
+    "reason": {
+      "comment": "Both publishers use the code DEU."
+    }
+  },
+  {
+    "subjectLabel": "Djibouti",
+    "objectId": "http://publications.europa.eu/resource/authority/country/DJI",
+    "reason": {
+      "comment": "Both publishers use the code DJI."
+    }
+  },
+  {
+    "subjectLabel": "Dominica",
+    "objectId": "http://publications.europa.eu/resource/authority/country/DMA",
+    "reason": {
+      "comment": "Both publishers use the code DMA."
+    }
+  },
+  {
+    "subjectLabel": "Denmark",
+    "objectId": "http://publications.europa.eu/resource/authority/country/DNK",
+    "reason": {
+      "comment": "Both publishers use the code DNK."
+    }
+  },
+  {
+    "subjectLabel": "Dominican Republic",
+    "objectId": "http://publications.europa.eu/resource/authority/country/DOM",
+    "reason": {
+      "comment": "Both publishers use the code DOM."
+    }
+  },
+  {
+    "subjectLabel": "Algeria",
+    "objectId": "http://publications.europa.eu/resource/authority/country/DZA",
+    "reason": {
+      "comment": "Both publishers use the code DZA."
+    }
+  },
+  {
+    "subjectLabel": "East Asia & Pacific (excluding high income)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Early-demographic dividend",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "East Asia & Pacific",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Europe & Central Asia (excluding high income)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Europe & Central Asia",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Ecuador",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ECU",
+    "reason": {
+      "comment": "Both publishers use the code ECU."
+    }
+  },
+  {
+    "subjectLabel": "Egypt, Arab Rep.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/EGY",
+    "reason": {
+      "comment": "Both publishers use the code EGY."
+    }
+  },
+  {
+    "subjectLabel": "Euro area",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Eritrea",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ERI",
+    "reason": {
+      "comment": "Both publishers use the code ERI."
+    }
+  },
+  {
+    "subjectLabel": "Spain",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ESP",
+    "reason": {
+      "comment": "Both publishers use the code ESP."
+    }
+  },
+  {
+    "subjectLabel": "Estonia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/EST",
+    "reason": {
+      "comment": "Both publishers use the code EST."
+    }
+  },
+  {
+    "subjectLabel": "Ethiopia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ETH",
+    "reason": {
+      "comment": "Both publishers use the code ETH."
+    }
+  },
+  {
+    "subjectLabel": "European Union",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Fragile and conflict affected situations",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Finland",
+    "objectId": "http://publications.europa.eu/resource/authority/country/FIN",
+    "reason": {
+      "comment": "Both publishers use the code FIN."
+    }
+  },
+  {
+    "subjectLabel": "Fiji",
+    "objectId": "http://publications.europa.eu/resource/authority/country/FJI",
+    "reason": {
+      "comment": "Both publishers use the code FJI."
+    }
+  },
+  {
+    "subjectLabel": "France",
+    "objectId": "http://publications.europa.eu/resource/authority/country/FRA",
+    "reason": {
+      "comment": "Both publishers use the code FRA."
+    }
+  },
+  {
+    "subjectLabel": "Faroe Islands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/FRO",
+    "reason": {
+      "comment": "Both publishers use the code FRO."
+    }
+  },
+  {
+    "subjectLabel": "Micronesia, Fed. Sts.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/FSM",
+    "reason": {
+      "comment": "Both publishers use the code FSM."
+    }
+  },
+  {
+    "subjectLabel": "Gabon",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GAB",
+    "reason": {
+      "comment": "Both publishers use the code GAB."
+    }
+  },
+  {
+    "subjectLabel": "United Kingdom",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GBR",
+    "reason": {
+      "comment": "Both publishers use the code GBR."
+    }
+  },
+  {
+    "subjectLabel": "Georgia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GEO",
+    "reason": {
+      "comment": "Both publishers use the code GEO."
+    }
+  },
+  {
+    "subjectLabel": "Ghana",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GHA",
+    "reason": {
+      "comment": "Both publishers use the code GHA."
+    }
+  },
+  {
+    "subjectLabel": "Gibraltar",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GIB",
+    "reason": {
+      "comment": "Both publishers use the code GIB."
+    }
+  },
+  {
+    "subjectLabel": "Guinea",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GIN",
+    "reason": {
+      "comment": "Both publishers use the code GIN."
+    }
+  },
+  {
+    "subjectLabel": "Gambia, The",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GMB",
+    "reason": {
+      "comment": "Both publishers use the code GMB."
+    }
+  },
+  {
+    "subjectLabel": "Guinea-Bissau",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GNB",
+    "reason": {
+      "comment": "Both publishers use the code GNB."
+    }
+  },
+  {
+    "subjectLabel": "Equatorial Guinea",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GNQ",
+    "reason": {
+      "comment": "Both publishers use the code GNQ."
+    }
+  },
+  {
+    "subjectLabel": "Greece",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GRC",
+    "reason": {
+      "comment": "Both publishers use the code GRC."
+    }
+  },
+  {
+    "subjectLabel": "Grenada",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GRD",
+    "reason": {
+      "comment": "Both publishers use the code GRD."
+    }
+  },
+  {
+    "subjectLabel": "Greenland",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GRL",
+    "reason": {
+      "comment": "Both publishers use the code GRL."
+    }
+  },
+  {
+    "subjectLabel": "Guatemala",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GTM",
+    "reason": {
+      "comment": "Both publishers use the code GTM."
+    }
+  },
+  {
+    "subjectLabel": "Guam",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GUM",
+    "reason": {
+      "comment": "Both publishers use the code GUM."
+    }
+  },
+  {
+    "subjectLabel": "Guyana",
+    "objectId": "http://publications.europa.eu/resource/authority/country/GUY",
+    "reason": {
+      "comment": "Both publishers use the code GUY."
+    }
+  },
+  {
+    "subjectLabel": "High income",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Hong Kong SAR, China",
+    "objectId": "http://publications.europa.eu/resource/authority/country/HKG",
+    "reason": {
+      "comment": "Both publishers use the code HKG."
+    }
+  },
+  {
+    "subjectLabel": "Honduras",
+    "objectId": "http://publications.europa.eu/resource/authority/country/HND",
+    "reason": {
+      "comment": "Both publishers use the code HND."
+    }
+  },
+  {
+    "subjectLabel": "Heavily indebted poor countries (HIPC)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Croatia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/HRV",
+    "reason": {
+      "comment": "Both publishers use the code HRV."
+    }
+  },
+  {
+    "subjectLabel": "Haiti",
+    "objectId": "http://publications.europa.eu/resource/authority/country/HTI",
+    "reason": {
+      "comment": "Both publishers use the code HTI."
+    }
+  },
+  {
+    "subjectLabel": "Hungary",
+    "objectId": "http://publications.europa.eu/resource/authority/country/HUN",
+    "reason": {
+      "comment": "Both publishers use the code HUN."
+    }
+  },
+  {
+    "subjectLabel": "IBRD only",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "IDA & IBRD total",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "IDA total",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "IDA blend",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Indonesia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/IDN",
+    "reason": {
+      "comment": "Both publishers use the code IDN."
+    }
+  },
+  {
+    "subjectLabel": "IDA only",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Isle of Man",
+    "objectId": "http://publications.europa.eu/resource/authority/country/IMN",
+    "reason": {
+      "comment": "Both publishers use the code IMN."
+    }
+  },
+  {
+    "subjectLabel": "India",
+    "objectId": "http://publications.europa.eu/resource/authority/country/IND",
+    "reason": {
+      "comment": "Both publishers use the code IND."
+    }
+  },
+  {
+    "subjectLabel": "Not classified",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Ireland",
+    "objectId": "http://publications.europa.eu/resource/authority/country/IRL",
+    "reason": {
+      "comment": "Both publishers use the code IRL."
+    }
+  },
+  {
+    "subjectLabel": "Iran, Islamic Rep.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/IRN",
+    "reason": {
+      "comment": "Both publishers use the code IRN."
+    }
+  },
+  {
+    "subjectLabel": "Iraq",
+    "objectId": "http://publications.europa.eu/resource/authority/country/IRQ",
+    "reason": {
+      "comment": "Both publishers use the code IRQ."
+    }
+  },
+  {
+    "subjectLabel": "Iceland",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ISL",
+    "reason": {
+      "comment": "Both publishers use the code ISL."
+    }
+  },
+  {
+    "subjectLabel": "Israel",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ISR",
+    "reason": {
+      "comment": "Both publishers use the code ISR."
+    }
+  },
+  {
+    "subjectLabel": "Italy",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ITA",
+    "reason": {
+      "comment": "Both publishers use the code ITA."
+    }
+  },
+  {
+    "subjectLabel": "Jamaica",
+    "objectId": "http://publications.europa.eu/resource/authority/country/JAM",
+    "reason": {
+      "comment": "Both publishers use the code JAM."
+    }
+  },
+  {
+    "subjectLabel": "Jordan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/JOR",
+    "reason": {
+      "comment": "Both publishers use the code JOR."
+    }
+  },
+  {
+    "subjectLabel": "Japan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/JPN",
+    "reason": {
+      "comment": "Both publishers use the code JPN."
+    }
+  },
+  {
+    "subjectLabel": "Kazakhstan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KAZ",
+    "reason": {
+      "comment": "Both publishers use the code KAZ."
+    }
+  },
+  {
+    "subjectLabel": "Kenya",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KEN",
+    "reason": {
+      "comment": "Both publishers use the code KEN."
+    }
+  },
+  {
+    "subjectLabel": "Kyrgyz Republic",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KGZ",
+    "reason": {
+      "comment": "Both publishers use the code KGZ."
+    }
+  },
+  {
+    "subjectLabel": "Cambodia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KHM",
+    "reason": {
+      "comment": "Both publishers use the code KHM."
+    }
+  },
+  {
+    "subjectLabel": "Kiribati",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KIR",
+    "reason": {
+      "comment": "Both publishers use the code KIR."
+    }
+  },
+  {
+    "subjectLabel": "St. Kitts and Nevis",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KNA",
+    "reason": {
+      "comment": "Both publishers use the code KNA."
+    }
+  },
+  {
+    "subjectLabel": "Korea, Rep.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KOR",
+    "reason": {
+      "comment": "Both publishers use the code KOR."
+    }
+  },
+  {
+    "subjectLabel": "Kuwait",
+    "objectId": "http://publications.europa.eu/resource/authority/country/KWT",
+    "reason": {
+      "comment": "Both publishers use the code KWT."
+    }
+  },
+  {
+    "subjectLabel": "Latin America & Caribbean (excluding high income)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Lao PDR",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LAO",
+    "reason": {
+      "comment": "Both publishers use the code LAO."
+    }
+  },
+  {
+    "subjectLabel": "Lebanon",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LBN",
+    "reason": {
+      "comment": "Both publishers use the code LBN."
+    }
+  },
+  {
+    "subjectLabel": "Liberia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LBR",
+    "reason": {
+      "comment": "Both publishers use the code LBR."
+    }
+  },
+  {
+    "subjectLabel": "Libya",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LBY",
+    "reason": {
+      "comment": "Both publishers use the code LBY."
+    }
+  },
+  {
+    "subjectLabel": "St. Lucia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LCA",
+    "reason": {
+      "comment": "Both publishers use the code LCA."
+    }
+  },
+  {
+    "subjectLabel": "Latin America & Caribbean",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Least developed countries: UN classification",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Low income",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Liechtenstein",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LIE",
+    "reason": {
+      "comment": "Both publishers use the code LIE."
+    }
+  },
+  {
+    "subjectLabel": "Sri Lanka",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LKA",
+    "reason": {
+      "comment": "Both publishers use the code LKA."
+    }
+  },
+  {
+    "subjectLabel": "Lower middle income",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Low & middle income",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Lesotho",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LSO",
+    "reason": {
+      "comment": "Both publishers use the code LSO."
+    }
+  },
+  {
+    "subjectLabel": "Late-demographic dividend",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Lithuania",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LTU",
+    "reason": {
+      "comment": "Both publishers use the code LTU."
+    }
+  },
+  {
+    "subjectLabel": "Luxembourg",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LUX",
+    "reason": {
+      "comment": "Both publishers use the code LUX."
+    }
+  },
+  {
+    "subjectLabel": "Latvia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/LVA",
+    "reason": {
+      "comment": "Both publishers use the code LVA."
+    }
+  },
+  {
+    "subjectLabel": "Macao SAR, China",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MAC",
+    "reason": {
+      "comment": "Both publishers use the code MAC."
+    }
+  },
+  {
+    "subjectLabel": "St. Martin (French part)",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MAF",
+    "reason": {
+      "comment": "Both publishers use the code MAF."
+    }
+  },
+  {
+    "subjectLabel": "Morocco",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MAR",
+    "reason": {
+      "comment": "Both publishers use the code MAR."
+    }
+  },
+  {
+    "subjectLabel": "Monaco",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MCO",
+    "reason": {
+      "comment": "Both publishers use the code MCO."
+    }
+  },
+  {
+    "subjectLabel": "Moldova",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MDA",
+    "reason": {
+      "comment": "Both publishers use the code MDA."
+    }
+  },
+  {
+    "subjectLabel": "Madagascar",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MDG",
+    "reason": {
+      "comment": "Both publishers use the code MDG."
+    }
+  },
+  {
+    "subjectLabel": "Maldives",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MDV",
+    "reason": {
+      "comment": "Both publishers use the code MDV."
+    }
+  },
+  {
+    "subjectLabel": "Middle East & North Africa",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Mexico",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MEX",
+    "reason": {
+      "comment": "Both publishers use the code MEX."
+    }
+  },
+  {
+    "subjectLabel": "Marshall Islands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MHL",
+    "reason": {
+      "comment": "Both publishers use the code MHL."
+    }
+  },
+  {
+    "subjectLabel": "Middle income",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "North Macedonia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MKD",
+    "reason": {
+      "comment": "Both publishers use the code MKD."
+    }
+  },
+  {
+    "subjectLabel": "Mali",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MLI",
+    "reason": {
+      "comment": "Both publishers use the code MLI."
+    }
+  },
+  {
+    "subjectLabel": "Malta",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MLT",
+    "reason": {
+      "comment": "Both publishers use the code MLT."
+    }
+  },
+  {
+    "subjectLabel": "Myanmar",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MMR",
+    "reason": {
+      "comment": "Both publishers use the code MMR."
+    }
+  },
+  {
+    "subjectLabel": "Middle East & North Africa (excluding high income)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Montenegro",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MNE",
+    "reason": {
+      "comment": "Both publishers use the code MNE."
+    }
+  },
+  {
+    "subjectLabel": "Mongolia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MNG",
+    "reason": {
+      "comment": "Both publishers use the code MNG."
+    }
+  },
+  {
+    "subjectLabel": "Northern Mariana Islands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MNP",
+    "reason": {
+      "comment": "Both publishers use the code MNP."
+    }
+  },
+  {
+    "subjectLabel": "Mozambique",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MOZ",
+    "reason": {
+      "comment": "Both publishers use the code MOZ."
+    }
+  },
+  {
+    "subjectLabel": "Mauritania",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MRT",
+    "reason": {
+      "comment": "Both publishers use the code MRT."
+    }
+  },
+  {
+    "subjectLabel": "Mauritius",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MUS",
+    "reason": {
+      "comment": "Both publishers use the code MUS."
+    }
+  },
+  {
+    "subjectLabel": "Malawi",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MWI",
+    "reason": {
+      "comment": "Both publishers use the code MWI."
+    }
+  },
+  {
+    "subjectLabel": "Malaysia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/MYS",
+    "reason": {
+      "comment": "Both publishers use the code MYS."
+    }
+  },
+  {
+    "subjectLabel": "North America",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Namibia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NAM",
+    "reason": {
+      "comment": "Both publishers use the code NAM."
+    }
+  },
+  {
+    "subjectLabel": "New Caledonia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NCL",
+    "reason": {
+      "comment": "Both publishers use the code NCL."
+    }
+  },
+  {
+    "subjectLabel": "Niger",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NER",
+    "reason": {
+      "comment": "Both publishers use the code NER."
+    }
+  },
+  {
+    "subjectLabel": "Nigeria",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NGA",
+    "reason": {
+      "comment": "Both publishers use the code NGA."
+    }
+  },
+  {
+    "subjectLabel": "Nicaragua",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NIC",
+    "reason": {
+      "comment": "Both publishers use the code NIC."
+    }
+  },
+  {
+    "subjectLabel": "Netherlands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NLD",
+    "reason": {
+      "comment": "Both publishers use the code NLD."
+    }
+  },
+  {
+    "subjectLabel": "Norway",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NOR",
+    "reason": {
+      "comment": "Both publishers use the code NOR."
+    }
+  },
+  {
+    "subjectLabel": "Nepal",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NPL",
+    "reason": {
+      "comment": "Both publishers use the code NPL."
+    }
+  },
+  {
+    "subjectLabel": "Nauru",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NRU",
+    "reason": {
+      "comment": "Both publishers use the code NRU."
+    }
+  },
+  {
+    "subjectLabel": "New Zealand",
+    "objectId": "http://publications.europa.eu/resource/authority/country/NZL",
+    "reason": {
+      "comment": "Both publishers use the code NZL."
+    }
+  },
+  {
+    "subjectLabel": "OECD members",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Oman",
+    "objectId": "http://publications.europa.eu/resource/authority/country/OMN",
+    "reason": {
+      "comment": "Both publishers use the code OMN."
+    }
+  },
+  {
+    "subjectLabel": "Other small states",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Pakistan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PAK",
+    "reason": {
+      "comment": "Both publishers use the code PAK."
+    }
+  },
+  {
+    "subjectLabel": "Panama",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PAN",
+    "reason": {
+      "comment": "Both publishers use the code PAN."
+    }
+  },
+  {
+    "subjectLabel": "Peru",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PER",
+    "reason": {
+      "comment": "Both publishers use the code PER."
+    }
+  },
+  {
+    "subjectLabel": "Philippines",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PHL",
+    "reason": {
+      "comment": "Both publishers use the code PHL."
+    }
+  },
+  {
+    "subjectLabel": "Palau",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PLW",
+    "reason": {
+      "comment": "Both publishers use the code PLW."
+    }
+  },
+  {
+    "subjectLabel": "Papua New Guinea",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PNG",
+    "reason": {
+      "comment": "Both publishers use the code PNG."
+    }
+  },
+  {
+    "subjectLabel": "Poland",
+    "objectId": "http://publications.europa.eu/resource/authority/country/POL",
+    "reason": {
+      "comment": "Both publishers use the code POL."
+    }
+  },
+  {
+    "subjectLabel": "Pre-demographic dividend",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Puerto Rico",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PRI",
+    "reason": {
+      "comment": "Both publishers use the code PRI."
+    }
+  },
+  {
+    "subjectLabel": "Korea, Dem. People’s Rep.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PRK",
+    "reason": {
+      "comment": "Both publishers use the code PRK."
+    }
+  },
+  {
+    "subjectLabel": "Portugal",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PRT",
+    "reason": {
+      "comment": "Both publishers use the code PRT."
+    }
+  },
+  {
+    "subjectLabel": "Paraguay",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PRY",
+    "reason": {
+      "comment": "Both publishers use the code PRY."
+    }
+  },
+  {
+    "subjectLabel": "West Bank and Gaza",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PSE",
+    "reason": {
+      "comment": "Both publishers use the code PSE."
+    }
+  },
+  {
+    "subjectLabel": "Pacific island small states",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Post-demographic dividend",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "French Polynesia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/PYF",
+    "reason": {
+      "comment": "Both publishers use the code PYF."
+    }
+  },
+  {
+    "subjectLabel": "Qatar",
+    "objectId": "http://publications.europa.eu/resource/authority/country/QAT",
+    "reason": {
+      "comment": "Both publishers use the code QAT."
+    }
+  },
+  {
+    "subjectLabel": "Romania",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ROU",
+    "reason": {
+      "comment": "Both publishers use the code ROU."
+    }
+  },
+  {
+    "subjectLabel": "Russian Federation",
+    "objectId": "http://publications.europa.eu/resource/authority/country/RUS",
+    "reason": {
+      "comment": "Both publishers use the code RUS."
+    }
+  },
+  {
+    "subjectLabel": "Rwanda",
+    "objectId": "http://publications.europa.eu/resource/authority/country/RWA",
+    "reason": {
+      "comment": "Both publishers use the code RWA."
+    }
+  },
+  {
+    "subjectLabel": "South Asia",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Saudi Arabia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SAU",
+    "reason": {
+      "comment": "Both publishers use the code SAU."
+    }
+  },
+  {
+    "subjectLabel": "Sudan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SDN",
+    "reason": {
+      "comment": "Both publishers use the code SDN."
+    }
+  },
+  {
+    "subjectLabel": "Senegal",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SEN",
+    "reason": {
+      "comment": "Both publishers use the code SEN."
+    }
+  },
+  {
+    "subjectLabel": "Singapore",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SGP",
+    "reason": {
+      "comment": "Both publishers use the code SGP."
+    }
+  },
+  {
+    "subjectLabel": "Solomon Islands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SLB",
+    "reason": {
+      "comment": "Both publishers use the code SLB."
+    }
+  },
+  {
+    "subjectLabel": "Sierra Leone",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SLE",
+    "reason": {
+      "comment": "Both publishers use the code SLE."
+    }
+  },
+  {
+    "subjectLabel": "El Salvador",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SLV",
+    "reason": {
+      "comment": "Both publishers use the code SLV."
+    }
+  },
+  {
+    "subjectLabel": "San Marino",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SMR",
+    "reason": {
+      "comment": "Both publishers use the code SMR."
+    }
+  },
+  {
+    "subjectLabel": "Somalia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SOM",
+    "reason": {
+      "comment": "Both publishers use the code SOM."
+    }
+  },
+  {
+    "subjectLabel": "Serbia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SRB",
+    "reason": {
+      "comment": "Both publishers use the code SRB."
+    }
+  },
+  {
+    "subjectLabel": "Sub-Saharan Africa (excluding high income)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "South Sudan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SSD",
+    "reason": {
+      "comment": "Both publishers use the code SSD."
+    }
+  },
+  {
+    "subjectLabel": "Sub-Saharan Africa",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Small states",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Sao Tome and Principe",
+    "objectId": "http://publications.europa.eu/resource/authority/country/STP",
+    "reason": {
+      "comment": "Both publishers use the code STP."
+    }
+  },
+  {
+    "subjectLabel": "Suriname",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SUR",
+    "reason": {
+      "comment": "Both publishers use the code SUR."
+    }
+  },
+  {
+    "subjectLabel": "Slovak Republic",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SVK",
+    "reason": {
+      "comment": "Both publishers use the code SVK."
+    }
+  },
+  {
+    "subjectLabel": "Slovenia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SVN",
+    "reason": {
+      "comment": "Both publishers use the code SVN."
+    }
+  },
+  {
+    "subjectLabel": "Sweden",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SWE",
+    "reason": {
+      "comment": "Both publishers use the code SWE."
+    }
+  },
+  {
+    "subjectLabel": "Eswatini",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SWZ",
+    "reason": {
+      "comment": "Both publishers use the code SWZ."
+    }
+  },
+  {
+    "subjectLabel": "Sint Maarten (Dutch part)",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SXM",
+    "reason": {
+      "comment": "Both publishers use the code SXM."
+    }
+  },
+  {
+    "subjectLabel": "Seychelles",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SYC",
+    "reason": {
+      "comment": "Both publishers use the code SYC."
+    }
+  },
+  {
+    "subjectLabel": "Syrian Arab Republic",
+    "objectId": "http://publications.europa.eu/resource/authority/country/SYR",
+    "reason": {
+      "comment": "Both publishers use the code SYR."
+    }
+  },
+  {
+    "subjectLabel": "Turks and Caicos Islands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TCA",
+    "reason": {
+      "comment": "Both publishers use the code TCA."
+    }
+  },
+  {
+    "subjectLabel": "Chad",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TCD",
+    "reason": {
+      "comment": "Both publishers use the code TCD."
+    }
+  },
+  {
+    "subjectLabel": "East Asia & Pacific (IDA & IBRD countries)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Europe & Central Asia (IDA & IBRD countries)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Togo",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TGO",
+    "reason": {
+      "comment": "Both publishers use the code TGO."
+    }
+  },
+  {
+    "subjectLabel": "Thailand",
+    "objectId": "http://publications.europa.eu/resource/authority/country/THA",
+    "reason": {
+      "comment": "Both publishers use the code THA."
+    }
+  },
+  {
+    "subjectLabel": "Tajikistan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TJK",
+    "reason": {
+      "comment": "Both publishers use the code TJK."
+    }
+  },
+  {
+    "subjectLabel": "Turkmenistan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TKM",
+    "reason": {
+      "comment": "Both publishers use the code TKM."
+    }
+  },
+  {
+    "subjectLabel": "Latin America & the Caribbean (IDA & IBRD countries)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Timor-Leste",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TLS",
+    "reason": {
+      "comment": "Both publishers use the code TLS."
+    }
+  },
+  {
+    "subjectLabel": "Middle East & North Africa (IDA & IBRD countries)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Tonga",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TON",
+    "reason": {
+      "comment": "Both publishers use the code TON."
+    }
+  },
+  {
+    "subjectLabel": "South Asia (IDA & IBRD)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Sub-Saharan Africa (IDA & IBRD countries)",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Trinidad and Tobago",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TTO",
+    "reason": {
+      "comment": "Both publishers use the code TTO."
+    }
+  },
+  {
+    "subjectLabel": "Tunisia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TUN",
+    "reason": {
+      "comment": "Both publishers use the code TUN."
+    }
+  },
+  {
+    "subjectLabel": "Turkey",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TUR",
+    "reason": {
+      "comment": "Both publishers use the code TUR."
+    }
+  },
+  {
+    "subjectLabel": "Tuvalu",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TUV",
+    "reason": {
+      "comment": "Both publishers use the code TUV."
+    }
+  },
+  {
+    "subjectLabel": "Tanzania",
+    "objectId": "http://publications.europa.eu/resource/authority/country/TZA",
+    "reason": {
+      "comment": "Both publishers use the code TZA."
+    }
+  },
+  {
+    "subjectLabel": "Uganda",
+    "objectId": "http://publications.europa.eu/resource/authority/country/UGA",
+    "reason": {
+      "comment": "Both publishers use the code UGA."
+    }
+  },
+  {
+    "subjectLabel": "Ukraine",
+    "objectId": "http://publications.europa.eu/resource/authority/country/UKR",
+    "reason": {
+      "comment": "Both publishers use the code UKR."
+    }
+  },
+  {
+    "subjectLabel": "Upper middle income",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Uruguay",
+    "objectId": "http://publications.europa.eu/resource/authority/country/URY",
+    "reason": {
+      "comment": "Both publishers use the code URY."
+    }
+  },
+  {
+    "subjectLabel": "United States",
+    "objectId": "http://publications.europa.eu/resource/authority/country/USA",
+    "reason": {
+      "comment": "Both publishers use the code USA."
+    }
+  },
+  {
+    "subjectLabel": "Uzbekistan",
+    "objectId": "http://publications.europa.eu/resource/authority/country/UZB",
+    "reason": {
+      "comment": "Both publishers use the code UZB."
+    }
+  },
+  {
+    "subjectLabel": "St. Vincent and the Grenadines",
+    "objectId": "http://publications.europa.eu/resource/authority/country/VCT",
+    "reason": {
+      "comment": "Both publishers use the code VCT."
+    }
+  },
+  {
+    "subjectLabel": "Venezuela, RB",
+    "objectId": "http://publications.europa.eu/resource/authority/country/VEN",
+    "reason": {
+      "comment": "Both publishers use the code VEN."
+    }
+  },
+  {
+    "subjectLabel": "British Virgin Islands",
+    "objectId": "http://publications.europa.eu/resource/authority/country/VGB",
+    "reason": {
+      "comment": "Both publishers use the code VGB."
+    }
+  },
+  {
+    "subjectLabel": "Virgin Islands (U.S.)",
+    "objectId": "http://publications.europa.eu/resource/authority/country/VIR",
+    "reason": {
+      "comment": "Both publishers use the code VIR."
+    }
+  },
+  {
+    "subjectLabel": "Vietnam",
+    "objectId": "http://publications.europa.eu/resource/authority/country/VNM",
+    "reason": {
+      "comment": "Both publishers use the code VNM."
+    }
+  },
+  {
+    "subjectLabel": "Vanuatu",
+    "objectId": "http://publications.europa.eu/resource/authority/country/VUT",
+    "reason": {
+      "comment": "Both publishers use the code VUT."
+    }
+  },
+  {
+    "subjectLabel": "World",
+    "objectId": "sssom:NoTermFound",
+    "reason": {
+      "comment": "Not a country."
+    }
+  },
+  {
+    "subjectLabel": "Samoa",
+    "objectId": "http://publications.europa.eu/resource/authority/country/WSM",
+    "reason": {
+      "comment": "Both publishers use the code WSM."
+    }
+  },
+  {
+    "subjectLabel": "Kosovo",
+    "objectId": "http://publications.europa.eu/resource/authority/country/XKX",
+    "reason": {
+      "comment": "The World Bank uses XKX, which is not an ISO code."
+    }
+  },
+  {
+    "subjectLabel": "Yemen, Rep.",
+    "objectId": "http://publications.europa.eu/resource/authority/country/YEM",
+    "reason": {
+      "comment": "Both publishers use the code YEM."
+    }
+  },
+  {
+    "subjectLabel": "South Africa",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ZAF",
+    "reason": {
+      "comment": "Both publishers use the code ZAF."
+    }
+  },
+  {
+    "subjectLabel": "Zambia",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ZMB",
+    "reason": {
+      "comment": "Both publishers use the code ZMB."
+    }
+  },
+  {
+    "subjectLabel": "Zimbabwe",
+    "objectId": "http://publications.europa.eu/resource/authority/country/ZWE",
+    "reason": {
+      "comment": "Both publishers use the code ZWE."
+    }
+  }
+]

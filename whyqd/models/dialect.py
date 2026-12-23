@@ -8,19 +8,18 @@ from whyqd.dtypes import EncodingMethod
 
 
 class DialectModel(BaseModel):
-    """How a file is written, so it can be read: the dialect of the W3C's CSV on the Web metadata vocabulary
-    ([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),
-    with its names and defaults, and whyqd's own: `encodingMethod`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`,
-    `pages`, and `columns`.
+    """How a file is written: its delimiter, quoting, header, and encoding.
 
-    One default differs: CSV on the Web trims each cell, and whyqd keeps it as written (`trim` false). A blank line is
-    a row (`skipBlankRows` false), in both.
+    The names and defaults are those of CSV on the Web
+    ([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),
+    with one exception: whyqd leaves the spaces around a cell's text, as `trim` is `False` by default. whyqd adds
+    `encodingMethod`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`, `pages`, and `columns`.
     """
 
     encoding: str = Field(
         settings.ENCODING_DEFAULT, description="The file's encoding, as the WHATWG Encoding Standard names it."
     )
-    encodingMethod: Optional[EncodingMethod] = Field(None, description="What settled the encoding.")
+    encodingMethod: Optional[EncodingMethod] = Field(None, description="How the encoding was determined.")
     delimiter: str = Field(",", description="The character between cells.")
     quoteChar: Optional[str] = Field('"', description="The character that quotes a cell; `null` for none.")
     doubleQuote: bool = Field(True, description="A quote inside a quoted cell is doubled; if false, escaped by `\\`.")
