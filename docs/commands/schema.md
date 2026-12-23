@@ -60,7 +60,7 @@ whyqd schema show [OPTIONS] FILE
 
 ## `schema field`
 
-Show the field NAME of FILE, a saved schema, or change it by the options specified.
+Show the field NAME of FILE, a saved schema, change it by the options specified, or add it by `--add`.
 
 Only what you specify is changed. The whole schema is validated before it is saved, so a change with an error leaves
 FILE unchanged. To preserve FILE, save the changed schema to another file by `--output`.
@@ -76,6 +76,7 @@ whyqd schema field [OPTIONS] FILE NAME
 
 | Option | |
 |---|---|
+| `--add` | Add the field to the schema, after its other fields. |
 | `--type TYPE` | The field's type: string, number, integer, boolean, list, time, duration, usdate, date, datetime, month, quarter, year, any; or an extension's, named `ext_…`. |
 | `--item-type [boolean|date|datetime|integer|number|string|time]` | The type of the items in a `list` field. Text by default. |
 | `--title TEXT` | A human-readable title. |

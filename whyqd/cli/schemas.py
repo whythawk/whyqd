@@ -294,6 +294,7 @@ def policy_proposed(proposal: ProposalModel) -> str:
 @schema.command("field")
 @click.argument("file", type=SAVED)
 @click.argument("name")
+@click.option("--add", is_flag=True, help="Add the field to the schema, after its other fields.")
 @click.option(
     "--type",
     "dtype",
@@ -361,6 +362,7 @@ def policy_proposed(proposal: ProposalModel) -> str:
 def schema_field(
     file: Path,
     name: str,
+    add: bool,
     dtype: str | None,
     item_type: str | None,
     title: str | None,
@@ -384,7 +386,7 @@ def schema_field(
     as_json: bool,
     **given: Any,
 ) -> None:
-    """Show the field NAME of FILE, a saved schema, or change it by the options specified.
+    """Show the field NAME of FILE, a saved schema, change it by the options specified, or add it by `--add`.
 
     Only what you specify is changed. The whole schema is validated before it is saved, so a change with an error leaves
     FILE unchanged. To preserve FILE, save the changed schema to another file by `--output`.
@@ -404,7 +406,7 @@ def schema_field(
     plain = {"type": dtype, "itemType": item_type, "title": title, "description": description}
     plain |= {"currency": currency, "termValue": term_value}
     plain = {key: value for key, value in plain.items() if value is not None}
-    changed = bool(plain or rules or number or pattern or base or policy or clear_policy or required is not None)
+    changed = bool(add or plain or rules or number or pattern or base or policy or clear_policy or required is not None)
     changed = changed or term_list is not None
 
     if output and not (changed or categories_from or categories_as_boolean):
@@ -415,6 +417,8 @@ def schema_field(
         referenced = [TermListDefinition(source=term_list)] if term_list else []
         lists = references.lists(*referenced)
         definition = SchemaDefinition(source=file, **lists)
+        if add:
+            definition.fields.add(term={"name": name, "type": FieldType.STRING})
         field = definition.fields.found(name=name)
         change: dict[str, Any] = {"name": name, "type": field.dtype, **plain}
         for given_list in referenced:

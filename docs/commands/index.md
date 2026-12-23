@@ -20,7 +20,7 @@ shows the commands in use, in its **Command line** tabs.
 | [`schema derive`](schema.md#schema-derive) | Derive a source schema from DATA, a saved data source, with a text field for each column. |
 | [`schema set`](schema.md#schema-set) | Specify the missing values of FILE, a saved schema, such as `N/A`, or its title or description, or specify an extension type its fields will use. |
 | [`schema show`](schema.md#schema-show) | List the fields of FILE, a saved schema: the type of each, whether it is required, its categories, and its policy; then the schema's missing values, if it has any. |
-| [`schema field`](schema.md#schema-field) | Show the field NAME of FILE, a saved schema, or change it by the options specified. |
+| [`schema field`](schema.md#schema-field) | Show the field NAME of FILE, a saved schema, change it by the options specified, or add it by `--add`. |
 | [`crosswalk new`](crosswalk.md#crosswalk-new) | Create a crosswalk, with no actions, from a source schema to a destination schema. |
 | [`crosswalk set`](crosswalk.md#crosswalk-set) | Update a schema in the crosswalk FILE, after the schema's own file has changed, or specify an extension action it will use, and preserve its actions. |
 | [`crosswalk add`](crosswalk.md#crosswalk-add) | Add an action to the crosswalk FILE: SCRIPT, or every action in a text file by `--file`. |

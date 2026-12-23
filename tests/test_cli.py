@@ -400,6 +400,28 @@ class TestSchema:
         run("schema", "field", basildon, "MandRlf", "--clear-policy", "--type", "string")
         assert qd.SchemaDefinition(source=basildon).fields.get(name="MandRlf").policy is None
 
+    def test_a_field_added_is_as_the_library_adds_it(self, basildon):
+        before = basildon.read_bytes()
+        options = ["--type", "number", "--group-char", ",", "--title", "Relief", "--currency", "GBP", "--required"]
+        run("schema", "field", basildon, "relief", "--add", *options, "--output", "b.schema")
+        run("schema", "field", "b.schema", "note", "--add")
+        library = qd.SchemaDefinition(source=basildon)
+        relief = {"name": "relief", "type": "number", "title": "Relief", "currency": "GBP"}
+        relief |= {"policy": {"format": {"groupChar": ","}}, "constraints": {"required": True}}
+        library.fields.add_multi(terms=[relief, {"name": "note", "type": "string"}])
+        saved = qd.SchemaDefinition(source="b.schema")
+        made, expected = (s.exclude_uuid(model=s.get) for s in (saved, library))
+        assert made["fields"] == expected["fields"]
+        assert basildon.read_bytes() == before
+
+    def test_a_field_is_added_only_where_asked_and_only_once(self, basildon):
+        before = basildon.read_bytes()
+        assert told("schema", "field", basildon, "note", "--type", "date", code=1)["error"]["code"] == "term-missing"
+        assert told("schema", "field", basildon, "MandRlf", "--add", code=1)["error"]["code"] == "term-repeated"
+        refused = told("schema", "field", basildon, "note", "--add", "--type", "date", "--format", "qq", code=1)
+        assert refused["error"]["code"] == "policy-pattern"
+        assert basildon.read_bytes() == before
+
     def test_a_policy_from_a_file(self, basildon):
         policy = {"format": "d MMMM yyyy", "rules": {"cellFormats": {"d": "yyyy-dd-MM"}}}
         written(json.dumps(policy), "policy.json")

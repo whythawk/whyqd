@@ -477,68 +477,8 @@ Tutorial 3's schema is a good one, and other people may already be using it. We 
 
 === "Command line"
 
-    Open `report.json` in a text editor, add `country_code` after the last field, and save it as `countries.json`:
-
-    ```json title="countries.json"
-    {
-      "formatVersion": "2.0",
-      "name": "human_development",
-      "title": "UN Human Development Report 2007 - 2008",
-      "description": "Human and income poverty in developing countries, by country and indicator.",
-      "missingValues": ["..", "<2"],
-      "fields": [
-        {
-          "name": "country_name",
-          "type": "string",
-          "description": "The country's name, as the report spells it.",
-          "constraints": {"required": true}
-        },
-        {
-          "name": "hdi_category",
-          "type": "string",
-          "description": "The report's category for the country, by its human development index.",
-          "constraints": {"required": true}
-        },
-        {
-          "name": "indicator_name",
-          "type": "string",
-          "description": "What was measured, and its unit.",
-          "constraints": {"required": true}
-        },
-        {
-          "name": "year",
-          "type": "string",
-          "description": "The year or period of the data, if the report states one."
-        },
-        {
-          "name": "publication_year",
-          "type": "year",
-          "description": "The year the report was published, and not the year of the data.",
-          "constraints": {"required": true}
-        },
-        {
-          "name": "values",
-          "type": "number",
-          "description": "The indicator's value. Empty if there are no data, or if the report has only <2."
-        },
-        {
-          "name": "reference",
-          "type": "string",
-          "description": "The report's footnotes for the country, across all of its indicators."
-        },
-        {
-          "name": "country_code",
-          "type": "string",
-          "description": "The country's ISO 3166 code. Empty if no country in the list is the same."
-        }
-      ]
-    }
-    ```
-
-    Then reference the list:
-
     ```bash
-    whyqd schema field countries.json country_code --term-list countries.termlist --term-value code
+    whyqd schema field report.json country_code --add --type string --description "The country's ISO 3166 code. Empty if no country in the list is the same." --term-list countries.termlist --term-value code --output countries.json
     ```
 
     ```text
