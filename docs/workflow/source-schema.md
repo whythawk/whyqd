@@ -154,7 +154,7 @@ You do not need to use every term, but every term in the column must be in the s
 
 ## Specify how values are written
 
-The reliefs from West Berkshire Council, which you imported in the last step, have these dates: `13/04/2024`,
+The reliefs from West Berkshire Council, which you imported in the last step, have dates that we made up: `13/04/2024`,
 `25/12/2024`, and `04/01/2024`. The first two can only be day first. The third is 4 January or 1 April, and nothing in
 the cell tells you which.
 
