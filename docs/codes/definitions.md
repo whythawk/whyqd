@@ -31,6 +31,20 @@ The file is a definition of another kind, such as a data source where a schema w
 Each command saves one kind: `whyqd source derive` a data source, `whyqd schema derive` a source schema from that
 data source, `whyqd crosswalk new` a crosswalk between two schemas, and `whyqd transform run` a transform.
 
+### `key-unknown`
+
+A warning. The definition has a key that **whyqd** does not know, and ignores, so what you wrote there has no effect.
+The message says where the key is. Look for one of these:
+
+- **It is misspelt**, such as `constraint` for `constraints`. A field that you meant to be required is not. If a key of
+  that part of the definition is spelt almost the same, the message names it.
+- **It is in the wrong place.** `required` belongs in a field's `constraints`, and `format` in its `policy`. If the
+  key belongs one level further in, the message says where.
+- **It is from a newer version of whyqd**, or from another tool. Install the newer version, or remove the key.
+
+Correct the file, and not only the definition you imported from it: a definition that **whyqd** saves again does not
+have the key. Inside a `policy`, an unknown key is an error.
+
 ### `definition-kind`
 
 A kind of definition was named that does not exist, such as for a JSON Schema. The message lists the six.

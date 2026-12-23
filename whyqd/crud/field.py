@@ -6,6 +6,7 @@ from uuid import UUID
 from whyqd.crud.base import CRUDBase
 from whyqd.models import FieldModel, ConstraintsModel, CategoryModel
 from whyqd.dtypes import FieldType
+from whyqd.parsers.keys import KeyParser
 
 if TYPE_CHECKING:
     import polars as pl
@@ -97,6 +98,7 @@ class CRUDField(CRUDBase[FieldModel]):
         if not constraints:
             old_constraints = None
         else:
+            KeyParser().check(kind=ConstraintsModel, source=constraints, within=f"field `{name}`'s `constraints`")
             new_constraints = ConstraintsModel(**constraints)
             if old_constraints:
                 old_constraints = old_constraints.model_copy(update=new_constraints.model_dump(exclude_unset=True))

@@ -252,11 +252,11 @@ class SchemaDefinition(BaseDefinition):
                 "`datasource.get[0]`. [whyqd:sheet-several]"
             )
         if isinstance(data, dict):
-            data = DataSourceModel(**self.definitions.formats.read(source=data))
+            data = self.definitions.checked(kind=DataSourceModel, source=data)
         if not self.model:
             self.set()
         for dc in data.columns:
-            field = dc.model_dump(exclude={"uuid"}, by_alias=True)
+            field = dc.model_dump(exclude={"uuid", "profile"}, by_alias=True)
             field["title"] = field["name"]
             self.fields.add(term=field)
         self._refresh_model_terms()

@@ -4,6 +4,8 @@ from typing import Generic, TypeVar, Type
 from pydantic import BaseModel
 from uuid import UUID
 
+from whyqd.parsers.keys import KeyParser
+
 ModelType = TypeVar("ModelType", bound=BaseModel)
 
 
@@ -58,8 +60,7 @@ class CRUDBase(Generic[ModelType]):
           string
           ```
         """
-        if isinstance(term, dict):
-            term = self.model(**term)
+        term = self.built(term=term)
         if self.get(name=term.name):
             raise ValueError(f"`{term.name}` already exists. Update it, or use another name. [whyqd:term-repeated]")
         self.multi.append(term)
@@ -96,8 +97,7 @@ class CRUDBase(Generic[ModelType]):
           Year of census
           ```
         """
-        if isinstance(term, dict):
-            term = self.model(**term)
+        term = self.built(term=term)
         old_term = self.get(name=term.name)
         if not old_term:
             raise ValueError(
@@ -106,6 +106,13 @@ class CRUDBase(Generic[ModelType]):
         # A new model, so that Pydantic validates the whole, in the same position, as a schema's order is its output's
         updated = self.model(**{"uuid": old_term.uuid, **self.declared(old_term), **self.declared(term)})
         self.multi[:] = [updated if m is old_term else m for m in self.multi]
+
+    def built(self, *, term: ModelType | dict) -> ModelType:
+        """Return the model of a dictionary, with a warning for each key that whyqd ignores, or the model as it is."""
+        if not isinstance(term, dict):
+            return term
+        KeyParser().check(kind=self.model, source=term)
+        return self.model(**term)
 
     def declared(self, term: ModelType) -> dict:
         """Return what was specified in a model, without its defaults, by each key's name in JSON."""

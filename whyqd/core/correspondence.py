@@ -176,7 +176,12 @@ class CorrespondenceDefinition(BaseDefinition):
           2026-05 small shop skos:broadMatch SBR
           ```
         """
-        added = [m if isinstance(m, MappingModel) else MappingModel(**m) for m in mappings]
+        added = []
+        for mapping in mappings:
+            if not isinstance(mapping, MappingModel):
+                self.definitions.keys.check(kind=MappingModel, source=mapping)
+                mapping = MappingModel(**mapping)
+            added.append(mapping)
         decided = {m.subject for m in added}
         kept = [
             m

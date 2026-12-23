@@ -143,8 +143,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
         if before is not None and not 0 <= before < len(self.multi):
             raise ValueError(self.absent(place=before, count=len(self.multi)))
         if isinstance(term, (dict, ActionScriptModel)):
-            if isinstance(term, dict):
-                term = ActionScriptModel(**term)
+            term = self.built(term=term)
             parsed = self.parse(script=term)
         else:
             parsed = self.parse(script=term)
@@ -183,7 +182,7 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
           ```
         """
         # Validated whole, as `model_copy` can set a key without validating it
-        term = self.model.model_validate(term if isinstance(term, dict) else term.model_dump(by_alias=True))
+        term = self.built(term=term if isinstance(term, dict) else term.model_dump(by_alias=True))
         old_term = self.get(name=term.uuid.hex)
         if not old_term:
             raise ValueError(
