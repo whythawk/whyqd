@@ -250,6 +250,7 @@ class NumberParser(BaseReadingParser):
             (pl.col(self.EXPONENT).is_not_null() & (rules.exponent is False), InvalidReason.UNDECLARED_EXPONENT),
             (pl.col(self.EXPONENT).is_null() & (pl.col(self.LEFT) != ""), InvalidReason.UNDECLARED_CHARACTER),
             (pl.col(self.EITHER) | pl.col(self.SPACED), InvalidReason.UNDECLARED_CHARACTER),
+            (pl.col(self.RUNS) == 0, InvalidReason.NO_NUMBER),
             (pl.col(self.RUNS) > 1, InvalidReason.TWO_NUMBERS),
             (~pl.col(self.FITS), InvalidReason.GROUPING),
         )

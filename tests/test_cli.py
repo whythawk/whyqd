@@ -840,6 +840,18 @@ class TestTransform:
         assert (error["rows"], error["fileRows"]) == ([2], [6])
         assert "at line 6" in error["message"] and "x secret" in error["message"]
 
+    def test_a_halt_names_a_mark_and_never_text(self, folder):
+        written('Amount\n"1,234"\n5 secret\n<2\n')
+        written(json.dumps({"name": "d", "fields": [{"name": "amount", "type": "number"}]}), "d.json")
+        run("source", "derive", "source.csv")
+        run("schema", "derive", "source.data")
+        run("crosswalk", "new", "--source", "source.schema", "--destination", "d.json", "--output", "a.crosswalk")
+        run("crosswalk", "add", "a.crosswalk", "RENAME > 'amount' < ['Amount']")
+        refused = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv", code=1)
+        assert "(undeclared-character: `,` and `<`)" in refused.stderr and "secret" not in refused.output
+        as_json = run("transform", "run", "a.crosswalk", "source.data", "--output", "a.csv", "--json", code=1)
+        assert json.loads(as_json.stdout)["error"]["fields"][0]["marks"] == [",", "<"]
+
     @pytest.mark.parametrize("ending", ["parquet", "feather", "csv", "xlsx"])
     def test_an_output_is_written_as_named_and_proved(self, ready, ending):
         run("crosswalk", "add", ready, "DELETE_ROWS", "--rows", 6, "--data", "source.data", "--before", 0)

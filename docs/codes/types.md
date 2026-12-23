@@ -104,6 +104,13 @@ fits](../strategies/reading.md#if-nothing-fits).
 The cells contain no number, such as `..`, `-`, or `n/a`. If each means there is no value, specify it as a missing
 value: `missingValues`, or `whyqd schema set --missing-value ..`.
 
+### `missing-spaces`
+
+The cells are one of your missing values with spaces around it, such as `.. ` where you specified `..`. A missing value
+matches a whole cell exactly, spaces included. Either strip the spaces from every cell as you import the file, with
+[`trim`](../workflow/import.md#find-the-setting-for-what-you-see) (`whyqd source derive --trim both`), or specify the
+value again with its spaces (`whyqd schema set --missing-value ".. "`).
+
 ### `two-numbers`
 
 Each cell contains two numbers, such as `12-15` or `3 (2019)`. They are two values, so separate them into two columns
@@ -124,6 +131,12 @@ or delete the rows.
 The cells contain something the policy does not specify, such as `#` or a unit. If it has no meaning, specify it as a
 mark, `rules.marks` (`--mark "#"`); if it is a currency, as a currency mark (`--currency-mark`); if it is a date's
 separator or word, in its pattern.
+
+If it is `,` or `.`, the number has two meanings: `1,234` could be 1234, or 1.234. Find out which the publisher means,
+and specify the marks, `decimalChar` and `groupChar` (`--decimal-char`, `--group-char`).
+
+`whyqd transform run` names what it found only if that has no letters or digits, such as `,`
+or `<`. Anything else could be text from the data, which `whyqd transform diagnose` shows.
 
 ### `undeclared-sign`
 

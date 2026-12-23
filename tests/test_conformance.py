@@ -82,6 +82,14 @@ class TestFailing:
         assert run.data is None
         assert errors(run) == [("a", "undeclared-character", 1)]
 
+    @pytest.mark.parametrize("source", [None, {"a": {"type": "number"}}])
+    def test_a_missing_value_with_spaces_is_named_wherever_the_type_is(self, tmp_path, source):
+        rows = [["a"], [".."], [".. "], ["7"]]
+        run = build(tmp_path, rows, source=source, destination={"a": {"type": "number"}}, missing=[".."])
+        with pytest.raises(ConformanceError):
+            run.process()
+        assert errors(run) == [("a", "missing-spaces", 1)]
+
     def test_a_halt_is_a_conformance_error(self, tmp_path):
         assert issubclass(ConformanceError, ValueError)
         run = build(tmp_path, [["a"], ["<5"]], destination={"a": {"type": "number"}})

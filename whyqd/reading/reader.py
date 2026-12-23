@@ -60,6 +60,10 @@ class BaseReadingParser:
         "no-zone": ("has no offset, although others do", "specify `rules.zone`"),
         "impossible-date": ("is a date or time that does not exist", "correct `format`, or delete the row"),
         "error-cell": ("is a workbook's error cell", "use `missingValues`, or delete the row"),
+        "missing-spaces": (
+            "is one of the schema's `missingValues`, but with spaces around it",
+            "add it to `missingValues` with its spaces, or strip them from every cell with the data source's `trim`",
+        ),
     }
 
     def __init__(self) -> None:
@@ -168,16 +172,28 @@ class BaseReadingParser:
         return {tag: count for tag, count in found if tag not in (CellType.STRING.value, CellType.ERROR.value)}
 
     def findings(
-        self, *, field: str, cells: pl.Series, readings: pl.DataFrame, rows: pl.Series | None = None
+        self,
+        *,
+        field: str,
+        cells: pl.Series,
+        readings: pl.DataFrame,
+        rows: pl.Series | None = None,
+        missing: list[str] | None = None,
     ) -> list[FindingModel]:
         """A column's invalid cells grouped by reason and shape, digits written as `9`, so ten thousand exceptions
-        become a handful of decisions: `#-9999.99`, 365 cells, first at row 12."""
+        become a handful of decisions: `#-9999.99`, 365 cells, first at row 12. A cell that differs from one of the
+        schema's `missing` values only by the spaces around it has that as its reason, whatever its type's reader
+        gave."""
         rows = pl.int_range(1, cells.len() + 1, eager=True) if rows is None else rows
+        stripped = cells.str.strip_chars()
+        spaced = (stripped.is_in(missing or []) & (stripped != cells)).fill_null(False)
+        spaced = spaced & readings[self.REASON].is_not_null()
+        reason = pl.repeat(InvalidReason.MISSING_SPACES.value, cells.len(), eager=True, dtype=pl.String)
         invalid = pl.DataFrame(
             {
                 self.SHAPE: cells.alias(self.CELL).str.replace_all(self.patterns.ANY_DIGIT, self.SHAPE_DIGIT),
-                self.REASON: readings[self.REASON],
-                self.DETAIL: readings[self.DETAIL],
+                self.REASON: reason.zip_with(spaced, readings[self.REASON]),
+                self.DETAIL: readings[self.DETAIL].set(spaced, None),
                 self.ROW: rows.alias(self.CELL),
             }
         ).filter(pl.col(self.REASON).is_not_null())
@@ -209,5 +225,6 @@ class BaseReadingParser:
             field=field,
             shape=shape,
             count=count,
-            setting=f"policy of `{field}`",
+            unspecified=detail or None,
+            setting="missingValues" if reason == InvalidReason.MISSING_SPACES.value else f"policy of `{field}`",
         )

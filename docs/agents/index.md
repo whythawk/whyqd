@@ -87,7 +87,7 @@ be told, in place of an output:
 ```text
 Error: `council.csv` does not conform to `reliefs`: 3 errors in 2 fields. Correct each error in the report, and run the transform again. [whyqd:transform-failed]
   `relief_start`: 2 cells, first at line 3 (two-readings)
-  `rateable_value`: 4 cells, first at line 2 (undeclared-character)
+  `rateable_value`: 4 cells, first at line 2 (undeclared-character: `,`)
 ```
 
 [`two-readings`](../codes/types.md#two-readings) means that those dates could be read in two ways. The agent can now ask

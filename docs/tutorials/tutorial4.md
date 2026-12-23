@@ -392,7 +392,7 @@ We know that the dates and the amounts are odd. Rather than guess what to do abo
 
     ```text
     Error: `basildon.xlsx::basildon-e07000066` does not conform to `occupation`: 4 errors in 2 fields. Correct each error in the report, and run the transform again. [whyqd:transform-failed]
-      `prop_ba_rates`: 16098 cells, first at row 219 (undeclared-character)
+      `prop_ba_rates`: 16098 cells, first at row 219 (undeclared-character: `,`)
       `occupation_state_date`: 1893 cells, first at row 5 (not-in-format)
     `whyqd transform diagnose` shows each, and prints cells of the data.
     ```

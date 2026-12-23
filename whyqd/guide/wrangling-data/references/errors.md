@@ -21,7 +21,8 @@ The message reports each field with an error, how many of its cells are invalid,
 | `not-in-format` | The values do not match the date's pattern | Correct `--format`, or add `--alternate-format` |
 | `two-readings` | The values have two possible meanings, as `01/02/2024` | Specify `--format` |
 | `grouping-mismatch` | The values do not match the number's marks | Correct `--decimal-char` and `--group-char` |
-| `undeclared-character` | The values contain something that is not part of a number | Specify `--currency-mark` for a currency, or `schema set --missing-value` for text that means there is no value |
+| `undeclared-character` | The values contain something that is not part of a number | Specify `--currency-mark` for a currency, or `schema set --missing-value` for text that means there is no value. If the message names `,` or `.`, ask the wrangler whether it marks the decimal or groups the digits, and specify `--decimal-char` and `--group-char` |
+| `missing-spaces` | The values are one of the schema's missing values with spaces around it | Import the file again with `source derive --trim both` and `--replace`, or specify `schema set --missing-value` with the spaces |
 | `no-number` | The values contain no number | Specify `schema set --missing-value`, if the text means there is no value |
 | `impossible-date` | The values are dates that do not exist | Tell the wrangler, with the first row |
 | `constraint-required`, `constraint-unique`, and others | The values do not meet a constraint of the destination schema | Tell the wrangler, with the first row |

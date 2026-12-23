@@ -46,6 +46,9 @@ class FindingModel(BaseModel):
     field: Optional[str] = Field(None, description="The schema field concerned, for a typing or constraint finding.")
     shape: Optional[str] = Field(None, description="The shape the cells share, such as `#-9999.99`.")
     count: Optional[int] = Field(None, ge=0, description="How many cells have this shape; `rows` contains the first.")
+    unspecified: Optional[str] = Field(
+        None, description="What the cells contain that the field's policy does not specify, such as `,` or `kg`."
+    )
     action: Optional[int] = Field(
         None, ge=0, description="The crosswalk action concerned, by its place among the crosswalk's actions, from 0."
     )

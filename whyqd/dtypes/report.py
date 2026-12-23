@@ -153,6 +153,7 @@ class InvalidReason(str, Enum):
     NO_ZONE = "no-zone"
     IMPOSSIBLE_DATE = "impossible-date"
     ERROR_CELL = "error-cell"
+    MISSING_SPACES = "missing-spaces"
 
     DESCRIPTIONS = nonmember(
         {
@@ -180,6 +181,10 @@ class InvalidReason(str, Enum):
             NO_ZONE: "The cell has no offset, although other cells do, and the field specifies no zone.",
             IMPOSSIBLE_DATE: "The cell matches the pattern, but its date or time does not exist, such as 31 April.",
             ERROR_CELL: "A workbook's error cell, such as `#N/A`, which has no value of any type.",
+            MISSING_SPACES: (
+                "The cell differs from one of the schema's missing values only by the spaces around it, and a missing "
+                "value matches a whole cell exactly."
+            ),
         }
     )
 

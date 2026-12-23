@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 from whyqd.config.patterns import PythonPatterns
 from whyqd.config.settings import settings
 from whyqd.core.transform import ConformanceError
-from whyqd.dtypes import FindingKind
+from whyqd.dtypes import FindingKind, InvalidReason
 from whyqd.models import FindingModel, ReportModel
 
 
@@ -45,10 +45,17 @@ class Exit(IntEnum):
 
 
 class FieldErrors(BaseModel):
-    """Why a transform failed at one field, without what its cells hold."""
+    """Why a transform failed at one field, without the letters or digits its cells hold."""
 
     field: str = Field(..., description="The schema field.")
     codes: list[str] = Field(..., description="Each error's code, which names its documentation page.")
+    marks: list[str] | None = Field(
+        None,
+        description=(
+            "For `undeclared-character`, what the field's policy does not specify, such as `,`, if it has no letters "
+            "or digits."
+        ),
+    )
     cells: int = Field(0, description="How many cells have an error.")
     first: int | None = Field(
         None, description="The number of the first row with an error, as the file numbers it, from 1."
@@ -65,6 +72,10 @@ class FieldErrors(BaseModel):
             cls(
                 field=field,
                 codes=sorted({f.code for f in found}),
+                marks=sorted(
+                    {f.unspecified for f in found if f.unspecified and not any(c.isalnum() for c in f.unspecified)}
+                )
+                or None,
                 cells=sum(f.count or 0 for f in found),
                 first=min((row for f in found for row in f.fileRows), default=None),
             )
@@ -74,7 +85,9 @@ class FieldErrors(BaseModel):
     def line(self, *, place: str) -> str:
         """The field's errors on a line."""
         where = "" if self.first is None else f", first at {place} {self.first}"
-        return f"`{self.field}`: {self.cells} cell{'s' if self.cells != 1 else ''}{where} ({', '.join(self.codes)})"
+        named = f": {FindingModel.listed([f'`{mark}`' for mark in self.marks])}" if self.marks else ""
+        codes = [f"{c}{named if c == InvalidReason.UNDECLARED_CHARACTER.value else ''}" for c in self.codes]
+        return f"`{self.field}`: {self.cells} cell{'s' if self.cells != 1 else ''}{where} ({', '.join(codes)})"
 
 
 class CommandError(BaseModel):
