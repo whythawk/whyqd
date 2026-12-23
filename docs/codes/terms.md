@@ -156,6 +156,11 @@ The field's default is not a term of its term list. Use one of its terms, by ter
 
 The field is a boolean, whose terms are `True` and `False`, written without quotes: `'field'::True`.
 
+### `field-not-boolean`
+
+An action assigns `True` or `False` to a field of another type, which has no categories. Change the field's type to
+`boolean` in the destination schema. If the field is for text, specify its categories, and assign one of those.
+
 ### `term-list-unmatched`
 
 A term list given to move a crosswalk's references to (`moving_to`) is not referenced by any field under that

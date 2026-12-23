@@ -215,7 +215,8 @@ class CRUDField(CRUDBase[FieldModel]):
           The category's model, or `None` if the field has no such category.
 
         Raises:
-          ValueError: If there is no such field, or the field has no categories.
+          ValueError: If there is no such field, or the field has no categories. A `boolean` field always has `True` and
+            `False`.
         """
         if self.multi:
             field = self.found(name=name)
@@ -223,7 +224,13 @@ class CRUDField(CRUDBase[FieldModel]):
             is_boolean = field.dtype == FieldType.BOOLEAN.value
             field_categories = constraints.category if constraints else None
             if not field_categories:
-                if isinstance(category, bool) and (is_boolean or not constraints):
+                if isinstance(category, bool):
+                    if not is_boolean:
+                        raise ValueError(
+                            f"Field `{field.name}` is `{field.dtype}`, so `{category}` is not one of its terms. "
+                            "Change its type to `boolean`, or assign a term its schema specifies. "
+                            "[whyqd:field-not-boolean]"
+                        )
                     # A boolean's categories are always `True` and `False`, so its schema need not specify them
                     return CategoryModel(name=category)
                 if is_boolean:

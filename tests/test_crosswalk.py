@@ -181,6 +181,17 @@ class TestCategoryParser:
             crosswalk.actions.add(term="CATEGORISE > 'empty'::'false' < 'kind'::['t1']")
         crosswalk.actions.add(term="CATEGORISE > 'empty'::False < 'kind'::['t1']")
 
+    @pytest.mark.parametrize("term", [True, False])
+    @pytest.mark.parametrize("dtype", ["string", "number"])
+    @pytest.mark.parametrize("constraints", [{}, {"constraints": {"required": True}}], ids=["none", "required"])
+    def test_a_boolean_term_is_only_assigned_to_a_boolean(self, term, dtype, constraints):
+        source, destination = categories()
+        destination.fields.add(term={"name": "note", "type": dtype, **constraints})
+        crosswalk = qd.CrosswalkDefinition()
+        crosswalk.set(crosswalk={"name": "c"}, schema_source=source, schema_destination=destination)
+        with pytest.raises(ValueError, match=rf"`note`.*`{dtype}`.*`{term}`.*\[whyqd:field-not-boolean\]"):
+            crosswalk.actions.add(term=f"CATEGORISE > 'note'::{term} < 'kind'::['t1']")
+
     @pytest.mark.parametrize("constraints", [{}, {"constraints": {"required": True}}], ids=["none", "required"])
     def test_assigning_a_boolean_leaves_its_schema_as_declared(self, constraints):
         source, destination = categories()
