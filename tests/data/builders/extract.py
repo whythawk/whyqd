@@ -12,6 +12,10 @@ names and addresses of who is liable. Two are of the lists that the council date
 the columns `Property reference number`, `Relief type`, and `Relief start date`. Two are of lists without a date, named
 for the day that each workbook was created, 21 October 2024 and 23 November 2025: columns 1, 2, and 3, which are the
 parts of the reference, the relief's name (9 in the first, 8 in the second), and `Relief Start Date`.
+
+`tests/data/sample/amber-valley/amber-valley-extract.xlsx` is the seven columns of `amber-valley-source.XLSX` that the
+crosswalk in `amber-valley.TRANSFORM` reads, without the account holders: `Property address`, `Liablefrom`, `Emptyfrom`,
+`Reference`, `Relief type`, `Exemption type`, and `Exemption date`.
 """
 
 import sys
