@@ -264,6 +264,25 @@ class SchemaPairParser:
             "list. [whyqd:nesting-invalid]"
         )
 
+    def outside(self, *, action: str) -> str:
+        """The error for text beside the brackets of a list."""
+        return f"`{action}` has text outside its brackets. Write every term inside them. [whyqd:action-structure]"
+
+    def flat_list(self, *, text: str, action: str) -> list[str] | None:
+        """The terms of a flat bracketed list, or `None` where `text` has no brackets.
+
+        Raises:
+          ValueError: If the list contains another, or there is text beside its brackets.
+        """
+        lists = list(self.parser.generate_contents(text=text))
+        if not lists:
+            return None
+        if len(lists) != 1:
+            raise ValueError(self.flat_only(action=action))
+        if text.strip() != f"{self.parser.OPEN}{lists[0][1]}{self.parser.CLOSE}":
+            raise ValueError(self.outside(action=action))
+        return self.parser.get_split_terms(script=lists[0][1], by=self.parser.TERMS, maxsplit=-1)
+
     @property
     def schemas(self) -> list[SchemaDefinition]:
         """The schemas set, source first."""

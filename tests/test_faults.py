@@ -113,6 +113,78 @@ class TestDiagnosed:
             )
 
 
+class TestMissingColumn:
+    """A later file in which `group` has another name, and `q2` is gone."""
+
+    READING = [
+        "RENAME > 'label' < ['group']",
+        "UNITE > 'label' < '-'::['name', 'group']",
+        "SEPARATE > ['part_a', 'part_b'] < ';'::['group']",
+        "SELECT > 'label' < ['name', 'group']",
+        "SELECT_NEWEST > 'label' < ['group' + 'amount']",
+        "CALCULATE > 'total' < [+ 'amount', - 'group']",
+        "COLLATE > 'items' < ['name', [CALCULATE < [+ 'group']]]",
+        "CATEGORISE > 'band'::'low' < 'group'::['x']",
+        "PIVOT_CATEGORIES > 'label' < 'group'::[0]",
+        "PIVOT_LONGER > ['quarter', 'value'] < ['q1', 'group']",
+    ]
+
+    @pytest.fixture
+    def later(self, tmp_path) -> qd.DataSourceDefinition:
+        (tmp_path / "later.csv").write_text(
+            "name,joined,amount,credit,kind,Group,q1\nAda,a;b,10,1,a,x,1\nBea,c;d,20,2,b,z,3\n", encoding="utf-8"
+        )
+        derived = qd.DataSourceDefinition()
+        derived.derive_model(source=tmp_path / "later.csv", mimetype="csv")
+        return derived
+
+    def built(self, *scripts: str) -> qd.CrosswalkDefinition:
+        optional = json.loads(json.dumps(FIXTURE["destination"]))
+        for field in optional["fields"]:
+            field.get("constraints", {}).pop("required", None)
+        made = qd.CrosswalkDefinition()
+        made.set(crosswalk={"name": "faults"}, schema_source=FIXTURE["source"], schema_destination=optional)
+        made.actions.add_multi(terms=list(scripts))
+        return made
+
+    @pytest.mark.parametrize("script", READING)
+    def test_every_action_that_reads_it_is_an_error(self, script, later):
+        made = self.built("RENAME > 'part_a' < ['kind']", script)
+        says = (
+            r"^Action 1 of crosswalk `faults` reads `group`, but `.*` has no such column\..*\[whyqd:column-missing\]$"
+        )
+        with pytest.raises(ValueError, match=says):
+            made.validate(data_source=later.get)
+        with pytest.raises(ValueError, match=says):
+            qd.TransformDefinition(crosswalk=made, data_source=later.get).process()
+        assert made.validate() and made.validate(data_source=faults_source().get)
+
+    def test_each_action_is_reported_with_all_it_lacks(self, later):
+        made = self.built(
+            "RENAME > 'label' < ['name']",
+            "PIVOT_LONGER > ['quarter', 'value'] < ['q1', 'q2']",
+            "CATEGORISE > 'band'::'low' < 'group'::[True]",
+            "CATEGORISE > 'band'::'high' < 'group'::['x']",
+        )
+        found = [f for f in made.diagnose(data_source=later.get).findings if f.kind == "error"]
+        assert [(f.action, f.code, f.field) for f in found] == [
+            (1, "column-missing", "q2"),
+            (2, "column-missing", "group"),
+            (3, "column-missing", "group"),
+        ]
+
+    def test_terms_are_not_sought_in_it(self, later):
+        made = self.built("CATEGORISE > 'band'::'low' < 'group'::['x']")
+        for sought in (made.unlisted, made.unmapped):
+            with pytest.raises(ValueError, match=r"\[whyqd:column-missing\]"):
+                sought(data_source=later.get)
+
+    def test_a_column_no_action_reads_may_be_missing(self, later):
+        made = self.built("RENAME > 'label' < ['name']")
+        assert made.validate(data_source=later.get)
+        assert not [f for f in made.diagnose(data_source=later.get).findings if f.kind == "error"]
+
+
 class TestScript:
     def test_an_unknown_action_points_at_the_catalogue(self):
         with pytest.raises(ValueError, match=r"`RENAMED` is not an action\..*the action catalogue"):
@@ -150,6 +222,9 @@ class TestMorph:
             ("DELETE_ROWS", r"`DELETE_ROWS` has no rows\. Write them after `<`, as `\[0, 1\]`\."),
             ("DELETE_ROWS < [[1, 2]]", r"`DELETE_ROWS` accepts one flat list, but contains a list inside another"),
             ("UNITE > 'label' < '-'::['name', ['joined']]", r"`UNITE` accepts one flat list"),
+            ("UNITE > 'label' < '-'::['name'], 'joined'", r"`UNITE` has text outside its brackets"),
+            ("SEPARATE > ['part_a'], 'part_b' < ';'::['joined']", r"`SEPARATE` has text outside its brackets"),
+            ("DELETE_ROWS < [0], 1", r"`DELETE_ROWS` has text outside its brackets"),
         ],
     )
     def test_each_refusal_says_what_to_do(self, script, says):

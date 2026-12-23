@@ -377,6 +377,8 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             if script.correspondence is None:
                 continue
             _, source = self.referencing_fields(script=script.script)
+            if source.name not in df.columns:
+                continue
             source_terms = self.schema_source.fields.source_terms(name=source.name, terms=df)
             model = self.correspondence(reference=script.correspondence)
             if unmapped := self.correspondence_parser.diagnose(model=model, source_terms=source_terms)[
@@ -753,6 +755,24 @@ class CRUDAction(CRUDBase[ActionScriptModel]):
             if names := list(dict.fromkeys(term.name for term in read if term.uuid in waiting)):
                 found[place] = names
             waiting -= {field.uuid for field in self.flatten(parsed.destination) if isinstance(field, FieldModel)}
+        return found
+
+    def missing(self, *, columns: Iterable[str]) -> dict[int, list[str]]:
+        """Return the source fields each action uses that are not among a data source's columns, which is an error.
+
+        Parameters:
+          columns: The names of the data source's columns.
+
+        Returns:
+          The fields' names, by the position of the action that uses them. An action without any is left out.
+        """
+        columns = set(columns)
+        absent = {field.uuid for field in self.schema_source.fields.get_all() if field.name not in columns}
+        found = {}
+        for place, script in enumerate(self.get_all()):
+            read = [term for term in self.flatten(self.parse(script=script).source) if isinstance(term, FieldModel)]
+            if names := list(dict.fromkeys(term.name for term in read if term.uuid in absent)):
+                found[place] = names
         return found
 
     def used_as_text(self) -> set[str]:

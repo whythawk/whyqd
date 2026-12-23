@@ -21,7 +21,8 @@ depends on what has changed:
 |---|---|---|
 | The same columns, and the same terms | The whole crosswalk | Run it |
 | The same columns, and a [new term](#the-next-file-from-the-same-publisher) | The crosswalk, with its source schema updated | Map the term |
-| The same publisher, and a column added or renamed | The crosswalk, with its source schema updated | [Correct any action](../workflow/crosswalk.md#repair-a-saved-crosswalk) that uses that column |
+| The same publisher, and a column added | The whole crosswalk, which ignores the new column | Run it, or add an action for the column |
+| The same publisher, and a column renamed or removed, reported as [`column-missing`](../codes/crosswalks.md#column-missing) | The crosswalk, with its source schema updated | [Correct any action](../workflow/crosswalk.md#repair-a-saved-crosswalk) that uses that column |
 | [Another publisher](#a-file-from-another-publisher) | The destination schema, its term list, and your correspondence | Derive a source schema, write a crosswalk, and map the new terms |
 
 !!! tip "Strategy"

@@ -211,7 +211,11 @@ class CrosswalkDefinition(BaseDefinition):
         Returns:
           The number of cells that contain each unmapped term, by the action's position, counted from 0. The dictionary
           is empty if every source term is mapped.
+
+        Raises:
+          ValueError: If an action reads a column that the data source does not have.
         """
+        self.confirm_columns(data_source=data_source)
         table, _ = self.source_tables(data_source=data_source)
         return self.crud.unmapped(df=table)
 
@@ -230,9 +234,48 @@ class CrosswalkDefinition(BaseDefinition):
         Returns:
           The number of cells that contain each unlisted term, by the name of the source field. The dictionary is empty
           if every term is listed.
+
+        Raises:
+          ValueError: If an action reads a column that the data source does not have.
         """
+        self.confirm_columns(data_source=data_source)
         _, coerced = self.source_tables(data_source=data_source)
         return self.crud.unlisted(df=coerced)
+
+    def confirm_columns(self, *, data_source: DataSourceModel | dict | Path | str) -> None:
+        """Raise an error for the first action that reads a column the data source does not have."""
+        places = list(range(len(self.crud.get_all())))
+        if missing := self.missing_columns(places=places, data_source=data_source):
+            raise ValueError(str(missing[0]))
+
+    def missing_columns(
+        self, *, places: list[int], data_source: DataSourceModel | dict | Path | str
+    ) -> list[FindingModel]:
+        """Return an error for each action that reads a column the data source does not have.
+
+        Parameters:
+          places: Each action's position in the crosswalk.
+          data_source: The data source you will transform, as a saved definition's path, a dictionary, or the model.
+        """
+        source = self.source_model(data_source=data_source)
+        found = []
+        for at, read in self.crud.missing(columns=[column.name for column in source.columns]).items():
+            names = FindingModel.listed([f"`{name}`" for name in read], limit=None)
+            several = len(read) > 1
+            found.append(
+                FindingModel(
+                    code="column-missing",
+                    kind=FindingKind.ERROR,
+                    message=(
+                        f"Action {places[at]} of crosswalk `{self.model.name}` reads {names}, but `{source.name}` has no such "
+                        f"column{'s' if several else ''}. If {'their names have' if several else 'its name has'} changed, "
+                        "remove the action, update the source schema, and add the action again."
+                    ),
+                    field=None if several else read[0],
+                    action=places[at],
+                )
+            )
+        return found
 
     def derive_actions(
         self,
@@ -365,7 +408,7 @@ class CrosswalkDefinition(BaseDefinition):
 
         Parameters:
           data_source: The data source you will transform, as a saved definition's path, a dictionary, or the model, to
-            validate the rows and source terms in the actions too.
+            validate the columns, rows, and source terms in the actions too.
 
         Returns:
           `True` if the crosswalk is valid.
@@ -418,8 +461,8 @@ class CrosswalkDefinition(BaseDefinition):
         - An action that uses a field after an earlier action has pivoted it into rows, or a destination field before any
           action has created it.
         - A required destination field that no action creates.
-        - With a data source, an action that specifies a row that is not in the data, or whose correspondence does not
-          map one of the source terms, or may map one that the source schema does not list as a category.
+        - With a data source, an action that specifies a column or a row that is not in the data, or whose correspondence
+          does not map one of the source terms, or may map one that the source schema does not list as a category.
 
         An action that assigns a retired term is a warning. With a data source, so is a source term that the source
         schema does not list, if the terms are written in the scripts.
@@ -687,6 +730,10 @@ class CrosswalkDefinition(BaseDefinition):
             for place, _, script in self.crud.placed()
             if isinstance(parsed := self.crud.parse(script=script), CategoryScriptModel) and parsed.category is not None
         ]
+        if data_source is not None:
+            # An action whose column is missing is an error, which `whole` reports
+            columns = {column.name for column in self.source_model(data_source=data_source).columns}
+            assigned = [(place, parsed) for place, parsed in assigned if parsed.source.name in columns]
         if not assigned:
             return []
         import polars as pl
@@ -909,7 +956,7 @@ class CrosswalkDefinition(BaseDefinition):
 
         Parameters:
           places: Each action's position in the crosswalk.
-          data_source: The data source, to validate the rows that the actions specify.
+          data_source: The data source, to validate the columns and rows that the actions specify.
         """
         name, found = self.model.name, []
 
@@ -943,6 +990,8 @@ class CrosswalkDefinition(BaseDefinition):
                     places[at],
                 )
             )
+        if data_source is not None:
+            found += self.missing_columns(places=places, data_source=data_source)
         if data_source is not None and (named := self.crud.rows()):
             source = self.source_model(data_source=data_source)
             if source.index is None:

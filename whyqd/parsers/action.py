@@ -95,10 +95,7 @@ class ActionParser(SchemaPairParser):
         for part in self.parts(text=text):
             if part.startswith(self.parser.OPEN):
                 if not part.endswith(self.parser.CLOSE):
-                    raise ValueError(
-                        f"`{action.name}` has text outside its brackets. Write every source term inside them. "
-                        "[whyqd:action-structure]"
-                    )
+                    raise ValueError(self.outside(action=action.name))
                 found.append(self.nested(text=part, action=action))
                 continue
             term = self.parser.get_literal(text=part)

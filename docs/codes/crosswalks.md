@@ -47,8 +47,9 @@ correspondence names only its two fields: `CATEGORISE > 'destination' < 'source'
 ### `action-structure`
 
 The script does not have the parts its action takes: a source for an action that takes none, none for one that
-takes one, more destination fields than the action writes, several source fields for `RENAME`, or more than one
-value for `NEW`. The message names what is wrong, and the template. Write the script as the template shows.
+takes one, more destination fields than the action writes, several source fields for `RENAME`, more than one value for
+`NEW`, or text outside the brackets of a list. The message names what is wrong. Write the script as the action's
+template shows.
 
 ### `nesting-invalid`
 
@@ -85,6 +86,20 @@ the one that produces the field, or have it read a source field instead.
 
 An action reads fields after a `PIVOT_LONGER` has pivoted them into rows, so they are no longer columns. Move the
 action before the pivot. [From wide to long](../strategies/long-or-wide.md#from-wide-to-long).
+
+### `column-missing`
+
+An action reads a column that the data source does not have. This is most often because the publisher has renamed or
+removed it since the crosswalk was written, or a setting has changed how the file's header was read. Look at the data
+source's columns (`whyqd source derive`, then `whyqd schema derive` and `whyqd schema show`):
+
+- If the column has another name, remove each action that reads it, update the crosswalk with a source schema that has
+  the new name, and add the actions again. The crosswalk does not accept the schema while an action reads the old name.
+- If the publisher has removed it, remove the action, or change it to read what is left.
+- If the names are not those in the file, correct the [setting](../workflow/import.md#find-the-setting-for-what-you-see),
+  and derive the data source again.
+
+A column that no action reads may be missing, and is not reported.
 
 ### `row-past-end`
 

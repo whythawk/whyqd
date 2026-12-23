@@ -108,12 +108,7 @@ class MorphParser(SchemaPairParser):
         """A bracketed list's terms, or a lone term as a list of one.
 
         Raises:
-          ValueError: If the list is nested.
+          ValueError: If the list is nested, or there is text beside its brackets.
         """
-        terms = list(self.parser.generate_contents(text=term))
-        if not terms:
-            # It wasn't a list
-            return [term]
-        if len(terms) != 1:
-            raise ValueError(self.flat_only(action=action.name))
-        return self.parser.get_split_terms(script=terms[0][1], by=self.parser.TERMS, maxsplit=-1)
+        terms = self.flat_list(text=term, action=action.name)
+        return [term] if terms is None else terms
