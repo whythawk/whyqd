@@ -22,6 +22,9 @@ interoperability.
 
 Work in Python, at the command line, or through an AI agent.
 
+!!! note "If you are an agent"
+    Run `whyqd guide` first, before you open any file. If you can't run it, read [the agent guide](agents/guide.md).
+
 ## You have... → Start with
 
 | You have... | Start with |
