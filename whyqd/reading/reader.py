@@ -64,6 +64,10 @@ class BaseReadingParser:
             "is one of the schema's `missingValues`, but with spaces around it",
             "add it to `missingValues` with its spaces, or strip them from every cell with the data source's `trim`",
         ),
+        "list-form": (
+            "starts with `[`, but is not a list",
+            "correct the file, or separate its items with `|`",
+        ),
     }
 
     def __init__(self) -> None:
@@ -217,6 +221,7 @@ class BaseReadingParser:
             else f"{count} cells of shape `{shape}`, first at {self.where(first)}, each of which"
         )
         named = f" (`{detail}`)" if detail else ""
+        settings = {InvalidReason.MISSING_SPACES.value: "missingValues", InvalidReason.LIST_FORM.value: None}
         return FindingModel(
             code=reason,
             kind=FindingKind.ERROR,
@@ -226,5 +231,5 @@ class BaseReadingParser:
             shape=shape,
             count=count,
             unspecified=detail or None,
-            setting="missingValues" if reason == InvalidReason.MISSING_SPACES.value else f"policy of `{field}`",
+            setting=settings.get(reason, f"policy of `{field}`"),
         )

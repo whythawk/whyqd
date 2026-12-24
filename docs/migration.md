@@ -30,6 +30,9 @@ However, there are two major changes.
 | Saves an output as XLSX | `whyqd[excel]` |
 | Validates a checksum that 1.x saved | `whyqd[verify-1x]` |
 
+If your own code uses Modin, do not install `whyqd[pandas]` or `whyqd[verify-1x]` in the same environment. They need a
+later version of pandas than Modin accepts.
+
 ## Check each crosswalk for missing terms
 
 !!! warning "Your 1.x outputs may be missing data"
@@ -188,6 +191,10 @@ and replace the old one if it is wrong.
 | Code that relies on the types of source columns, or on their positions | Code that selects each column by name, and coerces it. Every source column is now text, after a first column, `__row__`, with the row numbers |
 | `set_categories(..., terms=...)`, with a pandas dataframe | A Polars dataframe, as `get_data()` returns, or a list |
 | `set_categories(..., has_array=True)` | `set_categories(..., has_list=True)` |
+| `DataSourceParser().get(..., nrows=50)` | `DataSourceParser().get(...).head(50)` |
+| `DataSourceParser().get(..., preserve=True)` | The same call without `preserve`, as every source column is now text |
+| `DataSourceParser().coerce_to_schema(...)` | A transform whose crosswalk renames each field to itself, such as `RENAME > 'name' < ['name']` |
+| `SchemaModel(**saved)`, or any other model, with JSON that 1.x saved | `SchemaDefinition(source=saved).get`, or that model's own definition, which converts it. The model does not |
 | `model.checksum` | `model.get_checksum("bytes")`, or `"table-1x"` for the one that 1.x saved |
 | `model.sheet_name` | `model.dialect.sheet` |
 | `except AssertionError`, for a source that has changed | `except ValueError`. The message ends in a [code](codes/index.md), `[whyqd:source-changed]` |
@@ -222,7 +229,7 @@ These source data produce a different output in 2.0. Look for the ones that you 
 | `UNITE` of empty cells | `''` | Empty | Test for a null, not for `''` |
 | `NEW` with a comma in its value, or a value that is also a column's name | Changed: `Smith, John` became `Smith,John`, and a column's name became an identifier | The value as written | Update anything that matches the old text |
 | `month`, `quarter`, or `year` fields | A pandas period | The date on which the period ends | Read the year or month from the date |
-| Lists, in a CSV or XLSX | As Python prints them: `['a', None]` | Items separated by <code>&#124;</code> | Split each cell at <code>&#124;</code> |
+| Lists, in a CSV or XLSX | As Python prints them: `['a', None]` | Items separated by <code>&#124;</code> | Split each cell at <code>&#124;</code>. A `list` field reads both forms |
 
 ## Update code that reads saved definitions
 

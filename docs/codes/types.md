@@ -189,6 +189,11 @@ exchanged; correct `format`. If the date itself is wrong, it is one for the publ
 A workbook's error cell, such as `#N/A` or `#DIV/0!`, in a field of another type. If it means there is no value,
 specify it as a missing value; otherwise delete the row.
 
+### `list-form`
+
+Text in a `list` field that starts with `[`, but is not a list, such as `[small and retail]`. A list's text is its items
+separated by `|`, as `small|retail`, or a list as Python prints it, as `['small', 'retail']`. Correct the file.
+
 ## A reading to confirm
 
 Each of these is a warning from a transform, which coerced cells in a way the policy did not specify. The values are

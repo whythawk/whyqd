@@ -52,7 +52,7 @@ class DataSourceParser:
     # The formats a transform's output is saved as: no maintained library writes `.xls`, and a PDF is read only
     WRITES: ClassVar[frozenset[MimeType]] = frozenset({MimeType.CSV, MimeType.PARQUET, MimeType.FEATHER, MimeType.XLSX})
     # A list's items in a text format, joined as CSV on the Web's `separator` splits them; a missing item is empty
-    SEPARATOR: ClassVar[str] = "|"
+    SEPARATOR: ClassVar[str] = ConformanceParser.SEPARATOR
     # The item types whose text a cast gives otherwise than a CSV column of their type holds
     SERIALISED: ClassVar[tuple[type[pl.DataType], ...]] = (pl.Datetime, pl.Time)
     # Fixed by CSV on the Web: the one context its metadata may name, and the suffix of a CSV's first default metadata

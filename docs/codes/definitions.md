@@ -162,6 +162,11 @@ A field of that name already exists in the schema. Update it, or name the new on
 
 There is no such field, or no such action, to update or read. Add it first, or correct the name.
 
+### `order-mismatch`
+
+The order specified for the fields or the actions leaves one out, repeats one, or has one that is not there. Nothing has
+changed. Specify each one once.
+
 ## Extensions
 
 An extension provides an action or a type that **whyqd** does not, from a package installed beside it, and a

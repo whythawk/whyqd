@@ -15,6 +15,7 @@ from whyqd.dtypes import (
     FieldFamilies,
     FieldType,
     FindingKind,
+    InvalidReason,
     MimeType,
     Place,
     ReadingKind,
@@ -123,6 +124,8 @@ class ConformanceParser:
         ),
     }
 
+    # Between a list's items in a text format
+    SEPARATOR: ClassVar[str] = "|"
     # A list's place in its column, kept beside its items while they are read one by one, so each list is rebuilt
     PLACE: ClassVar[str] = "place"
     # The Polars types a destination field takes as they are, once an action has built them
@@ -341,12 +344,13 @@ class ConformanceParser:
                 continue
             column = df[field.name]
             if field.dtype in FieldFamilies.NOT_READ:
+                invalid = None
                 if field.dtype == FieldType.LIST.value:
-                    column = pl.Series(field.name, [self.as_list(value) for value in column.to_list()])
+                    column, invalid = self.lists(field=field, column=column, rows=rows)
                     if field.itemType not in (None, self.TEXT):
                         column = self.items(field=field, column=column, rows=rows)
                     df = df.with_columns(column)
-                self.check_constraints(field=field, column=column, rows=rows)
+                self.check_constraints(field=field, column=column, rows=rows, skip=invalid)
                 continue
             if self.is_typed_as(column, field.dtype):
                 self.check_constraints(field=field, column=column, rows=rows)
@@ -366,6 +370,43 @@ class ConformanceParser:
             invalid = read[self.reading.KIND] == ReadingKind.INVALID.value
             self.check_constraints(field=field, column=df[field.name], rows=rows, skip=invalid)
         return df
+
+    def lists(self, *, field: FieldModel, column: pl.Series, rows: pl.Series) -> tuple[pl.Series, pl.Series]:
+        """A list field's values, each item as text; text that is no list is invalid as a cell is, at its row.
+
+        Returns:
+          The lists, and whether each value is invalid.
+        """
+        values = column.to_list()
+        lists = [self.split(value) if isinstance(value, str) else value for value in values]
+        read = zip(lists, values, strict=True)
+        invalid = pl.Series([held is None and value is not None for held, value in read], dtype=pl.Boolean)
+        if invalid.any():
+            reason = pl.Series([InvalidReason.LIST_FORM.value if no else None for no in invalid], dtype=pl.String)
+            detail = pl.repeat(None, len(values), eager=True, dtype=pl.String)
+            self.errors += self.reading.findings(
+                field=field.name,
+                cells=pl.Series(
+                    [value if no else None for value, no in zip(values, invalid, strict=True)], dtype=pl.String
+                ),
+                readings=pl.DataFrame({self.reading.REASON: reason, self.reading.DETAIL: detail}),
+                rows=rows,
+            )
+        return pl.Series(field.name, [self.as_list(held) for held in lists], dtype=pl.List(pl.String)), invalid
+
+    def split(self, text: str) -> list | None:
+        """The items of a list held as text, as a CSV or `.xlsx` output has them, or as 1.x printed them; or `None`,
+        where the text opens as 1.x's do but is neither."""
+        if text.strip().startswith("["):
+            try:
+                printed = ast.literal_eval(text.strip())
+            except (ValueError, SyntaxError, TypeError):
+                printed = None
+            if isinstance(printed, list):
+                return printed
+            if self.SEPARATOR not in text:
+                return None
+        return [item if item.strip() else None for item in text.split(self.SEPARATOR)] if text.strip() else []
 
     def items(self, *, field: FieldModel, column: pl.Series, rows: pl.Series) -> pl.Series:
         """A list's items, each read as its `itemType` in that type's canonical form, as Table Schema reads a list, a
@@ -426,10 +467,12 @@ class ConformanceParser:
         return pl.Series(self.reading.CELL, texts, dtype=pl.String), pl.Series(self.reading.CELL, tags, dtype=pl.String)
 
     def as_list(self, value) -> list | None:
-        """A list's value, from a list or the literal a saved file holds, each item as text."""
-        if isinstance(value, str):
-            value = ast.literal_eval(value)
-        if value is None or not len(value):
+        """A list's value, each item as text; a value that is not a list is a list of one."""
+        if self.is_null(value):
+            return None
+        if not isinstance(value, list):
+            value = [value]
+        if not value:
             return None
         return [None if self.is_null(item) else self.as_item(item) for item in value]
 

@@ -154,6 +154,7 @@ class InvalidReason(str, Enum):
     IMPOSSIBLE_DATE = "impossible-date"
     ERROR_CELL = "error-cell"
     MISSING_SPACES = "missing-spaces"
+    LIST_FORM = "list-form"
 
     DESCRIPTIONS = nonmember(
         {
@@ -185,6 +186,7 @@ class InvalidReason(str, Enum):
                 "The cell differs from one of the schema's missing values only by the spaces around it, and a missing "
                 "value matches a whole cell exactly."
             ),
+            LIST_FORM: "A list field's text starts with `[`, but is not a list, such as `[small and retail]`.",
         }
     )
 
