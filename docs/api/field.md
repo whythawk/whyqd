@@ -10,6 +10,7 @@
         - get_all
         - update
         - remove
+        - reorder
         - reset
         - set_categories
         - source_terms

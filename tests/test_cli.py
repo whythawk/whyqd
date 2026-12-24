@@ -992,6 +992,20 @@ class TestTermLists:
         refused = told("termlist", "derive", BASILDON, code=1)["error"]
         assert refused["code"] == "term-list-format" and "media type" in refused["message"]
 
+    def test_every_term_is_shown_whole_by_all(self, folder):
+        labels = [f"Relief {n}, for properties whose owners ask for it" for n in range(settings.REPORT_PLACES + 5)]
+        terms = [{"code": f"R{n}", "label": label} for n, label in enumerate(labels)]
+        written(json.dumps({"formatVersion": "2.0", "name": "reliefs", "release": "1", "terms": terms}), "r.termlist")
+        part = run("termlist", "show", "r.termlist").stdout
+        assert labels[0] not in part and "5 more not shown: raise `--limit`, add `--all`, or narrow" in part
+        assert part.endswith("Cut at 40 characters: 100 labels. Add `--all` to show them whole.\n")
+        whole = run("termlist", "show", "r.termlist", "--all").stdout
+        assert all(label in whole for label in labels) and "not shown" not in whole and "Cut at" not in whole
+        assert len(told("termlist", "show", "r.termlist", "--all")["terms"]) == len(labels)
+        assert len(told("termlist", "show", "r.termlist", "--all", "--matching", "Relief 1")["terms"]) == 16
+        for limit in (3, settings.REPORT_PLACES):
+            assert "--all" in run("termlist", "show", "r.termlist", "--all", "--limit", limit, code=2).stderr
+
     def test_a_cited_list_is_given_or_held(self, tracks, monkeypatch):
         field = qd.SchemaDefinition(
             source="fair.json", term_lists=[qd.TermListDefinition(source="formats-1.25.termlist")]

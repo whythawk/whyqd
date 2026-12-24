@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+from click.core import ParameterSource
 from pydantic import BaseModel, Field
 
 from whyqd.cli.options import (
@@ -182,9 +183,15 @@ def termlist_derive(
 @click.argument("file", type=SAVED)
 @MATCHING
 @LIMIT
+@click.option("--all", "every", is_flag=True, help="Show every term, and each label whole.")
 @AS_JSON
-def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -> None:
+@click.pass_context
+def termlist_show(
+    context: click.Context, file: Path, matching: str | None, limit: int, every: bool, as_json: bool
+) -> None:
     """Show the terms of FILE, a saved term list: the code or IRI of each, its label, and whether it is retired."""
+    if every and context.get_parameter_source("limit") is not ParameterSource.DEFAULT:
+        raise click.UsageError("Specify `--limit` or `--all`, not both.")
 
     def call() -> ShownList:
         model = TermListDefinition(source=file).get
@@ -195,7 +202,7 @@ def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -
             release=model.release,
             count=len(model.terms),
             matching=None if matching is None else len(kept),
-            terms=kept[:limit],
+            terms=kept if every else kept[:limit],
         )
 
     def render(shown: ShownList) -> str:
@@ -204,7 +211,11 @@ def termlist_show(file: Path, matching: str | None, limit: int, as_json: bool) -
         head = f"{shown.name} {shown.release}: {shown.count} terms" + (
             "" if shown.matching is None else f", {asked} matching"
         )
-        return f"{head}.\n{terminal.table(['Term', 'Label', ''], rows)}{terminal.left(asked, len(rows))}"
+        text = f"{head}.\n{terminal.table(['Term', 'Label', ''], rows, whole=every)}"
+        if every:
+            return text
+        named = {0: ("term", "terms"), 1: ("label", "labels")}
+        return text + terminal.left(asked, len(rows), whole=True) + terminal.cut(rows, named=named)
 
     terminal.run(call, as_json=as_json, render=render)
 

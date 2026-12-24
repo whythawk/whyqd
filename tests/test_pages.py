@@ -239,6 +239,22 @@ def test_the_tabs_run_and_agree(pages, tmp_path, monkeypatch, shell):
         equal(python / name, commands / name)
 
 
+def test_the_readme_runs_and_links_to_pages_that_exist(tmp_path, monkeypatch):
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    found = dict(re.findall(r"^```(\w+)\n(.*?)^```$", readme, re.MULTILINE | re.DOTALL))
+    (tmp_path / "council.csv").write_text(found["csv"], encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        exec(compile(found["python"], "README.md", "exec"), {})
+    assert same(found["text"], output.getvalue()), output.getvalue()
+    assert (tmp_path / "council.transform").exists()
+    linked = re.findall(r"\(https://whyqd\.readthedocs\.io/en/latest/([^)]*)\)", readme)
+    assert linked and not [page for page in linked if not (ROOT / "docs" / f"{page.strip('/') or 'index'}.md").exists()]
+    # PyPI shows the README, and opens no relative address
+    assert not re.findall(r"\]\((?!https://)[^)]*\)", readme)
+
+
 def test_an_agent_is_told_what_the_agents_page_shows(shell):
     """The page continues from the quick start's council: its crosswalk with a reason, the same one with a term assigned
     wrongly, which is valid, and the error where no policy says how its dates and numbers are written."""
