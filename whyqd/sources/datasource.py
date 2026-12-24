@@ -750,8 +750,8 @@ class DataSourceParser:
             raise TypeError(
                 (
                     f"`{'`, `'.join(settings)}` {'is a pandas setting' if len(settings) == 1 else 'are pandas settings'}, "
-                    "which whyqd no longer reads. Specify how the file is written in `dialect`, and its column names in "
-                    "`names`. [whyqd:derive-settings]"
+                    "which whyqd no longer reads. Specify how the file is written in `dialect`, its column names in "
+                    "`names`, and the one sheet to read in `sheet`. [whyqd:derive-settings]"
                 )
             )
         mimetype = self.get_mimetype(mimetype=mimetype)

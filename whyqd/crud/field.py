@@ -44,6 +44,11 @@ class CRUDField(CRUDBase[FieldModel]):
       ```
     """
 
+    TERMS_FORM = (
+        "The `terms` for field `{name}` are not a Polars dataframe, one of its columns, or a list. Convert a pandas "
+        "dataframe to Polars. [whyqd:terms-form]"
+    )
+
     def get_required(self) -> list[FieldModel]:
         """Return the fields that are required, in which every row must have a value."""
         return [f for f in self.multi if f.constraints and f.constraints.required]
@@ -130,6 +135,7 @@ class CRUDField(CRUDBase[FieldModel]):
 
         Raises:
           ValueError: If there is no such field, its categories are those of a term list, or a term is repeated.
+          TypeError: If `terms` is anything else, such as a pandas dataframe.
 
         Examples:
           ```python
@@ -152,6 +158,8 @@ class CRUDField(CRUDBase[FieldModel]):
                     "set here. Reference another term list, or remove its `termList`. [whyqd:categories-from-list]"
                 )
             )
+        if not as_bool and not isinstance(terms, (pl.DataFrame, pl.Series, list)):
+            raise TypeError(self.TERMS_FORM.format(name=name))
         if not field.constraints:
             field.constraints = ConstraintsModel()
         if as_bool:
@@ -184,6 +192,7 @@ class CRUDField(CRUDBase[FieldModel]):
 
         Raises:
           ValueError: If there is no such field.
+          TypeError: If `terms` is anything else, such as a pandas dataframe.
 
         Examples:
           ```python
@@ -197,6 +206,8 @@ class CRUDField(CRUDBase[FieldModel]):
         import polars as pl
 
         field = self.found(name=name)
+        if not isinstance(terms, (pl.DataFrame, pl.Series, list)):
+            raise TypeError(self.TERMS_FORM.format(name=name))
         if isinstance(terms, pl.DataFrame):
             column = terms[name]
         else:

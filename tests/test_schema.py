@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 
+import pandas as pd
 import polars as pl
 import pytest
 
@@ -122,3 +123,11 @@ class TestCategoriesFromData:
 
     def test_a_list_of_lists_gives_each_item_once(self):
         assert self.categories([["x", "y"], ["y"]], has_list=True) == ["x", "y"]
+
+    @pytest.mark.parametrize("method", ["set_categories", "source_terms"])
+    @pytest.mark.parametrize("terms", [pd.DataFrame({"a": ["x"]}), pd.Series(["x"], name="a"), None])
+    def test_terms_not_in_polars_or_a_list_are_refused(self, method, terms):
+        schema = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": "a", "type": "string"}]})
+        with pytest.raises(TypeError, match=r"Polars.*\[whyqd:terms-form\]"):
+            getattr(schema.fields, method)(name="a", terms=terms)
+        assert schema.fields.get(name="a").constraints is None

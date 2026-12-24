@@ -182,6 +182,7 @@ and replace the old one if it is wrong.
 |---|---|
 | `derive_model(..., header=3)` | `derive_model(..., dialect={"skipRows": 3})` |
 | `derive_model(..., header=None)` | `derive_model(..., dialect={"headerRowCount": 0})`, with `names` if you have them |
+| `derive_model(..., sheet_name="Data")` | `derive_model(..., sheet="Data")` |
 | `derive_model(..., sep="*")`, or any other pandas setting | A setting of the [dialect](workflow/import.md#find-the-setting-for-what-you-see), such as `{"delimiter": "*"}` |
 | pandas code that reads `datasource.get_data()` or `transform.data` | Polars code, or add `.to_pandas()` |
 | Code that relies on the types of source columns, or on their positions | Code that selects each column by name, and coerces it. Every source column is now text, after a first column, `__row__`, with the row numbers |
@@ -192,6 +193,7 @@ and replace the old one if it is wrong.
 | `except AssertionError`, for a source that has changed | `except ValueError`. The message ends in a [code](codes/index.md), `[whyqd:source-changed]` |
 | Any call to `whyqd.config.ray_init` | Nothing. Delete it |
 | `from whyqd.parsers import DataSourceParser` | `from whyqd.sources.datasource import DataSourceParser`. Import nothing else from `whyqd.parsers`, which is internal |
+| `transform.save(..., mimetype="xls")` | `transform.save(..., mimetype="xlsx")`. 2.0 does not save XLS |
 | A search for an output ending in `.PARQUET` or `.CSV` | A search for `.parquet` or `.csv` |
 | Code that reads every file in an output's folder | Code that skips `.csv-metadata.json`, which is saved beside each CSV |
 
@@ -212,7 +214,9 @@ These source data produce a different output in 2.0. Look for the ones that you 
 | Fewer `names` than columns | Named the last columns | Names the first columns, with a warning | Name every column, and check each action that uses one |
 | Negative currency, such as `(826.80)` or `£-826.80` | Positive | Negative | Remove any correction of your own |
 | Tabs, backslashes, or double spaces in text | Removed | Preserved | Update anything that matches the old text |
-| A `boolean` field that no action assigns | `True` | Empty | In a new crosswalk, specify a default if you need one. A crosswalk from 1.x already has it |
+| A column that `RENAME` or `SELECT_NEWEST` reads, and the source does not have | Its field was missing, unless it was required | No output, and an error, [`column-missing`](codes/crosswalks.md#column-missing) | Correct the crosswalk |
+| `SEPARATE`, if no row contains the separator | Its fields were missing, unless they were required | The whole value, in the first field | Check that the separator is correct |
+| A row of a `boolean` field that no action assigns | `True` | Empty | In a new crosswalk, specify a default if you need one. A crosswalk from 1.x already has it |
 | `DEBLANK` before `PIVOT_LONGER` | Blank columns removed | Blank columns pivoted, giving rows with empty values | Expect more rows |
 | `PIVOT_LONGER` | Ordered by source column | Ordered by source row | Sort the output if you rely on its order |
 | `UNITE` of empty cells | `''` | Empty | Test for a null, not for `''` |
