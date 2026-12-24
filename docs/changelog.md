@@ -7,7 +7,7 @@ tags: wrangling, crosswalks, versions, upgrading
 ---
 # Change log
 
-## Version 2.0.0 (unreleased)
+## Version 2.0.0 (2026-12-24)
 
 Version 2.0.0 rebuilds **whyqd** on Polars. It adds a command line, and reports what 1.x guessed or left out. It opens
 the definitions that 1.x saved, and crosswalk scripts are written the same way. Code written for 1.x needs the breaking
