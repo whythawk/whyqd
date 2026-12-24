@@ -33,7 +33,6 @@ from whyqd.dtypes import CellType, ExtensionKind, FieldFamilies, FieldType, Seri
 from whyqd.models import (
     ConstraintsModel,
     FieldModel,
-    FindingModel,
     NumberFormatModel,
     PolicyModel,
     ProposalModel,
@@ -194,7 +193,10 @@ def schema_show(file: Path, named: bool, every: bool, references: References, as
         if missing:
             # Quoted, so empty text and spaces show
             text += f"\nMissing values: {', '.join(json.dumps(value, ensure_ascii=False) for value in missing)}"
-        return text if every else text + cut(rows)
+        if every:
+            return text
+        names = {0: ("name", "names"), 3: ("list of categories", "lists of categories"), 4: ("policy", "policies")}
+        return text + terminal.cut(rows, named=names)
 
     def call() -> list[Shown]:
         definition = SchemaDefinition(source=file, **references.lists())
@@ -202,20 +204,6 @@ def schema_show(file: Path, named: bool, every: bool, references: References, as
         return [shown_field(field, named=named) for field in definition.fields.get_all()]
 
     terminal.run(call, as_json=as_json, render=render)
-
-
-def cut(rows: list[list[Any]]) -> str:
-    """A line reporting how many names, lists of categories, and policies a schema's table cuts, or nothing."""
-    width, found = settings.REPORT_CELL_WIDTH, []
-    for place, one, many in (
-        (0, "name", "names"),
-        (3, "list of categories", "lists of categories"),
-        (4, "policy", "policies"),
-    ):
-        if count := sum(len(terminal.line(row[place])) > width for row in rows):
-            found.append(f"{count} {one if count == 1 else many}")
-    listed = FindingModel.listed(found, limit=None)
-    return f"\nCut at {width} characters: {listed}. Add `--all` to show them whole." if found else ""
 
 
 def policy_text(field: FieldModel) -> str:

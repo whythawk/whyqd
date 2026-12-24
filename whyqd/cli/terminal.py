@@ -245,9 +245,22 @@ class Terminal:
                 lines.append(f"  The same in {len(rest)} other fields, each counted by `--json`: {named}{more}.")
         return lines
 
-    def left(self, every: int, shown: int) -> str:
-        """A line saying how many of a list are not shown, or nothing."""
-        return f"\n{every - shown} more not shown: raise `--limit`, or narrow by `--matching`." if every > shown else ""
+    def left(self, every: int, shown: int, *, whole: bool = False) -> str:
+        """A line reporting how many of a list are not shown, or nothing; `whole` where the command has `--all`."""
+        if every <= shown:
+            return ""
+        add = " add `--all`," if whole else ""
+        return f"\n{every - shown} more not shown: raise `--limit`,{add} or narrow by `--matching`."
+
+    def cut(self, rows: list[list[Any]], *, named: dict[int, tuple[str, str]]) -> str:
+        """A line reporting how many cells a table cuts, or nothing, for a command with `--all`: `named` has the
+        place of each column to count, and what one of its cells, and several, are called."""
+        width, found = settings.REPORT_CELL_WIDTH, []
+        for place, (one, many) in named.items():
+            if count := sum(len(self.line(row[place])) > width for row in rows):
+                found.append(f"{count} {one if count == 1 else many}")
+        listed = FindingModel.listed(found, limit=None)
+        return f"\nCut at {width} characters: {listed}. Add `--all` to show them whole." if found else ""
 
     def output(self, path: Path, *, replace: bool) -> Path:
         """Where to write, an error where a file is already there and is not to be replaced.

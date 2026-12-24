@@ -228,7 +228,7 @@ with a `dialect`.
 ### `derive-settings`
 
 `header`, or another of pandas' settings, was passed to `derive_model`. Specify how the file is written in `dialect`,
-and its column names in `names`.
+and its column names in `names`. Replace `sheet_name` with `sheet`.
 
 ### `get-settings`
 

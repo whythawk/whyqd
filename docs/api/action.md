@@ -10,5 +10,6 @@
         - get_all
         - update
         - remove
+        - reorder
         - reset
         - validate

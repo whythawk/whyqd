@@ -478,6 +478,43 @@ class TestMapped:
         assert [field.name for field in crosswalk.actions.validate()] == ["x"]
 
 
+class TestReorder:
+    def crosswalk(self) -> qd.CrosswalkDefinition:
+        crosswalk = numbers()
+        crosswalk.actions.add_multi(terms=["DEBLANK", "RENAME > 'x' < ['a']", "RENAME > 'x' < ['b']"])
+        return crosswalk
+
+    @pytest.mark.parametrize("form", [lambda uuid: uuid, lambda uuid: uuid.hex], ids=["uuid", "hex"])
+    def test_actions_are_put_in_the_order_given(self, form):
+        crosswalk = self.crosswalk()
+        first, second, third = crosswalk.actions.get_all()
+        crosswalk.actions.reorder(order=[form(action.uuid) for action in (third, first, second)])
+        assert crosswalk.actions.get_all() == [third, first, second]
+        assert crosswalk.get.actions == [third, first, second]
+        assert crosswalk.actions.validate() == []
+
+    def test_fields_are_put_in_the_order_given_by_name_or_uuid(self):
+        schema = numbers().schema_source
+        a, b, c = schema.fields.get_all()
+        schema.fields.reorder(order=["c", a.uuid, "b"])
+        assert schema.get.fields == [c, a, b]
+
+    @pytest.mark.parametrize(
+        "order, says",
+        [
+            (["a", "b"], "leaves out 1"),
+            (["a", "b", "c", "c"], "order has 1 repeated or unknown"),
+            (["a", "b", "z"], "leaves out 1, and has 1 repeated or unknown"),
+        ],
+        ids=["short", "repeated", "unknown"],
+    )
+    def test_an_order_that_does_not_name_each_once_changes_nothing(self, order, says):
+        schema = numbers().schema_source
+        with pytest.raises(ValueError, match=rf"{says}.*\[whyqd:order-mismatch\]"):
+            schema.fields.reorder(order=order)
+        assert [field.name for field in schema.get.fields] == ["a", "b", "c"]
+
+
 class TestSetAgain:
     """Setting one part of a definition leaves the rest as it is, whatever was changed since it was last read."""
 

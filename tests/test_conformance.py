@@ -230,6 +230,73 @@ class TestOutput:
         assert written[1][0].split("|")[0] == written[1][1]
 
     @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
+    @pytest.mark.parametrize(
+        "item_type, cells",
+        [
+            ("string", [["a", "", "c"], ["b", "", ""], ["", "", ""], ["it's", '"q"', "[note]"]]),
+            ("integer", [["5", "", "7"], ["1", "2", "3"]]),
+            ("date", [["2024-04-13", "2024-05-01", ""]]),
+        ],
+        ids=["string", "integer", "date"],
+    )
+    def test_a_list_written_as_text_reads_back_the_same(self, tmp_path, mimetype, item_type, cells):
+        destination = {"z": {"type": "list", "itemType": item_type}, "n": {"type": "string"}}
+        rows = [["p", "q", "r", "n"], *[[*row, str(n)] for n, row in enumerate(cells)]]
+        rows = [[f'"{cell.replace(chr(34), chr(34) * 2)}"' if '"' in cell else cell for cell in row] for row in rows]
+        first = build(
+            tmp_path,
+            rows,
+            destination=destination,
+            scripts=["COLLATE > 'z' < ['p', 'q', 'r']", "RENAME > 'n' < ['n']"],
+        )
+        first.process()
+        first.save(directory=tmp_path / "out", mimetype=mimetype)
+        datasource = qd.DataSourceDefinition()
+        datasource.derive_model(source=first.get.dataDestination.path, mimetype=mimetype)
+        schema = first.crosswalk.schema_destination
+        crosswalk = qd.CrosswalkDefinition(schema_source=_derived(datasource), schema_destination=schema)
+        crosswalk.actions.add_multi(terms=["RENAME > 'z' < ['z']", "RENAME > 'n' < ['n']"])
+        second = qd.TransformDefinition(crosswalk=crosswalk, data_source=datasource.get)
+        second.process()
+        assert second.data["z"].to_list() == first.data["z"].to_list()
+
+    @pytest.mark.parametrize(
+        "cell, items",
+        [
+            ("small", ["small"]),
+            ("small|retail", ["small", "retail"]),
+            ("small||retail", ["small", None, "retail"]),
+            ("[a]|b", ["[a]", "b"]),
+            ("['small']", ["small"]),
+            ("\"['small', None]\"", ["small", None]),
+            ("\"['a|b', 'c']\"", ["a|b", "c"]),
+            ("[]", None),
+            ("  ", None),
+        ],
+    )
+    def test_a_list_reads_from_text_in_either_form(self, tmp_path, cell, items):
+        run = build(tmp_path, [["z", "n"], [cell, "1"]], destination={"z": {"type": "list"}})
+        run.process()
+        assert run.data["z"].to_list() == [items]
+
+    def test_text_in_neither_form_of_a_list_is_reported_at_its_row(self, tmp_path):
+        rows = [["z"], ["a|b"], ["[small and retail]"], ["[medium]"]]
+        run = build(tmp_path, rows, destination={"z": {"type": "list", "constraints": {"required": True}}})
+        with pytest.raises(ConformanceError, match=r"\[whyqd:transform-failed\]"):
+            run.process()
+        assert errors(run) == [("z", "list-form", 1), ("z", "list-form", 1)]
+        assert sorted(f.rows[0] for f in run.report.findings) == [1, 2]
+        assert {f.setting for f in run.report.findings} == {None}
+
+    def test_a_value_that_is_not_text_is_a_list_of_one(self, tmp_path):
+        source = {"a": {"type": "integer"}, "b": {"type": "date"}}
+        destination = {"a": {"type": "list"}, "b": {"type": "list", "itemType": "date"}}
+        run = build(tmp_path, [["a", "b"], ["5", ""], ["", "2024-04-13"]], source=source, destination=destination)
+        run.process()
+        assert run.data["a"].to_list() == [["5"], None]
+        assert run.data["b"].to_list() == [None, [date(2024, 4, 13)]]
+
+    @pytest.mark.parametrize("mimetype", ["csv", "xlsx"])
     def test_a_list_item_holding_the_separator_is_refused(self, tmp_path, mimetype):
         scripts = ["COLLATE > 'z' < ['p', 'q']"]
         run = build(tmp_path, [["p", "q"], ["a|b", "c"]], destination={"z": {"type": "list"}}, scripts=scripts)

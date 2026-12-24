@@ -42,6 +42,7 @@ whyqd termlist show [OPTIONS] FILE
 |---|---|
 | `--matching TEXT` | Show only those containing this text, in upper or lower case. |
 | `--limit INTEGER RANGE` | The maximum number to show. [default: 100; x>=1] |
+| `--all` | Show every term, and each label whole. |
 
 ## `termlist changes`
 

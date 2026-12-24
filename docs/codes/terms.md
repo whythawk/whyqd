@@ -139,6 +139,11 @@ crosswalk's copy of the schema, `whyqd crosswalk set CROSSWALK --source SCHEMA`.
 The field takes its categories from a term list, so none can be set on it. Reference another term list, or remove its
 `termList`.
 
+### `terms-form`
+
+The `terms` passed to `set_categories` or `source_terms` are not a Polars dataframe, one of its columns, or a list. Pass
+the dataframe that `get_data()` returns, or convert a pandas dataframe with `polars.from_pandas`.
+
 ### `term-value-no-list`
 
 The field has a `termValue`, which specifies whether its terms are written by term label, code, or IRI, but no term list for

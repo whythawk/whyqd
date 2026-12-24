@@ -145,6 +145,7 @@ There are 27 ways to write a code for a country, just in this file. We want the 
     countries_and_territories 20261209-0: 349 terms, 1 matching.
     Term                                      Label
     http://publications.europa.eu/resource/…  Soviet Union  retired
+    Cut at 40 characters: 1 term. Add `--all` to show them whole.
     ```
 
 === "Agent"

@@ -156,6 +156,10 @@ class TestHeader:
         with pytest.raises(TypeError, match="dialect"):
             datasource.derive_model(source=write(tmp_path, "a\n1\n2\n3\n4\n"), mimetype="CSV", **setting)
 
+    def test_sheet_name_is_refused_naming_sheet(self):
+        with pytest.raises(TypeError, match=r"`sheet_name`.* in `sheet`\. \[whyqd:derive-settings\]"):
+            qd.DataSourceDefinition().derive_model(source=WORLD_BANK, mimetype="XLSX", sheet_name="Data")
+
 
 class TestHeader1x:
     """A 1.x data source reads the rows 1.x read, numbered as 1.x numbered them."""

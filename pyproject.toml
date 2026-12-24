@@ -1,13 +1,13 @@
 [project]
 name = "whyqd"
 dynamic = ["version"]
-description = "data wrangling simplicity, complete audit transparency, and at speed"
+description = "Transform messy data to conform to a schema, using crosswalks that anyone can read, audit, and validate"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Gavin Chait", email = "gchait@whythawk.com" }]
-keywords = ["python", "data-science", "pandas", "open-data", "open-science", "data-analysis", "data-wrangling", "data-management", "munging", "crosswalks"]
+keywords = ["python", "data-science", "polars", "open-data", "open-science", "fair-data", "schema", "data-analysis", "data-wrangling", "data-management", "munging", "crosswalks"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Console",

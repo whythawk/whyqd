@@ -129,6 +129,35 @@ class CRUDBase(Generic[ModelType]):
         name = self.get_hex(name=name)
         self.multi[:] = [m for m in self.multi if m.name != name and m.uuid.hex != name]
 
+    def reorder(self, *, order: list[str | UUID]) -> None:
+        """Put them in the order you specify.
+
+        Parameters:
+          order: The UUID of each one, once, in the order you want. For a field, you can specify its name instead.
+
+        Raises:
+          ValueError: If `order` leaves one out, repeats one, or has one that is not there. Nothing changes.
+
+        Examples:
+          ```python
+          fields.reorder(order=["year", "country_code", "population"])
+          print([field.name for field in fields.get_all()])
+          ```
+
+          ```text
+          ['year', 'country_code', 'population']
+          ```
+        """
+        found = [self.get(name=name) for name in order]
+        uuids = {term.uuid for term in found if term}
+        left_out = len(self.multi) - len(uuids)
+        surplus = len(order) - len(uuids)
+        if left_out or surplus:
+            faults = [f"leaves out {left_out}"] * bool(left_out)
+            faults += [f"has {surplus} repeated or unknown"] * bool(surplus)
+            raise ValueError(f"The order {', and '.join(faults)}. Specify each one once. [whyqd:order-mismatch]")
+        self.multi[:] = found
+
     def reset(self) -> None:
         """Remove them all."""
         self.multi = []

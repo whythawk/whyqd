@@ -30,6 +30,9 @@ However, there are two major changes.
 | Saves an output as XLSX | `whyqd[excel]` |
 | Validates a checksum that 1.x saved | `whyqd[verify-1x]` |
 
+If your own code uses Modin, do not install `whyqd[pandas]` or `whyqd[verify-1x]` in the same environment. They need a
+later version of pandas than Modin accepts.
+
 ## Check each crosswalk for missing terms
 
 !!! warning "Your 1.x outputs may be missing data"
@@ -182,16 +185,22 @@ and replace the old one if it is wrong.
 |---|---|
 | `derive_model(..., header=3)` | `derive_model(..., dialect={"skipRows": 3})` |
 | `derive_model(..., header=None)` | `derive_model(..., dialect={"headerRowCount": 0})`, with `names` if you have them |
+| `derive_model(..., sheet_name="Data")` | `derive_model(..., sheet="Data")` |
 | `derive_model(..., sep="*")`, or any other pandas setting | A setting of the [dialect](workflow/import.md#find-the-setting-for-what-you-see), such as `{"delimiter": "*"}` |
 | pandas code that reads `datasource.get_data()` or `transform.data` | Polars code, or add `.to_pandas()` |
 | Code that relies on the types of source columns, or on their positions | Code that selects each column by name, and coerces it. Every source column is now text, after a first column, `__row__`, with the row numbers |
 | `set_categories(..., terms=...)`, with a pandas dataframe | A Polars dataframe, as `get_data()` returns, or a list |
 | `set_categories(..., has_array=True)` | `set_categories(..., has_list=True)` |
+| `DataSourceParser().get(..., nrows=50)` | `DataSourceParser().get(...).head(50)` |
+| `DataSourceParser().get(..., preserve=True)` | The same call without `preserve`, as every source column is now text |
+| `DataSourceParser().coerce_to_schema(...)` | A transform whose crosswalk renames each field to itself, such as `RENAME > 'name' < ['name']` |
+| `SchemaModel(**saved)`, or any other model, with JSON that 1.x saved | `SchemaDefinition(source=saved).get`, or that model's own definition, which converts it. The model does not |
 | `model.checksum` | `model.get_checksum("bytes")`, or `"table-1x"` for the one that 1.x saved |
 | `model.sheet_name` | `model.dialect.sheet` |
 | `except AssertionError`, for a source that has changed | `except ValueError`. The message ends in a [code](codes/index.md), `[whyqd:source-changed]` |
 | Any call to `whyqd.config.ray_init` | Nothing. Delete it |
 | `from whyqd.parsers import DataSourceParser` | `from whyqd.sources.datasource import DataSourceParser`. Import nothing else from `whyqd.parsers`, which is internal |
+| `transform.save(..., mimetype="xls")` | `transform.save(..., mimetype="xlsx")`. 2.0 does not save XLS |
 | A search for an output ending in `.PARQUET` or `.CSV` | A search for `.parquet` or `.csv` |
 | Code that reads every file in an output's folder | Code that skips `.csv-metadata.json`, which is saved beside each CSV |
 
@@ -211,14 +220,17 @@ These source data produce a different output in 2.0. Look for the ones that you 
 | Blank lines in a CSV | Skipped | Numbered as rows | If you see [`rows-renumbered`](codes/load.md#rows-renumbered), correct each action that specifies rows |
 | Fewer `names` than columns | Named the last columns | Names the first columns, with a warning | Name every column, and check each action that uses one |
 | Negative currency, such as `(826.80)` or `£-826.80` | Positive | Negative | Remove any correction of your own |
-| Tabs, backslashes, or double spaces in text | Removed | Preserved | Update anything that matches the old text |
-| A `boolean` field that no action assigns | `True` | Empty | In a new crosswalk, specify a default if you need one. A crosswalk from 1.x already has it |
+| Dates such as `2024/04/01` | 4 January | No output, and an error, [`not-in-format`](codes/types.md#not-in-format) | Specify the format, `yyyy/MM/dd`, and replace the old output |
+| Numbers such as `7.6`, in an `integer` field | Cut to `7` | Rounded to `8`, with a warning | Use a `number` field if you need the fraction |
+| A column that `RENAME` or `SELECT_NEWEST` reads, and the source does not have | Its field was missing, unless it was required | No output, and an error, [`column-missing`](codes/crosswalks.md#column-missing) | Correct the crosswalk |
+| `SEPARATE`, if no row contains the separator | Its fields were missing, unless they were required | The whole value, in the first field | Check that the separator is correct |
+| A row of a `boolean` field that no action assigns | `True` | Empty | In a new crosswalk, specify a default if you need one. A crosswalk from 1.x already has it |
 | `DEBLANK` before `PIVOT_LONGER` | Blank columns removed | Blank columns pivoted, giving rows with empty values | Expect more rows |
 | `PIVOT_LONGER` | Ordered by source column | Ordered by source row | Sort the output if you rely on its order |
 | `UNITE` of empty cells | `''` | Empty | Test for a null, not for `''` |
 | `NEW` with a comma in its value, or a value that is also a column's name | Changed: `Smith, John` became `Smith,John`, and a column's name became an identifier | The value as written | Update anything that matches the old text |
-| `month`, `quarter`, or `year` fields | A pandas period | The date on which the period ends | Read the year or month from the date |
-| Lists, in a CSV or XLSX | As Python prints them: `['a', None]` | Items separated by <code>&#124;</code> | Split each cell at <code>&#124;</code> |
+| `year` fields | A pandas period | The last day of the year, as a date | Read the year from the date |
+| Lists, in a CSV or XLSX | As Python prints them: `['a', None]` | Items separated by <code>&#124;</code> | Split each cell at <code>&#124;</code>. A `list` field reads both forms |
 
 ## Update code that reads saved definitions
 
