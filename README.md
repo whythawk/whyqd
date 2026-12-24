@@ -2,7 +2,7 @@
 
 [![Documentation Status](https://readthedocs.org/projects/whyqd/badge/?version=latest)](https://whyqd.readthedocs.io/en/latest/)
 [![Build Status](https://github.com/whythawk/whyqd/actions/workflows/python-package.yml/badge.svg)](https://github.com/whythawk/whyqd/actions)
-[![DOI](https://zenodo.org/badge/239159569.svg)](https://zenodo.org/badge/latestdoi/239159569)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.4195046.svg)](https://doi.org/10.5281/zenodo.4195046)
 
 > More research, less wrangling
 
