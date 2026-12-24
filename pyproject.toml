@@ -29,7 +29,8 @@ dependencies = [
     "pyarrow>=24,<27",
     "pydantic>=2.13.4,<3",
     "pydantic-settings>=2.14.1,<3",
-    "python-calamine>=0.9.0,<0.10",
+    # Exact, as each version decides which cells of a workbook are dates
+    "python-calamine==0.9.0",
     "randomname>=0.2.1,<0.3",
     "rfc8785>=0.1.4,<0.2",
 ]
