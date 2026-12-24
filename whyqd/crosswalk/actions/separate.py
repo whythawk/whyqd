@@ -1,83 +1,110 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from typing import TYPE_CHECKING
-import numpy as np
 
 from whyqd.crosswalk.base import BaseMorphAction
+from whyqd.dtypes import MorphTerm, TextOutput
 
 if TYPE_CHECKING:
-    import modin.pandas as pd
-    from whyqd.models import FieldModel
+    import polars as pl
+    from whyqd.models import MorphScriptModel
 
 
 class Action(BaseMorphAction):
-    """Separate the string values in a single column into any number of new columns on a specified key.
+    """Write the separator as `'by'`. It can be any text except `::`, which is part of the script.
 
-    !!! tip "Script template"
-        ```python
-        "SEPARATE > ['destination_field_1', 'destination_field_2', etc. ] < 'by'::['source_field']"
-        ```
+    Write as many destination fields as the most parts in any row. A row with fewer parts has no value in the last of
+    them, so if a row does not contain the separator, its whole value is in the first.
 
-        Where `'by'` can be any `string` with one **MAJOR** caveat. Since `::` is used in the query, you **cannot** use
-        it for separating.
+    The separator must match exactly, spaces included. If the spaces vary, or you strip them with `trim` as you import the
+    file, separate at the mark alone: `' ('` separates `12 (estimated)`, but not `12(estimated)` or `(estimated)`, and
+    `'('` separates all three.
 
-    !!! example
-        ```python
-        "SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']"
-        ```
+    Examples:
+      From these source data:
 
-        Will transform:
+      | Animals |
+      |---|
+      | Dogs;;Cats;;Fish |
+      | Cats;;Bats;;Hats;;Mats |
+      | Sharks;;Crabs |
 
-        | ID | separate_column         |
-        |:---|:------------------------|
-        | 2  | Dogs;;Cats;;Fish        |
-        | 3  | Cats;;Bats;;Hats;;Mats  |
-        | 4  | Sharks;;Crabs           |
+      This action:
 
-        Bitwise into each destination field. If more fields are required than are assigned, will raise an error.
+      ```text
+      SEPARATE > ['one', 'two', 'three', 'four'] < ';;'::['Animals']
+      ```
 
-        | ID | separate_column         | new_1 | new_2 | new_3 | new_4 |
-        |:---|:------------------------|:------|:------|:------|:------|
-        | 2  | Dogs;;Cats;;Fish        |Dogs   | Cats  | Fish  |       |
-        | 3  | Cats;;Bats;;Hats;;Mats  |Cats   | Bats  | Hats  | Mats  |
-        | 4  | Sharks;;Crabs           |Sharks | Crabs |       |       |
+      Produces these destination data:
 
-        You will need a different strategy if separation results in more categories than you have destination fields for.
+      | one | two | three | four |
+      |---|---|---|---|
+      | Dogs | Cats | Fish | |
+      | Cats | Bats | Hats | Mats |
+      | Sharks | Crabs | | |
     """
+
+    templates = ("SEPARATE > ['destination_field_1', 'destination_field_2', etc.] < 'by'::['source_field']",)
+    examples = ("SEPARATE > ['new_1', 'new_2', 'new_3', 'new_4'] < ';;'::['separate_column']",)
+    outputs = TextOutput.PER_FIELD
 
     def __init__(self):
         self.name = "SEPARATE"
         self.title = "Separate strings"
         self.description = (
-            "Separate the string values in a single column into any number of new columns on a specified key."
+            "Separate the text of one source field at a separator, with one part in each destination field."
         )
-        self.structure = ["fields"]
+        self.structure = [MorphTerm.FIELDS]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: list[FieldModel],
-        source: FieldModel,
-        source_param: str | None = None,
-        rows: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
-        # separateting indefinite numbers of items
-        # https://stackoverflow.com/a/50459986/295606
-        # https://stackoverflow.com/a/39358924/295606
-        # https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.Series.str.extract.html
-        if not source_param:
-            raise ValueError("SEPARATE action did not receive an expected separate-by parameter.")
-        if len(source) != 1:
-            raise ValueError("SEPARATE action should have only a single source field for separating.")
-        separate_array = np.array([x.split(source_param) for x in df[source[0].name].array.ravel()], dtype=object)
-        num_columns = max(map(len, separate_array))
-        if num_columns == 1:
-            return df
-        if not isinstance(destination, list) or num_columns != len(destination):
+    def validate(self, *, script: MorphScriptModel) -> bool:
+        """Confirm that a script has a separator, one source field, and a destination field.
+
+        Raises:
+          ValueError: If it has no separator or destination field, or several source fields.
+        """
+        from whyqd.models import FindingModel
+
+        names = FindingModel.listed([f"`{field.name}`" for field in script.source or []], limit=None)
+        if not script.source_param:
             raise ValueError(
-                f"SEPARATE action needs to separate {num_columns} columns by received {len(destination)} for destination."
+                (
+                    f"`SEPARATE` of {names} has no separator. Write one before its source field, as `';'::['field']`. "
+                    "[whyqd:action-structure]"
+                )
             )
-        new_columns = [c.name for c in destination]
-        df[new_columns] = df[source[0].name].str.split(source_param, expand=True)
-        return df
+        if len(script.source or []) != 1:
+            raise ValueError(
+                (
+                    f"`SEPARATE` reads {names}, but separates only one field. Write a single source field. "
+                    "[whyqd:action-structure]"
+                )
+            )
+        if not script.destination:
+            raise ValueError(
+                "`SEPARATE` has no destination field. Write one for each part, after `>`. [whyqd:action-structure]"
+            )
+        return True
+
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
+        """Add a column for each part, which is empty if a row has no such part.
+
+        Raises:
+          ValueError: If there are more or fewer destination fields than the most parts in any row, unless no row
+            contains the separator.
+        """
+        import polars as pl
+
+        destination, source, by = script.destination, script.source, script.source_param
+        parts = df[source[0].name].str.split(by)
+        most = parts.list.len().max() or 1
+        if most > 1 and len(destination) != most:
+            raise ValueError(
+                (
+                    f"`SEPARATE` separates `{source[0].name}` into up to {most} parts by `{by}`, but has "
+                    f"{len(destination)} destination fields. Write one for each part. [whyqd:separate-parts]"
+                )
+            )
+        texts = [parts.list.get(i, null_on_oob=True) for i in range(len(destination))]
+        return df.with_columns(
+            pl.when(text != "").then(text).alias(field.name) for text, field in zip(texts, destination, strict=True)
+        )

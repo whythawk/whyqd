@@ -1,39 +1,45 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from pydantic import Json, BaseModel
-from collections.abc import MutableMapping
 from pathlib import Path
+from typing import TYPE_CHECKING
+from pydantic import Json, BaseModel
 from datetime import date, datetime
-import json
 
-from whyqd.parsers import CoreParser
+from whyqd.parsers.definition import DefinitionParser
 from whyqd.models import VersionModel, CitationModel
+
+if TYPE_CHECKING:
+    from whyqd.sources.datasource import DataSourceParser
 
 
 class BaseDefinition:
-    """Core shared base definition functionality."""
+    """What every definition shares: its citation, its JSON, and saving it."""
 
     def __init__(self, *, model_name: str) -> None:
-        self.core = CoreParser()
+        self.definitions = DefinitionParser()
         self.model = None
         self.model_name = model_name  # method / schema / transform / etc.
+        self._reader = None
+
+    @property
+    def reader(self) -> DataSourceParser:
+        """The parser that opens source data, created on first use."""
+        # It loads Polars, which a definition alone does not need
+        if self._reader is None:
+            from whyqd.sources.datasource import DataSourceParser
+
+            self._reader = DataSourceParser()
+        return self._reader
 
     def __repr__(self) -> str:
-        """Returns the string representation of the model."""
+        """Return the definition's kind and name."""
         if self.model:
             return f"{self.model_name.title()}: `{self.model.name}`"
         return f"{self.model_name.title()}"
 
     @property
     def describe(self) -> dict[str, None] | None:
-        """Get the model name, title and description.
-
-         - name: Term used for filename and referencing.
-         - title: Human-readable term used as name.
-         - description: Detailed description for the model. Reference its objective and use-case.
-
-        Returns:
-          A dictionary with the `name`, `title` and `description` for the `Definition`.
-        """
+        """The definition's `name`, `title`, and `description`, as a dictionary."""
         if self.model:
             return {
                 "name": self.model.name,
@@ -43,116 +49,103 @@ class BaseDefinition:
         return None
 
     def _refresh_model_terms(self) -> None:
-        """Any process to be run to ensure concord between this definition and its model."""
+        """Update the model from this definition's fields or actions."""
         pass
 
     def _refresh_model_fields(self) -> None:
-        """Refreshes the list of model fields and connects them to the Field CRUD"""
+        """Update this definition's fields or actions from the model."""
         pass
 
-    #########################################################################################
-    # MANAGE CITATION
-    #########################################################################################
+    def _defined(self) -> BaseModel | list[BaseModel]:
+        """Return the model, or raise an error if there is none yet."""
+        if not self.model:
+            name = self.definitions.formats.NAMES.get(self.model_name, "data source")
+            raise ValueError(f"This {name} is empty. Set or derive it first. [whyqd:definition-empty]")
+        return self.model
 
     def get_citation(self) -> dict[str, str | dict[str, str]]:
-        """Get the citation as a dictionary.
-
-        Raises:
-          ValueError: If no citation has been declared or the build is incomplete.
+        """Return the citation as a dictionary.
 
         Returns:
-          A dictionary conforming to the CitationModel.
+          The fields of the [CitationModel][whyqd.models.CitationModel] that have a value.
+
+        Raises:
+          ValueError: If there is no definition yet, or it has no citation.
         """
-        if not self.model.citation:
-            raise ValueError("No citation has been declared yet.")
+        if not self._defined().citation:
+            raise ValueError(f"`{self.model.name}` has no citation yet. Set it first. [whyqd:citation-none]")
         return self.model.citation.model_dump(by_alias=True, exclude_defaults=True, exclude_none=True)
 
     def set_citation(self, *, citation: CitationModel) -> None:
-        """Update or create the citation.
+        """Create the citation, or update it.
 
         **whyqd** is designed to support a research process and ensure citation of the incredible work done by
         research-based data scientists.
 
-        A citation has the following definable fields::
-
-        - **author**: The name(s) of the author(s) (in the case of more than one author, separated by `and`),
-        - **title**: The title of the work,
-        - **url**: The URL field is used to store the URL of a web page or FTP download. It is a non-standard BibTeX field,
-        - **publisher**: The publisher's name,
-        - **institution**: The institution that was involved in the publishing, but not necessarily the publisher,
-        - **doi**: The doi field is used to store the digital object identifier (DOI) of a journal article, conference paper,
-          book chapter or book. It is a non-standard BibTeX field. It's recommended to simply use the DOI, and not a DOI link,
-        - **month**: The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation,
-        - **year**: The year of publication (or, if unpublished, the year of creation),
-        - **licence**: The terms under which the associated resource are licenced for reuse,
-        - **note**: Miscellaneous extra information.
-
         Parameters:
-          citation: A dictionary conforming to the CitationModel.
+          citation: A dictionary conforming to the [CitationModel][whyqd.models.CitationModel]. It must have an `author`
+            and a `title`, even to update another field.
 
-        Example:
+        Raises:
+          ValueError: If there is no definition yet, or the citation is invalid.
+
+        Examples:
           ```python
-          import whyqd as qd
+          schema.set_citation(
+              citation={
+                  "author": "A. N. Author",
+                  "title": "A schema for urban populations",
+                  "month": "feb",
+                  "year": 2020,
+                  "licence": "Attribution 4.0 International (CC BY 4.0)",
+              }
+          )
+          print(schema.get_citation()["title"])
+          ```
 
-          datasource = qd.DataSourceDefinition()
-          datasource.derive_model(source=SOURCE_DATA, mimetype=MIMETYPE)
-          citation = {
-              "author": "Gavin Chait",
-              "month": "feb",
-              "year": 2020,
-              "title": "Portsmouth City Council normalised database of commercial ratepayers",
-              "url": "https://github.com/whythawk/whyqd/tree/master/tests/data",
-              "licence": "Attribution 4.0 International (CC BY 4.0)",
-          }
-          datasource.set_citation(citation=citation)
+          ```text
+          A schema for urban populations
           ```
         """
-        # Create a temporary CitationModel
-        self.model.citation = self.core.create_or_update_model(
-            modelType=CitationModel, source=citation, model=self.model.citation
-        )
+        model = self._defined()
+        model.citation = self.definitions.build(kind=CitationModel, source=citation, model=model.citation)
 
-    #########################################################################################
-    # SAVE UTILITIES
-    #########################################################################################
-
-    def exclude_uuid(self, *, model: BaseModel | dict):
-        # https://stackoverflow.com/a/49723101/295606
-        if isinstance(model, BaseModel):
-            model = model.model_dump(by_alias=True, exclude_defaults=True, exclude_none=True, exclude={"uuid": True})
-        excluded = {}
-        for key, field in model.items():
-            if key != "uuid":
-                if isinstance(field, MutableMapping):
-                    excluded[key] = self.exclude_uuid(model=field)
-                elif field and isinstance(field, list) and isinstance(field[0], MutableMapping):
-                    # Assuming field consistency ... no mixed Mutables and non-Mutables
-                    excluded[key] = []
-                    for f in field:
-                        excluded[key].append(self.exclude_uuid(model=f))
-                else:
-                    if isinstance(field, (datetime, date)):
-                        # To make sure json.dumps doesn't run into datetime errors
-                        field = field.isoformat()
-                    excluded[key] = field
-        return excluded
-
-    def get_json(self, hide_uuid: bool = False) -> Json | None:
-        """Get the json model.
+    def exclude_uuid(self, *, model: BaseModel | dict) -> dict:
+        """Return a definition without its UUIDs, in the current format, to compare two that differ only by them.
 
         Parameters:
-          hide_uuid: Hide all UUIDs in the nested JSON output. Mostly useful for validation assertions where the only
-                     differences between sources are the UUIDs.
+          model: A model, or a saved definition as a dictionary, in any format whyqd reads.
+        """
+        formats = self.definitions.formats
+        if isinstance(model, BaseModel):
+            model = model.model_dump(by_alias=True, exclude_defaults=True, exclude_none=True)
+        else:
+            model = formats.read(source=model)
+        # A time as its text, so the result serialises as JSON
+        return formats.walk(
+            model,
+            lambda d: {k: v.isoformat() if isinstance(v, (datetime, date)) else v for k, v in d.items() if k != "uuid"},
+        )
+
+    def get_json(self, hide_uuid: bool = False, format: str | None = None) -> Json | None:
+        """Return the definition as JSON, as `save` writes it.
+
+        Parameters:
+          hide_uuid: Leave out every UUID, to compare two definitions that differ only by them.
+          format: The definition format. Specify `"1.x"` to share the definition with someone who has an older whyqd. By
+            default, the current format.
 
         Returns:
-          Json-conforming output, or None.
+          The JSON as text, or `None` if there is no definition yet.
+
+        Raises:
+          ValueError: If whyqd does not recognise `format`, or the definition contains something that format cannot.
         """
         self._refresh_model_terms()
-        if self.model and not hide_uuid:
-            return self.model.model_dump_json(by_alias=True, exclude_defaults=True, exclude_none=True)
-        elif self.model and hide_uuid:
-            return json.dumps(self.exclude_uuid(model=self.model))
-        return None
+        if not self.model:
+            return None
+        formats = self.definitions.formats
+        return formats.dumps(formats.write(model=self.model, format=format, hide_uuid=hide_uuid))
 
     def save(
         self,
@@ -160,35 +153,61 @@ class BaseDefinition:
         filename: str | None = None,
         created_by: str | None = None,
         hide_uuid: bool = False,
+        format: str | None = None,
+        path: Path | str | None = None,
     ) -> bool:
-        """Save model as a json file.
+        """Save the definition as a JSON file, and add an entry to its version history.
+
+        An existing file is overwritten, and a folder that does not exist is created.
 
         Parameters:
-          directory:  Defaults to working directory
-          filename:  Defaults to model name
-          created_by:  Declare the model creator/updater
-          hide_uuid:  Hide all UUIDs in the nested JSON output.
+          directory: The folder to save in. By default, `WHYQD_DIRECTORY` if it is set, otherwise the current folder.
+          filename: The file's name, to which the kind of definition is added as its ending, such as `.schema`. By
+            default, the definition's `name`.
+          created_by: Your name, or that of whoever changed the definition, for its version history.
+          hide_uuid: Leave out every UUID.
+          format: The definition format. Specify `"1.x"` to share the definition with someone who has an older whyqd. By
+            default, the current format.
+          path: The file to save, exactly as named, instead of `directory` and `filename`.
 
         Returns:
-          Boolean True if saved.
+          `True` once saved.
+
+        Raises:
+          ValueError: If there is no definition to save, whyqd does not recognise `format`, or the definition contains
+            something that format cannot.
+
+        Examples:
+          ```python
+          schema.save(directory="definitions", created_by="A. N. Author")
+          print(qd.SchemaDefinition(source="definitions/urban_population.schema").get.title)
+          ```
+
+          ```text
+          Urban population
+          ```
         """
         self._refresh_model_terms()
-        if not self.model:
-            raise ValueError(f"{self.model_name.title()} model does not exist.")
-        if not directory:
-            directory = self.core.default_directory
+        self._defined()
+        if path is None:
+            path = self.definitions.directory(directory) / self.filename(filename)
         else:
-            directory = self.core.check_path(directory=directory)
-        if not filename:
-            filename = f"{self.model.name}.{self.model_name}"
-        if filename.split(".")[-1] != self.model_name:
-            filename += f".{self.model_name}"
-        if isinstance(directory, str):
-            directory = Path(directory)
-        path = directory / filename
+            path = self.definitions.directory(Path(path).parent) / Path(path).name
         if "version" in self.model.model_dump():
             update = VersionModel(**{"description": f"Save {self.model_name}."})
             if created_by:
                 update.name = created_by
             self.model.version.append(update)
-        return self.core.save_file(data=self.get_json(hide_uuid=hide_uuid), source=path)
+        return self.definitions.save(text=self.get_json(hide_uuid=hide_uuid, format=format), path=path)
+
+    def filename(self, filename: str | None = None) -> str:
+        """Return the name `save` uses for the definition's file, ending in its kind, such as `rates.transform`.
+
+        Parameters:
+          filename: The name, with or without the ending. By default, the definition's `name`.
+        """
+        if not filename:
+            filename = f"{self.model.name}.{self.model_name}"
+        if filename.split(".")[-1] != self.model_name:
+            filename += f".{self.model_name}"
+        return filename

@@ -1,0 +1,10 @@
+track,feature,method,format,topic
+"Predicted genes, scaffold 1",gene,genome annotation,GFF3,data acquisition
+Protein-coding genes,protein coding gene,genome annotation,GFF3,data acquisition
+Transcripts,mRNA,genome annotation,GTF,lab techniques
+Exons,exon,genome annotation,GTF,data acquisition
+Coding sequences,CDS,genome annotation,BED,data acquisition
+Repeats masked,repeat region,genome annotation,BED,data security
+"Promoters, legacy set",promoter (pol),genome annotation,GFF3,data acquisition
+Indexed gene track,gene,genome annotation,tabix index,data acquisition
+Species tree,gene,phylogenetic tree construction,GFF3,data acquisition

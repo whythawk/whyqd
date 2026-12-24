@@ -1,8 +1,11 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
-import modin.pandas as pd
+
+import polars as pl
+import pytest
 
 import whyqd as qd
-from whyqd.parsers import CoreParser, DataSourceParser
+from whyqd.sources.datasource import DataSourceParser
 
 reader = DataSourceParser()
 
@@ -25,7 +28,8 @@ SCHEMA_SCRIPTS = {
         "CATEGORISE > 'occupation_state_reliefs'::'small_business' < 'Current Relief Type'::['Small Business Relief England', 'Sbre Extension For 12 Months', 'Supporting Small Business Relief']",
         "CATEGORISE > 'occupation_state_reliefs'::'vacancy' < 'Current Relief Type'::['Empty Property Rate Non-Industrial', 'Empty Property Rate Industrial', 'Empty Property Rate Charitable']",
         "CATEGORISE > 'occupation_state_reliefs'::'retail' < 'Current Relief Type'::['Retail Discount']",
-        "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)', 'Mandatory']",
+        "CATEGORISE > 'occupation_state_reliefs'::'charity' < 'Current Relief Type'::['Mandatory']",
+        "CATEGORISE > 'occupation_state_reliefs'::'other' < 'Current Relief Type'::['Sports Club (Registered CASC)']",
         "SELECT_NEWEST > 'occupation_state_date' < ['Current Relief Award Start Date' + 'Current Relief Award Start Date', 'Account Start date' + 'Account Start date']",
     ],
     "Report2": [
@@ -46,17 +50,17 @@ SCHEMA_SCRIPTS = {
         "RENAME > 'prop_ba_rates' < ['Current Rateable Value']",
         "RENAME > 'occupant_name' < ['Primary Liable party name']",
         "RENAME > 'postcode' < ['Full Property Address']",
-        "SELECT_NEWEST > 'occupation_state_date' < ['Account Start date' + 'Account Start date']",
+        "RENAME > 'occupation_state_date' < ['Account Start date']",
     ],
 }
 
 
 class TestTutorialRates:
-    def test_tutorial_portsmouth_rates_data(self, tmp_path):
+    @pytest.fixture(scope="class")
+    def outputs(self, tmp_path_factory):
         """Portsmouth ratepayer data in multiple sheets. Demonstrating create method, add date,
         actions and perform a merge, plus filter the final result."""
-        DIRECTORY = tmp_path
-        CoreParser().check_path(directory=DIRECTORY)
+        DIRECTORY = tmp_path_factory.mktemp("library")
         # 1. Import a destination schema
         schema_destination = qd.SchemaDefinition()
         schema_destination.set(schema=SCHEMA_DESTINATION)
@@ -65,7 +69,7 @@ class TestTutorialRates:
         datasource.derive_model(source=SOURCE_DATA, mimetype=MIMETYPE)
         assert len(datasource.get) == 3
         # Looping
-        chunks = []
+        outputs = {}
         for ds in datasource.get:
             schema_source = qd.SchemaDefinition()
             schema_source.derive_model(data=ds)
@@ -78,7 +82,7 @@ class TestTutorialRates:
             # 3. Define a Crosswalk
             crosswalk = qd.CrosswalkDefinition()
             crosswalk.set(schema_source=schema_source, schema_destination=schema_destination)
-            crosswalk.actions.add_multi(terms=SCHEMA_SCRIPTS[ds.sheet_name])
+            crosswalk.actions.add_multi(terms=SCHEMA_SCRIPTS[ds.dialect.sheet])
             # 4. Transform a data source
             transform = qd.TransformDefinition(crosswalk=crosswalk, data_source=ds)
             transform.process()
@@ -90,6 +94,36 @@ class TestTutorialRates:
             valiform.validate(
                 transform=TRANSFORM, data_destination=DESTINATION_DATA, mimetype_destination=DESTINATION_MIMETYPE
             )
-            # Gather chunks in May
-            chunks.append(transform.data)
-        df = pd.concat(chunks)
+            outputs[ds.dialect.sheet] = DESTINATION_DATA
+        return outputs
+
+    def test_tutorial_portsmouth_rates_data(self, outputs):
+        # Gather chunks in May
+        chunks = [pl.read_parquet(path) for path in outputs.values()]
+        df = pl.concat(chunks, how="diagonal_relaxed")
+        # The rows under each sheet's header
+        assert [len(chunk) for chunk in chunks] == [3421, 447, 5331]
+        assert len(df) == 3421 + 447 + 5331
+        # False where the property is empty, and nothing where the source does not say
+        assert set(df["occupation_state"]) == {None, False}
+
+    def test_at_a_shell(self, outputs, shell):
+        shell.put(SOURCE_DATA, "rates.xlsx")
+        shell.put(SCHEMA_DESTINATION, "occupation.json")
+        categories = {"Report1": CATEGORY_FIELDS[0], "Report2": CATEGORY_FIELDS[1]}
+        for sheet, actions in SCHEMA_SCRIPTS.items():
+            shell.write(f"{sheet}.txt", actions)
+            shell(f"""
+whyqd source derive rates.xlsx --sheet {sheet} --output {sheet}.data
+whyqd schema derive {sheet}.data
+""")
+            if sheet in categories:
+                shell(f'whyqd schema field {sheet}.schema "{categories[sheet]}" --categories-from {sheet}.data')
+            shell(f"""
+whyqd crosswalk new --source {sheet}.schema --destination occupation.json --output {sheet}.crosswalk
+whyqd crosswalk add {sheet}.crosswalk --file {sheet}.txt
+whyqd crosswalk validate {sheet}.crosswalk --data {sheet}.data
+whyqd transform run {sheet}.crosswalk {sheet}.data --output {sheet}.parquet
+whyqd transform validate {sheet}.transform
+""")
+            shell.same(f"{sheet}.parquet", outputs[sheet])

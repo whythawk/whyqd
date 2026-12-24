@@ -1,0 +1,744 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://w3id.org/whyqd/formats/2.0/datasource.json",
+  "description": "A whyqd datasource as whyqd saves it in format 2.0, generated from its models.",
+  "$defs": {
+    "CellType": {
+      "description": "The type of a cell as its file stores it, and how whyqd writes it as text.\n\nThe text is the same whichever library opens the file. A CSV's cells are all text.",
+      "enum": [
+        "s",
+        "n",
+        "d",
+        "b",
+        "e"
+      ],
+      "title": "CellType",
+      "type": "string"
+    },
+    "ChecksumContent": {
+      "description": "What a checksum hashed.\n\n- `bytes`: the file itself, so any change to the file changes it.\n- `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not\n  change it. A PDF has none.\n- `definition`: a definition's content, as canonical JSON\n  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.\n- `table-1x`: the table as whyqd 1.x read it with pandas.",
+      "enum": [
+        "table-1x",
+        "fp0",
+        "bytes",
+        "definition"
+      ],
+      "title": "ChecksumContent",
+      "type": "string"
+    },
+    "ChecksumModel": {
+      "description": "The hash by which a file or a definition is validated as unchanged.\n\n`algorithm` and `checksumValue` are [SPDX](https://spdx.dev/)'s names. `content` is whyqd's own.",
+      "properties": {
+        "algorithm": {
+          "description": "SPDX's name for the hash algorithm, such as `BLAKE2b-512`.",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "checksumValue": {
+          "description": "The digest, in lowercase hexadecimal.",
+          "title": "Checksumvalue",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/ChecksumContent",
+          "description": "What was hashed."
+        }
+      },
+      "required": [
+        "algorithm",
+        "checksumValue",
+        "content"
+      ],
+      "title": "ChecksumModel",
+      "type": "object"
+    },
+    "CitationModel": {
+      "description": "The bibliographic citation of a source or a definition.\n\nThe fields are those of [BibTeX](https://www.bibtex.com/format/), with some that are not standard.",
+      "properties": {
+        "author": {
+          "description": "The name(s) of the author(s) (in the case of more than one author, separated by `and`).",
+          "title": "Author",
+          "type": "string"
+        },
+        "title": {
+          "description": "The title of the work.",
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The URL of a web page or FTP download. It is not a standard BibTeX field.",
+          "title": "Url"
+        },
+        "publisher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The publisher's name.",
+          "title": "Publisher"
+        },
+        "institution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The institution that was involved in the publishing, but not necessarily the publisher.",
+          "title": "Institution"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field.",
+          "title": "Doi"
+        },
+        "month": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation.",
+          "title": "Month"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The year of publication (or, if unpublished, the year of creation).",
+          "title": "Year"
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The terms under which the work is licensed for reuse.",
+          "title": "Licence"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Miscellaneous extra information.",
+          "title": "Note"
+        }
+      },
+      "required": [
+        "author",
+        "title"
+      ],
+      "title": "CitationModel",
+      "type": "object"
+    },
+    "ColumnModel": {
+      "description": "One column of a data source.",
+      "properties": {
+        "uuid": {
+          "description": "Unique identity for the column. Automatically generated.",
+          "format": "uuid",
+          "title": "Uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "The column's name, exactly as the source data have it, with any spaces and non-printing characters.",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/FieldType",
+          "default": "string",
+          "description": "The column's type, one of whyqd's: `string` by default."
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfileModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How many cells of each kind the column contains."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ColumnModel",
+      "type": "object"
+    },
+    "DataSourceAttributeModel": {
+      "additionalProperties": true,
+      "description": "The pandas settings a 1.x data source was read with, preserved so that its 1.x checksum can be validated.\n\nwhyqd opens a file by its `dialect`, so opening a data source that has any of these is an error.",
+      "title": "DataSourceAttributeModel",
+      "type": "object"
+    },
+    "DialectModel": {
+      "description": "How a file is written: its delimiter, quoting, header, and encoding.\n\nThe names and defaults are those of CSV on the Web\n([Metadata Vocabulary for Tabular Data, section 5.9](https://www.w3.org/TR/tabular-metadata/#dialect-descriptions)),\nwith one exception: whyqd leaves the spaces around a cell's text, as `trim` is `False` by default. whyqd adds\n`encodingMethod`, `rowsPerRecord`, `sheet`, and, for a PDF, `cells`, `pages`, and `columns`.",
+      "properties": {
+        "encoding": {
+          "default": "utf-8",
+          "description": "The file's encoding, as the WHATWG Encoding Standard names it.",
+          "title": "Encoding",
+          "type": "string"
+        },
+        "encodingMethod": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EncodingMethod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the encoding was determined."
+        },
+        "delimiter": {
+          "default": ",",
+          "description": "The character between cells.",
+          "title": "Delimiter",
+          "type": "string"
+        },
+        "quoteChar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "\"",
+          "description": "The character that quotes a cell; `null` for none.",
+          "title": "Quotechar"
+        },
+        "doubleQuote": {
+          "default": true,
+          "description": "A quote inside a quoted cell is doubled; if false, escaped by `\\`.",
+          "title": "Doublequote",
+          "type": "boolean"
+        },
+        "skipRows": {
+          "default": 0,
+          "description": "Rows before the header, or before the data where there is no header.",
+          "minimum": 0,
+          "title": "Skiprows",
+          "type": "integer"
+        },
+        "headerRowCount": {
+          "default": 1,
+          "description": "Header rows; `0` if the file has none.",
+          "minimum": 0,
+          "title": "Headerrowcount",
+          "type": "integer"
+        },
+        "skipBlankRows": {
+          "default": false,
+          "description": "Leave out blank rows. By default a blank row is a row.",
+          "title": "Skipblankrows",
+          "type": "boolean"
+        },
+        "trim": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "enum": [
+                "start",
+                "end"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": false,
+          "description": "Strip whitespace around each cell.",
+          "title": "Trim"
+        },
+        "rowsPerRecord": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The fields in each row of one record, header included, if a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent if a record is one row.",
+          "title": "Rowsperrecord"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The spreadsheet's sheet, if the file has several.",
+          "title": "Sheet"
+        },
+        "cells": {
+          "anyOf": [
+            {
+              "enum": [
+                "lines",
+                "text"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How a PDF's cells are found: by its ruled lines (`lines`), or by the position of its text (`text`). By default, `lines` if its ruled lines form a table, else `text`.",
+          "title": "Cells"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The PDF pages that contain the table, counted from 1: `5-7`, or `1,3,5-7`. Absent for every page.",
+          "title": "Pages"
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The left edge of each of a PDF table's columns, in points from the page's left, if its cells are found by `text` and the words do not show the columns.",
+          "title": "Columns"
+        }
+      },
+      "title": "DialectModel",
+      "type": "object"
+    },
+    "EncodingMethod": {
+      "description": "How a file's encoding was determined. whyqd tries each method in this order.",
+      "enum": [
+        "bom",
+        "declared",
+        "utf-8",
+        "windows-1252"
+      ],
+      "title": "EncodingMethod",
+      "type": "string"
+    },
+    "FieldType": {
+      "description": "The type of a field's values.",
+      "enum": [
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "list",
+        "time",
+        "duration",
+        "usdate",
+        "date",
+        "datetime",
+        "month",
+        "quarter",
+        "year",
+        "any"
+      ],
+      "title": "FieldType",
+      "type": "string"
+    },
+    "MimeType": {
+      "description": "A file's format, by its media type.\n\nWherever a method accepts a format, you can write its short name instead, in any case:\n\n- `csv`: `text/csv`\n- `xls`: `application/vnd.ms-excel`\n- `xlsx`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`\n- `parquet` or `prq`: `application/vnd.apache.parquet`\n- `feather` or `ftr`: `application/vnd.apache.feather`\n- `pdf`: `application/pdf`",
+      "enum": [
+        "text/csv",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.apache.parquet",
+        "application/vnd.apache.parquet",
+        "application/vnd.apache.feather",
+        "application/vnd.apache.feather",
+        "application/pdf"
+      ],
+      "title": "MimeType",
+      "type": "string"
+    },
+    "ProfileModel": {
+      "description": "How many cells of each kind a column contains. Counting them never changes one.",
+      "properties": {
+        "cellTypes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "description": "Cells of each type, as the reader found them.",
+          "propertyNames": {
+            "$ref": "#/$defs/CellType"
+          },
+          "title": "Celltypes",
+          "type": "object"
+        },
+        "blank": {
+          "default": 0,
+          "description": "Empty cells.",
+          "minimum": 0,
+          "title": "Blank",
+          "type": "integer"
+        },
+        "whitespace": {
+          "default": 0,
+          "description": "Cells containing only whitespace.",
+          "minimum": 0,
+          "title": "Whitespace",
+          "type": "integer"
+        },
+        "hardSpace": {
+          "default": 0,
+          "description": "Cells containing a no-break space.",
+          "minimum": 0,
+          "title": "Hardspace",
+          "type": "integer"
+        },
+        "zeroWidth": {
+          "default": 0,
+          "description": "Cells containing a zero-width character.",
+          "minimum": 0,
+          "title": "Zerowidth",
+          "type": "integer"
+        },
+        "control": {
+          "default": 0,
+          "description": "Cells containing a control character.",
+          "minimum": 0,
+          "title": "Control",
+          "type": "integer"
+        },
+        "dateLike": {
+          "default": 0,
+          "description": "Text cells that look like a date.",
+          "minimum": 0,
+          "title": "Datelike",
+          "type": "integer"
+        },
+        "zeroPadded": {
+          "default": 0,
+          "description": "Text cells containing a number with leading zeros.",
+          "minimum": 0,
+          "title": "Zeropadded",
+          "type": "integer"
+        },
+        "numberFormats": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "description": "Number and date cells by the format code an `.xlsx` stores for them; empty for other files.",
+          "title": "Numberformats",
+          "type": "object"
+        }
+      },
+      "title": "ProfileModel",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "@context": {
+      "const": "https://w3id.org/whyqd/formats/2.0/context.jsonld",
+      "description": "whyqd's JSON-LD context for the format."
+    },
+    "formatVersion": {
+      "const": "2.0"
+    },
+    "uuid": {
+      "description": "Automatically generated unique identity for the data source.",
+      "format": "uuid",
+      "title": "Uuid",
+      "type": "string"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A descriptive name for the data source.",
+      "title": "Title"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A complete description of the data source. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
+      "title": "Description"
+    },
+    "path": {
+      "description": "The path to the source data file, or its URL.",
+      "title": "Path",
+      "type": "string"
+    },
+    "mime": {
+      "$ref": "#/$defs/MimeType",
+      "description": "The file's format."
+    },
+    "header": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": 0,
+      "description": "A 1.x data source's header row, counted from 0, preserved to validate its 1.x checksum.",
+      "title": "Header"
+    },
+    "sheet_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A 1.x data source's sheet. From 2.0, the sheet is the dialect's `sheet`.",
+      "title": "Sheet Name"
+    },
+    "names": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": [],
+      "description": "The columns' names, in order, if the source data have no header row, or to replace those in it.",
+      "title": "Names"
+    },
+    "columns": {
+      "description": "The source data's columns, in order.",
+      "items": {
+        "$ref": "#/$defs/ColumnModel"
+      },
+      "title": "Columns",
+      "type": "array"
+    },
+    "preserve": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": [],
+      "description": "The columns that 1.x read as text, without guessing their types, preserved to validate its checksum. From 2.0, every value is opened as text.",
+      "title": "Preserve"
+    },
+    "key": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": [],
+      "description": "The columns by which to merge several data sources. whyqd does not yet use it.",
+      "title": "Key"
+    },
+    "dialect": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DialectModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "How the file is written, so that it can be opened."
+    },
+    "hidden": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The publisher hid this sheet of the workbook; it is opened like any other. Absent if visible.",
+      "title": "Hidden"
+    },
+    "attributes": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DataSourceAttributeModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": {},
+      "description": "The pandas settings a 1.x data source was read with, such as `quoting`."
+    },
+    "checksums": {
+      "description": "Checksums that validate the source data, each specifying what it is of: the table as 1.x read it, or the file's bytes.",
+      "items": {
+        "$ref": "#/$defs/ChecksumModel"
+      },
+      "title": "Checksums",
+      "type": "array"
+    },
+    "index": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "How many rows the source data have, without the header.",
+      "title": "Index"
+    },
+    "citation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CitationModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The source data's citation."
+    }
+  },
+  "required": [
+    "formatVersion",
+    "path",
+    "mime",
+    "columns",
+    "checksums"
+  ],
+  "title": "DataSourceModel",
+  "type": "object"
+}

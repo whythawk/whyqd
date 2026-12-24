@@ -1,39 +1,59 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseMorphAction
 
 if TYPE_CHECKING:
-    import modin.pandas as pd
+    import polars as pl
+    from whyqd.models import MorphScriptModel
 
 
 class Action(BaseMorphAction):
-    """Remove all blank columns and rows from a DataFrame.
+    """A row is blank if it has no value in any column.
 
-    !!! tip "Script template"
-        ```python
-        "DEBLANK"
-        ```
+    It does not remove blank columns. There is no need to, as your output has only the destination schema's fields.
+
+    Examples:
+      From these source data:
+
+      | Country | Population |
+      |---|---|
+      | Aruba | 27526 |
+      | | |
+      | Angola | |
+
+      These actions:
+
+      ```text
+      DEBLANK
+      RENAME > 'country' < ['Country']
+      RENAME > 'population' < ['Population']
+      ```
+
+      Produce these destination data:
+
+      | country | population |
+      |---|---|
+      | Aruba | 27526 |
+      | Angola | |
     """
+
+    templates = ("DEBLANK",)
+    examples = templates
 
     def __init__(self) -> None:
         self.name = "DEBLANK"
         self.title = "De-blank"
-        self.description = "Remove all blank columns and rows from a DataFrame."
+        self.description = "Remove every blank row from a table."
         self.structure = []
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: None = None,
-        source: None = None,
-        rows: None = None,
-        source_param: None = None,
-        destination_param: None = None,
-    ) -> pd.DataFrame:
-        # https://stackoverflow.com/a/51794989
-        # First remove all columns (axis=1) with no values
-        df = df.dropna(how="all", axis=1)
-        # Remove all rows (axis=0) with no values
-        return df.dropna(how="all", axis=0)
+    def transform(self, *, df: pl.DataFrame, script: MorphScriptModel) -> pl.DataFrame:
+        """Remove each row without a value, other than its row index."""
+        import polars as pl
+
+        from whyqd.sources.row_key import RowKeyParser
+
+        row_key = RowKeyParser()
+        values = [c for c in df.columns if not row_key.is_part(c)]
+        return df.filter(~pl.all_horizontal(pl.col(values).is_null())) if values else df

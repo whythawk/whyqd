@@ -1,0 +1,1582 @@
+{
+  "@context": {
+    "whyqd": "https://w3id.org/whyqd/ns#",
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "skos": "http://www.w3.org/2004/02/skos/core#"
+  },
+  "@graph": [
+    {
+      "@id": "https://w3id.org/whyqd/ns",
+      "@type": [
+        "owl:Ontology"
+      ],
+      "rdfs:label": [
+        "whyqd"
+      ],
+      "rdfs:comment": [
+        "Terms for whyqd's definitions where no standard has one."
+      ],
+      "owl:versionInfo": [
+        "2.0"
+      ],
+      "owl:versionIRI": [
+        {
+          "@id": "https://w3id.org/whyqd/ns/2.0"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:actions",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "actions"
+      ],
+      "rdfs:comment": [
+        "The actions, in the order in which a transform performs them."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:attributes",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "attributes"
+      ],
+      "rdfs:comment": [
+        "The pandas settings a 1.x data source was read with, such as `quoting`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:cells",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "cells"
+      ],
+      "rdfs:comment": [
+        "How a PDF's cells are found: by its ruled lines (`lines`), or by the position of its text (`text`). By default, `lines` if its ruled lines form a table, else `text`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:citation",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "citation"
+      ],
+      "rdfs:comment": [
+        "A full citation for the definition, or for the data it describes."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:columns",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "columns"
+      ],
+      "rdfs:comment": [
+        "The left edge of each of a PDF table's columns, in points from the page's left, if its cells are found by `text` and the words do not show the columns."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:consider",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "consider"
+      ],
+      "rdfs:comment": [
+        "The terms to consider instead of a retired one, where none replaces it, by IRI or code."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:constraints",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "constraints"
+      ],
+      "rdfs:comment": [
+        "A set of optional constraints to define the field."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:content",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "content"
+      ],
+      "rdfs:comment": [
+        "What was hashed."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:correspondence",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "correspondence"
+      ],
+      "rdfs:comment": [
+        "The versioned correspondence a `CATEGORISE` action references for its mappings."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:crosswalk",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "crosswalk"
+      ],
+      "rdfs:comment": [
+        "The crosswalk the transform performs."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:currencyMarks",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "currency marks"
+      ],
+      "rdfs:comment": [
+        "The currency marks a number may have, such as `£`, `CHF`, or `¬£`. By default, any mark in Unicode's currency category, or `¬£`, is accepted with a warning. If any is specified, every other is invalid."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:data",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "data"
+      ],
+      "rdfs:comment": [
+        "What the extension ran with apart from its code, such as its model's checksum, as it reports it; absent if it has none."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:distribution",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "distribution"
+      ],
+      "rdfs:comment": [
+        "The installed package that provides it."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:doi",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "doi"
+      ],
+      "rdfs:comment": [
+        "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:editor",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "editor"
+      ],
+      "rdfs:comment": [
+        "The name of the person who changed the definition."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:encodingMethod",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "encoding method"
+      ],
+      "rdfs:comment": [
+        "How the encoding was determined."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:enum",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "enum"
+      ],
+      "rdfs:comment": [
+        "The field's categories: the only terms its values may be. Each must have a different `name`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:extensions",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "extensions"
+      ],
+      "rdfs:comment": [
+        "The extensions a definition uses, each with the package and versions it accepts."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:formatVersion",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "format version"
+      ],
+      "rdfs:comment": [
+        "The format version a definition is written in; a definition without one is 1.x."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:header",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "header"
+      ],
+      "rdfs:comment": [
+        "A 1.x data source's header row, counted from 0, preserved to validate its 1.x checksum."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:hidden",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "hidden"
+      ],
+      "rdfs:comment": [
+        "The publisher hid this sheet of the workbook; it is opened like any other. Absent if visible."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:index",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "index"
+      ],
+      "rdfs:comment": [
+        "How many rows the source data have, without the header."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:institution",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "institution"
+      ],
+      "rdfs:comment": [
+        "The institution that was involved in the publishing, but not necessarily the publisher."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:itemType",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "item type"
+      ],
+      "rdfs:comment": [
+        "The type of a `list`'s items: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` by default."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:key",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "key"
+      ],
+      "rdfs:comment": [
+        "The columns by which to merge several data sources. whyqd does not yet use it."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:kind",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "kind"
+      ],
+      "rdfs:comment": [
+        "Whether it is an action or a type."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:list",
+      "@type": [
+        "rdfs:Datatype"
+      ],
+      "rdfs:label": [
+        "list"
+      ],
+      "rdfs:comment": [
+        "An ordered list of values of one type, its `itemType`; text by default."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:month",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "month"
+      ],
+      "rdfs:comment": [
+        "The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:name",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "name"
+      ],
+      "rdfs:comment": [
+        "A definition's machine-readable name: trimmed, lower case, its spaces underscores; or an extension's name."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:names",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "names"
+      ],
+      "rdfs:comment": [
+        "The columns' names, in order, if the source data have no header row, or to replace those in it."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:notation",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "notation"
+      ],
+      "rdfs:comment": [
+        "The system of the terms' codes, by its IRI, such as ISO 3166's; absent if the publisher specifies none."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:note",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "note"
+      ],
+      "rdfs:comment": [
+        "Miscellaneous extra information."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:origin",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "origin"
+      ],
+      "rdfs:comment": [
+        "The publisher's file from which the list was derived."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:pages",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "pages"
+      ],
+      "rdfs:comment": [
+        "The PDF pages that contain the table, counted from 1: `5-7`, or `1,3,5-7`. Absent for every page."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:policy",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "policy"
+      ],
+      "rdfs:comment": [
+        "The policy by which the field's text is coerced to its type."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:preserve",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "preserve"
+      ],
+      "rdfs:comment": [
+        "The columns that 1.x read as text, without guessing their types, preserved to validate its checksum. From 2.0, every value is opened as text."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:profile",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "profile"
+      ],
+      "rdfs:comment": [
+        "How many cells of each kind the column contains."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:quarter",
+      "@type": [
+        "rdfs:Datatype"
+      ],
+      "rdfs:label": [
+        "quarter"
+      ],
+      "rdfs:comment": [
+        "Any quarter, as quarter end frequency, formatted as `YYYY-MM`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:reason",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "reason"
+      ],
+      "rdfs:comment": [
+        "The reason for the action, covering every mapping in it."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:reference",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "reference"
+      ],
+      "rdfs:comment": [
+        "The versioned source the mapping relies on."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:rowsPerRecord",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "rows per record"
+      ],
+      "rdfs:comment": [
+        "The fields in each row of one record, header included, if a record spans several rows: `[47, 1]` is 47 fields on the first row and 1 on the next. Absent if a record is one row."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:rules",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "rules"
+      ],
+      "rdfs:comment": [
+        "whyqd's own rules for coercion, beyond `base` and `format`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:script",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "script"
+      ],
+      "rdfs:comment": [
+        "The action's script."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:sheet",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "sheet"
+      ],
+      "rdfs:comment": [
+        "The spreadsheet's sheet, if the file has several."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:sheetName",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "sheet name"
+      ],
+      "rdfs:comment": [
+        "A 1.x data source's sheet. From 2.0, the sheet is the dialect's `sheet`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:termList",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "term list"
+      ],
+      "rdfs:comment": [
+        "The versioned term list from which the field's categories are derived, by the checksum of its copy, taking precedence over `enum`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:termValue",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "term value"
+      ],
+      "rdfs:comment": [
+        "What a cell categorised from the field's `termList` contains: the term's `iri`, its `code`, or its `label`; `iri` by default."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:terms",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "terms"
+      ],
+      "rdfs:comment": [
+        "The list's terms, and no others."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:unique",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "unique"
+      ],
+      "rdfs:comment": [
+        "Whether every value in the field must be different."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:url",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "url"
+      ],
+      "rdfs:comment": [
+        "The URL of a web page or FTP download. It is not a standard BibTeX field."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:usdate",
+      "@type": [
+        "rdfs:Datatype"
+      ],
+      "rdfs:label": [
+        "usdate"
+      ],
+      "rdfs:comment": [
+        "A 1.x type, coerced as a `date` whose patterns have the month first, with any separator."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:variantOf",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "variant of"
+      ],
+      "rdfs:comment": [
+        "The published list of which a private one is a variant."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:version",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "version"
+      ],
+      "rdfs:comment": [
+        "A definition's edit history, each entry a log of who saved it, what changed, and when."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:versionRange",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "version range"
+      ],
+      "rdfs:comment": [
+        "The versions of that package the definition accepts."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:whyqd",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "whyqd"
+      ],
+      "rdfs:comment": [
+        "The version of whyqd that ran it."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:zeroAsTrue",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "zero as true"
+      ],
+      "rdfs:comment": [
+        "Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. By default, a zero is absent. A blank is always absent."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:marks",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "marks"
+      ],
+      "rdfs:comment": [
+        "Other marks a number may have, such as `#`, which have no meaning and are ignored."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:negative",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "negative"
+      ],
+      "rdfs:comment": [
+        "Forms of a negative number other than a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. By default, `(x)` and `x-` are accepted with a warning. If any is specified, every other is invalid, and never coerced to a positive number."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:percent",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "percent"
+      ],
+      "rdfs:comment": [
+        "The percent mark, such as `٪`. `5%` is coerced to 0.05, with a warning if no mark is specified."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:perMille",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "per mille"
+      ],
+      "rdfs:comment": [
+        "The per mille mark, such as `‰`. `5‰` is coerced to 0.005."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:exponent",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "exponent"
+      ],
+      "rdfs:comment": [
+        "Whether a number may have an exponent, such as `1E3`. By default, it is accepted with a warning. If `false`, it is invalid, so that a reference such as `12E4` is not coerced to a number."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:nonFinite",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "non finite"
+      ],
+      "rdfs:comment": [
+        "Whether `NaN`, `INF`, and `-INF` are coerced to numbers."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:alternateFormats",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "alternate formats"
+      ],
+      "rdfs:comment": [
+        "Further date patterns or boolean pairs, if no cell could match two: `yyyy-MM-dd` beside `dd/MM/yyyy`, or `Yes|No` beside `Y|N`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:yearStart",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "year start"
+      ],
+      "rdfs:comment": [
+        "The first of the 100 years a `yy` pattern may mean: with `1950`, `49` is 2049 and `50` is 1950."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:language",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "language"
+      ],
+      "rdfs:comment": [
+        "The language of month and weekday names, by its tag, such as `de`. Any spelling and any case are accepted."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:monthNames",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "month names"
+      ],
+      "rdfs:comment": [
+        "Twelve entries from January, each a name or a list of names, accepted as well as any of `language`'s."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:dayPeriods",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "day periods"
+      ],
+      "rdfs:comment": [
+        "Two entries, morning first, each a name or a list, accepted as well as `AM`, `PM`, and `language`'s."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:zone",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "zone"
+      ],
+      "rdfs:comment": [
+        "The IANA time zone of a datetime that has no offset, such as `Europe/London`."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:serial",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "serial"
+      ],
+      "rdfs:comment": [
+        "Coerce a bare number to a date, as a serial number in Excel's `excel-1900` or `excel-1904` system, or as `unix` seconds, as well as any patterns: `45295` is 2024-01-04 under `excel-1900`. By default, a bare number is coerced by `excel-1900`, with a warning."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:cellFormats",
+      "@type": [
+        "rdf:Property"
+      ],
+      "rdfs:label": [
+        "cell formats"
+      ],
+      "rdfs:comment": [
+        "For a date, time, or period field, the pattern by which a workbook's stored date cells (`d`) are coerced, if it differs from their text's: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose day and month Excel swapped."
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:actionScheme",
+      "@type": [
+        "skos:ConceptScheme"
+      ],
+      "rdfs:label": [
+        "whyqd's actions"
+      ],
+      "rdfs:isDefinedBy": [
+        {
+          "@id": "https://w3id.org/whyqd/ns"
+        }
+      ],
+      "skos:hasTopConcept": [
+        {
+          "@id": "whyqd:CALCULATE"
+        },
+        {
+          "@id": "whyqd:CATEGORISE"
+        },
+        {
+          "@id": "whyqd:COLLATE"
+        },
+        {
+          "@id": "whyqd:DEBLANK"
+        },
+        {
+          "@id": "whyqd:DEDUPE"
+        },
+        {
+          "@id": "whyqd:DELETE_ROWS"
+        },
+        {
+          "@id": "whyqd:NEW"
+        },
+        {
+          "@id": "whyqd:PIVOT_CATEGORIES"
+        },
+        {
+          "@id": "whyqd:PIVOT_LONGER"
+        },
+        {
+          "@id": "whyqd:RENAME"
+        },
+        {
+          "@id": "whyqd:SELECT"
+        },
+        {
+          "@id": "whyqd:SELECT_NEWEST"
+        },
+        {
+          "@id": "whyqd:SELECT_OLDEST"
+        },
+        {
+          "@id": "whyqd:SEPARATE"
+        },
+        {
+          "@id": "whyqd:UNITE"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:CALCULATE",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "CALCULATE"
+      ],
+      "skos:prefLabel": [
+        "Calculate"
+      ],
+      "skos:definition": [
+        "Add and subtract the values of source fields, each coerced to a number, to produce a destination field; null where every source field is empty."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:CATEGORISE",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "CATEGORISE"
+      ],
+      "skos:prefLabel": [
+        "Categorise"
+      ],
+      "skos:definition": [
+        "Assign terms of a source field to one term of a destination field; for a list field, each action adds one item to the list."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:COLLATE",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "COLLATE"
+      ],
+      "skos:prefLabel": [
+        "Collate"
+      ],
+      "skos:definition": [
+        "Collate source fields, in order, into a list in a destination field, with a missing value as an empty item."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:DEBLANK",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "DEBLANK"
+      ],
+      "skos:prefLabel": [
+        "De-blank"
+      ],
+      "skos:definition": [
+        "Remove every blank row from a table."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:DEDUPE",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "DEDUPE"
+      ],
+      "skos:prefLabel": [
+        "Deduplicate"
+      ],
+      "skos:definition": [
+        "Remove every duplicate row from a table, preserving the first of each."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:DELETE_ROWS",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "DELETE_ROWS"
+      ],
+      "skos:prefLabel": [
+        "Delete rows"
+      ],
+      "skos:definition": [
+        "Delete rows by their row indexes, in any order."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:NEW",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "NEW"
+      ],
+      "skos:prefLabel": [
+        "New"
+      ],
+      "skos:definition": [
+        "Create a destination field with the same value in every row."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:PIVOT_CATEGORIES",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "PIVOT_CATEGORIES"
+      ],
+      "skos:prefLabel": [
+        "Pivot categories"
+      ],
+      "skos:definition": [
+        "Pivot the rows of a field that contain category headings into a destination field, assigning each heading to the rows beneath it."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:PIVOT_LONGER",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "PIVOT_LONGER"
+      ],
+      "skos:prefLabel": [
+        "Pivot longer"
+      ],
+      "skos:definition": [
+        "Pivot source fields into rows, from wide to long: their names into one destination field, their values into another."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:RENAME",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "RENAME"
+      ],
+      "skos:prefLabel": [
+        "Rename"
+      ],
+      "skos:definition": [
+        "Rename a source field as a destination field."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:SELECT",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "SELECT"
+      ],
+      "skos:prefLabel": [
+        "Select"
+      ],
+      "skos:definition": [
+        "Select the value for a destination field from the last of a list of source fields that has one."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:SELECT_NEWEST",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "SELECT_NEWEST"
+      ],
+      "skos:prefLabel": [
+        "Select by newest"
+      ],
+      "skos:definition": [
+        "Select the value with the newest date for a destination field, from pairs of source fields, each a value and its date."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:SELECT_OLDEST",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "SELECT_OLDEST"
+      ],
+      "skos:prefLabel": [
+        "Select by oldest"
+      ],
+      "skos:definition": [
+        "Select the value with the oldest date for a destination field, from pairs of source fields, each a value and its date."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:SEPARATE",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "SEPARATE"
+      ],
+      "skos:prefLabel": [
+        "Separate strings"
+      ],
+      "skos:definition": [
+        "Separate the text of one source field at a separator, with one part in each destination field."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    },
+    {
+      "@id": "whyqd:UNITE",
+      "@type": [
+        "skos:Concept"
+      ],
+      "skos:notation": [
+        "UNITE"
+      ],
+      "skos:prefLabel": [
+        "Unite"
+      ],
+      "skos:definition": [
+        "Join the text of source fields into one destination field, with a separator."
+      ],
+      "skos:inScheme": [
+        {
+          "@id": "whyqd:actionScheme"
+        }
+      ]
+    }
+  ]
+}

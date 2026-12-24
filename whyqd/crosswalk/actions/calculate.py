@@ -1,72 +1,93 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-import modin.pandas as pd
-import numpy as np
+from typing import ClassVar, TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseSchemaAction
+from whyqd.dtypes import FieldType
 from whyqd.models import ModifierModel, FieldModel
+
+if TYPE_CHECKING:
+    import polars as pl
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
-    """Calculate the value of a field derived from the values of other fields. Requires a `MODIFIER` indicating whether
-    the fields should be added or subtracted from the current total.
+    """Write a modifier before every source field, including the first: `+` to add it, or `-` to subtract it.
 
-    !!! tip "Script template"
-        ```python
-        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier 'source_field', etc]"
-        ```
-
-        Where the `modifier` is either of `+` or `-`. If you want to change the sign of the values in a column,
-        *before* further arithmatic, you'll need to do this sort of script:
-
-        ```python
-        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier CALCULATE < [- 'source_field']"
-        ```
-
-    !!! example
-        ```python
-        "CALCULATE > 'total' < [+ 'income', - 'expenses']"
-        ```
+    An empty value counts as zero, unless every value in the row is empty. To add or subtract the result of several
+    fields, nest another `CALCULATE` in place of a field, as in the second template.
 
     !!! warning
-        This is still very rudimentary. Enhancements should stick to basic `reverse Polish notation` arithmetic.
+        This is still very rudimentary, as it only adds and subtracts.
+
+    Examples:
+      From these source data:
+
+      | Income | Expenses |
+      |---|---|
+      | 100 | 40 |
+      | 80 | |
+
+      This action:
+
+      ```text
+      CALCULATE > 'balance' < [+ 'Income', - 'Expenses']
+      ```
+
+      Produces these destination data:
+
+      | balance |
+      |---|
+      | 60.0 |
+      | 80.0 |
     """
+
+    templates = (
+        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier 'source_field', etc.]",
+        "CALCULATE > 'destination_field' < [modifier 'source_field', modifier [CALCULATE < [- 'source_field']]]",
+    )
+    examples = (
+        "CALCULATE > 'total' < [+ 'income', - 'expenses']",
+        "CALCULATE > 'total' < [+ 'income', + [CALCULATE < [- 'expenses']]]",
+    )
+    reads_as = FieldType.NUMBER
+    ADD: ClassVar[str] = "+"
+    SUBTRACT: ClassVar[str] = "-"
 
     def __init__(self) -> None:
         super().__init__()
         self.name = "CALCULATE"
         self.title = "Calculate"
-        self.description = "Derive a calculation from a list of fields. Each field must have a modifier, including the first (e.g. +A -B +C)."
+        self.description = (
+            "Add and subtract the values of source fields, each coerced to a number, to produce a destination "
+            "field; null where every source field is empty."
+        )
         self.structure = [ModifierModel, FieldModel]
 
     @property
     def modifiers(self) -> list[ModifierModel]:
+        """The modifiers `+` and `-`."""
         return [
-            ModifierModel(**{"name": "+", "title": "Add"}),
-            ModifierModel(**{"name": "-", "title": "Subtract"}),
+            ModifierModel(**{"name": self.ADD, "title": "Add"}),
+            ModifierModel(**{"name": self.SUBTRACT, "title": "Subtract"}),
         ]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel | ModifierModel],
-    ) -> pd.DataFrame:
-        term_set = len(self.structure)
-        add_fields = [
-            field.name for modifier, field in self.core.chunks(lst=source, n=term_set) if modifier.name == "+"
-        ]
-        sub_fields = [
-            field.name for modifier, field in self.core.chunks(lst=source, n=term_set) if modifier.name == "-"
-        ]
-        for field in add_fields + sub_fields:
-            df[field] = df[field].apply(self.reader.parse_float)
-        # Need to maintain NaNs ... default is to treat NaNs as zeros, so even a sum of two NaNs is zero
-        # If we don't know, we don't know ... but ... if a sum is mixed, then ignore the NaNs
-        _add = df[add_fields].sum(min_count=1, axis=1).array
-        _sub = df[sub_fields].sum(min_count=1, axis=1).array
-        # Need to use 'logical_and' since comparing NaNs is a disaster
-        df[destination.name] = np.where(
-            np.logical_and(np.isnan(_add), np.isnan(_sub)), np.nan, np.nan_to_num(_add) - np.nan_to_num(_sub)
-        )
-        return df
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Add a column with the result in each row, which is empty if every source value is."""
+        import polars as pl
+
+        pairs = self.chunks(lst=script.source, n=len(self.structure))
+        terms = [(modifier.name, self.number(df[field.name], field)) for modifier, field in pairs]
+        present = pl.any_horizontal([values.is_not_null() for _, values in terms])
+        added = [values.fill_null(0.0) for sign, values in terms if sign == self.ADD]
+        taken = [values.fill_null(0.0) for sign, values in terms if sign == self.SUBTRACT]
+        total = pl.sum_horizontal([pl.lit(0.0), *added]) - pl.sum_horizontal([pl.lit(0.0), *taken])
+        return df.with_columns(pl.when(present).then(total).otherwise(None).alias(script.destination.name))
+
+    def number(self, values: pl.Series, field: FieldModel) -> pl.Series:
+        """Return a source field's values as numbers, coerced by its policy if they are text."""
+        import polars as pl
+
+        if values.dtype.is_numeric():
+            return values.cast(pl.Float64)
+        return self.read(values, field).cast(pl.Float64)

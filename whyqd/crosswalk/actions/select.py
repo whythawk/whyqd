@@ -1,53 +1,62 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from typing import TYPE_CHECKING
-import numpy as np
 
 from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import FieldModel
 
 if TYPE_CHECKING:
-    import modin.pandas as pd
+    import polars as pl
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
-    """Use sparse data from a list of fields to populate a new field by iterating over a list of fields and selecting the
-    next value in the list.
+    """Write the source fields in order, with the one you prefer last.
 
-    !!! tip "Script template"
-        ```python
-        "SELECT > 'destination_field' < ['source_field', 'source_field', etc.]"
-        ```
+    For the fields A, B, and C, each row has the value of C. If C is empty it has the value of B, and if that is empty
+    too, the value of A.
 
-        Where order of `source_field` is important, each successive field in the list has priority over the ones before
-        it (e.g. for columns A, B & C, values in C will have precedence over values in B and A). If there are nulls in
-        A and B, but not B, then the returned value will be from B. If, however, there are values in A, B and C, then
-        the returned value will be from C.
+    Examples:
+      Prefer the date a relief starts, and use the date the account starts if there is none. From these source data:
 
-    !!! example
-        ```python
-        "SELECT > 'occupation_state_date' < ['Account Start date', 'Current Relief Award Start Date']"
-        ```
+      | Account start | Relief start |
+      |---|---|
+      | 2019-04-01 | 2021-06-15 |
+      | 2020-04-01 | |
 
-        In this example, any dates in `Current Relief Award Start Date` will have precedence over `Account Start date`
-        while nulls will be ignored, ensuring that `Account Start date` will be returned.
+      This action:
+
+      ```text
+      SELECT > 'start' < ['Account start', 'Relief start']
+      ```
+
+      Produces these destination data:
+
+      | start |
+      |---|
+      | 2021-06-15 |
+      | 2020-04-01 |
     """
+
+    templates = ("SELECT > 'destination_field' < ['source_field', 'source_field', etc.]",)
+    examples = ("SELECT > 'occupation_state_date' < ['Account Start date', 'Current Relief Award Start Date']",)
+    maps_directly = True
 
     def __init__(self) -> None:
         super().__init__()
         self.name = "SELECT"
         self.title = "Select"
-        self.description = "Use sparse data from a list of fields to populate a new field. Order is important, each successive field in the list have priority over the ones before it (e.g. for columns A, B & C, values in C will have precedence over values in B and A)."
+        self.description = (
+            "Select the value for a destination field from the last of a list of source fields that has one."
+        )
         self.structure = [FieldModel]
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel],
-    ) -> pd.DataFrame:
-        if destination.name not in df.columns:
-            df[destination.name] = None
-        for field in source:
-            df[destination.name] = np.where(df[field.name].notnull(), df[field.name], df[destination.name])
-        return df
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Add a column with the last value in each row, or any the destination already has from an earlier action."""
+        import polars as pl
+
+        destination = script.destination.name
+        ranked = [pl.col(field.name) for field in reversed(script.source)]
+        if destination in df.columns:
+            ranked.append(pl.col(destination))
+        return df.with_columns(pl.coalesce(ranked).alias(destination))

@@ -1,13 +1,18 @@
-from enum import Enum
+# SPDX-License-Identifier: BSD-3-Clause
+from enum import Enum, nonmember
+from typing import ClassVar
 
 
 class FieldType(str, Enum):
+    """The type of a field's values."""
+
     STRING = "string"
     NUMBER = "number"
     INTEGER = "integer"
     BOOLEAN = "boolean"
-    ARRAY = "array"
+    LIST = "list"
     TIME = "time"
+    DURATION = "duration"
     USDATE = "usdate"
     DATE = "date"
     DATETIME = "datetime"
@@ -16,40 +21,73 @@ class FieldType(str, Enum):
     YEAR = "year"
     ANY = "any"
 
-    @property
-    def describe(self):
-        description = {
-            "string": "Any text-based string.",
-            "number": "Any number-based value, including integers and floats.",
-            "integer": "Any integer-based value.",
-            "boolean": "A boolean [true, false] value. Can set category constraints to fix term used.",
-            "array": "Any valid array-based data.",
-            "time": "Any time, with an optional date. Must be in ISO8601 format, hh:mm:ss.",
-            "usdate": "Any American-formatted date without a time. Expected is MM-DD-YYYY, with any separator.",
-            "date": "Any date without a time. Must be in ISO8601 format, YYYY-MM-DD.",
-            "datetime": "Any date with a time. Must be in ISO8601 format, with UTC time specified (optionally) as YYYY-MM-DD hh:mm:ss Zz.",
-            "month": "Any month, as month end frequency, formatted as YYYY-MM",
-            "quarter": "Any quarter, as quarter end frequency, formatted as YYYY-MM.",
-            "year": "Any year, as year end frequency, formatted as YYYY.",
-            "any": "Any valid JSON data.",
+    DESCRIPTIONS = nonmember(
+        {
+            STRING: "Any text-based string.",
+            NUMBER: "Any number-based value, including integers and floats.",
+            INTEGER: "Any integer-based value.",
+            BOOLEAN: "A boolean [true, false] value. Can set category constraints to fix term used.",
+            LIST: "An ordered list of values of one type, its `itemType`; text by default.",
+            TIME: "A time of day, in ISO 8601 format, `hh:mm:ss`.",
+            DURATION: "A length of time, as ISO 8601 days, hours, minutes, and seconds, such as `PT25M`. Years and months are invalid, having no fixed length.",
+            USDATE: "A 1.x type, coerced as a `date` whose patterns have the month first, with any separator.",
+            DATE: "Any date without a time, written as ISO 8601, `YYYY-MM-DD`; a specified pattern accepts other forms.",
+            DATETIME: (
+                "Any date with a time, written as ISO 8601. A cell's own offset is used; `rules.zone` specifies the "
+                "zone of a cell with none; with neither, the time has no zone."
+            ),
+            MONTH: "Any month, as month end frequency, formatted as `YYYY-MM`.",
+            QUARTER: "Any quarter, as quarter end frequency, formatted as `YYYY-MM`.",
+            YEAR: "Any year, as year end frequency, formatted as `YYYY`.",
+            ANY: "Any valid JSON data.",
         }
-        return description[self.value]
+    )
 
     @property
-    def astype(self):
-        astypes = {
-            "string": "string",
-            "number": "Float64",
-            "integer": "Int64",
-            "boolean": "boolean",
-            "array": "object",
-            "time": "timedelta64[ns]",
-            "date": "datetime64[ns]",
-            "usdate": "datetime64[ns]",
-            "datetime": "datetime64[ns, UTC]",
-            "month": "period[M]",
-            "quarter": "period[Q]",
-            "year": "period[Y]",
-            "any": "object",
+    def describe(self) -> str:
+        """What a field of this type contains."""
+        return self.DESCRIPTIONS[self.value]
+
+
+class FieldFamilies:
+    """Sets of field types that whyqd coerces by the same rules, such as `NUMBERS` and `DATES`."""
+
+    NUMBERS: ClassVar[frozenset[str]] = frozenset({FieldType.NUMBER.value, FieldType.INTEGER.value})
+    # Coerced to a date, and from one of these types to another
+    DATES: ClassVar[frozenset[str]] = frozenset(
+        {
+            FieldType.DATE.value,
+            FieldType.DATETIME.value,
+            FieldType.USDATE.value,
+            FieldType.MONTH.value,
+            FieldType.QUARTER.value,
+            FieldType.YEAR.value,
         }
-        return astypes[self.value]
+    )
+    PERIODS: ClassVar[frozenset[str]] = frozenset(
+        {FieldType.MONTH.value, FieldType.QUARTER.value, FieldType.YEAR.value}
+    )
+    # A length of time, or a time of day, each read from hours, minutes, and seconds
+    QUANTITIES: ClassVar[frozenset[str]] = frozenset({FieldType.TIME.value, FieldType.DURATION.value})
+    # A time of day is no date, and a year's own number is a year, so neither reads a bare number as a serial undeclared
+    NO_SERIAL: ClassVar[frozenset[str]] = frozenset({FieldType.TIME.value, FieldType.YEAR.value})
+    # A policy has nothing to specify for these
+    NO_POLICY: ClassVar[frozenset[str]] = frozenset({FieldType.STRING.value, FieldType.LIST.value, FieldType.ANY.value})
+    # Never read cell by cell, being structures rather than values
+    NOT_READ: ClassVar[frozenset[str]] = frozenset({FieldType.LIST.value, FieldType.ANY.value})
+    # Coerced to a value that is not text, so how a workbook stores it loses nothing that the text had
+    CONVERTED: ClassVar[frozenset[str]] = frozenset(dtype.value for dtype in FieldType) - NO_POLICY
+    # What a list's items may be, the item types Table Schema v2 allows a `list`
+    ITEMS: ClassVar[frozenset[str]] = frozenset(
+        {
+            FieldType.STRING.value,
+            FieldType.INTEGER.value,
+            FieldType.NUMBER.value,
+            FieldType.BOOLEAN.value,
+            FieldType.DATE.value,
+            FieldType.DATETIME.value,
+            FieldType.TIME.value,
+        }
+    )
+    # 1.x's name for a list, which a current definition may not use: Table Schema's `array` is a JSON array
+    ARRAY: ClassVar[str] = "array"

@@ -1,118 +1,112 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
+from typing import TYPE_CHECKING
 from uuid import UUID
-import modin.pandas as pd
 
 from whyqd.crud.base import CRUDBase
 from whyqd.models import FieldModel, ConstraintsModel, CategoryModel
 from whyqd.dtypes import FieldType
+from whyqd.parsers.keys import KeyParser
+
+if TYPE_CHECKING:
+    import polars as pl
 
 
 class CRUDField(CRUDBase[FieldModel]):
-    """Create, Read, Update and Delete Field Models. Usually instantiated as part of a
-    [SchemaDefinition](schema.md) and accessed as `.fields`.
+    """The fields of a schema, as `schema.fields`: add, change, and remove them.
 
-    [Base CRUD operations](basecrud.md) are common for both `CRUDField` and `CRUDAction`.
+    A [SchemaDefinition](schema.md) creates this for you. The order of the fields is the order of the columns in your
+    destination data.
 
-    Example:
+    Parameters:
+      model: The fields' class, [FieldModel][whyqd.models.FieldModel].
+
+    Examples:
       ```python
       import whyqd as qd
 
-      schema: qd.models.SchemaModel = {
-          "name": "urban_population",
-          "title": "Urban population",
-          "description": "Urban population refers to people living in urban areas as defined by national statistical offices.",
-      }
-      fields: list[qd.models.FieldModel] = [
-          {
-              "name": "indicator_code",
-              "title": "Indicator Code",
-              "type": "string",
-              "description": "World Bank code reference for Indicator Name.",
-              "constraints": {"required": True},
-          },
-          {
-              "name": "country_name",
-              "title": "Country Name",
-              "type": "string",
-              "description": "Official country names.",
-              "constraints": {"required": True},
-          },
-          {
-              "name": "country_code",
-              "title": "Country Code",
-              "type": "string",
-              "description": "UN ISO 3-letter country code.",
-              "constraints": {"required": True},
-          },
-          {
-              "name": "indicator_name",
-              "title": "Indicator Name",
-              "type": "string",
-              "description": "Indicator described in the data series.",
-              "constraints": {"required": True},
-          },
-          {
-              "name": "year",
-              "title": "Year",
-              "type": "year",
-              "description": "Year of release.",
-              "constraints": {"required": True},
-          },
-          {
-              "name": "values",
-              "title": "Values",
-              "type": "number",
-              "description": "Value for the Year and Indicator Name.",
-              "constraints": {"required": True},
-          },
-      ]
-      schema_destination = qd.SchemaDefinition()
-      schema_destination.set(schema=schema)
-      schema_destination.fields.add_multi(terms=fields)
+      schema = qd.SchemaDefinition()
+      schema.set(schema={"name": "urban_population"})
+      fields = schema.fields
+      fields.add_multi(
+          terms=[
+              {
+                  "name": "country_code",
+                  "title": "Country code",
+                  "type": "string",
+                  "description": "The country's three-letter ISO 3166-1 code.",
+                  "constraints": {"required": True},
+              },
+              {"name": "year", "type": "year"},
+              {"name": "population", "type": "integer"},
+          ]
+      )
       ```
-
-    Parameters:
-      model: The Pydantic model on which CRUD operations are based.
     """
 
-    def get_required(self) -> list[FieldModel]:
-        """Return a list of all required fields.
+    TERMS_FORM = (
+        "The `terms` for field `{name}` are not a Polars dataframe, one of its columns, or a list. Convert a pandas "
+        "dataframe to Polars. [whyqd:terms-form]"
+    )
 
-        Returns:
-          A list of required fields.
-        """
+    def get_required(self) -> list[FieldModel]:
+        """Return the fields that are required, in which every row must have a value."""
         return [f for f in self.multi if f.constraints and f.constraints.required]
 
     def get_constraints(self, *, name: str | UUID) -> ConstraintsModel | None:
-        """Get the constraint parameters for a specific field defined in this schema, called by a unique
-        `name` already in the schema.
+        """Return a field's constraints.
 
         Parameters:
-          name: Specific name or reference UUID for a field already in the Schema.
+          name: The field's name, or its UUID.
 
         Returns:
-          A ConstraintsModel or None.
+          The constraints' model, or `None` if the field has none.
+
+        Raises:
+          ValueError: If there is no such field.
+        """
+        return self.found(name=name).constraints
+
+    def found(self, *, name: str | UUID) -> FieldModel:
+        """Return a field by its name or UUID, or raise an error if there is none.
+
+        Raises:
+          ValueError: If there is no such field.
         """
         field = self.get(name=name)
         if not field:
-            raise ValueError(f"FieldModel {name} does not exist in the schema.")
-        return field.constraints
+            raise ValueError(f"The schema has no field `{name}`. Correct the name. [whyqd:term-missing]")
+        return field
 
-    def set_constraints(self, *, name: str | UUID, constraints: ConstraintsModel | None) -> None:
-        """Set the constraint parameters for a specific field to define this schema, called by a unique
-        `name` already in the schema.
+    def set_constraints(self, *, name: str | UUID, constraints: dict | None) -> None:
+        """Set a field's constraints, replacing only those you specify.
 
         Parameters:
-          name: Specific name or reference UUID for a field already in the Schema
-          constraints: A dictionary conforming to the ConstraintsModel, or None. If None, then constraints are deleted.
+          name: The field's name, or its UUID.
+          constraints: A dictionary conforming to the [ConstraintsModel][whyqd.models.ConstraintsModel]. `None` removes
+            every constraint.
+
+        Raises:
+          ValueError: If there is no such field, or a constraint is invalid.
+
+        Examples:
+          ```python
+          fields.set_constraints(name="population", constraints={"minimum": 0})
+          print(fields.get_constraints(name="population").minimum)
+          ```
+
+          ```text
+          0
+          ```
         """
         old_constraints = self.get_constraints(name=name)
         if not constraints:
             old_constraints = None
         else:
+            KeyParser().check(kind=ConstraintsModel, source=constraints, within=f"field `{name}`'s `constraints`")
             new_constraints = ConstraintsModel(**constraints)
             if old_constraints:
-                old_constraints = old_constraints.copy(update=new_constraints.model_dump(exclude_unset=True))
+                old_constraints = old_constraints.model_copy(update=new_constraints.model_dump(exclude_unset=True))
             else:
                 old_constraints = new_constraints
         self.get(name=name).constraints = old_constraints
@@ -121,67 +115,147 @@ class CRUDField(CRUDBase[FieldModel]):
         self,
         *,
         name: str,
-        terms: pd.DataFrame | pd.Series | list[str] | None = None,
+        terms: pl.DataFrame | pl.Series | list[str] | None = None,
         as_bool: bool = False,
-        has_array: bool = False,
+        has_list: bool = False,
+        zero_as_true: bool = False,
     ) -> None:
-        """Derive unique category constraints from a data column for a specific field, called by a unique `name`
-        already in the schema.
+        """Derive a field's categories from a column, so that an action can assign each of its terms.
 
         Parameters:
-          name:  Specific name for a field already in the Schema
-          terms:  Data provided as a table or column containing string terms, as arrays or individual terms
-          as_bool:  Set the category terms as booleans, `True` and `False`
-          has_array:  Set `True` if data terms are arrays, or the Field is of type `FieldType.ARRAY`
+          name: The field's name.
+          terms: The source data, as `get_data` returns them, in which the field's column is found by name, or one
+            column. Each different term becomes a category, in the order it first appears. Or a list of terms, with each
+            term only once.
+          as_bool: Set the categories to `True` and `False` instead, so that `CATEGORISE` can assign `True` to any row
+            that has a value, whatever it is.
+          has_list: Each cell is a list of terms, so derive a category from each term in the lists. The field's type
+            becomes `list`.
+          zero_as_true: With `as_bool`, count zero as a value. Only for a `number` or an `integer`.
+
+        Raises:
+          ValueError: If there is no such field, its categories are those of a term list, or a term is repeated.
+          TypeError: If `terms` is anything else, such as a pandas dataframe.
+
+        Examples:
+          ```python
+          fields.set_categories(name="country_code", terms=["ABW", "AFG"])
+          categories = fields.get_constraints(name="country_code").category
+          print([category.name for category in categories])
+          ```
+
+          ```text
+          ['ABW', 'AFG']
+          ```
         """
-        field = self.get(name=name)
+        import polars as pl
+
+        field = self.found(name=name)
+        if field.termList:
+            raise ValueError(
+                (
+                    f"Field `{name}` derives its categories from term list `{field.termList.source}`, so they cannot be "
+                    "set here. Reference another term list, or remove its `termList`. [whyqd:categories-from-list]"
+                )
+            )
+        if not as_bool and not isinstance(terms, (pl.DataFrame, pl.Series, list)):
+            raise TypeError(self.TERMS_FORM.format(name=name))
         if not field.constraints:
             field.constraints = ConstraintsModel()
         if as_bool:
             field.constraints.category = [CategoryModel(**{"name": term}) for term in [True, False]]
+            if zero_as_true:
+                # Assigned whole, so that the field validates that its type can be zero
+                field.constraints = field.constraints.model_copy(update={"zeroAsTrue": True})
         else:
             if not isinstance(terms, list):
-                terms = terms[name].unique()
-            if has_array or field.dtype == FieldType.ARRAY:
-                # Multiple categories in a row
-                field.dtype = FieldType.ARRAY
-                # This will only work where it's a 2D array, which it 'should' be
-                # https://stackoverflow.com/a/38900498/295606
-                terms = [
-                    x for inner in [[item] if not isinstance(item, list) else item for item in terms] for x in inner
-                ]
-            field.constraints.category = [
-                CategoryModel(**{"name": term})
-                for term in terms
-                if not (term is pd.NA or pd.isnull(term) or term is None)
-            ]
+                column = terms[name] if isinstance(terms, pl.DataFrame) else terms
+                terms = column.unique(maintain_order=True).to_list()
+            if has_list or field.dtype == FieldType.LIST:
+                field.dtype = FieldType.LIST
+                items = (item for term in terms for item in (term if isinstance(term, list) else [term]))
+                terms = list(dict.fromkeys(items))
+            field.constraints.category = [CategoryModel(**{"name": term}) for term in terms if term is not None]
 
-    def get_category(self, *, name: str, category: bool | str) -> CategoryModel | None:
-        """Get a specific field from the list of fields defining this schema, called by a unique `name`.
+    def source_terms(self, *, name: str, terms: pl.DataFrame | pl.Series | list) -> dict[bool | str, int]:
+        """Count each source term in a column, to review them before you set them as categories.
+
+        The counts are not saved in the schema, as they describe the data, not the field.
 
         Parameters:
-          name:  Field names must be unique, so a valid `name` in the field list will have no collisions.
-          category:  Category name for a destination category term from the schema.
-
-        Raises:
-          ValueError: If `FieldModel` has not `category` in `ConstraintModel`.
+          name: The field's name.
+          terms: The source data, as `get_data` returns them, or one column, or a list of cells. If the field's type is
+            `list`, each term in a list is counted.
 
         Returns:
-          A list of CategoryModel, or None of none are defined.
+          The number of cells that contain each source term, in the order the terms first appear.
+
+        Raises:
+          ValueError: If there is no such field.
+          TypeError: If `terms` is anything else, such as a pandas dataframe.
+
+        Examples:
+          ```python
+          print(fields.source_terms(name="country_code", terms=["ABW", "AFG", "ABW"]))
+          ```
+
+          ```text
+          {'ABW': 2, 'AFG': 1}
+          ```
+        """
+        import polars as pl
+
+        field = self.found(name=name)
+        if not isinstance(terms, (pl.DataFrame, pl.Series, list)):
+            raise TypeError(self.TERMS_FORM.format(name=name))
+        if isinstance(terms, pl.DataFrame):
+            column = terms[name]
+        else:
+            column = terms if isinstance(terms, pl.Series) else pl.Series(name, terms)
+        if field.dtype == FieldType.LIST:
+            column = column.explode()
+        counts = column.drop_nulls().to_frame().group_by(column.name, maintain_order=True).len()
+        return dict(counts.iter_rows())
+
+    def get_category(self, *, name: str, category: bool | str) -> CategoryModel | None:
+        """Return one of a field's categories.
+
+        Parameters:
+          name: The field's name.
+          category: The category's name or UUID, or, if it is from a term list, its IRI or code.
+
+        Returns:
+          The category's model, or `None` if the field has no such category.
+
+        Raises:
+          ValueError: If there is no such field, or the field has no categories. A `boolean` field always has `True` and
+            `False`.
         """
         if self.multi:
-            field_categories = self.get_constraints(name=name)
-            if not field_categories and isinstance(category, bool):
-                # Bools have default True, False categories
-                # Create them now if they don't exist
-                # TODO: put this somewhere more useful, and where the user can set default is True/False
-                true = CategoryModel(**{"name": True})
-                false = CategoryModel(**{"name": False})
-                fld = self.get(name=name)
-                fld.constraints = ConstraintsModel(**{"default": true, "enum": [true, false]})
-            field_categories = self.get_constraints(name=name).category
+            field = self.found(name=name)
+            constraints = field.constraints
+            is_boolean = field.dtype == FieldType.BOOLEAN.value
+            field_categories = constraints.category if constraints else None
             if not field_categories:
-                raise ValueError(f"Field ({name}) has no `category` constraints.")
-            # https://stackoverflow.com/a/31988734/295606
-            return next((f for f in field_categories if f.name == category or f.uuid.hex == category), None)
+                if isinstance(category, bool):
+                    if not is_boolean:
+                        raise ValueError(
+                            f"Field `{field.name}` is `{field.dtype}`, so `{category}` is not one of its terms. "
+                            "Change its type to `boolean`, or assign a term its schema specifies. "
+                            "[whyqd:field-not-boolean]"
+                        )
+                    # A boolean's categories are always `True` and `False`, so its schema need not specify them
+                    return CategoryModel(name=category)
+                if is_boolean:
+                    raise ValueError(
+                        f"Field `{field.name}` is a boolean, whose terms are `True` and `False`, written without "
+                        f"quotes. Write `'{field.name}'::True` or `'{field.name}'::False`. [whyqd:term-boolean]"
+                    )
+                raise ValueError(
+                    (
+                        f"Field `{field.name}` has no categories. Specify them in its schema first. "
+                        "[whyqd:field-no-categories]"
+                    )
+                )
+            return next((f for f in field_categories if category in (f.name, f.uuid.hex, f.iri, f.code)), None)
         return None

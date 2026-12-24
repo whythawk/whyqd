@@ -1,3 +1,15 @@
-::: whyqd.crud.action
+# Crosswalk actions
+
+::: whyqd.crud.action.CRUDAction
     options:
-      show_source: false
+      inherited_members: true
+      members:
+        - add
+        - add_multi
+        - get
+        - get_all
+        - update
+        - remove
+        - reorder
+        - reset
+        - validate

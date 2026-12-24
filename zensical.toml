@@ -1,0 +1,185 @@
+[project]
+site_name = "Whyqd"
+site_description = "Data wrangling simplicity, complete audit transparency, and at speed"
+site_url = "https://whyqd.readthedocs.io/"
+site_author = "Gavin Chait"
+repo_name = "whythawk/whyqd"
+repo_url = "https://github.com/whythawk/whyqd"
+nav = [
+  { "Home" = "index.md" },
+  { "Installation" = "installation.md" },
+  { "Concepts" = [
+    { "Interoperability and FAIR" = "concepts/interoperability.md" },
+    { "Source data" = "concepts/source-data.md" },
+    { "Schemas" = "concepts/schemas.md" },
+    { "Crosswalks" = "concepts/crosswalks.md" },
+    { "Data probity" = "concepts/probity.md" },
+    { "Terminology" = "concepts/terminology.md" },
+  ] },
+  { "Workflow" = [
+    { "Quick start" = "quickstart.md" },
+    { "Import source data" = "workflow/import.md" },
+    { "Derive a source schema" = "workflow/source-schema.md" },
+    { "Define a destination schema" = "workflow/destination-schema.md" },
+    { "Prepare a correspondence" = "workflow/correspondence.md" },
+    { "Define a crosswalk" = "workflow/crosswalk.md" },
+    { "Transform your data" = "workflow/transform.md" },
+    { "Validate and share" = "workflow/share.md" },
+  ] },
+  { "Strategies" = [
+    { "Data curation and management" = "strategies/curation.md" },
+    { "Data resolution and ethics" = "strategies/resolution.md" },
+    { "Specifying data types" = "strategies/reading.md" },
+    { "Gaps, ranges, and inconsistency" = "strategies/gaps.md" },
+    { "Arranging data as long or wide" = "strategies/long-or-wide.md" },
+    { "Using a convenience schema" = "strategies/convenience.md" },
+    { "Tidying and preserving data" = "strategies/tidying.md" },
+    { "Reusing crosswalks" = "strategies/reuse.md" },
+    { "Spreadsheets, encodings, and PDFs" = "strategies/files.md" },
+    { "Extending whyqd" = "strategies/extend.md" },
+    { "Common gotchas" = "strategies/gotchas.md" },
+  ] },
+  { "Agents" = [
+    { "Why work with an agent" = "agents/index.md" },
+    { "How to work with an agent" = "agents/working.md" },
+    { "The agent guide" = [
+      { "The guide" = "agents/guide.md" },
+      { "Writing actions" = "agents/references/actions.md" },
+      { "Specifying how a column is written" = "agents/references/types.md" },
+      { "Term lists" = "agents/references/termlists.md" },
+      { "Errors and warnings" = "agents/references/errors.md" },
+      { "Installing the guide" = "agents/references/installing.md" },
+    ] },
+  ] },
+  { "Tutorials" = [
+    { "Multiple sources" = "tutorials/tutorial1.md" },
+    { "Pivoting to long" = "tutorials/tutorial2.md" },
+    { "Cthulhu data" = "tutorials/tutorial3.md" },
+    { "Arrays and US dates" = "tutorials/tutorial4.md" },
+    { "Hierarchical schemas" = "tutorials/tutorial5.md" },
+    { "Malformed source data structure" = "tutorials/tutorial6.md" },
+    { "Updating linked data term lists" = "tutorials/tutorial7.md" },
+    { "Standardising country names" = "tutorials/tutorial8.md" },
+    { "Case studies" = [
+      { "Stockport: a chain of custody" = "case-studies/stockport.md" },
+      { "Amber Valley: corrections that last" = "case-studies/amber-valley.md" },
+      { "Thurrock: an identifier is not a number" = "case-studies/thurrock.md" },
+      { "Maldon: ask for the spreadsheet" = "case-studies/maldon.md" },
+      { "The Dry Tortugas: a blank is not a zero" = "case-studies/dry-tortugas.md" },
+    ] },
+  ] },
+  { "Reference" = [
+    { "Commands" = [
+      { "Every command" = "commands/index.md" },
+      { "source" = "commands/source.md" },
+      { "schema" = "commands/schema.md" },
+      { "crosswalk" = "commands/crosswalk.md" },
+      { "transform" = "commands/transform.md" },
+      { "termlist" = "commands/termlist.md" },
+      { "correspondence" = "commands/correspondence.md" },
+    ] },
+    { "Actions" = [
+      { "Every action" = "actions/index.md" },
+      { "CALCULATE" = "actions/calculate.md" },
+      { "CATEGORISE" = "actions/categorise.md" },
+      { "COLLATE" = "actions/collate.md" },
+      { "DEBLANK" = "actions/deblank.md" },
+      { "DEDUPE" = "actions/dedupe.md" },
+      { "DELETE_ROWS" = "actions/delete_rows.md" },
+      { "NEW" = "actions/new.md" },
+      { "PIVOT_CATEGORIES" = "actions/pivot_categories.md" },
+      { "PIVOT_LONGER" = "actions/pivot_longer.md" },
+      { "RENAME" = "actions/rename.md" },
+      { "SELECT" = "actions/select.md" },
+      { "SELECT_NEWEST" = "actions/select_newest.md" },
+      { "SELECT_OLDEST" = "actions/select_oldest.md" },
+      { "SEPARATE" = "actions/separate.md" },
+      { "UNITE" = "actions/unite.md" },
+    ] },
+    { "Codes" = [
+      { "Overview" = "codes/index.md" },
+      { "Loading a file" = "codes/load.md" },
+      { "Reading a cell as a type" = "codes/types.md" },
+      { "Defining and saving" = "codes/definitions.md" },
+      { "Term lists and correspondences" = "codes/terms.md" },
+      { "Writing a crosswalk" = "codes/crosswalks.md" },
+      { "Running a transform" = "codes/transforms.md" },
+    ] },
+    { "API" = [
+      { "DataSourceDefinition" = "api/datasource.md" },
+      { "SchemaDefinition" = "api/schema.md" },
+      { "Fields" = "api/field.md" },
+      { "TermListDefinition" = "api/termlist.md" },
+      { "CorrespondenceDefinition" = "api/correspondence.md" },
+      { "CrosswalkDefinition" = "api/crosswalk.md" },
+      { "Crosswalk actions" = "api/action.md" },
+      { "TransformDefinition" = "api/transform.md" },
+      { "Models" = [
+        { "Overview" = "api/models/index.md" },
+        { "Schemas and fields" = "api/models/schemas.md" },
+        { "Data sources" = "api/models/datasources.md" },
+        { "Term lists and correspondences" = "api/models/termlists.md" },
+        { "Crosswalks and transforms" = "api/models/crosswalks.md" },
+        { "Reports" = "api/models/reports.md" },
+        { "Shared by definitions" = "api/models/shared.md" },
+        { "Catalogue and scripts" = "api/models/catalogue.md" },
+      ] },
+      { "Types" = "api/dtypes.md" },
+    ] },
+    { "Vocabulary" = "ns/index.md" },
+  ] },
+  { "About" = [
+    { "Migrating from 1.x" = "migration.md" },
+    { "Contributing" = "contributing.md" },
+    { "Changelog" = "changelog.md" },
+  ] },
+]
+
+[project.theme]
+variant = "modern"
+logo = "assets/temp-logo.svg"
+favicon = "assets/temp-logo.svg"
+features = [
+  "navigation.path",
+  "navigation.footer",
+  "content.code.copy",
+  "content.tabs.link",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "amber"
+accent = "amber"
+toggle.icon = "material/lightbulb-outline"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "amber"
+accent = "amber"
+toggle.icon = "material/lightbulb"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+tables = {}
+toc.permalink = true
+toc.title = "Contents"
+admonition = {}
+pymdownx.highlight = {}
+pymdownx.extra = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["."]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+show_source = false
+show_bases = false
+show_root_full_path = false
+group_by_category = false
+extensions = ["tools/model_fields.py"]
+docstring_options = { returns_multiple_items = false }

@@ -1,64 +1,107 @@
 ---
-title: Installation and environment settings
-summary: Transform messy data into structured schemas using readable, auditable methods. Perform schema-to-schema crosswalks for interoperability and data reuse.
+title: Installation
+summary: Install whyqd as a Python library or a command, add the extras your work needs, and change its settings.
 authors:
   - Gavin Chait
-date: 2023-12-12
-tags: wrangling, crosswalks, installation
+tags: installation, command line, extras, settings
 ---
-# Installation and environment settings
+# Installation
 
-**whyqd** (/wɪkɪd/) can be integrated into an existing data importer, or you could use it as part of your
-data analysis and exploration in Jupyter Notebooks.
+**whyqd** (/wɪkɪd/) needs Python 3.12 or later. Install it in a project to use it from Python, or as a tool to run the
+`whyqd` command from any folder. Both work on the same saved definitions, so you can start in one and continue in the
+other.
 
-## Install
+## In Python
 
-Install with your favourite package manager (minimum of Python 3.9):
+Add **whyqd** to your project's environment with your favourite package manager:
 
 ```bash
 pip install whyqd
 ```
 
-Then import in Python:
+Then import it, in a script, a data importer, or a Jupyter Notebook:
 
 ```python
 import whyqd as qd
 ```
 
-## Settings
+**whyqd** returns [Polars](https://pola.rs) dataframes. The `whyqd` command is installed too, but only runs while that
+environment is active.
 
-**whyqd** uses [Ray](https://www.ray.io/) and [Modin](https://modin.readthedocs.io/) as a drop-in replacement for 
-[Pandas](https://pandas.pydata.org/) to support processing of large datasets. This is less noticeable if you mostly 
-work with <1m rows of data, but the power is there should you need it.
+## The command line
 
-The following can be set in your root `.env` project file:
+Install **whyqd** as a tool, with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
 
-- `WHYQD_MEMORY`: the memory allocated for processing (e.g. 6Gb, is written in bytes `6000000000`).
-- `WHYQD_CPUS`: number of CPUS allocated for parallel processing.
-- `WHYQD_SPILLWAY`: Ray will [spill](https://docs.ray.io/en/latest/ray-core/objects/object-spilling.html) to local 
-  storage when memory is exceeded. You can specify a temporary folder (default is "/tmp/spill"). This will be automatically
-  cleared every time **whyqd** is restarted or reinitialised.
-- `WHYQD_DIRECTORY`: a working directory for local storage (default is "").
-- `WHYQD_DEFAULT_MIMETYPE`: a default mime type for destination data (default output is 
-  "application/vnd.apache.parquet").
-
-The Ray-specific settings are not compulsory. If you don't allocate CPUs or MEMORY, Ray will do its best but if you start
-running into problems - especially with larger datasets - have a look at these settings to squeeze out more performance.
-
-**whyqd** supports any of the following file mime types:
-
-- `CSV`: "text/csv"
-- `XLS`: "application/vnd.ms-excel"
-- `XLSX`: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-- `PARQUET` (or `PRQ`): "application/vnd.apache.parquet"
-- `FEATHER` (or `FTR`): "application/vnd.apache.feather"
-
-Declare it like so:
-
-```python
-MIMETYPE = "xlsx" # upper- or lower-case is fine
+```bash
+uv tool install whyqd
 ```
 
-Neither of [Parquet](https://parquet.apache.org/docs/overview/) or 
-[Feather](https://arrow.apache.org/docs/python/feather.html) yet have official mimetypes, so this is what we're using 
-for now.
+```bash
+pipx install whyqd
+```
+
+Either installs `whyqd` in an environment of its own, and adds the command to a folder on your shell's `PATH`. Check
+that it runs, and list its commands:
+
+```bash
+whyqd --version
+whyqd --help
+```
+
+If your shell reports that the command is not found, that folder is not on your `PATH` yet. Run `uv tool update-shell`,
+or `pipx ensurepath`, then open a new terminal.
+
+The commands are grouped by the definition they work on: `source`, `schema`, `crosswalk`, `transform`, `termlist`, and
+`correspondence`. Each describes its own options, such as `whyqd crosswalk add --help`, and so does
+[Every command](commands/index.md).
+
+## Through an agent
+
+An AI agent that can run commands can use **whyqd** for you. Install the command, then tell the agent to read the guide
+that **whyqd** prints for it:
+
+> Use the whyqd command line. Read `whyqd guide` first, before you open any file.
+
+The guide asks the agent not to open your data, but cannot prevent it. Whatever an agent opens is sent to its model's
+provider, so save confidential data where the agent cannot open them.
+
+[How to work with an agent](agents/working.md) describes what to tell it, when to stop and read what it wrote, and how
+to continue in a new conversation.
+
+## Extras
+
+An extra installs what only some work needs:
+
+| You want to... | Install |
+|---|---|
+| Convert the dataframes **whyqd** returns to pandas, by `.to_pandas()` | `whyqd[pandas]` |
+| Save an output as XLSX | `whyqd[excel]` |
+| Have an encoding proposed for a CSV whose text looks wrong | `whyqd[diagnose]` |
+| Derive a term list from a published ontology or concept scheme | `whyqd[rdf]` |
+| Open a table in a PDF | `whyqd[pdf]` |
+| Validate a checksum that **whyqd** 1.x saved | `whyqd[verify-1x]` |
+
+!!! warning "PDFs are experimental"
+    A PDF is a printed page, not a table, so opening one can lose text without a warning. If the publisher has the
+    original spreadsheet, use that.
+
+Name several extras together, in quotation marks, as some shells give square brackets another meaning:
+
+```bash
+pip install "whyqd[pandas,excel]"
+uv tool install "whyqd[diagnose,rdf]"
+```
+
+## Settings
+
+Each setting is an environment variable, and none is required:
+
+| Setting | Specifies | Default |
+|---|---|---|
+| `WHYQD_DIRECTORY` | The folder where definitions and outputs are saved, if you specify no other | The current folder |
+| `WHYQD_STORE` | The folder where copies of term lists and correspondences are stored, for every definition that references them | None |
+| `WHYQD_DEFAULT_MIMETYPE` | The format of an output, if you specify no other: the media type of CSV, XLSX, Parquet, or Feather | `application/vnd.apache.parquet` |
+
+You can also write them in a file named `.env`, in the folder you run **whyqd** from. **whyqd** ignores any setting in
+it that belongs to another application. A setting that starts with `WHYQD_` and is not in this table is an error, as it
+is misspelt, or one that only **whyqd** 1.x had: `Extra inputs are not permitted`, with the setting's name.

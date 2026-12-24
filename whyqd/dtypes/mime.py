@@ -1,8 +1,20 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from enum import Enum
 
 
 class MimeType(str, Enum):
-    # Note that neither `feather` nor `parquet` yet have official mime types.
+    """A file's format, by its media type.
+
+    Wherever a method accepts a format, you can write its short name instead, in any case:
+
+    - `csv`: `text/csv`
+    - `xls`: `application/vnd.ms-excel`
+    - `xlsx`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+    - `parquet` or `prq`: `application/vnd.apache.parquet`
+    - `feather` or `ftr`: `application/vnd.apache.feather`
+    - `pdf`: `application/pdf`
+    """
+
     CSV = "text/csv"
     XLS = "application/vnd.ms-excel"
     XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -10,13 +22,20 @@ class MimeType(str, Enum):
     PRQ = "application/vnd.apache.parquet"
     FEATHER = "application/vnd.apache.feather"
     FTR = "application/vnd.apache.feather"
+    PDF = "application/pdf"
+
+    @property
+    def suffix(self) -> str:
+        """The suffix of a file saved in this format, such as `.parquet`."""
+        return f".{self.name.lower()}"
 
     @classmethod
     def value_of(cls, value):
-        # https://stackoverflow.com/a/56567247/295606
-        # Allows:
-        #   `MimeType.value_of("prq")`
-        #   <MimeType.PARQUET: 'application/vnd.apache.parquet'>
+        """Return the format with a short name, such as `prq`, in any case.
+
+        Raises:
+          ValueError: If no format has that name.
+        """
         for k, v in cls.__members__.items():
             if k.upper() == value.upper():
                 return v

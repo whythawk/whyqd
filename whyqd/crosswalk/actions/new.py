@@ -1,43 +1,58 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from whyqd.crosswalk.base import BaseSchemaAction
+from whyqd.dtypes import TextOutput
 
 if TYPE_CHECKING:
-    import modin.pandas as pd
-    from whyqd.models import FieldModel
+    import polars as pl
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
+    """This is useful if your source data are a series of files, to record in each row which file it is from.
+
+    The value is text, coerced to the destination field's type. The quotes are optional: `[2007]` is the same as
+    `['2007']`.
+
+    Examples:
+      From these source data:
+
+      | Property |
+      |---|
+      | 1 High Street |
+      | 2 High Street |
+
+      These actions:
+
+      ```text
+      NEW > 'council' < ['Portsmouth']
+      RENAME > 'property' < ['Property']
+      ```
+
+      Produce these destination data:
+
+      | council | property |
+      |---|---|
+      | Portsmouth | 1 High Street |
+      | Portsmouth | 2 High Street |
     """
-    Add a new field to the dataframe, populated with a single value.
 
-    !!! tip "Script template"
-        ```python
-        "NEW > 'destination_field' < ['value']"
-        ```
-
-        Where `value` is a unique `string` value which will be assigned to the entire column. This is useful where data form
-        part of a series and each transformed dataset will be concatenated into a single larger table. This can function as
-        a grouping identifier.
-
-        **NOTE:** the `value` will be assigned as the default term for the `destination_field` FieldModel is part of the
-        Schema, and the `default` in the `constraints`. Useful when creating a data series column. Will usually be added
-        automatically after parsing of the scripts.
-
-    !!! example
-        ```python
-        "NEW > 'la_code' < ['E06000044']"
-        ```
-    """
+    templates = ("NEW > 'destination_field' < ['value']",)
+    examples = ("NEW > 'la_code' < ['E06000044']",)
+    outputs = TextOutput.ONE
+    takes_value = True
 
     def __init__(self) -> None:
         super().__init__()
         self.name = "NEW"
         self.title = "New"
-        self.description = "Create a new field and assign a set value."
+        self.description = "Create a destination field with the same value in every row."
         self.structure = ["value"]
 
-    def transform(self, *, df: pd.DataFrame, destination: FieldModel) -> pd.DataFrame:
-        df[destination.name] = destination.constraints.default.name
-        return df
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Add a column that contains the value in every row."""
+        import polars as pl
+
+        return df.with_columns(pl.lit(script.value).alias(script.destination.name))

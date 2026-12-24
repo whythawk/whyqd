@@ -1,15 +1,23 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 import json
 
-import whyqd as qd
-from whyqd.parsers import CoreParser
+import pandas as pd
+import polars as pl
+import pytest
 
+import whyqd as qd
+from whyqd.parsers.definition import DefinitionParser
+from whyqd.parsers.format import FormatParser
+
+DEFINITIONS = DefinitionParser()
 DIRECTORY = Path(__file__).resolve().parent / "data"
-DATA_MODEL = {"SINGLE": CoreParser().load_json(source=DIRECTORY / "raw_E06000044_014_0.data")}
+DATA_MODEL = {"SINGLE": DEFINITIONS.load(source=DIRECTORY / "raw_E06000044_014_0.data")}
 SCHEMA_SOURCE = DIRECTORY / "test_schema.schema"
 SCHEMA_DATA = {
-    "SOURCE": CoreParser().load_json(source=SCHEMA_SOURCE),
-    "DERIVED": CoreParser().load_json(source=DIRECTORY / "test_derived_schema.schema"),
+    # The stored schema is 1.x's, so it is compared as whyqd reads it
+    "SOURCE": FormatParser().upgrade(DEFINITIONS.load(source=SCHEMA_SOURCE)),
+    "DERIVED": DEFINITIONS.load(source=DIRECTORY / "test_derived_schema.schema"),
 }
 
 
@@ -82,4 +90,44 @@ class TestSchema:
         D = s.exclude_uuid(model=SCHEMA_DATA["DERIVED"])
         D["name"] = s.get.name
         D.pop("version", None)
-        assert d == json.dumps(D)
+        # The stored schema is 1.x's, with its file's row count; a derived one has none, its data source holding it
+        D.pop("index")
+        saved = {FormatParser.CONTEXT: FormatParser().context_iri(version="2.0"), "formatVersion": "2.0"}
+        assert json.loads(d) == saved | D
+
+    def test_a_field_without_categories_says_so(self):
+        schema = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": "a", "type": "string"}]})
+        with pytest.raises(ValueError, match=r"\[whyqd:field-no-categories\]"):
+            schema.fields.get_category(name="a", category="x")
+
+
+class TestCategoriesFromData:
+    """A field's categories are a column's distinct terms, in the order they first appear, with no missing value."""
+
+    def categories(self, terms, dtype="string", **settings) -> list:
+        schema = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": "a", "type": dtype}]})
+        schema.fields.set_categories(name="a", terms=terms, **settings)
+        return [c.name for c in schema.fields.get(name="a").constraints.category]
+
+    def test_a_table_gives_its_columns_terms(self):
+        table = pl.DataFrame({"__row__": [0, 1, 2, 3], "a": ["y", None, "x", "y"]})
+        assert self.categories(table) == ["y", "x"]
+
+    def test_a_column_or_a_list_gives_its_terms(self):
+        assert self.categories(pl.Series("a", ["y", "x", "y"])) == ["y", "x"]
+        assert self.categories(["x", "y"]) == ["x", "y"]
+
+    def test_a_list_column_gives_each_item_once(self):
+        table = pl.DataFrame({"a": [["x", "y"], ["y", None], None]})
+        assert self.categories(table, dtype="list") == ["x", "y"]
+
+    def test_a_list_of_lists_gives_each_item_once(self):
+        assert self.categories([["x", "y"], ["y"]], has_list=True) == ["x", "y"]
+
+    @pytest.mark.parametrize("method", ["set_categories", "source_terms"])
+    @pytest.mark.parametrize("terms", [pd.DataFrame({"a": ["x"]}), pd.Series(["x"], name="a"), None])
+    def test_terms_not_in_polars_or_a_list_are_refused(self, method, terms):
+        schema = qd.SchemaDefinition(source={"name": "s", "fields": [{"name": "a", "type": "string"}]})
+        with pytest.raises(TypeError, match=r"Polars.*\[whyqd:terms-form\]"):
+            getattr(schema.fields, method)(name="a", terms=terms)
+        assert schema.fields.get(name="a").constraints is None

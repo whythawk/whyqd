@@ -1,0 +1,540 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://w3id.org/whyqd/formats/2.0/termlist.json",
+  "description": "A whyqd termlist as whyqd saves it in format 2.0, generated from its models.",
+  "$defs": {
+    "ChecksumContent": {
+      "description": "What a checksum hashed.\n\n- `bytes`: the file itself, so any change to the file changes it.\n- `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not\n  change it. A PDF has none.\n- `definition`: a definition's content, as canonical JSON\n  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.\n- `table-1x`: the table as whyqd 1.x read it with pandas.",
+      "enum": [
+        "table-1x",
+        "fp0",
+        "bytes",
+        "definition"
+      ],
+      "title": "ChecksumContent",
+      "type": "string"
+    },
+    "ChecksumModel": {
+      "description": "The hash by which a file or a definition is validated as unchanged.\n\n`algorithm` and `checksumValue` are [SPDX](https://spdx.dev/)'s names. `content` is whyqd's own.",
+      "properties": {
+        "algorithm": {
+          "description": "SPDX's name for the hash algorithm, such as `BLAKE2b-512`.",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "checksumValue": {
+          "description": "The digest, in lowercase hexadecimal.",
+          "title": "Checksumvalue",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/ChecksumContent",
+          "description": "What was hashed."
+        }
+      },
+      "required": [
+        "algorithm",
+        "checksumValue",
+        "content"
+      ],
+      "title": "ChecksumModel",
+      "type": "object"
+    },
+    "CitationModel": {
+      "description": "The bibliographic citation of a source or a definition.\n\nThe fields are those of [BibTeX](https://www.bibtex.com/format/), with some that are not standard.",
+      "properties": {
+        "author": {
+          "description": "The name(s) of the author(s) (in the case of more than one author, separated by `and`).",
+          "title": "Author",
+          "type": "string"
+        },
+        "title": {
+          "description": "The title of the work.",
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The URL of a web page or FTP download. It is not a standard BibTeX field.",
+          "title": "Url"
+        },
+        "publisher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The publisher's name.",
+          "title": "Publisher"
+        },
+        "institution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The institution that was involved in the publishing, but not necessarily the publisher.",
+          "title": "Institution"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field.",
+          "title": "Doi"
+        },
+        "month": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation.",
+          "title": "Month"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The year of publication (or, if unpublished, the year of creation).",
+          "title": "Year"
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The terms under which the work is licensed for reuse.",
+          "title": "Licence"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Miscellaneous extra information.",
+          "title": "Note"
+        }
+      },
+      "required": [
+        "author",
+        "title"
+      ],
+      "title": "CitationModel",
+      "type": "object"
+    },
+    "OriginModel": {
+      "description": "The publisher's file from which a term list was derived.\n\nIt records enough to derive the list again, and to validate that the file is unchanged.",
+      "properties": {
+        "location": {
+          "description": "The file's IRI or path, as it was read.",
+          "title": "Location",
+          "type": "string"
+        },
+        "mime": {
+          "description": "The file's media type, such as `application/rdf+xml` or `text/turtle`.",
+          "title": "Mime",
+          "type": "string"
+        },
+        "checksums": {
+          "default": [],
+          "description": "Checksums of the file's bytes.",
+          "items": {
+            "$ref": "#/$defs/ChecksumModel"
+          },
+          "title": "Checksums",
+          "type": "array"
+        }
+      },
+      "required": [
+        "location",
+        "mime"
+      ],
+      "title": "OriginModel",
+      "type": "object"
+    },
+    "ReferenceModel": {
+      "description": "The term list, correspondence, or other source that a definition uses, and its version.\n\nThe version is required, as a definition never changes to a newer one by itself. A publisher may change a file\nwithout changing its version, so a field's `termList` and an action's `correspondence` must also have the checksum\nof the copy used.",
+      "properties": {
+        "source": {
+          "description": "The source's IRI, or its path if it is private.",
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version used.",
+          "title": "Version",
+          "type": "string"
+        },
+        "checksum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChecksumModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The checksum of the copy used, whose `content` is `definition`. Required for a field's `termList` and an action's `correspondence`."
+        }
+      },
+      "required": [
+        "source",
+        "version"
+      ],
+      "title": "ReferenceModel",
+      "type": "object"
+    },
+    "TermModel": {
+      "description": "One term of a term list.\n\nIt is a [SKOS](https://www.w3.org/TR/skos-reference/) concept, with a code (`skos:notation`), a label\n(`skos:prefLabel`), and a definition (`skos:definition`).\n\nA term its publisher has retired stays in the list, so that whyqd can tell you which terms replace it. It may have\nno label, as some publishers remove it.",
+      "properties": {
+        "iri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's IRI; absent only in a private list.",
+          "title": "Iri"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's code in its list, such as `SO:0000704`.",
+          "title": "Code"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's preferred label; absent only on a retired term.",
+          "title": "Label"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's definition.",
+          "title": "Description"
+        },
+        "deprecated": {
+          "default": false,
+          "description": "Whether the list's publisher has retired the term.",
+          "title": "Deprecated",
+          "type": "boolean"
+        },
+        "replacedBy": {
+          "default": [],
+          "description": "The terms that replace a retired one, by IRI, or code if private.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Replacedby",
+          "type": "array"
+        },
+        "consider": {
+          "default": [],
+          "description": "The terms to consider instead of a retired one, where none replaces it, by IRI or code.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Consider",
+          "type": "array"
+        }
+      },
+      "title": "TermModel",
+      "type": "object"
+    },
+    "VersionModel": {
+      "description": "One entry in a definition's history: who changed it, what they did, and when.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The name of the person who changed the definition.",
+          "title": "Name"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What they changed in this version.",
+          "title": "Description"
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When this version was created, in UTC.",
+          "title": "Updated"
+        }
+      },
+      "title": "VersionModel",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "@context": {
+      "const": "https://w3id.org/whyqd/formats/2.0/context.jsonld",
+      "description": "whyqd's JSON-LD context for the format."
+    },
+    "formatVersion": {
+      "const": "2.0"
+    },
+    "uuid": {
+      "description": "Automatically generated unique identity for the term list.",
+      "format": "uuid",
+      "title": "Uuid",
+      "type": "string"
+    },
+    "name": {
+      "description": "Machine-readable term to address this list: trimmed, lower case, its spaces underscores.",
+      "title": "Name",
+      "type": "string"
+    },
+    "iri": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The list's IRI, its concept scheme's or ontology's; absent if private.",
+      "title": "Iri"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A human-readable name for the list.",
+      "title": "Title"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What the list contains, and for what.",
+      "title": "Description"
+    },
+    "release": {
+      "description": "The publisher's version of the list, which a reference specifies, such as `1.25-20260626T1230Z`.",
+      "title": "Release",
+      "type": "string"
+    },
+    "origin": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OriginModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The publisher's file from which the list was derived."
+    },
+    "roots": {
+      "default": [],
+      "description": "The terms, by IRI, whose branches the list contains; empty for the whole list.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Roots",
+      "type": "array"
+    },
+    "notation": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The system of the terms' codes, by its IRI, such as ISO 3166's; absent if the publisher specifies none.",
+      "title": "Notation"
+    },
+    "variantOf": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReferenceModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The published list of which a private one is a variant."
+    },
+    "terms": {
+      "description": "The list's terms, and no others.",
+      "items": {
+        "$ref": "#/$defs/TermModel"
+      },
+      "title": "Terms",
+      "type": "array"
+    },
+    "citation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CitationModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The list's citation."
+    },
+    "version": {
+      "default": [],
+      "description": "Version and update history for the term list.",
+      "items": {
+        "$ref": "#/$defs/VersionModel"
+      },
+      "title": "Version",
+      "type": "array"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "name",
+    "release",
+    "terms"
+  ],
+  "title": "TermListModel",
+  "type": "object"
+}

@@ -1,0 +1,1225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://w3id.org/whyqd/formats/2.0/schema.json",
+  "description": "A whyqd schema as whyqd saves it in format 2.0, generated from its models.",
+  "$defs": {
+    "CategoryModel": {
+      "description": "One of a field's categories: a term, or `true` or `false` if the categories are booleans.\n\nA crosswalk's scripts refer to a category by its `name`. A category derived from a term list also has the term's\ncode and IRI, if the list has them.",
+      "properties": {
+        "uuid": {
+          "description": "Unique identity for the category. Automatically generated.",
+          "format": "uuid",
+          "title": "Uuid",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The term, as a crosswalk's scripts write it.",
+          "title": "Name"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's human-readable label, in one language or several.",
+          "title": "Title"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the term means.",
+          "title": "Description"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's code in its list, which identifies it where its label may change.",
+          "title": "Code"
+        },
+        "iri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The term's IRI, if it is from a published term list.",
+          "title": "Iri"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CategoryModel",
+      "type": "object"
+    },
+    "CellType": {
+      "description": "The type of a cell as its file stores it, and how whyqd writes it as text.\n\nThe text is the same whichever library opens the file. A CSV's cells are all text.",
+      "enum": [
+        "s",
+        "n",
+        "d",
+        "b",
+        "e"
+      ],
+      "title": "CellType",
+      "type": "string"
+    },
+    "ChecksumContent": {
+      "description": "What a checksum hashed.\n\n- `bytes`: the file itself, so any change to the file changes it.\n- `fp0`: the data in the file, each cell's type and text. Saving the file again without changing its data does not\n  change it. A PDF has none.\n- `definition`: a definition's content, as canonical JSON\n  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)), without its version history.\n- `table-1x`: the table as whyqd 1.x read it with pandas.",
+      "enum": [
+        "table-1x",
+        "fp0",
+        "bytes",
+        "definition"
+      ],
+      "title": "ChecksumContent",
+      "type": "string"
+    },
+    "ChecksumModel": {
+      "description": "The hash by which a file or a definition is validated as unchanged.\n\n`algorithm` and `checksumValue` are [SPDX](https://spdx.dev/)'s names. `content` is whyqd's own.",
+      "properties": {
+        "algorithm": {
+          "description": "SPDX's name for the hash algorithm, such as `BLAKE2b-512`.",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "checksumValue": {
+          "description": "The digest, in lowercase hexadecimal.",
+          "title": "Checksumvalue",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/ChecksumContent",
+          "description": "What was hashed."
+        }
+      },
+      "required": [
+        "algorithm",
+        "checksumValue",
+        "content"
+      ],
+      "title": "ChecksumModel",
+      "type": "object"
+    },
+    "CitationModel": {
+      "description": "The bibliographic citation of a source or a definition.\n\nThe fields are those of [BibTeX](https://www.bibtex.com/format/), with some that are not standard.",
+      "properties": {
+        "author": {
+          "description": "The name(s) of the author(s) (in the case of more than one author, separated by `and`).",
+          "title": "Author",
+          "type": "string"
+        },
+        "title": {
+          "description": "The title of the work.",
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The URL of a web page or FTP download. It is not a standard BibTeX field.",
+          "title": "Url"
+        },
+        "publisher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The publisher's name.",
+          "title": "Publisher"
+        },
+        "institution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The institution that was involved in the publishing, but not necessarily the publisher.",
+          "title": "Institution"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The digital object identifier (DOI) of the work. Write the DOI alone, not a link. It is not a standard BibTeX field.",
+          "title": "Doi"
+        },
+        "month": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The month of publication (or, if unpublished, the month of creation). Use three-letter abbreviation.",
+          "title": "Month"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The year of publication (or, if unpublished, the year of creation).",
+          "title": "Year"
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The terms under which the work is licensed for reuse.",
+          "title": "Licence"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Miscellaneous extra information.",
+          "title": "Note"
+        }
+      },
+      "required": [
+        "author",
+        "title"
+      ],
+      "title": "CitationModel",
+      "type": "object"
+    },
+    "ConstraintsModel": {
+      "description": "The requirements a field's values must meet, beyond their type.",
+      "properties": {
+        "required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": false,
+          "description": "Whether the field must have a value in every row.",
+          "title": "Required"
+        },
+        "unique": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": false,
+          "description": "Whether every value in the field must be different.",
+          "title": "Unique"
+        },
+        "enum": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/CategoryModel"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The field's categories: the only terms its values may be. Each must have a different `name`.",
+          "title": "Enum"
+        },
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CategoryModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A default category term used when source values are ambiguous, or unstated."
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The smallest value allowed, inclusive.",
+          "title": "Minimum"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The largest value allowed, inclusive.",
+          "title": "Maximum"
+        },
+        "minLength": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The fewest characters a string may have.",
+          "title": "Minlength"
+        },
+        "maxLength": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The most characters a string may have.",
+          "title": "Maxlength"
+        },
+        "zeroAsTrue": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether a zero counts as present where `CATEGORISE` assigns `True` to any value of a number or integer field. By default, a zero is absent. A blank is always absent.",
+          "title": "Zeroastrue"
+        }
+      },
+      "title": "ConstraintsModel",
+      "type": "object"
+    },
+    "ExtensionKind": {
+      "description": "What an extension adds to whyqd: an `action`, or a field `type`.",
+      "enum": [
+        "action",
+        "type"
+      ],
+      "title": "ExtensionKind",
+      "type": "string"
+    },
+    "ExtensionModel": {
+      "description": "An action or type that a definition uses and another package provides.\n\nIts name begins `ext_`, in any case, such as `ext_postcode` or `EXT_NORMALISE_ADDRESS`. None of whyqd's own names\ndo.\n\nSpecify the versions the definition accepts as a Python\n[version specifier](https://packaging.python.org/en/latest/specifications/version-specifiers/), such as\n`>=1.2.3,<2`.",
+      "properties": {
+        "name": {
+          "description": "The action's or type's name, as a definition writes it, beginning `ext_`.",
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ExtensionKind",
+          "description": "Whether it is an action or a type."
+        },
+        "distribution": {
+          "description": "The installed package that provides it.",
+          "title": "Distribution",
+          "type": "string"
+        },
+        "version": {
+          "description": "The versions of that package the definition accepts.",
+          "title": "Version",
+          "type": "string"
+        },
+        "iri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An IRI that defines the extension's meaning.",
+          "title": "Iri"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "distribution",
+        "version"
+      ],
+      "title": "ExtensionModel",
+      "type": "object"
+    },
+    "FieldModel": {
+      "description": "One field of a schema: its name, its type, the constraints on its values, and the policy that coerces them.\n\nThe type is one of whyqd's, or an extension type, whose name begins `ext_` and which the schema's `extensions`\nspecifies. The items of a `list` have a type of their own, `itemType`, as in\n[Table Schema](https://datapackage.org/standard/table-schema/#list).",
+      "properties": {
+        "uuid": {
+          "description": "Unique identity for the field. Automatically generated.",
+          "format": "uuid",
+          "title": "Uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Defined exactly as it appears in the source data. By convention, it should be a machine-readable term to uniquely address this field. Should not have spaces. CamelCase or snake_case for preference.",
+          "title": "Name",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A human-readable version of the field name.",
+          "title": "Title"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A description for the field.",
+          "title": "Description"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "pattern": "^[eE][xX][tT]_",
+              "type": "string"
+            }
+          ],
+          "description": "A field must contain values of a specific type: whyqd's, or an extension type its schema specifies.",
+          "title": "Type"
+        },
+        "itemType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The type of a `list`'s items: `string`, `integer`, `number`, `boolean`, `date`, `datetime`, or `time`; `string` by default."
+        },
+        "example": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An example value, as a string, for the field.",
+          "title": "Example"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The currency of the field's amounts, by its ISO 4217 code, such as `GBP`, on a `number` or `integer` field or a `list` of either. It describes what the values mean, and does not convert or coerce them.",
+          "title": "Currency"
+        },
+        "constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConstraintsModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A set of optional constraints to define the field."
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The policy by which the field's text is coerced to its type."
+        },
+        "termList": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The versioned term list from which the field's categories are derived, by the checksum of its copy, taking precedence over `enum`."
+        },
+        "termValue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TermValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What a cell categorised from the field's `termList` contains: the term's `iri`, its `code`, or its `label`; `iri` by default."
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "title": "FieldModel",
+      "type": "object"
+    },
+    "FieldType": {
+      "description": "The type of a field's values.",
+      "enum": [
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "list",
+        "time",
+        "duration",
+        "usdate",
+        "date",
+        "datetime",
+        "month",
+        "quarter",
+        "year",
+        "any"
+      ],
+      "title": "FieldType",
+      "type": "string"
+    },
+    "NumberFormatModel": {
+      "additionalProperties": false,
+      "description": "How a number is written: its decimal mark, its grouping mark, and its pattern.\n\nIt is the number format of a CSV on the Web derived datatype\n([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)).",
+      "properties": {
+        "decimalChar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The decimal mark, such as `.` or `,`.",
+          "title": "Decimalchar"
+        },
+        "groupChar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The grouping mark, such as `,` in `1,000`.",
+          "title": "Groupchar"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A number pattern using the specified marks, such as `#,##0.00`. Its commas specify the group sizes, so `#,##,##0` is lakh grouping.",
+          "title": "Pattern"
+        }
+      },
+      "title": "NumberFormatModel",
+      "type": "object"
+    },
+    "PolicyModel": {
+      "additionalProperties": false,
+      "description": "The rules by which a field's text is coerced to its type.\n\n`base` and `format` are those of a CSV on the Web derived datatype\n([Metadata Vocabulary for Tabular Data, section 5.11.2](https://www.w3.org/TR/tabular-metadata/#derived-datatypes)),\nand `rules` are whyqd's own.\n\nWrite a date pattern as Excel, Python's `strptime`, or [UAX 35](\nhttps://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) does. It is saved in UAX 35's form,\nwhich CSV on the Web uses, so `dd/mm/yyyy` is saved as `dd/MM/yyyy`.\n\nA source field without a policy stays text.\n\nExamples:\n  ```python\n  {\"format\": {\"decimalChar\": \",\", \"groupChar\": \".\"}, \"rules\": {\"currency\": [\"€\"], \"negative\": [\"x-\"]}}\n  {\"format\": \"dd/mm/yy\", \"rules\": {\"yearStart\": 1950}}\n  {\"format\": \"d MMMM yyyy\", \"rules\": {\"language\": \"de\"}}\n  {\"format\": \"Y|N\", \"rules\": {\"alternateFormats\": [\"Yes|No\"]}}\n  ```",
+      "properties": {
+        "base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The datatype to which the text is coerced: the field's type, or `decimal` for an exact number.",
+          "title": "Base"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/NumberFormatModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the text is written: a number's format; a boolean's `true|false` pair, such as `Y|N`; or a date's pattern, such as `dd.MM.yyyy`.",
+          "title": "Format"
+        },
+        "rules": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RulesModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "whyqd's own rules for coercion, beyond `base` and `format`."
+        }
+      },
+      "title": "PolicyModel",
+      "type": "object"
+    },
+    "ReferenceModel": {
+      "description": "The term list, correspondence, or other source that a definition uses, and its version.\n\nThe version is required, as a definition never changes to a newer one by itself. A publisher may change a file\nwithout changing its version, so a field's `termList` and an action's `correspondence` must also have the checksum\nof the copy used.",
+      "properties": {
+        "source": {
+          "description": "The source's IRI, or its path if it is private.",
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version used.",
+          "title": "Version",
+          "type": "string"
+        },
+        "checksum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChecksumModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The checksum of the copy used, whose `content` is `definition`. Required for a field's `termList` and an action's `correspondence`."
+        }
+      },
+      "required": [
+        "source",
+        "version"
+      ],
+      "title": "ReferenceModel",
+      "type": "object"
+    },
+    "RulesModel": {
+      "additionalProperties": false,
+      "description": "The rules of a policy that CSV on the Web has no way to specify.\n\nSpecify only what you know of the source data. A rule with a name whyqd does not recognise is an error.",
+      "properties": {
+        "currency": {
+          "default": [],
+          "description": "The currency marks a number may have, such as `£`, `CHF`, or `¬£`. By default, any mark in Unicode's currency category, or `¬£`, is accepted with a warning. If any is specified, every other is invalid.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Currency",
+          "type": "array"
+        },
+        "marks": {
+          "default": [],
+          "description": "Other marks a number may have, such as `#`, which have no meaning and are ignored.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Marks",
+          "type": "array"
+        },
+        "negative": {
+          "default": [],
+          "description": "Forms of a negative number other than a leading `-`, with `x` for the number: `(x)`, `x-`, or `x CR`. By default, `(x)` and `x-` are accepted with a warning. If any is specified, every other is invalid, and never coerced to a positive number.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Negative",
+          "type": "array"
+        },
+        "percent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The percent mark, such as `٪`. `5%` is coerced to 0.05, with a warning if no mark is specified.",
+          "title": "Percent"
+        },
+        "perMille": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The per mille mark, such as `‰`. `5‰` is coerced to 0.005.",
+          "title": "Permille"
+        },
+        "exponent": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether a number may have an exponent, such as `1E3`. By default, it is accepted with a warning. If `false`, it is invalid, so that a reference such as `12E4` is not coerced to a number.",
+          "title": "Exponent"
+        },
+        "nonFinite": {
+          "default": false,
+          "description": "Whether `NaN`, `INF`, and `-INF` are coerced to numbers.",
+          "title": "Nonfinite",
+          "type": "boolean"
+        },
+        "alternateFormats": {
+          "default": [],
+          "description": "Further date patterns or boolean pairs, if no cell could match two: `yyyy-MM-dd` beside `dd/MM/yyyy`, or `Yes|No` beside `Y|N`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Alternateformats",
+          "type": "array"
+        },
+        "yearStart": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The first of the 100 years a `yy` pattern may mean: with `1950`, `49` is 2049 and `50` is 1950.",
+          "title": "Yearstart"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The language of month and weekday names, by its tag, such as `de`. Any spelling and any case are accepted.",
+          "title": "Language"
+        },
+        "monthNames": {
+          "default": [],
+          "description": "Twelve entries from January, each a name or a list of names, accepted as well as any of `language`'s.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "title": "Monthnames",
+          "type": "array"
+        },
+        "dayPeriods": {
+          "default": [],
+          "description": "Two entries, morning first, each a name or a list, accepted as well as `AM`, `PM`, and `language`'s.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "title": "Dayperiods",
+          "type": "array"
+        },
+        "zone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The IANA time zone of a datetime that has no offset, such as `Europe/London`.",
+          "title": "Zone"
+        },
+        "serial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SerialDate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Coerce a bare number to a date, as a serial number in Excel's `excel-1900` or `excel-1904` system, or as `unix` seconds, as well as any patterns: `45295` is 2024-01-04 under `excel-1900`. By default, a bare number is coerced by `excel-1900`, with a warning."
+        },
+        "cellFormats": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "For a date, time, or period field, the pattern by which a workbook's stored date cells (`d`) are coerced, if it differs from their text's: `{'d': 'yyyy-dd-MM'}` for a column of date cells whose day and month Excel swapped.",
+          "propertyNames": {
+            "$ref": "#/$defs/CellType"
+          },
+          "title": "Cellformats",
+          "type": "object"
+        }
+      },
+      "title": "RulesModel",
+      "type": "object"
+    },
+    "SerialDate": {
+      "description": "How a number represents a date, as a policy's `rules.serial` specifies.",
+      "enum": [
+        "excel-1900",
+        "excel-1904",
+        "unix"
+      ],
+      "title": "SerialDate",
+      "type": "string"
+    },
+    "TermValue": {
+      "description": "What destination data contain for a term of a term list: its `iri`, its `code`, or its `label`.",
+      "enum": [
+        "iri",
+        "code",
+        "label"
+      ],
+      "title": "TermValue",
+      "type": "string"
+    },
+    "VersionModel": {
+      "description": "One entry in a definition's history: who changed it, what they did, and when.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The name of the person who changed the definition.",
+          "title": "Name"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What they changed in this version.",
+          "title": "Description"
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When this version was created, in UTC.",
+          "title": "Updated"
+        }
+      },
+      "title": "VersionModel",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "@context": {
+      "const": "https://w3id.org/whyqd/formats/2.0/context.jsonld",
+      "description": "whyqd's JSON-LD context for the format."
+    },
+    "formatVersion": {
+      "const": "2.0"
+    },
+    "uuid": {
+      "description": "Automatically generated unique identity for the schema.",
+      "format": "uuid",
+      "title": "Uuid",
+      "type": "string"
+    },
+    "name": {
+      "description": "Machine-readable term to address this schema: trimmed, lower case, its spaces underscores.",
+      "title": "Name",
+      "type": "string"
+    },
+    "iri": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The schema's IRI, if it is published; absent if private. Each field's IRI is the schema's, then `#` and the field's name.",
+      "title": "Iri"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A human-readable version of the schema name.",
+      "title": "Title"
+    },
+    "release": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A human-readable name for this copy of the schema, such as `2026 relief categories`. It does not set an order: the edit history's latest `updated` shows which copy came first.",
+      "title": "Release"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?|[xX](?:-[A-Za-z0-9]{1,8})+|en-GB-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:BE-FR|BE-NL|CH-DE))$": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A complete description of the schema. Depending on how complex your work becomes, try and be as helpful as possible to 'future-you'. You'll thank yourself later.",
+      "title": "Description"
+    },
+    "fields": {
+      "default": [],
+      "description": "The schema's fields, in order. Each must have a `name` and a `type`.",
+      "items": {
+        "$ref": "#/$defs/FieldModel"
+      },
+      "title": "Fields",
+      "type": "array"
+    },
+    "missingValues": {
+      "default": [],
+      "description": "Text that means there is no value. There could be a variety of these, such as `..` or `-`.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Missingvalues",
+      "type": "array"
+    },
+    "primaryKey": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A field or set of fields which uniquely identifies each row in the table. Specify using the `name` of relevant fields.",
+      "title": "Primarykey"
+    },
+    "index": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A 1.x schema's row count, preserved to save it as 1.x. It limits nothing: a row-level action's rows are validated against its data source's `index`.",
+      "title": "Index"
+    },
+    "citation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CitationModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The schema's citation."
+    },
+    "extensions": {
+      "default": [],
+      "description": "The extension types the schema's fields use.",
+      "items": {
+        "$ref": "#/$defs/ExtensionModel"
+      },
+      "title": "Extensions",
+      "type": "array"
+    },
+    "version": {
+      "default": [],
+      "description": "Version and update history for the schema.",
+      "items": {
+        "$ref": "#/$defs/VersionModel"
+      },
+      "title": "Version",
+      "type": "array"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "name"
+  ],
+  "title": "SchemaModel",
+  "type": "object"
+}

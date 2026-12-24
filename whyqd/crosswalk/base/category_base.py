@@ -1,34 +1,32 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from typing import TYPE_CHECKING
-import modin.pandas as pd
-import numpy as np
 
-from whyqd.parsers import DataSourceParser, ScriptParser
+from whyqd.crosswalk.base.action import BaseAction
+from whyqd.dtypes import ActionKind, FieldType
+from whyqd.parsers.script import ScriptParser
 
 if TYPE_CHECKING:
-    from whyqd.models import CategoryActionModel, CategoryModel, FieldModel
+    import polars as pl
+    from whyqd.models import CategoryActionModel, CategoryScriptModel, CategoryTermsModel, FieldModel
 
 
-class BaseCategoryAction:
-    """Category Actions are support utilities for CATEGORY actions. These inherit from this base class which describes
-    the core functions and methodology for this support Action.
+class BaseCategoryAction(BaseAction):
+    """The base of an action that assigns a destination term by the terms in a source field.
 
-    Actions should redefine `name`, `title`, `description`, and `structure`.
+    Each action defines its `name`, `title`, `description`, and `structure`, and its `templates` and `examples`. The
+    `structure` is the kinds of source term it accepts: `unique`, for the field's own terms, and `boolean`, for whether
+    a cell has a value.
 
-    `structure` is defined by these parameters:
-
-    * `boolean`: terms will be unique.
-    * `unique`: the specific columns effected by the morph, a `list` of `ColumnModel` or, rarely, `FieldModel`.
-
-    A standard script is::
-
-        "ACTION > 'destination_column::destination_category' < ['unique_term', 'unique_term', etc.]"
-
-    Where the structure of the source array is defined by the ACTION.
+    Examples:
+      ```python
+      "CATEGORISE > 'destination_field'::'destination_term' < 'source_field'::['source_term', 'source_term']"
+      ```
     """
 
+    kind = ActionKind.CATEGORY
+
     def __init__(self) -> None:
-        self.reader = DataSourceParser()
         self.parser = ScriptParser()
         self.name = ""
         self.title = ""
@@ -37,14 +35,7 @@ class BaseCategoryAction:
 
     @property
     def settings(self) -> CategoryActionModel:
-        """
-        Returns the CategoryActionModel representation of the Action.
-
-        Returns
-        -------
-        CategoryActionModel
-            CategoryActionModel representation of an Action.
-        """
+        """The action's name, title, description, and structure, as a model."""
         from whyqd.models import CategoryActionModel
 
         action_settings = {
@@ -55,149 +46,124 @@ class BaseCategoryAction:
         }
         return CategoryActionModel(**action_settings)
 
-    def parse(self, *, script: str) -> dict[str, str]:
-        """Base parser for the CategoryAction script. Produces required terms and validates against this
-        CategoryAction's structure requirements.
+    def parse(self, *, script: str) -> CategoryTermsModel:
+        """Split a script into its terms, which are not yet validated against the schemas.
 
-        Script is of the form::
+        Parameters:
+          script: The action's script.
 
-            "ACTION > 'destination_column'::term < 'source_column'::[term]"
-
-        Which is inherited as::
-
-            {
-                "action": ACTION,
-                "destination": 'destination_column',
-                "category": term,
-                "source": 'source_column',
-                "source_category": [term]
-            }
-
-        Parameters
-        ----------
-        script: str
-            An action script.
-
-        Raises
-        ------
-        ValueError for any parsing errors.
-
-        Returns
-        -------
-        dict
-            Parsed dictionary of validated split strings for further processing.
+        Raises:
+          ValueError: If it has no source field, source terms, destination field, or destination term.
         """
-        parsed = {}
-        # Get unique assignment terms
-        root = self.parser.get_split_terms(script=script, by="<")
+        from whyqd.models import CategoryTermsModel
+
+        root = self.parser.get_split_terms(script=script, by=self.parser.SOURCE)
         if len(root) != 2:
-            raise ValueError(f"Category action script has no source terms ({script}).")
-        # Extract source terms
-        source_terms = self.parser.get_split_terms(script=root[1], by="::")
-        parsed["source"] = source_terms[0]
-        if len(source_terms) == 2:
-            parsed["source_category"] = source_terms[1]
-        root = self.parser.get_split_terms(script=root[0], by=">")
-        # Extract destination terms
-        if len(root) != 2:
-            raise ValueError(f"Category action script has no destination terms ({script}).")
-        destination_terms = self.parser.get_split_terms(script=root[1], by="::")
-        if len(destination_terms) != 2:
-            raise ValueError(f"Category action script has no destination category term ({script}).")
-        parsed["destination"] = destination_terms[0]
-        parsed["category"] = destination_terms[1]
-        # And the action term
-        parsed["action"] = root[0]
-        return parsed
-
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: FieldModel,
-        category: CategoryModel = None,
-        assigned: list[CategoryModel] | list[int] | None = None,
-    ) -> pd.DataFrame:
-        """
-        Produce categories from terms or headers. There are three categorisation options:
-
-            1. Term-data are categories derived from values in the data,
-            2. Header-data are terms derived from the header name and boolean True for any value,
-            3. "Boolean"-data, the category itself is True/False. Default in a boolean is True.
-
-        .. note:: Categorisation is a special case, requiring both method fields, and method categories, which it can do
-        only if the `destination` is a schema field, which has the required term definitions.
-
-        Parameters
-        ----------
-        df: DataFrame
-            Working data to be transformed
-        destination: FieldModel
-            Destination FieldModel for the result of the Action.
-        source: list of ColumnModel and / or ModifierModel
-            List of source columns and modifiers for the action.
-        assigned: list of dict or list of int
-            Each dict has values for: Assignment ACTION, destination schema field, schema category, source data column,
-            and a list of source data column category terms assigned to that schema category.
-            Can also assign specific row values to a category for pivots.
-
-        Returns
-        -------
-        Dataframe
-            Containing the implementation of the Action
-        """
-        # Defaults
-        default = None
-        if destination.constraints and destination.constraints.default:
-            default = destination.constraints.default.name
-        if destination.name in df.columns and destination.dtype != "array":
-            default = df[destination.name]
-        # Conditions
-        conditions = df[source.name]
-        if len(assigned) == 1 and isinstance(assigned[0].name, bool):
-            # Conditions are contingent on values in a column
-            # If assigned is `True`, then values are `True`, else values are `False` and nulls are `True`
-            if source.dtype and source.dtype not in ["string", "object"]:
-                conditions = self.reader.coerce_column_to_dtype(column=df[source.name], coerce=source.dtype)
-                if conditions.dtype in ["float64", "int64", "Float64", "Int64"]:
-                    conditions = conditions.replace({0: np.nan})
-                if conditions.dtype in ["datetime64[ns]"]:
-                    conditions = conditions.apply(self.reader.parse_dates_coerced)
-            if assigned[0].name:
-                # i.e. values are assigned True
-                conditions = pd.Series([not (pd.isnull(x) or not x) for x in conditions.tolist()])
-            else:
-                # i.e. values are assigned False
-                conditions = pd.Series([(pd.isnull(x) or not x) for x in conditions.tolist()])
-        else:
-            # The conditional column values are categorised directly
-            conditions = conditions.isin([c.name for c in assigned])
-        # Array-based categorisation adds additional terms to existing columns
-        if destination.dtype == "array":
-            new_column = []
-            if destination.name in df.columns:
-                new_column = [df[destination.name].tolist()]
-            if destination.dtype == "array" and not conditions.empty:
-                new_column.append(
-                    [
-                        [x] if not isinstance(x, list) else x
-                        for x in np.where(conditions, category.name, default).tolist()
-                    ]
+            raise ValueError(
+                f"`{self.name}` has no source field. Write one after `<`, as `'field'::['term']`. [whyqd:script-form]"
+            )
+        source_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
+        if len(source_terms) != 2:
+            raise ValueError(
+                (
+                    f"`{self.name}` has no source terms. Write them after its source field, as `'field'::['term']`, or "
+                    "`'field'::[True]` for any value. [whyqd:script-form]"
                 )
-            # Sorted to avoid hashing errors later ...
-            if len(new_column) > 1:
-                # Moving sorting to the hashing function so we can maintain None's for ordered lists
-                # Permits reconstruction of datasets using array transformations
-                # https://stackoverflow.com/a/18411610
-                # new_column = [sorted(list(set([c for clist in x for c in clist])), key=lambda x: (x is None, x)) for x in zip(*new_column)]
-                new_column = [[c for clist in x for c in clist] for x in zip(*new_column)]
-            else:
-                new_column = [[x] if not isinstance(x, list) else x for x in new_column[0]]
-            # for n in new_column:
-            #     if None in n:
-            #         n.remove(None)
-            df[destination.name] = new_column
+            )
+        root = self.parser.get_split_terms(script=root[0], by=self.parser.DESTINATION)
+        if len(root) != 2:
+            raise ValueError(
+                (
+                    f"`{self.name}` has no destination field. Write one after `>`, as `'field'::'term'`. "
+                    "[whyqd:script-form]"
+                )
+            )
+        destination_terms = self.parser.get_split_terms(script=root[1], by=self.parser.PARAMETER)
+        if len(destination_terms) != 2:
+            raise ValueError(
+                (
+                    f"`{self.name}` has no destination term. Write one after the field, as `'field'::'term'`. "
+                    "[whyqd:script-form]"
+                )
+            )
+        return CategoryTermsModel(
+            action=root[0],
+            destination=destination_terms[0],
+            category=destination_terms[1],
+            source=source_terms[0],
+            source_category=source_terms[1] if len(source_terms) == 2 else None,
+        )
+
+    def typed(self, field: FieldModel) -> bool:
+        """Return whether a field has a type other than text, so that its values are coerced."""
+        return bool(field.dtype) and field.dtype != FieldType.STRING.value
+
+    def transform(self, *, df: pl.DataFrame, script: CategoryScriptModel) -> pl.DataFrame:
+        """Assign the destination term to each row that contains one of the source terms.
+
+        Any other row has the value an earlier action assigned, or the destination field's default. If the destination
+        field is a list, the term, or an empty item, is added to each row's list. A term from a term list is written as
+        the field's `termValue` specifies: by its IRI, code, or label.
+
+        Parameters:
+          df: The data so far.
+          script: The parsed script, which has already been validated.
+
+        Returns:
+          The data, with the destination column added.
+        """
+        import polars as pl
+
+        from whyqd.parsers.termlist import TermListParser
+
+        destination, source, category, assigned = script.destination, script.source, script.category, script.assigned
+        written = TermListParser().written
+        listed = destination.dtype == FieldType.LIST.value
+        held = destination.name in df.columns
+        default = (
+            written(field=destination, category=destination.constraints.default)
+            if destination.constraints and destination.constraints.default
+            else None
+        )
+        otherwise = pl.col(destination.name) if held and not listed else pl.lit(default)
+        if script.presence is not None:
+            matched = self.present(df[source.name], source)
+            matched = matched if script.presence else ~matched
         else:
-            df[destination.name] = np.where(conditions, category.name, default)
-        return df
+            matched = self.text(df[source.name], source).is_in([term.name for term in assigned])
+        term = pl.when(matched).then(pl.lit(written(field=destination, category=category))).otherwise(otherwise)
+        if listed:
+            term = pl.concat_list([pl.col(destination.name), term] if held else [term])
+        return df.with_columns(term.alias(destination.name))
+
+    def present(self, values: pl.Series, field: FieldModel) -> pl.Series:
+        """Return whether each cell has a value.
+
+        In a field that is not text, zero and `False` do not count as values, unless the field has `zeroAsTrue`.
+        """
+        import polars as pl
+
+        from whyqd.reading.reading import ReadingParser
+
+        if not self.typed(field):
+            return ~ReadingParser().is_blank(values.cast(pl.String))
+        if values.dtype.is_float():
+            values = values.fill_nan(None)
+        held = values.is_not_null()
+        if field.constraints and field.constraints.zeroAsTrue:
+            return held
+        if values.dtype == pl.Boolean:
+            return held & values.fill_null(False)
+        if values.dtype.is_numeric():
+            return held & (values != 0).fill_null(False)
+        return held
+
+    def text(self, values: pl.Series, field: FieldModel) -> pl.Series:
+        """Return a source field's values as text, to compare with the terms in a script."""
+        import polars as pl
+
+        from whyqd.reading.conformance import ConformanceParser
+
+        if not self.typed(field):
+            return values
+        return values.map_elements(ConformanceParser().as_item, return_dtype=pl.String)

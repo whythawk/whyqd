@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
@@ -5,107 +6,121 @@ from whyqd.crosswalk.base import BaseSchemaAction
 from whyqd.models import ModifierModel, FieldModel
 
 if TYPE_CHECKING:
-    import modin.pandas as pd
+    import polars as pl
+    from whyqd.models import SchemaScriptModel
 
 
 class Action(BaseSchemaAction):
+    """The items are in the order of the source fields. Write `~` for an item that is always empty.
+
+    If an earlier action has already created the list, the items are added to it. If the source fields have different
+    types, every item is text.
+
+    This is useful for related columns, such as a date, a description, and an amount for each of four reliefs. Collate
+    each set into a list of four items, and you can then pivot all the lists together, to one row for each relief, with
+    Polars' `explode`:
+
+    ```python
+    df = transform.data.explode(["relief_date", "relief_description", "relief_amount"])
+    ```
+
+    Examples:
+      From these source data:
+
+      | Mandatory | Discretionary |
+      |---|---|
+      | 800 | 200 |
+      | 500 | |
+
+      This action:
+
+      ```text
+      COLLATE > 'amounts' < ['Mandatory', 'Discretionary', ~]
+      ```
+
+      Produces these destination data:
+
+      | amounts |
+      |---|
+      | ['800', '200', None] |
+      | ['500', None, None] |
     """
-    Collate a list of source fields into an array of corresponding values in a destination field.
 
-    !!! tip "Script template"
-        ```python
-        "COLLATE > 'destination_field' < ['source_field', 'source_field', etc.]"
-        ```
-
-        Where the order of collation is important and is used to create an array (list) of values from corresponding sources.
-        Any missing values will be included as `None`.
-
-    This can be used as part of a process which will permit multiple corresponding columns (e.g. a `date`, `description`, 
-    `value` sequence) to each be placed in an array, and then pivoted using `df.explode`.
-
-    !!! example
-        ```python
-        "COLLATE > 'laReliefExemptionAmount' < ['Mandatory Relief Amount', 'Discretionary Relief Amount', 'Additional Relief Amount', 'Small Business Rate Relief Amount']"
-        ```
-        This could be sequenced with:
-        ```python
-        "CATEGORISE > 'laReliefExemptionType'::'mandatory' < 'Mandatory Relief Code'::['COMMUNITY AMATEUR SPORTS CLUB RELIEFM','MANDATORY 80%']"
-        "CATEGORISE > 'laReliefExemptionType'::'discretionary' < 'Discretionary Relief Code'::['20%']"
-        "CATEGORISE > 'laReliefExemptionType'::'retail' < 'Additional Relief Code'::['RETAIL SCHEME']"
-        "CATEGORISE > 'laReliefExemptionType'::'small_business' < 'Small Business Rate Relief'::['yes']"
-        ```
-        This creates two arrays, each with four elements, and permits the following `pandas` transform:
-        ```python
-        df = df.explode(["laReliefExemptionType","laReliefExemptionAmount"])
-        ```
-    """
+    templates = ("COLLATE > 'destination_field' < ['source_field', ~, 'source_field', etc.]",)
+    examples = (
+        "COLLATE > 'laReliefExemptionAmount' < ['Mandatory Relief Amount', 'Discretionary Relief Amount', "
+        "'Additional Relief Amount', 'Small Business Rate Relief Amount']",
+        "COLLATE > 'laReliefExemptionAmount' < ['Mandatory Relief Amount', ~, 'Additional Relief Amount']",
+    )
 
     def __init__(self) -> None:
         super().__init__()
         self.name = "COLLATE"
         self.title = "Collate"
         self.description = (
-            "Collate a list of source fields into an array of corresponding values in a destination field."
+            "Collate source fields, in order, into a list in a destination field, with a missing value as an "
+            "empty item."
         )
         self.structure = [ModifierModel, FieldModel]
 
     @property
     def modifiers(self) -> list[ModifierModel]:
+        """The modifier `~`."""
         return [ModifierModel(**{"name": "~", "title": "Spacer"})]
 
     def validate(self, *, destination: FieldModel, source: list) -> bool:
-        """
-        Validate that script source structure conforms to the ACTION structure.
+        """Confirm that each source term is a field, a nested script, or `~`, in any order.
 
-        Returns
-        -------
-        bool
+        Raises:
+          ValueError: If a term is a list.
         """
-        if not isinstance(source, list):
-            raise ValueError(f"Action source script does not conform to required structure. ({source})")
+        from whyqd.models import SchemaScriptModel
+
         for term in source:
-            # Loops through the phrasing of the structure, and checks that each term is as expected
-            # does not check that the actual terms match, though
-            if isinstance(term, tuple(self.structure)):
-                continue
-            else:
+            if not isinstance(term, (*self.structure, SchemaScriptModel)):
                 raise ValueError(
-                    f"Source structure ({term}) doesn't conform to ACTION structure requirements ({self.structure})."
+                    (
+                        "`COLLATE` contains a list where it accepts a field, a nested script, or `~`. Write each term on its "
+                        "own. [whyqd:action-structure]"
+                    )
                 )
         return True
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: FieldModel,
-        source: list[FieldModel | ModifierModel],
-    ) -> pd.DataFrame:
-        # Defaults
-        # default = None
-        # if destination.constraints and destination.constraints.default:
-        #     default = destination.constraints.default.name
-        # Array collation
-        new_column = []
-        if destination.name in df.columns:
-            new_column = [df[destination.name].tolist()]
-        spacer = [None] * len(df)
-        for s in source:
-            source_column = spacer
-            if isinstance(s, FieldModel):
-                # It's not a spacer column
-                source_column = df[s.name].tolist()
-            new_column.append(
-                [
-                    [x] if not isinstance(x, list) else x
-                    for x in source_column
-                ]
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Add a column with a list in each row, after any items the destination already has.
+
+        A source field that is itself a list adds each of its items.
+        """
+        import polars as pl
+
+        destination = script.destination.name
+        names = [destination] if destination in df.columns else []
+        names += [term.name if isinstance(term, FieldModel) else None for term in script.source]
+        terms = [pl.col(name) if name else pl.lit(None) for name in names]
+        kinds = {self.item_type(df.schema[name]) for name in names if name} - {pl.Null}
+        if len(kinds) > 1:
+            terms = [
+                self.as_text(term, df.schema[name] if name else pl.Null)
+                for term, name in zip(terms, names, strict=True)
+            ]
+        return df.with_columns(pl.concat_list(terms).alias(destination))
+
+    def item_type(self, dtype: pl.DataType) -> pl.DataType:
+        """Return the type of a list's items, or the type itself if it is not a list."""
+        import polars as pl
+
+        return dtype.inner if isinstance(dtype, pl.List) else dtype
+
+    def as_text(self, term: pl.Expr, dtype: pl.DataType) -> pl.Expr:
+        """Return a source field's values, or a list's items, as the text of an item in a destination list."""
+        import polars as pl
+
+        from whyqd.reading.conformance import ConformanceParser
+
+        listed = ConformanceParser()
+        if isinstance(dtype, pl.List):
+            return term.map_elements(
+                lambda items: [None if listed.is_null(i) else listed.as_item(i) for i in items],
+                return_dtype=pl.List(pl.String),
             )
-        if len(new_column) > 1:
-            # Permits reconstruction of datasets using array transformations
-            # https://stackoverflow.com/a/18411610
-            new_column = [[c for clist in x for c in clist] for x in zip(*new_column)]
-        else:
-            new_column = [[x] if not isinstance(x, list) else x for x in new_column[0]]
-        df[destination.name] = new_column
-        return df
+        return term.map_elements(listed.as_item, return_dtype=pl.String)

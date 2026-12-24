@@ -1,103 +1,70 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
-from typing import List, Union, Optional, TYPE_CHECKING
+from collections.abc import Iterator
+from typing import List, Union, TYPE_CHECKING
 
+from whyqd.crosswalk.base.action import BaseAction
+from whyqd.dtypes import ActionKind
 
 if TYPE_CHECKING:
-    import modin.pandas as pd
-    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, ColumnModel
+    import polars as pl
+    from whyqd.models import ModifierModel, FieldModel, SchemaActionModel, SchemaScriptModel
 
 
-class BaseSchemaAction:
-    """Actions inherit from this base class which describes the core functions and methodology for an Action.
+class BaseSchemaAction(BaseAction):
+    """The base of an action that creates a destination field from source fields.
 
-    Actions should redefine `name`, `title`, `description`, `modifiers` and `structure`, as well as produce a
-    `transform` function. Everything else will probably remain as defined, but particularly complex Actions should
-    modify as required.
+    Each action defines its `name`, `title`, `description`, and `structure`, its `templates` and `examples`, and its
+    `transform`. One that uses modifiers defines `modifiers` too.
 
-    `structure` can be an empty list, but an Action may be defined by these parameters:
+    The `structure` is the kinds of term in its source, in order, which repeat: `[ModifierModel, FieldModel]` is a
+    modifier and then a field, as in `[+ 'income', - 'expenses']`.
 
-    * `modifier`: modifiers, of type `ModifierModel` defined by the ACTION and defining a `transform`.
-    * `field`: the specific columns effected by the morph, a `list` of `ColumnModel` or, rarely, `FieldModel`.
-
-    A standard script is::
-
-        "ACTION > 'destination_field' < [modifier 'source_field', modifier 'source_field']"
-
-    Where the structure of the source array is defined by the ACTION.
+    Examples:
+      ```python
+      "CALCULATE > 'balance' < [+ 'income', - 'expenses']"
+      ```
     """
 
-    def __init__(self) -> None:
-        from whyqd.parsers import CoreParser, DataSourceParser
+    kind = ActionKind.SCHEMA
+    destinations = 1
 
-        self.reader = DataSourceParser()
-        self.core = CoreParser()
+    def __init__(self) -> None:
         self.name = ""
         self.title = ""
         self.description = ""
-        # `structure` defines the format in which an action is written, and validated
-        # can be - typically - any of `ColumnModel`, `ModifierModel`
-        # additional terms will require overriding the `has_valid_structure` function
         self.structure = []
 
     @property
     def modifiers(self) -> Union[None, List[ModifierModel]]:
-        """
-        Describes the ModifierModels for the Action. Typical modifiers are `+` or `-` but the Action can implement any
-        type of modifier as part of the `transform` function.
+        """The modifiers that a script can use, or `None` if the action has none.
 
-        As an example::
-
-            [
-                ModifierModel(**{
-                    "name": "+",
-                    "title": "Add",
-                    "type": "modifier"
-                }),
-                ModifierModel(**{
-                    "name": "-",
-                    "title": "Subtract",
-                    "type": "modifier"
-                })
-            ]
-
-        Returns
-        -------
-        None or ModifierModel
-            ModifierModel representation of the modifiers.
+        Examples:
+          ```python
+          [ModifierModel(name="+", title="Add"), ModifierModel(name="-", title="Subtract")]
+          ```
         """
         return None
 
+    def chunks(self, *, lst: list, n: int) -> Iterator[list]:
+        """Return a script's source terms in groups of `n`, the length of the structure."""
+        for i in range(0, len(lst), n):
+            yield lst[i : i + n]
+
     @property
     def modifier_terms(self) -> list[str]:
+        """The modifiers' names, such as `+`."""
         if self.modifiers:
             return [m.name for m in self.modifiers]
         return []
 
     def get_modifier(self, *, term: str) -> Union[ModifierModel, None]:
-        """Return a specific set of Modifier definitions in response to an Modifier name.
-
-        Parameters
-        ----------
-        term: str
-            A Modifier name.
-
-        Returns
-        -------
-        ModifierModel, or None
-            For the requested Modifier name. Or None, if it doesn't exist.
-        """
+        """Return a modifier by its name, or `None` if the action has no such modifier."""
         return next((m for m in self.modifiers if m.name == term), None)
 
     @property
     def settings(self) -> SchemaActionModel:
-        """
-        Returns the dict representation of the Action.
-
-        Returns
-        -------
-        dict
-            Dict representation of an Action.
-        """
+        """The action's name, title, description, structure, and modifiers, as a model."""
         from whyqd.models import SchemaActionModel
 
         action_settings = {
@@ -110,59 +77,51 @@ class BaseSchemaAction:
             action_settings["modifiers"] = self.modifiers
         return SchemaActionModel(**action_settings)
 
-    def validate(self, *, destination: FieldModel, source: list) -> bool:
-        """
-        Validate that script source structure conforms to the ACTION structure.
+    def validate(self, *, destination: FieldModel | list[FieldModel] | None, source: list) -> bool:
+        """Confirm that a script's source terms follow the action's structure.
 
-        Returns
-        -------
-        bool
+        A nested script can replace any field. An action with other requirements adds its own checks to this.
+
+        Raises:
+          ValueError: If a term is not the kind that the structure has in that position.
         """
-        if not isinstance(source, list):
-            raise ValueError(f"Action source script does not conform to required structure. ({source})")
-        for chunk in self.core.chunks(lst=source, n=len(self.structure)):
-            # Loops through the phrasing of the structure, and checks that each term is as expected
-            # e.g. [ModifierModel, FieldModel] for [modifier1, field1, modifier2, field2]
-            # does not check that the actual terms match, though
-            for i, term in enumerate(self.structure):
-                if isinstance(chunk[i], term):
+        from whyqd.models import FieldModel, SchemaScriptModel
+
+        for chunk in self.chunks(lst=source, n=len(self.structure)):
+            for i, kind in enumerate(self.structure):
+                term = chunk[i] if i < len(chunk) else None
+                if isinstance(term, kind) or (kind is FieldModel and isinstance(term, SchemaScriptModel)):
                     continue
-                elif isinstance(chunk[i], dict):
-                    # Nested source
-                    if not chunk[i].get("action") and not chunk[i].get("source"):
-                        raise ValueError(f"Nested script does not conform to required structure. ({chunk[i]})")
-                    chunk[i]["action"].validate(source=chunk[i]["source"])
-                else:
-                    raise ValueError(
-                        f"Source structure ({chunk}) doesn't conform to ACTION structure requirements ({self.structure})."
+                found = getattr(term, "name", term)
+                raise ValueError(
+                    (
+                        f"`{self.name}` contains `{found}` where its source accepts another kind of term. Write the source as "
+                        "its template shows. [whyqd:action-structure]"
                     )
+                )
         return True
 
-    def transform(
-        self,
-        *,
-        df: pd.DataFrame,
-        destination: Optional[Union[FieldModel, ColumnModel]] = None,
-        source: Optional[List[Union[ColumnModel, ModifierModel]]] = None,
-    ) -> pd.DataFrame:
+    def read(self, values: pl.Series, field: FieldModel) -> pl.Series:
+        """Return a source field's values, coerced to the type in `reads_as` by the field's policy.
+
+        An invalid value is empty, as the transform has already reported it.
         """
-        Perform a transformation. This function must be overridden by child Actions and describe a unique
-        new method.
+        import polars as pl
 
-        .. warning:: Assumes that is a valid call. Will raise exceptions from inside Pandas if not.
+        from whyqd.reading.reading import ReadingParser
 
-        Parameters
-        ----------
-        df: DataFrame
-            Working data to be transformed
-        destination: FieldModel or ColumnModel, default None
-            Destination column for the result of the Action. If required.
-        source: list of ColumnModel and / or ModifierModel
-            List of source columns and modifiers for the action. If required.
+        reading = ReadingParser()
+        cells = values.cast(pl.String).alias(reading.CELL)
+        return reading.column(cells=cells, dtype=self.reads_as.value, policy=field.policy)[reading.VALUE]
 
-        Returns
-        -------
-        Dataframe
-            Containing the implementation of the Action
+    def transform(self, *, df: pl.DataFrame, script: SchemaScriptModel) -> pl.DataFrame:
+        """Perform the action on a dataframe. Each action defines its own.
+
+        Parameters:
+          df: The data so far.
+          script: The parsed script, which has already been validated.
+
+        Returns:
+          The data, with the destination column added.
         """
         return df
